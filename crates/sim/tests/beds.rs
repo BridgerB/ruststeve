@@ -97,7 +97,9 @@ fn at_night_on_a_flat_field_the_bed_is_slept_in_and_the_player_held_at_it() {
     assert_eq!(sim.sleep.asleep, Some((0, 64, 2)));
     let head = sim.state_at(0, 64, 2).unwrap();
     assert_eq!(sim::survival::property(head, "occupied"), Some("true"));
-    // A move from where the player stood, two blocks off the bed, is sent back to it.
+    // A move from where the player stood, two blocks off the bed, a tick on (the tick's first
+    // good place is then the bed: `handleMovePlayer` measures from it), is sent back to it.
+    tick(&mut sim);
     let back = send(
         &mut sim,
         C2s::MovePlayerPosRot {
@@ -142,4 +144,152 @@ fn by_day_the_bed_says_no_sleep() {
         said(&out).last(),
         Some(&("block.minecraft.bed.no_sleep".to_owned(), true))
     );
+}
+
+fn tick(sim: &mut Sim) -> Vec<S2c> {
+    packets(sim.step(&In::Tick).unwrap())
+}
+
+fn woken(out: &[S2c]) -> bool {
+    out.iter()
+        .any(|p| matches!(p, S2c::Animate { id: 1, action: 2 }))
+        && out.iter().any(|p| {
+            matches!(p, S2c::SetEntityData { entries, .. }
+                if entries.contains(&(6, MetaValue::Pose(0)))
+                    && entries.contains(&(14, MetaValue::BlockPos(None))))
+        })
+}
+
+/// #176: the night passes after 100 ticks of sleep (`Player.isSleepingLongEnough`; the model's
+/// one player is enough, `SleepStatus.sleepersNeeded` 1), the clock moved to the next day's 0
+/// (`ClockTimeMarker.resolveTimeToMoveTo`, the `wake_up_from_sleep` marker) and the player
+/// stood up beside the bed facing it (`BedBlock.findStandUpPosition`: the bed's clockwise side
+/// first, west of a bed facing south).
+#[test]
+fn a_hundred_ticks_asleep_skip_the_night_and_stand_the_player_up_beside_the_bed() {
+    let mut sim = joined(14_000, None);
+    assert!(asleep(&use_head(&mut sim)));
+    for t in 1..=100 {
+        let out = tick(&mut sim);
+        assert!(!woken(&out), "woken at tick {t}");
+    }
+    assert_eq!(sim.sleep.counter, 100);
+    let out = tick(&mut sim);
+    assert!(woken(&out));
+    assert_eq!(sim.sleep.skips, 1);
+    assert_eq!(sim.sleep.asleep, None);
+    assert_eq!(sim.day_time, 24_000);
+    assert!(
+        out.iter().any(|p| matches!(p, S2c::SetTime { clocks, .. }
+        if clocks.iter().any(|c| c.clock == protocol::OVERWORLD_CLOCK && c.total_ticks == 24_000)))
+    );
+    let head = sim.state_at(0, 64, 2).unwrap();
+    assert_eq!(sim::survival::property(head, "occupied"), Some("false"));
+    assert!(out.iter().any(|p| matches!(
+        p,
+        S2c::PlayerPosition { x, y, z, yaw, .. }
+            if (*x + 0.5).abs() < 1e-9 && (*y - 64.0).abs() < 1e-9 && (*z - 2.5).abs() < 1e-9
+                && (*yaw + 90.0).abs() < 1e-4
+    )));
+}
+
+/// Asleep at 23,400, the bed rule ("when_dark", to 23,477) ends the sleep before the 100 ticks:
+/// woken at dawn, the clock not moved.
+#[test]
+fn the_dawn_wakes_a_sleeper_the_skip_has_not_reached() {
+    let mut sim = joined(23_400, None);
+    assert!(asleep(&use_head(&mut sim)));
+    let mut woke = None;
+    for t in 1..=100 {
+        if woken(&tick(&mut sim)) {
+            woke = Some(t);
+            break;
+        }
+    }
+    assert_eq!(woke, Some(78));
+    assert_eq!(sim.sleep.dawn_wakes, 1);
+    assert_eq!(sim.sleep.skips, 0);
+    assert_eq!(sim.day_time, 23_478);
+}
+
+/// #176: the client's STOP_SLEEPING wakes a sleeper at once (`handlePlayerCommand`:
+/// `stopSleepInBed(false, true)`), the clock not moved; the model used to keep it asleep.
+#[test]
+fn stop_sleeping_from_the_client_stands_the_sleeper_up() {
+    let mut sim = joined(14_000, None);
+    assert!(asleep(&use_head(&mut sim)));
+    for _ in 0..10 {
+        tick(&mut sim);
+    }
+    let out = send(
+        &mut sim,
+        C2s::PlayerCommand {
+            entity: 1,
+            action: protocol::PlayerCommandAction::StopSleeping,
+            data: 0,
+        },
+    );
+    assert!(woken(&out));
+    assert_eq!(sim.sleep.asleep, None);
+    assert_eq!(sim.sleep.left, 1);
+    assert_eq!(sim.sleep.counter, 100);
+    assert_eq!(sim.day_time, 14_010);
+    assert!(sim.violations.is_empty(), "{:?}", sim.violations);
+}
+
+/// #176: on a server whose level needs 9 sleepers (a race's bots), one asleep is told "1 of 9",
+/// the night does not pass however long it sleeps, and its STOP_SLEEPING tells "0 of 9".
+#[test]
+fn with_nine_needed_the_night_does_not_pass_and_the_count_is_told() {
+    let mut sim = joined(14_000, None);
+    sim.sleep.needed = 9;
+    let out = use_head(&mut sim);
+    assert!(asleep(&out));
+    assert!(said(&out).contains(&("sleep.players_sleeping 1 9".to_owned(), true)));
+    for _ in 0..200 {
+        assert!(!woken(&tick(&mut sim)));
+    }
+    assert_eq!(sim.sleep.skips, 0);
+    assert_eq!(sim.day_time, 14_200);
+    let out = send(
+        &mut sim,
+        C2s::PlayerCommand {
+            entity: 1,
+            action: protocol::PlayerCommandAction::StopSleeping,
+            data: 0,
+        },
+    );
+    assert!(woken(&out));
+    assert!(said(&out).contains(&("sleep.players_sleeping 0 9".to_owned(), true)));
+}
+
+/// #176: a bed item laid faces the player's look and lays its head beyond the foot
+/// (`BedBlock.getStateForPlacement`, `setPlacedBy`); the model laid the foot alone, and the
+/// bot's bed placing timed out on the missing head.
+#[test]
+fn a_bed_laid_faces_the_look_and_lays_its_head() {
+    let mut sim = joined(14_000, None);
+    sim.survival.slots[36] = Some((data::ItemKind::BrownBed, 1));
+    sim.survival.held = 0;
+    // Looking west (yaw 90): the foot on the clicked grass's top at (2, 64, 0), the head west
+    // of it at (1, 64, 0).
+    sim.look = (90.0, 0.0);
+    send(
+        &mut sim,
+        C2s::UseItemOn {
+            hand: 0,
+            pos: (2, 63, 0),
+            face: 1,
+            cursor: [0.5, 1.0, 0.5],
+            inside: false,
+            sequence: 2,
+        },
+    );
+    let foot = sim.state_at(2, 64, 0).unwrap();
+    let head = sim.state_at(1, 64, 0).unwrap();
+    assert_eq!(sim::survival::property(foot, "part"), Some("foot"));
+    assert_eq!(sim::survival::property(foot, "facing"), Some("west"));
+    assert_eq!(sim::survival::property(head, "part"), Some("head"));
+    assert_eq!(sim::survival::property(head, "facing"), Some("west"));
+    assert_eq!(sim.survival.slots[36], None);
 }

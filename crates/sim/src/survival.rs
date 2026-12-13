@@ -2091,7 +2091,37 @@ impl Sim {
             Some((name, _)) => with_property(state, "facing", name).unwrap_or(state),
             None => state,
         };
-        let out = self.set_and_update(at, state)?;
+        // A bed (#176; javap probe 49080446082, BedBlock): `getStateForPlacement` bc 0-66
+        // faces it the player's horizontal look (`Direction.fromYRot`) and lays nothing when
+        // the cell beyond, its head, cannot be replaced; `setPlacedBy` bc 18-54 sets the head
+        // there (PART head). The model used to lay the foot alone, facing north.
+        let bed_head = if crate::bed::is_bed(Some(block)) {
+            #[allow(clippy::cast_possible_truncation)]
+            let quarter = ((f64::from(self.look.0) / 90.0 + 0.5).floor() as i64).rem_euclid(4);
+            let (name, (dx, dz)) = match quarter {
+                0 => ("south", (0, 1)),
+                1 => ("west", (-1, 0)),
+                2 => ("north", (0, -1)),
+                _ => ("east", (1, 0)),
+            };
+            let head = (at.0 + dx, at.1, at.2 + dz);
+            if !replaceable(block_kind(self, head)) {
+                return Ok(Vec::new());
+            }
+            Some((head, name))
+        } else {
+            None
+        };
+        let state = match bed_head {
+            Some((_, name)) => with_property(state, "facing", name).unwrap_or(state),
+            None => state,
+        };
+        let mut out = self.set_and_update(at, state)?;
+        if let Some((head, _)) = bed_head
+            && let Some(h) = with_property(state, "part", "head")
+        {
+            out.extend(self.set_and_update(head, h)?);
+        }
         if let Some(s) = self.survival.slots.get_mut(held) {
             *s = (count > 1).then_some((item, count - 1));
         }
