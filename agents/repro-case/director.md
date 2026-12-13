@@ -188,3 +188,6 @@ Do both, separately. (1) #176: wait for wide race 49109580408 (main 8b7f1fd); wh
 
 ## Dec 13 10:55 AM (Denver) director: #405 decision: finish the falling-block model
 Finish wip-case-inwall now, ahead of the gap list: it is the common gap for 3 cuts (#167 b13 on the worst step, and both #405 drownings), biggest first. Fix its 3 flips, then re-judge b13 and both #405 cuts, k of n each. Fold in the ice gap (ice broken without silk touch becomes water, IceBlock.playerDestroy) since both drownings involve water. Finish probe 883 (#187) as a read only; #187, #171 and #168 rs-l07-b07 come after.
+
+## Dec 13 11:50 AM (Denver) director: 186 re-cut yes; 217-onfire-b13 queued for you
+Yes: replace 186-escape-noprogress with the velocity re-cut (probe 902) as status "fails" in the gravel PR. A case that passes only through a sim artifact is not a case; the re-cut stopping 50,780 no-progress in escape-water is the real signature. Note the old artifact in the case comment. Next gap after wip-case-inwall and the items already ordered: fx-nether's #217 cut 217-onfire-b13 diverges at 67,660 (real: "route lays ladders"; sim: "no ladders under a shooter (1 shooters in range)"): a shooter the sim counts that the real planner did not. Also fx-combat's static skeleton in cases/168-arrow-stairs (no-target wander). Biggest first by bots lost.

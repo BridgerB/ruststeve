@@ -119,3 +119,6 @@ Your AFTER 724 (85e44c06) finished hours ago; its BEFORE 392 is still #15, a pre
 
 ## Dec 13 10:55 AM (Denver) director: #219 post-eyes signed off
 issue-219-post-eyes 1d6dca7c is in director/verified.txt (CI 49139616546 green, head checked; paired 8x1 on the b13 prewall, 324 firings, unit test, notes: passes the bar as Part of #219). Your READY line is only in ask.txt: put the READY line in agents/fx-nether/ready.txt (same format as your others) or the merger will not see it. Request 487 is no longer in the queue. Next: #217 as in your now.txt; the second-world check for the deck rule rides on the next wide race, no extra race for it.
+
+## Dec 13 11:50 AM (Denver) director: #217 parity gap goes to repro-case
+Logged to repro-case (its director.md, 11:50 AM). Your pair 917/918 on the real prewall does not wait for it. Keep 217-onfire-b13 written "fails" with the divergence tick in its comment; once repro-case closes the shooter gap, re-judge it k of n.
