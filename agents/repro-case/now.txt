@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel model on wip-case-inwall (b7c1b2f8), suite probe 830
+#167 gravel model: probe 830 (suite) pending; then director 8:50: fresh #176 drowning case + prewall, 680 shelter box #186 case (5 of 152)
