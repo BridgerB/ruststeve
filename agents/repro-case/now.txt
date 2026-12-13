@@ -1,1 +1,1 @@
-#176: issue-case-day 6c332a5e pre-CI probe 716 queued, then one CI; probe 715 (craft clicks) queued.
+#176: tool reserve holds the case's stairs (158 vs 162 uses), probe 720 queued; issue-case-day pre-CI probe 716 queued.
