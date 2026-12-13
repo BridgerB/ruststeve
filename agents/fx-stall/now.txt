@@ -1,1 +1,1 @@
-#186: AFTER 854 (rs-l04-b09) queued; shelter pair withdrawn per the firing rule; sim-case probe 865 checks firing at the shelter.
+#186: stairs-fluid fix fires at the shelter wall in the sim (probe 865); shelter pair 881/882 and rs-l04-b09 AFTER 854 queued.
