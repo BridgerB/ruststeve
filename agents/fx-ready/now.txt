@@ -1,1 +1,1 @@
-#167 cast first READY (ac4a18e9, CI 49103233610); waiting on sign-off
+#167 (2) kit wood: fix 166310c9 on issue-167-cast-wood; probe 780 + BEFORE race 781 queued, AFTER after probe

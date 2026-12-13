@@ -789,3 +789,9 @@ ON GREEN: fill <RUN> <HEAD> <REQ> in pr-167-cast-first.md, READY line, ask line.
 ## HANDOFF (fx-ready, push turn 53: cast first READY)
 CI 771 = run 49103233610 green on ac4a18e9: 19 cases as their files say (172-water-ladder Passed at 42,840 with idle_limit 24000; 168-arrow-jungle Passed 39,520; 187-idle 87 s). Merges clean with main 30981ae1. READY line written (Part of #167). PR body complete.
 NEXT: wait for sign-off/merge; (a) night-descent pair waits on fx-nether's night_of on main (director).
+
+## HANDOFF (fx-ready, push turn 54: director 4:45 AM: cast first signed off; #167 (2) the kit's wood)
+issue-167-cast-wood cdc96cd1 = ac4a18e9 + 166310c9 (fix) + docs wall 4. clean_flow cast first: want = READY_LOGS + plan::nether_kit_logs (nether-kit row: 4 stone pickaxes + table, less fresh stone picks (spare_uses), sticks, planks held; max +2 logs). Notes "(N for the nether kit's spares)" in "logs before the descent" and "N of them for the nether kit's spares" in "no second stocking". Tests cast_first.rs (+2; with_logs now holds a table and 6 sticks). Did NOT touch fx-gear's lit-portal block.
+Requests: probe 780 (clippy plan + cast_first/night/bow_kit/stash_planner/route/wear tests) on issue-167-cast-wood; BEFORE race 781 on race-fxready-castwood-before (= ac4a18e9; fresh, since main has #439/#448/#450 since 49079393471's base).
+NEXT on probe green: AFTER race on a pinned ref (race-fxready-castwood-after = branch head) same inputs: lanes=8 bots=1 seed=typecraft start=snapshot snapshot=race-48720736143/snapshot-iron_kit-48720736143-race-48720736143-lane-0.tar.zst exact=true cap=72000 minutes=90 goal=race revive=false.
+JUDGE both: judge-cast.ts; count "tool reserve: climb out for wood", climbs after a lit portal, kit-log count in notes (firings), Nether k/8 + median. Cases 168-arrow-jungle / 172-water-ladder may shift (more logs gathered before descent): read at CI.
