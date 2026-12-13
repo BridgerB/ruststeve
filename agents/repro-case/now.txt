@@ -1,1 +1,1 @@
-director 9:15: (1) #176 waits on wide race 49109580408 (wake-after set); (2) #405 case probe 839; 186-shelter-box CI 838 (then READY)
+186-shelter-box READY (55d7652e, CI 49132153527); #405 case probe 839; #176 waits on race 49109580408
