@@ -1,1 +1,1 @@
-Nether entry (#312): cast-first non-entrants read: lit portals left for nether-kit wood (not the tunnel); asked which fix and whose
+Nether entry (#312): lit portal entered with what is held (issue-fx-gear-litportal ba0d3a71, on cast-first); case cut probe 755
