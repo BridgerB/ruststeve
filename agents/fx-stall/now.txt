@@ -1,1 +1,1 @@
-#186: place rule (no stairs up from under the sea) on issue-186-climb-place, test and sim firing probe 950; shelter pair 881/882 queued.
+#186: the shelter box reproduces on main (881: 8/8 boxed at (-65,33,416), 260 Boxed, 19 relocations); AFTER 882 and place-rule probe 950 queued.
