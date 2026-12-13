@@ -833,4 +833,6 @@ signature = "nether|death|death.attack.arrow skeleton"
 stop_tick = 42440
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+# issue-168-unseen (Part of #168): gets past with thin sight once an arrow landed (CI
+# 49064948630 on c410f6aa: passed at 48,440; main b71b9f7e, CI 49063595856, still stops).
+status = "passes"
