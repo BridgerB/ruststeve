@@ -1,1 +1,1 @@
-CI under 20: cases in a release build (33 min -> 3 + 6 build in probe 49033737408); issue-ops-cases-release 9897fb84, CI #619 (place 4); READY when green
+CI under 20 MET on cases-release (CI 49039781096: 17.1 min, was 34); READY 9897fb84; next limit test(2) 16.3 min
