@@ -1,1 +1,1 @@
-director 8:50: 186-shelter-box READY pending CI 838 (issue-case-186-shelter d279b7b1); #176 part blocked (asked); gravel model parked
+director 9:15: (1) #176 waits on wide race 49109580408 (wake-after set); (2) #405 case probe 839; 186-shelter-box CI 838 (then READY)
