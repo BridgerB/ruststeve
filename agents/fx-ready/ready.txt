@@ -11,3 +11,4 @@
 2026-12-13 issue-187-idle-retry 3346c244 49067310726 agents/fx-ready/pr-187-idle-retry.md Part of #187
 2026-12-13 issue-167-cast-first ac4a18e9 49103233610 agents/fx-ready/pr-167-cast-first.md Part of #167
 2026-12-13 issue-167-remake 35c6b6d8 49157266215 agents/fx-ready/pr-167-remake.md Part of #167
+2026-12-13 issue-167-descent-reserve 6d84d2c1 49162611140 agents/fx-ready/pr-167-descent-reserve.md Part of #167

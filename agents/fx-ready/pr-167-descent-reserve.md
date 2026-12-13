@@ -18,7 +18,7 @@ Part of #167 (lean-gate.md wall 6).
 | before | ac4a18e9, race 49118135773 | 2 of 8 | 45,380 | 5 | 3 |
 | after | 0231abe5 (main b363550c + this), race 49154108809 | 5 of 8 | 49,720 | 1 | 7 |
 
-Firings: "no wood trip from below" in 6 of 7 cast-first bots, "no climb out for wood" in 2. CI: <RUN> on <HEAD>.
+Firings: "no wood trip from below" in 6 of 7 cast-first bots, "no climb out for wood" in 2. CI: 49162611140 green on 6d84d2c1 (lint, tests, cases incl. 167-descent-climb, worlds, walk).
 
 ## Not verified / caveats
 - One arm of 8 on one world; the BEFORE is reused (plan code unchanged from its base to b363550c). The arm ran without wall 5 (#473), which is now in main; the branch head holds both.

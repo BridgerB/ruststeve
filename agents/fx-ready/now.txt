@@ -1,1 +1,1 @@
-#167 wall 6 KEPT (5/8 vs 2/8), CI 941 for READY; next: cast first's log step from under ground
+#167 wall 6 READY (issue-167-descent-reserve 6d84d2c1); wall 7 (cast first's log step under ground) awaits director
