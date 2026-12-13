@@ -1,1 +1,1 @@
-tracker: status.txt stale (no cron); ran by hand 5:45 AM, cron ask to Bridger
+#0 idle: race-lane prebuilt binary already in main (#413); awaiting next item
