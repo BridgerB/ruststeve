@@ -57,3 +57,7 @@ The budget (mean 500 µs, p99 5,000 µs, config/race.toml):
 The planner's total CPU is about the same (a little higher: other runners, and four threads now kept busy). What changed is the ticks it is divided by: 86% (walk), 90% (kit) and 91% (stone) of the ticks counted before were after the aim was met, nearly free, and they held the mean and the p99 under budget. Over the ticks that walk to the aim, the planner is over budget on main today, in all three measures. The early stop did not make the planner slower; it stopped hiding this.
 
 Not done, and not mine to choose (asked in ask.txt): raise the budget, count the CPU some other way, or give the planner's cost to its owner. I did not change the budget or the measure to make it green.
+
+## Dec 13: option 3 (director 3:35 AM)
+
+Head 4cc0fe21 = 679da928 + main 0f6d352f merged (bb920c98) + `[budget]` mean 2,000 µs, p99 150,000 µs: the measured worst (stone 1,428 / 103,553 on CI 49083225471) with about 40% room, since the same work measured 20% slower on one runner than the next. planner.md and docs/problems/planner-cpu.md record the cost. FUNCTIONAL.md's "p99 under 5 ms" aim is left as is (Bridger's): today's working p99 is two 50 ms ticks. CI #761.

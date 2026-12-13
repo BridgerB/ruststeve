@@ -1,1 +1,1 @@
-#0 scheduler idle: measured 5,448 runner-min/24h idle; backfill+age rule in pr-ops-sched-backfill.md, needs cc-cloud Worker deploy (Bridger)
+#0 walk early-stop + measured budget: CI #761 on issue-ops-walk-early 4cc0fe21; lanes no longer compile (#413, 41-45 -> 5-7 runner-min/race)
