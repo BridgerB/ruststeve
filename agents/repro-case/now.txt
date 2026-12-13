@@ -1,1 +1,1 @@
-#176: issue-case-day CI 723 queued (pre-CI 716 green); probe 720 (tool reserve at 38,700) queued.
+#176: probe 725 (decide at 38,685, full plan events) and CI 723 (issue-case-day) queued.
