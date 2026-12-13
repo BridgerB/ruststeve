@@ -106,7 +106,6 @@ fn a_deck_three_shooters_see_is_no_post() {
 #[test]
 fn a_shooter_behind_a_wall_does_not_count() {
     let mut w = by_the_spawner();
-    blazes(&mut w, &OVER[..2]);
     // A third blaze east of the deck behind a brick wall from y 64 to y 75.
     for y in 64..=75 {
         for z in -6..=6 {
@@ -116,7 +115,8 @@ fn a_shooter_behind_a_wall_does_not_count() {
             }));
         }
     }
-    blazes(&mut w, &[[13.5, 65.0, 0.5]]);
+    // One call: `blazes` numbers its entities from 40.
+    blazes(&mut w, &[OVER[0], OVER[1], [13.5, 65.0, 0.5]]);
     let eyes = plan::cover::shooters(&w);
     assert_eq!(eyes.len(), 3);
     let (open, _) = plan::defend::open_post_cells(&w, (6, 64, 0), w.body.unwrap().pos, &eyes);
