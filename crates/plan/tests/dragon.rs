@@ -2891,7 +2891,7 @@ fn a_recovery_with_no_health_gained_eats_with_the_holding_dragon_past_the_ring()
     with_dragon(&mut w, [3.5, 80.0, -7.5], 0, 0.0);
     let mut p = race_plan();
     assert!(p.dragon_holds_meal(&w), "the always row's meal waits");
-    assert!(!p.stall_meal_held(&w));
+    assert!(!p.stall_meal_held(&w, 0));
     // Recovery begins; the dragon within RECOVER_DRAGON keeps the old meal off.
     assert!(p.recover_step(&w, 0).is_some());
     assert!(p.dragon.recovering);
@@ -2928,7 +2928,7 @@ fn a_recovery_with_no_health_gained_eats_with_the_holding_dragon_past_the_ring()
     assert_eq!(p.meal_cut(&w, 700, running), running);
     let mut near = w.clone();
     with_dragon(&mut near, [3.5, 80.0, 7.5], 0, 0.0);
-    assert!(p.stall_meal_held(&near), "10 off: inside the ring");
+    assert!(p.stall_meal_held(&near, 701), "10 off: inside the ring");
     assert_eq!(p.meal_cut(&near, 701, running), None);
     assert!(!matches!(p.task, plan::Task::Eat(_)));
 }
@@ -2951,15 +2951,26 @@ fn no_stalled_meal_in_a_strafe_in_a_cloud_or_fed() {
         let _ = p.recover_step(w, dragon::RECOVER_STALL_TICKS + 10);
         p
     };
-    // A strafe 30 off: held (the strafe fires at a bot in sight).
+    // A strafe 30 off with a fireball in flight: held (the strafe fires at a bot in sight).
     let mut w = base();
     with_dragon(&mut w, [3.5, 80.0, -12.5], 1, 0.0);
+    add(&mut w, 51, EntityKind::DragonFireball, [3.5, 75.0, 0.5]);
     let p = stalled(&w);
     assert_eq!(p.dragon.recover_stall_meals, 0);
+    // A fireball within the stall's span, none in flight now: still held.
+    let mut w = base();
+    with_dragon(&mut w, [3.5, 80.0, -12.5], 1, 0.0);
+    let mut p = race_plan();
+    p.dragon.recover_fired_at = Some(100);
+    assert!(p.stall_meal_held(&w, 100 + dragon::RECOVER_STALL_TICKS - 1));
+    // A perched or landing dragon: held.
+    let mut w = base();
+    with_dragon(&mut w, [0.5, 66.0, 0.5], 3, 0.0);
+    assert!(race_plan().stall_meal_held(&w, 0));
     // A cloud on the feet: held.
     let mut w = base();
     cloud(&mut w, 60, [3.5, 64.0, 17.5], 3.0);
-    assert!(race_plan().stall_meal_held(&w));
+    assert!(race_plan().stall_meal_held(&w, 0));
     // Fed (food 18 heals by itself): no meal.
     let mut w = base();
     w.player.food = Some(18);
@@ -2968,6 +2979,39 @@ fn no_stalled_meal_in_a_strafe_in_a_cloud_or_fed() {
     // No dragon seen, food 17: the meal.
     let p = stalled(&base());
     assert_eq!(p.dragon.recover_stall_meals, 1);
+}
+
+#[test]
+fn a_stalled_recovery_eats_in_a_strafe_that_has_not_fired() {
+    // Race 49049507920 lane 5: from 15,340 to 20,220 one strafe, 4,880 ticks with no fireball at
+    // the bot in its pit at (7, 58, 12), 13.7 health and food 17; the meal never began.
+    let mut w = end_at([7.5, 64.0, 12.5]);
+    w.player.health = Some(13.7);
+    w.player.food = Some(17);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::CookedPorkchop, 10));
+    with_dragon(&mut w, [23.5, 82.0, -25.5], 1, 0.0);
+    let mut p = race_plan();
+    p.dragon.recovering = true;
+    p.dragon.recover_best = Some((13.7, 0));
+    assert!(!p.stall_meal_held(&w, dragon::RECOVER_STALL_TICKS));
+    assert_eq!(p.recover_step(&w, dragon::RECOVER_STALL_TICKS), None);
+    assert!(matches!(p.task, plan::Task::Eat(_)), "{:?}", p.task.name());
+    assert_eq!(p.dragon.recover_stall_meals, 1);
+    // A fireball comes mid-meal: the meal is cut.
+    let running = Some(plan::make::Always::Eat);
+    let mut fired = w.clone();
+    add(
+        &mut fired,
+        51,
+        EntityKind::DragonFireball,
+        [15.5, 70.0, -5.5],
+    );
+    assert_eq!(
+        p.meal_cut(&fired, dragon::RECOVER_STALL_TICKS + 10, running),
+        None
+    );
 }
 // <<< recover meal
 

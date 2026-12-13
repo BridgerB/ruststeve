@@ -1315,9 +1315,11 @@ pub const RECOVER_DRAGON: f64 = 24.0;
 // >>> recover meal (issue 70)
 /// Ticks a recovery may gain no health with food under `REGEN_FOOD` before its meal is taken
 /// under `stall_meal_held` (race 49049507920 lane 5: every crystal gone, then 20,000 ticks at
-/// 13.7 health and food 17, the cooked porkchops held; the meal needs the holding dragon over
-/// `MEAL_CLEAR` 40 off, and 17 from the fountain it never was). The same span as
-/// `RECOVER_FUTILE_TICKS`, the recovery with nothing to eat.
+/// 13.7 health and food 17, the cooked porkchops held; the meal needs no threat within
+/// `RECOVER_DRAGON` and the holding dragon over `MEAL_CLEAR` 40 off, and from 15,340 to 20,220
+/// the dragon was in one strafe, 4,880 ticks with no fireball at the bot hidden in its pit). The
+/// same span as `RECOVER_FUTILE_TICKS`, the recovery with nothing to eat. It is also the span a
+/// strafe must go without a fireball before such a meal is taken in it.
 pub const RECOVER_STALL_TICKS: u64 = 600;
 /// Blocks on the plane the holding dragon keeps from such a meal: `WAIT_RING`, past the wings'
 /// reach of a dragon on the pillar (10.5). A meal is 32 ticks (`Eat`), on the ground and out of
@@ -2498,6 +2500,9 @@ pub struct DragonState {
     /// Meals begun by a stalled recovery, over the run.
     #[serde(default)]
     pub recover_stall_meals: u32,
+    /// The last tick of the recovery a dragon fireball was in flight within `FIREBALL_RANGE`.
+    #[serde(default)]
+    pub recover_fired_at: Option<u64>,
     // <<< recover meal
     /// The item in hand at the enderman's strikes and since when (a swap resets the charge).
     #[serde(default)]
@@ -5423,6 +5428,7 @@ impl Plan {
             self.dragon.recover_since = Some(tick);
             // >>> recover meal (issue 70)
             self.dragon.recover_best = Some((health, tick));
+            self.dragon.recover_fired_at = None;
             // <<< recover meal
             self.note(
                 tick,
@@ -5463,6 +5469,9 @@ impl Plan {
             .is_none_or(|(best, _)| health > best + 0.05)
         {
             self.dragon.recover_best = Some((health, tick));
+        }
+        if w.body.is_some_and(|b| fireball_at(w, b.pos).is_some()) {
+            self.dragon.recover_fired_at = Some(tick);
         }
         if let Some(t) = self.recover_stall_meal(w, health, tick) {
             self.task = t;
@@ -5647,10 +5656,13 @@ impl Plan {
 
     // >>> recover meal (issue 70)
     /// The guard for a stalled recovery's meal (`RECOVER_STALL_TICKS` with no health gained
-    /// and food under `REGEN_FOOD`): as `dragon_holds_meal` (never off the ground, never with
-    /// a cloud on or by the feet, the dragon in its holding pattern) with the dragon kept
-    /// `STALL_MEAL_CLEAR` off rather than `MEAL_CLEAR`. True holds the meal.
-    pub fn stall_meal_held(&self, w: &World) -> bool {
+    /// and food under `REGEN_FOOD`): never off the ground, never with a cloud on or by the
+    /// feet; the holding dragon kept `STALL_MEAL_CLEAR` off rather than `MEAL_CLEAR`; in a
+    /// strafe, no fireball in flight and none in the recovery's last `RECOVER_STALL_TICKS` (the
+    /// strafe fires at a bot in sight within 5 ticks of seeing it, so a strafe that long with
+    /// none has the bot out of its sight: race 49049507920 lane 5, 4,880 ticks). Every other
+    /// phase (landing, perched, charging) holds it. True holds the meal.
+    pub fn stall_meal_held(&self, w: &World, tick: u64) -> bool {
         if !in_end(w) {
             return false;
         }
@@ -5660,8 +5672,27 @@ impl Plan {
         if !body.on_ground || breathed(&breaths(w), body.pos, OUT_SLACK) {
             return true;
         }
-        view(w).is_some_and(|(_, v)| {
-            v.phase() != Some(Phase::HoldingPattern) || flat(v.pos, body.pos) <= STALL_MEAL_CLEAR
+        let fired = fireball_at(w, body.pos).is_some()
+            || self
+                .dragon
+                .recover_fired_at
+                .is_some_and(|t| tick < t + RECOVER_STALL_TICKS);
+        view(w).is_some_and(|(_, v)| match v.phase() {
+            Some(Phase::HoldingPattern) => flat(v.pos, body.pos) <= STALL_MEAL_CLEAR,
+            Some(Phase::Strafe) => fired,
+            Some(
+                Phase::LandingApproach
+                | Phase::Landing
+                | Phase::Takeoff
+                | Phase::SittingFlaming
+                | Phase::SittingScanning
+                | Phase::SittingAttacking
+                | Phase::ChargingPlayer
+                | Phase::Dying
+                | Phase::Hover
+                | Phase::Unknown(_),
+            )
+            | None => true,
         })
     }
 
@@ -5674,7 +5705,7 @@ impl Plan {
         if tick < since + RECOVER_STALL_TICKS
             || !matches!(self.task, Task::Idle)
             || w.player.food.is_none_or(|f| f >= REGEN_FOOD)
-            || self.stall_meal_held(w)
+            || self.stall_meal_held(w, tick)
         {
             return None;
         }
@@ -5894,7 +5925,7 @@ impl Plan {
         let age = tick.saturating_sub(e.started);
         // >>> recover meal (issue 70): a stalled recovery's meal is held by its own guard.
         let held = if self.dragon.recover_stall_meal {
-            self.stall_meal_held(w)
+            self.stall_meal_held(w, tick)
         } else {
             self.dragon_holds_meal(w)
         };
