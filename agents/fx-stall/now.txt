@@ -1,1 +1,1 @@
-#176: paired race in queue (BEFORE req 680 main, AFTER req 681 issue-176-drown). #186 wall 4: issue-186-burrow-down ef86fea4 (burrow a level under the feet), test probe req 682
+#173 swim: brain note added (27e392d9), brain-check probe req 683, then CI, then re-READY. #176: paired race 680/681 queued. #186 wall 4: test probe 682.
