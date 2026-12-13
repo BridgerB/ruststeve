@@ -1,1 +1,1 @@
-#167 wall 6 READY (issue-167-descent-reserve 6d84d2c1); wall 7 (cast first's log step under ground) awaits director
+#167 wall 7 cast first under rock: issue-167-cast-under 2210c9c6, probe 942 (tests + case)
