@@ -965,15 +965,28 @@ impl Sim {
         Ok(Vec::new())
     }
 
-    /// Where an item resting at (x, z) stops falling: the top of what collides under `y`.
+    /// Where an item at (x, z) stops falling: the highest top of what collides under `y` in
+    /// any column its box's footprint (0.25 square, shrunk 1e-7 a side as `item_stuck`)
+    /// stands over (`Entity.collide` takes the whole box). The centre's column alone let a
+    /// drop over the edge of a step fall past the step's top into it, where the push took
+    /// it (probe 925: most of the pushes left in cases 342-stairs-lane7 and
+    /// 343-idle-boxed-falling, fresh drops falling at -0.2 into the block beside).
     fn floor_under(&self, x: f64, y: f64, z: f64) -> Option<f64> {
-        let (cx, cz) = (x.floor() as i32, z.floor() as i32);
+        const SHRINK: f64 = 1e-7;
+        let h = ITEM_SIZE / 2.0 - SHRINK;
+        let cells = |lo: f64, hi: f64| (lo.floor() as i32)..=(hi.floor() as i32);
         let top = y.floor() as i32;
-        (top - 64..=top).rev().find_map(|cy| {
-            let h = self.solid(cx, cy, cz)?;
-            let surface = f64::from(cy) + h;
-            (surface <= y + 1e-9).then_some(surface)
-        })
+        let column = |cx: i32, cz: i32| {
+            (top - 64..=top).rev().find_map(|cy| {
+                let h = self.solid(cx, cy, cz)?;
+                let surface = f64::from(cy) + h;
+                (surface <= y + 1e-9).then_some(surface)
+            })
+        };
+        cells(x - h, x + h)
+            .flat_map(|cx| cells(z - h, z + h).map(move |cz| (cx, cz)))
+            .filter_map(|(cx, cz)| column(cx, cz))
+            .max_by(f64::total_cmp)
     }
 
     /// The underside of the lowest block an item's box, rising from its top at `from` to `to`,

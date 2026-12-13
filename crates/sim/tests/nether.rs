@@ -1158,3 +1158,31 @@ fn a_drop_launched_under_a_ceiling_stays_under_it() {
     );
     assert_eq!(it.pos[1], 41.0, "back on the floor: {:?}", it.pos);
 }
+
+/// `Entity.collide` takes the whole box: a drop falling over the edge of a step lands on the
+/// step's top, not past it on the floor beside (probe 925).
+#[test]
+fn a_drop_over_a_steps_edge_lands_on_the_step() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (41, 41), (6, 6), BlockKind::Stone)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    // The centre over the floor at x 5.9, the box's east edge (6.025) over the step.
+    sim.survival.items.insert(
+        9_997,
+        sim::survival::ItemEntity {
+            stack: (data::ItemKind::Cobblestone, 1),
+            pos: [5.9, 43.0, 6.5],
+            velocity: [0.0, 0.0, 0.0],
+            on_ground: false,
+            pickup_delay: 0,
+            age: 0,
+        },
+    );
+    for _ in 0..30 {
+        tick(&mut sim);
+    }
+    let it = sim.survival.items.get(&9_997).copied().unwrap();
+    assert_eq!(it.pos[1], 42.0, "on the step: {:?}", it.pos);
+}
