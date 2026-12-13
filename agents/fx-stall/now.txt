@@ -1,1 +1,1 @@
-#173 swim: brain note added (27e392d9), brain-check probe req 683, then CI, then re-READY. #176: paired race 680/681 queued. #186 wall 4: test probe 682.
+#173 swim: brain-check probe 683, then CI, then re-READY. #176: paired race 680/681 queued. #186 wall 4: test world fixed (06499742), re-probe 686.
