@@ -10,7 +10,8 @@
 //!   bot gets past a case still marked failing).
 //!
 //! `CASE=<name>` runs one case and prints its ledger. `CASE_SHARD=<k>/<n>` runs the cases whose index
-//! in the sorted list is k modulo n (CI runs four shards in parallel; k counts from 0).
+//! in the sorted list is k modulo n (CI runs four shards in parallel; k counts from 0). A shard's
+//! cases run side by side, a thread each.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -40,44 +41,77 @@ fn goal_items() -> BTreeMap<String, i32> {
     bot::progress::goal_items(&goals)
 }
 
+/// One case run to its end: the lines to print, and what is wrong with it if anything.
+fn run_one(
+    dir: &Path,
+    table: &Arc<plan::make::Table>,
+    only: Option<&str>,
+) -> (Vec<String>, Option<String>) {
+    let c = Case::read(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+    if only.is_some_and(|o| o != c.meta.name) {
+        return (Vec::new(), None);
+    }
+    let from = std::time::Instant::now();
+    let ran = case::run(&c, table, goal_items());
+    let took = from.elapsed().as_secs();
+    let e = &c.meta.expect;
+    let issue = e.issue.map_or_else(String::new, |n| format!(" (#{n})"));
+    let mut lines = vec![format!(
+        "case {}{issue}: {:?} after {} ticks in {took} s, expected {:?}",
+        c.meta.name, ran.outcome, ran.ticks, e.status
+    )];
+    if only.is_some() {
+        lines.push(ran.ledger.join("\n"));
+    }
+    let tail = ran.ledger[ran.ledger.len().saturating_sub(30)..].join("\n");
+    let wrong = match (e.status, ran.outcome.passed()) {
+        (Status::Passes, false) => Some(format!(
+            "case {}{issue} stops again ({:?}): a regression\n{tail}",
+            c.meta.name, ran.outcome
+        )),
+        (Status::Fails, true) => Some(format!(
+            "case {}{issue} now gets past ({:?}): mark it status = \"passes\" in its case.toml",
+            c.meta.name, ran.outcome
+        )),
+        _ => None,
+    };
+    (lines, wrong)
+}
+
 #[test]
 fn every_case_stops_or_passes_as_it_says() {
     let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
     let table = Arc::new(bot::goals_table(goals).unwrap());
     let only = std::env::var("CASE").ok();
-    let mut wrong = Vec::new();
     let dirs = case::dirs(&root());
     let (k, n) = shard();
-    for (i, dir) in dirs.iter().enumerate() {
-        if i % n != k {
-            continue;
+    // The shard's cases run side by side, a thread each (Dec 12: one after the other, shard 0's
+    // two cases took 31 minutes while the other shards took 3 to 10): each case is its own sim
+    // and shares nothing but the goals table, and the results are printed in the list's order.
+    let ran: Vec<(Vec<String>, Option<String>)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = dirs
+            .iter()
+            .skip(k)
+            .step_by(n)
+            .map(|dir| {
+                let (table, only) = (&table, only.as_deref());
+                scope.spawn(move || run_one(dir, table, only))
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| match h.join() {
+                Ok(r) => r,
+                Err(e) => std::panic::resume_unwind(e),
+            })
+            .collect()
+    });
+    let mut wrong = Vec::new();
+    for (lines, w) in ran {
+        for l in lines {
+            println!("{l}");
         }
-        let c = Case::read(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
-        if only.as_ref().is_some_and(|o| *o != c.meta.name) {
-            continue;
-        }
-        let ran = case::run(&c, &table, goal_items());
-        let e = &c.meta.expect;
-        let issue = e.issue.map_or_else(String::new, |n| format!(" (#{n})"));
-        println!(
-            "case {}{issue}: {:?} after {} ticks, expected {:?}",
-            c.meta.name, ran.outcome, ran.ticks, e.status
-        );
-        if only.is_some() {
-            println!("{}", ran.ledger.join("\n"));
-        }
-        let tail = ran.ledger[ran.ledger.len().saturating_sub(30)..].join("\n");
-        match (e.status, ran.outcome.passed()) {
-            (Status::Passes, false) => wrong.push(format!(
-                "case {}{issue} stops again ({:?}): a regression\n{tail}",
-                c.meta.name, ran.outcome
-            )),
-            (Status::Fails, true) => wrong.push(format!(
-                "case {}{issue} now gets past ({:?}): mark it status = \"passes\" in its case.toml",
-                c.meta.name, ran.outcome
-            )),
-            _ => {}
-        }
+        wrong.extend(w);
     }
     println!(
         "{} of {} cases (shard {k}/{n})",

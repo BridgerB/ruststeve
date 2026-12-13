@@ -41,6 +41,35 @@ env:
   SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
 
 jobs:
+  # Decides whether the Rust jobs are needed. A change that touches only brain/, docs/, site/ or root
+  # *.md cannot change a test, a case or a bot walk (no test reads those; lint still runs the brain
+  # checker), so test, cases, worlds and walk are skipped and cost no runner (Dec 11: a docs-only PR
+  # used about 115 runner-minutes). Any doubt (no base to diff against, a diff error) runs everything.
+  changes:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-${PUSH_BEFORE:-}}"
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then
+            base=$(git merge-base origin/main HEAD 2>/dev/null || true)
+          fi
+          files=$(git diff --name-only "$base" HEAD 2>/dev/null) || files=""
+          if [ -z "$base" ] || [ -z "$files" ]; then echo "rust=true" >>"$GITHUB_OUTPUT"; echo "no diff, running everything"; exit 0; fi
+          echo "$files"
+          if echo "$files" | grep -qvE '^(brain/|docs/|site/|[^/]+\.md$)'; then r=true; else r=false; fi
+          echo "rust=$r" >>"$GITHUB_OUTPUT"
+
   # fmt, clippy, the brain checker and the dependency boundary share one runner and one
   # checkout; each step runs even if an earlier one failed, so one run reports all four.
   lint:
@@ -86,7 +115,8 @@ jobs:
         run: cargo run -q --locked -p xtask -- deps-boundary
 
   test:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     # The suite runs about 16 minutes after #102 (903 s of tests on CI 46810006249), and runners
     # vary by 20 to 40 per cent (CI 46819948864 hit 20 minutes at 752 of 1303 tests). On Dec 5
@@ -95,7 +125,13 @@ jobs:
     # 47624048447, 47613608917) while the push run of the same head passed in about 22. 50 leaves
     # room for both. Dec 11: bot::cases runs every exact case in the sim (about 41 minutes with
     # five cases on a loaded fleet; CI 48744905801 and 48763712722 hit 50 and were cancelled), so 80.
-    timeout-minutes: 80
+    # Dec 12: three nextest partitions side by side (the one job took 34 minutes on a loaded fleet,
+    # CI 48931689971: 2,065 s for 2,093 tests, about 100 s of it the build), so 40 each.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - run: rustup show
@@ -110,21 +146,30 @@ jobs:
           tool: cargo-nextest
       # The exact cases run in the `cases` job, four shards in parallel (Dec 11: bot::cases alone took
       # ~41 minutes on a loaded fleet and hit this job's timeout).
-      - run: cargo nextest run --workspace --locked --no-tests=pass -E 'not (package(bot) and binary(cases))'
+      # --no-fail-fast (Dec 12): a red main stopped every branch's run at main's own first failure, before the
+      # branch's tests (CI 48944096625 ran 468 of 779 in partition 1; agents then asked for probes to see theirs).
+      - run: cargo nextest run --workspace --locked --no-tests=pass --no-fail-fast -E 'not (package(bot) and binary(cases))' --partition count:${{ matrix.part }}/3
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
-  # The exact cases under cases/ (crates/bot/tests/cases.rs), split four ways by CASE_SHARD.
+  # The exact cases under cases/ (crates/bot/tests/cases.rs), split by CASE_SHARD.
+  # Dec 12: a shard's cases run a thread each, so a shard takes as long as its slowest case and two
+  # shards do what four did (ten cases, five threads on a four-core runner). Case 188-table-dig
+  # alone took 12 minutes in CI 48944096625 and 37 in main's 48962071269, and CI 459, 461 and
+  # 48970618948 were cut at 50 with every other job green: 75 until the case is faster.
+  # The run is at most 8 jobs at once (lint, 3 test, 2 cases, worlds, then the 2 walk halves in
+  # lint's place): a 13-job run could not start while a race held 8 runners and blocked the queue.
   cases:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1]
     env:
-      CASE_SHARD: ${{ matrix.shard }}/4
+      CASE_SHARD: ${{ matrix.shard }}/2
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
@@ -140,7 +185,8 @@ jobs:
       - run: cargo nextest run --locked -p bot --test cases --no-capture
 
   worlds:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -162,9 +208,17 @@ jobs:
   # release. The worlds are captured once from a fresh server on the race seed and cached by the
   # landing list.
   walk:
-    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-')
+    # After lint (about 2 minutes), so the run never holds more than 8 runners; it runs whatever lint said.
+    needs: [changes, lint]
+    if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # Dec 12: two halves side by side (one job took 23 minutes, CI 48931689971: build 346 s, the
+    # measures 169 s, 315 s and 527 s; simrace already uses every core, so they cannot share a runner).
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [walk-wood, stone]
     env:
       DATAGEN_WORK: /home/runner/work/datagen-work
     steps:
@@ -205,18 +259,19 @@ jobs:
           for _ in $(seq 1 180); do grep -q 'Done (' server.log && break; sleep 2; done
           RUSTSTEVE_RCON_PASSWORD="$pw" ./target/release/capture --landings config/landings-grid.toml --out landings 2>&1 | tail -5
       - name: The measure
+        if: matrix.half == 'walk-wood'
         run: |
           set -o pipefail
           ./target/release/simrace --landings-file config/landings-grid.toml --worlds landings \
             --goal log:30 --ticks 3000 --want 200 --check true --report walk.md
       - name: The kit measure (issue 10, four sticks and a crafting table from nothing in 6,000 ticks)
-        if: always()
+        if: always() && matrix.half == 'walk-wood'
         run: |
           set -o pipefail
           ./target/release/simrace --landings-file config/landings-grid.toml --worlds landings \
             --goal table --ticks 6000 --want 200 --rate 0.9 --check true --report wood.md
       - name: The stone measure (issue 11, a stone pickaxe and sword from the table start in 12,000 ticks)
-        if: always()
+        if: always() && matrix.half == 'stone'
         run: |
           set -o pipefail
           ./target/release/simrace --landings-file config/landings-grid.toml --worlds landings \
@@ -232,9 +287,11 @@ jobs:
   ci-ok:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    needs: [lint, test, cases, worlds, walk]
+    needs: [lint, changes, test, cases, worlds, walk]
     if: always() && (github.event_name != 'pull_request' || !startsWith(github.head_ref, 'issue-'))
     steps:
       - run: |
           echo '${{ toJSON(needs) }}'
-          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"
+          test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "false"
+          # Skipped is fine only when changes found no Rust-relevant file.
+          test "${{ needs.changes.outputs.rust == 'true' && contains(needs.*.result, 'skipped') }}" = "false"
