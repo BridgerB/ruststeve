@@ -1,1 +1,1 @@
-#219: deck rule green (722); pair = 392 (main, before) / 724 (issue-219-post-eyes 85e44c06, after), exact prewall rs-l04-b13 of 48481289227, 8x1 cap 15600
+#219 pair: AFTER 724 done (0 blaze deaths, 324 deck refusals in 6/8); BEFORE 826 (main, proof, replaces 392) queued; report both when 826 lands
