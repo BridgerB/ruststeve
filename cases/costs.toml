@@ -1,0 +1,31 @@
+# Each case's CPU seconds on a CI runner: what it takes alone, one thread (a probe with
+# CASE=<name> prints "case <name> ... in N s"). crates/bot/tests/cases.rs splits the cases over
+# the CI shards by them so the slowest shard's run is short. A case not listed counts the median;
+# add its seconds from a run alone. The numbers only place cases on shards, they judge nothing:
+# a stale one costs minutes, never a result.
+# Source: probe 49141122111 (18cfcbe2, both shards in turn on one runner), each case's CPU from
+# its finish time with the runner's 4 cores shared evenly among the running cases (b13 measured
+# alone: 141 s and 156 s on two runners; the model says 177, the same scale for every case).
+167-cap-rs-l04-b00 = 46
+168-arrow-bamboo = 37
+168-arrow-jungle = 34
+168-arrow-shielded = 55
+168-arrow-skeleton = 51
+168-arrow-stairs = 3
+168-arrow-three = 5
+172-water-ladder = 51
+173-surface-explore = 10
+173-water-pocket = 12
+176-bed-night = 75
+176-drown-lift = 54
+186-escape-noprogress = 86
+186-shelter-box = 60
+187-idle = 61
+188-table-dig = 23
+218-rods-idle = 66
+342-stairs-lane7 = 37
+342-stairs-underground = 43
+342-stairs-up = 8
+343-idle-boxed-falling = 36
+395-nether-entry-b07 = 107
+395-nether-entry-b13 = 177

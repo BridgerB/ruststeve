@@ -5,8 +5,8 @@ type: how-to
 tags: [datagen, data, tables, ci, packets]
 aliases: [use_remainder, FOODS, WEAPONS, crates/data, generated tables, JNI probe, jar probe, hardness, fuel values, collision shapes, entity data serializers, --oracle, datagen.yml, verify-stream, regenerate the tables, BlockKind, ItemKind, packet enums]
 status: verified
-lastUpdated: 2026-11-28
-verifiedAgainst: ruststeve@25cb374 clojurecraft@be85a92
+lastUpdated: 2026-12-13
+verifiedAgainst: ruststeve@4f7e3f87 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/datagen/src/main.rs#//! datagen: the game's tables, generated from the vanilla server itself and committed as Rust in"
   - "ruststeve:crates/datagen/src/fetch.rs#pub fn server_jar(work: &Path) -> Result<PathBuf> {"
@@ -41,7 +41,7 @@ Every game table ruststeve uses is generated from the vanilla 26.1.2 server and 
 2. From the reports: packet ids per state and direction, the block, item and entity-type registries, block states (ranges per block, properties in report order) and the registries the wire sends by index (menus, attributes, mob effects, sounds, data components, particles, potions, fluids).
 3. From the inner jar (`META-INF/versions/26.1.2/server-26.1.2.jar`): `version.json`, item and block tags (nested `#tag`s resolved, cycles cut), shaped and shapeless crafting recipes (patterns trimmed like vanilla), smelting, block loot (the first pool for a plain tool), dimension types, damage types and biomes (sorted by name, the order the server syncs them).
 4. Every table is checked as it is read: ids run 0..n with no gaps, a block's state range equals the product of its property values, every item and block a tag, recipe or loot table names exists. A failure stops the run; nothing is defaulted.
-5. `emit.rs` writes one file per table: kind enums (`BlockKind`, `ItemKind`, `EntityKind`) with `Unknown(u32)` and `from_id`/`id`/`name`/`from_name`; packet enums such as `PlayClientbound` with `ALL`, `from_id`, `id`, `name`; sorted statics with binary-search lookups (`block_of_state`, `item_tag`, `drops_of`, `harvest_of`). No `HashMap` ([[determinism-rules]]). rustfmt runs on the output, so a rerun writes the same bytes.
+5. `emit.rs` writes one file per table: kind enums (`BlockKind`, `ItemKind`, `EntityKind`) with `Unknown(u32)` and `from_id`/`id`/`name`/`from_name`; packet enums such as `PlayClientbound` with `ALL`, `from_id`, `id`, `name`; sorted statics with binary-search lookups (`item_tag`, `drops_of`, `harvest_of`); `block_of_state` is one index into `RUN_OF_STATE`, a state-to-run table built at compile time from the sorted runs (Dec 13: its binary search was a fifth of an exact case's CPU, `World::block_at` asking it for every cell). No `HashMap` ([[determinism-rules]]). rustfmt runs on the output, so a rerun writes the same bytes.
 
 ## Item components (issue 11a)
 The reports also write each item's default components (`reports/minecraft/components/item/<item>.json`); `read_item_props` takes `max_stack_size`, `max_damage` and the `tool` rules, evaluated against every block over the resolved tags, into `item_props.rs` ([[tools-and-held-slot]]). A JNI probe for them was tried and dropped: item components bind lazily in 26.1.2 and need the data-driven registries.

@@ -24378,7 +24378,7 @@ pub static BLOCKS: [BlockInfo; 1168] = [
 ];
 
 /// `(first state id, block)` sorted by state id, for `block_of_state`.
-static BY_STATE: [(u32, BlockKind); 1168] = [
+const STATE_RUNS: [(u32, BlockKind); 1168] = [
     (0, BlockKind::Air),
     (1, BlockKind::Stone),
     (2, BlockKind::Granite),
@@ -25549,18 +25549,37 @@ static BY_STATE: [(u32, BlockKind); 1168] = [
     (29872, BlockKind::FireflyBush),
 ];
 
+static BY_STATE: [(u32, BlockKind); 1168] = STATE_RUNS;
+
 /// How many block states there are: ids run 0..STATE_COUNT.
 pub const STATE_COUNT: u32 = 29873;
 
+/// Each state id's run in `BY_STATE` (`u16::MAX`: before the first run), built at compile time so
+/// `block_of_state` is one index, not a binary search: the search was a fifth of an exact case's
+/// CPU (Dec 13, perf on cases/395-nether-entry-b13; World::block_at asks it for every cell).
+static RUN_OF_STATE: [u16; STATE_COUNT as usize] = {
+    let mut t = [u16::MAX; STATE_COUNT as usize];
+    let mut r = 0;
+    while r < STATE_RUNS.len() {
+        let end = if r + 1 < STATE_RUNS.len() {
+            STATE_RUNS[r + 1].0
+        } else {
+            STATE_COUNT
+        };
+        let mut s = STATE_RUNS[r].0;
+        while s < end {
+            t[s as usize] = r as u16;
+            s += 1;
+        }
+        r += 1;
+    }
+    t
+};
+
 /// The block a state id belongs to; `None` past the last state.
 pub fn block_of_state(state: u32) -> Option<BlockKind> {
-    if state >= STATE_COUNT {
-        return None;
-    }
-    let i = BY_STATE.partition_point(|(first, _)| *first <= state);
-    i.checked_sub(1)
-        .and_then(|i| BY_STATE.get(i))
-        .map(|(_, b)| *b)
+    let r = *RUN_OF_STATE.get(usize::try_from(state).ok()?)?;
+    BY_STATE.get(usize::from(r)).map(|(_, b)| *b)
 }
 
 impl BlockKind {
