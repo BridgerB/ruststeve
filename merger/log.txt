@@ -1,8 +1,3 @@
-X Pull request BridgerB/ruststeve#348 is not mergeable: the merge commit cannot be cleanly created.
-To have the pull request merged after all the requirements have been met, add the `--auto` flag.
-2026-12-11 19:25 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
-2026-12-11 19:25 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
-2026-12-11 19:25 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
 2026-12-11 19:25 issue-ops-exact-case-schema: head moved (9c73db8b -> f894c53d), waiting for a new READY line
 2026-12-11 19:25 issue-ops-cache: CONFLICTS with main; the agent must merge main
 2026-12-11 19:25 issue-ops-shard: CONFLICTS with main; the agent must merge main
@@ -398,3 +393,8 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-13 00:25 issue-173-swim: opened PR #448
 2026-12-13 00:25 issue-173-swim: MERGED PR #448 (green on 27e392d9)
 {"id":730,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 00:25 main: CI requested from the scheduler
+pull request title must not be blank
+2026-12-13 01:25 issue-168-unseen: pr create failed
+2026-12-13 01:25 issue-case-day: opened PR #449
+2026-12-13 01:25 issue-case-day: MERGED PR #449 (green on 6c332a5e)
+{"id":747,"position":2,"jobs":8,"jobs_ahead":1,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 01:25 main: CI requested from the scheduler
