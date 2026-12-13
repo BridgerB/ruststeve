@@ -1,1 +1,1 @@
-#186 wall 4: lid door (dig the own seal into a still sea column, swim up) on issue-186-sea-lid 4dd39582, test probe 764. #176: BEFORE 680 (main) is the reproduction.
+#186 wall 4: lid door tests green, AFTER race req 766 (issue-186-sea-lid 6c7fadc2). #176: BEFORE 680 (main) is the reproduction.
