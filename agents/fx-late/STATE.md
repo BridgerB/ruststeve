@@ -623,10 +623,23 @@ READY the same turn both arms are in: gh release download race-<run> into /works
 Read. My only firing evidence so far is development (the model forest, the hand-built perch tests), not the wall. So before the pair (req 434 fix, req 474 main) may count: req 866, a 1-runner probe on issue-fx-late-hunt 60f83dd5 that takes my three exact pearls cases from real recordings (origin/issue-fx-late-213: cases/213-pearls6-idle = rs-l01-b03 of 48481289227 at 206400; 213b = rs-l02-b03 of 48375769335 at 211200; 213c = rs-l04-b05 of 48481289227 at 240000, the race whose forest lane 4 is the pair's snapshot), runs each with active_hunt on and then off (goals.toml sed), and counts per log: stalk enderman, perch at, perch built at, provoke enderman, fight enderman, perch: hurt by an enderman, perch left, out of the perch, pearl picked, killed, burrow. All three are in the pearls_6 hunt in the warped forest. Output: probe-out/{on,off}-<case>.log (whole ledger each), arm-*.txt.
 Asked the director (ask.txt) to hold 434/474 until 866 is read.
 
-## HANDOFF (fx-late, Dec 13 10:25 AM, cloud) 12 ENDER PEARLS: active hunt 60f83dd5 CI green 49044400502; firing probe 866 first, pair 434/474 held behind it
+## (old) HANDOFF Dec 13 10:25 AM: superseded below
 Branch issue-fx-late-hunt 60f83dd5 (worktree /workspace/wt/hunt), pushed, CI green run 49044400502.
 IN FLIGHT: req 866 probe (messaged on end). Then gh run download <id> into /workspace/scratch; read the logs WHOLE (the six case ledgers): per case, on vs off, the counts printed at the probe.log tail, and in the on ledgers when the first `stalk enderman` / `perch built at` comes after the cut tick and what the hunt did instead if 0.
 - Perches built and fights from a perch > 0 in at least one case with 0 `perch: hurt` -> the path fires at the wall; write the counts in pr-hunt.md (new "fires at the wall" table) and here; the pair (req 434, req 474) may run as queued.
 - 0 perches in all three -> do not race: read why from the on ledgers (no enderman known? perch_spot refused? burrow phase not Hunt?), fix in the sim against these cases (copy them into the branch if they are the test), probe again. Tell the director to drop 434/474 if they would start first.
 Case run budget: 213 passes on main at 231720 (+25k ticks), 213b at 237460, 213c at 265820 (from STATE Dec 11); the run ends at the pass or the stop, so a case gives 6k-25k hunt ticks.
 READY needs the pair: same steps as the Dec 12 HANDOFF (split.ts per arm, per-lane perch counts, ready.txt line `<day> issue-fx-late-hunt 60f83dd5 49044400502 agents/fx-late/pr-hunt.md Part of #225`).
+
+## Dec 13 10:30 AM director: pair 434/474 CANCELLED by the director
+434 (fix arm, it would have run a9048d84, not my head) and 474 (main arm) are gone. Probe 866 decides:
+- perch fires at the wall (perch built at > 0, fights from a perch > 0, 0 `perch: hurt`) in 213/213b/213c -> re-request BOTH arms in the same turn, same snapshot, AFTER on the current head (60f83dd5 or later):
+  run-request race.yml issue-fx-late-hunt --priority proof --note "fx-late pearls AFTER <head>: forest lane 4 of 48481289227, 8x1 cap 184960 (pair of req <main id>); fires at the wall: probe 866" seed=wreck-treasure lanes=8 bots=1 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst goal=race cap=184960 minutes=175
+  run-request race.yml main --priority proof --note "fx-late pearls BEFORE: main, same snapshot (pair of the AFTER)" with the same key=values.
+  (Late-game races wait for a free queue; do not raise their priority after.)
+- 0 perches in all three -> drop the pair: write it in docs/problems/pearls-hunt.md wall 6 and here, then fix against these cases in the sim.
+
+## HANDOFF (fx-late, Dec 13 10:30 AM, cloud) 12 ENDER PEARLS: active hunt 60f83dd5 CI green 49044400502; firing probe 866 in flight; pair cancelled, re-asked only on a firing
+Branch issue-fx-late-hunt 60f83dd5 (worktree /workspace/wt/hunt), pushed, CI green run 49044400502. No race requests of mine are queued.
+IN FLIGHT: req 866 probe. On its end: gh run download <id> into /workspace/scratch; read the six case ledgers whole (probe-out/{on,off}-<case>.log) and the counts at the probe.log tail. Then the two branches in the "pair 434/474 CANCELLED" section just above (exact run-request lines there). Write the counts in pr-hunt.md (a "fires at the wall" table: case, arm, stalks, perches built, fights from a perch, perch hits, kills, pearls picked, outcome) and here.
+READY after the re-asked pair: split.ts per arm, per-lane perch counts, ready.txt line `<day> issue-fx-late-hunt <head> <green CI id> agents/fx-late/pr-hunt.md Part of #225` (a new head needs a new CI).

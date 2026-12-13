@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 60f83dd5 CI green; probe req 866 (real-recording cases 213/213b/213c, active hunt on vs off) must show the perch firing before the 8x1 pair (434/474) counts
+12 ender pearls: active hunt 60f83dd5 CI green; pair cancelled by the director; probe req 866 (cases 213/213b/213c, active on vs off) decides whether the 8x1 pair is re-asked
