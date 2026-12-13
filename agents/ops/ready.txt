@@ -9,3 +9,4 @@
 2026-12-12 issue-ops-ci-skip a58ac242 49007692976 agents/ops/pr-ops-ci-skip.md Part of #0
 2026-12-12 issue-ops-cases-release 9897fb84 49039781096 agents/ops/pr-ops-cases-release.md Part of #0
 2026-12-12 issue-ops-test-balance 88ec2355 49066469139 agents/ops/pr-ops-test-balance.md Part of #0
+issue-ops-walk-queue 353db50e 49092663610 agents/ops/pr-ops-walk-queue.md Part of #0

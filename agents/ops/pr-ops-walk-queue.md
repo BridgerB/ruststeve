@@ -12,9 +12,22 @@ Branch issue-ops-walk-queue, head 353db50e, off main 92e048d5. CI request #744 (
 ## Before (main, CI 49073972097 on 2726e27c)
 walk measure 1:53, kit 3:24, stone 6:32; jobs walk-wood 7.1, stone 10.3 min (13.0 on 49068311443).
 
-## After
-(to fill from CI #744: the three measure steps, both walk jobs, every other job's minutes; the report lines compared with 49073972097)
+## After: CI 49092663610 on 353db50e (GREEN, whole run 14.5 min)
 
-Expected gain: small. With the early stop gone the 232 non-wet landings all run to the cap, so their lengths differ only by cost per tick; the queue takes up the uneven end of a fixed split, not the bulk. If the stone measure is not faster beyond runner noise (6:32 to 8:48 on main for the same work), I say so here and the director decides whether it is still worth merging.
+| step / job (min:s or min) | main 49073972097 | main 49068311443 | this branch 49092663610 |
+|---|---|---|---|
+| walk measure | 1:53 | 2:50 | 2:43 |
+| kit measure | 3:24 | 5:11 | 4:58 |
+| stone measure | 6:32 | 8:48 | 5:59 |
+| walk-wood job | 7.1 | 12.2 | 12.3 |
+| stone job | 10.3 | 13.0 | 9.4 |
+| test | 14.4, 11.0 | 12.5, 11.2 | 13.4, 13.1 |
+| cases | 8.4, 6.5 | 7.0, 5.0 | 6.2, 5.7 |
+| worlds | 7.2 | 7.5 | 7.5 |
+| lint | 2.0 | 2.1 | 2.0 |
 
-Unverified: everything above until #744 runs.
+- Reports: every line of the walk, kit and stone reports is identical to 49073972097's except the CPU line (same ticks: 691,360, 1,387,360, 2,779,360; same counts, failures and landings not reached).
+- The CPU line moved with the runner, not the code: walk-wood's runner was slower (mean 90 against 58 µs, kit 122 against 78), stone's faster (95 against 113).
+- **The gain is within runner noise.** The stone measure, 5:59, is the fastest of the three runs; walk and kit sit between main's two. Same work on main already spans 6:32 to 8:48. Without the early stop the queue only evens out the end of a fixed split; it is not the fix for the walk job's minutes. It is safe (outputs identical) and the CPU finding (docs/problems/planner-cpu.md) is the part with value.
+- Merges clean with main 62763c49.
+- Walk is still not under 12 on a slow runner (walk-wood 12.3). What would bring it under 12 is the early stop (held for Bridger's budget ruling) or splitting walk-wood's two measures onto two runners (one runner more per run).

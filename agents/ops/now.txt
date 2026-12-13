@@ -1,1 +1,1 @@
-#0 walk: issue-ops-walk-queue 353db50e (shared thread queue + planner-cpu finding), CI #744; early stop held for Bridger
+#0 walk: issue-ops-walk-queue 353db50e READY (CI 49092663610 green; gain within noise; walk-wood 12.3 min); early stop held for Bridger
