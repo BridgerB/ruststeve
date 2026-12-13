@@ -37,10 +37,15 @@ Contention, not the cases themselves, doubles or triples them; b13 alone (141 s)
 ### Model split (04bd8965)
 costs.toml now holds CPU seconds, inferred from 49141122111's finish times with 4 cores shared evenly (the model reproduces its walls: 231 / 165). The split minimises the slowest shard's modelled run: greedy, then moves and swaps scored by the slowest run, then the sum of squares. Predicted 178 / 178 s, which is the exhaustive optimum for these costs. b13's shard: b13, b07, 186-escape-noprogress, 176-bed-night, 168-arrow-stairs.
 
-### Probe req 898 on 04bd8965, before the one CI
-To fill: clippy, both shards' walls and every case line, b13 alone branch vs main twice on one runner.
+### Probe 49143860422 (req 898 on 04bd8965), one runner
+- clippy clean. All 23 case lines identical to main 49138336934 (outcome, at, why, task, ticks).
+- Shards in turn: 154 s (5 cases: b13 153, b07 89, 186-escape 73, 176-bed 63, 168-arrow-stairs 2) / 144 s (18 cases). Main 272 / 120; summed-seconds split 232 / 166. The model predicted 178 / 178: its scale is ~15% high (b13's CPU 177 against 125-156 measured alone), the same for every case, so the split holds.
+- block_of_state table, A/B on the same runner, b13 alone: branch 125 s, 125 s; main 4f7e3f87 142 s, 143 s. 12% off the slowest case, every outcome the same.
 
-### After (one CI on the head)
+### Cases job, expected
+Run 154 s against 272 s on main: about 2 min off cases (0), the last job on main's CI (9.6 min), which leaves worlds (9.4) or test (plan) (9.0) last.
+
+### After (CI req 916 on 04bd8965)
 To fill: both cases jobs' minutes, builds, run seconds, every case line compared with the before (outcome, stop tick, why, ticks identical), whole-run wall.
 
 ### Unverified
