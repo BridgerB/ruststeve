@@ -1,1 +1,1 @@
-#176: exact case 176-drown-lift is a parity gap (sim takes the bed at 38941; the real bot cut stairs and drowned at 40940), sent to repro-case; paired live race in queue: BEFORE req 680 (main), AFTER req 681 (issue-176-drown 12f675fb), prewall rs-l03-b06, seed shore, 8x1, cap 15600
+#176: paired race in queue (BEFORE req 680 main, AFTER req 681 issue-176-drown). #186 wall 4: issue-186-burrow-down ef86fea4 (burrow a level under the feet), test probe req 682
