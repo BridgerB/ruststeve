@@ -1,5 +1,4 @@
-
-## fix: an arrow that landed proves the line past a partial block (Part of #168)
+# fix: an arrow that landed proves the line past a partial block (Part of #168)
 
 rs-l06-b11 of sprint 48968079296 stood at its furnace in a smelt's collect and eat loop until it died to one skeleton's arrows. 6 of 11 arrows landed, a shield was in the off hand, and no defend under fire ever began. A new ledger note, "arrows land, no shooter named" (`defend::fire_unanswered`, at most once in 200 ticks), says what the check sees when that happens. On the case it read: every hit is an arrow whose cause is the skeleton; Skeleton 19861 is 9.2 off, 5 under the feet, in range; "seen by the check: false, its line to the eye stops at ((661, 0, -122), PointedDripstone)".
 
