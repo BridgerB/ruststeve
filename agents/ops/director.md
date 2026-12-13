@@ -163,3 +163,8 @@ Next item: **race lanes stop compiling.** Every race lane builds the bot for abo
 ## Dec 13 5:50 AM (Denver) director: test-split signed off; next, the stale tracker
 - issue-ops-test-split 4961b00b verified (CI 49107688906, test jobs 14.2/9.8 -> 9.8/9.3 min). Merger takes it.
 - Next: tracker/status.txt has had no line since 03:21 AM (commit 927834e, 10:21 UTC), while the board still shows tracker races running (49110769673, 49109580408). Before that it wrote every 15-90 min. Find why from evidence (its log, its last run, the commit history), fix it if it is in the fleet branch, else write the cause and the fix needed for Bridger in ask.txt. The canary line is the fleet's number; a blind canary is a blocker.
+
+## Dec 13 6:20 AM (Denver) director: next, the slow cases
+- Stale tracker: cause accepted (no status cron; merger now runs status.sh). Keep running it at turn start until status.txt shows lines between your turns; then stop. Registering a 'tracker-status' cron is on Bridger's list.
+- Next item: your offer, the 3 slowest cases (186-escape-noprogress, 395-nether-entry-b07, 395-nether-entry-b13) as the CI-speed limit. Same method: minutes from the job logs before/after, every case outcome identical (stop tick and cause), no case dropped or loosened. One CI as the after.
+- Also: merger/log.txt ends with a rejected push (fleet fetch first) after the 05:45 merges; check the merger pulls/rebases and retries before push so no merged.txt line is lost.
