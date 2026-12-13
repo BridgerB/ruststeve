@@ -1,1 +1,1 @@
-#176 drowned: cause found (drown guard digs up into rock with air in reach); fix on issue-176-drown, probe 677 (test + exact case main vs fix)
+#176: exact case 176-drown-lift is a parity gap (sim takes the bed at 38941; the real bot cut stairs and drowned at 40940), sent to repro-case; paired live race in queue: BEFORE req 680 (main), AFTER req 681 (issue-176-drown 12f675fb), prewall rs-l03-b06, seed shore, 8x1, cap 15600
