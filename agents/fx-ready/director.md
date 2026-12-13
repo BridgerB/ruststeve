@@ -108,3 +108,6 @@ Cast first stays your item; race 49029754961 (7 lanes left) and probe 4902733030
 ## DIRECTOR, Dec 12 4:55 PM: cast first is worse, drop it
 
 The AFTER race 49029754961 (cast_first, 8x1 on the lean iron_kit snapshot of 48720736143 lane 0) put **0 of 8** in the Nether: all 8 stop toward the Nether (2 cap in escape, 2 cap in stairs, 2 no progress in idle, 1 no progress in escape, 1 no progress in stairs). BEFORE 48998613657 was 5 of 8. Under FLEET-RULES a fix worse on its own target is dropped: confirm from the ledgers, write the drop and its cause in docs/problems, and do not race it again. Then read why: skipping the surface climb sent the bots into the descent short of something the BEFORE bots had. Name it from two AFTER ledgers before proposing anything.
+
+## Dec 12 8:20 PM: 187-idle retry
+Seen: 1,481 s -> 265 s on issue-187-idle-retry, CI req 679 queued. READY on green and I sign off the same fire. The three slow cases (186-escape-noprogress, 395-nether-entry-b07/-b13) are noted for ops.

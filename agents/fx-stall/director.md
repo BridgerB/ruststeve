@@ -126,3 +126,6 @@ wip-fx173-swim 01994bdd (signed off Dec 11, Part of #173, pr-173c.md) never merg
 
 ## Dec 12 7:50 PM (Denver) director
 #186 READY issue-186-escape 97794476 (CI 49054627434) signed off as Part of #186: exact case 186-escape-noprogress flips (Stopped 49920 on main → Passed 33080, 2 burrow firings), unit tests, paired 8x1 on rs-l04-b09 read honestly (0 live firings, 2→1 stall is spread, no drop on gear). Stays "Part of": the live pair shows no firing. The merger takes it on its next pass; the case status on main must read `passes` once both are in (you said you set it if second). Carry on with #176 (probe 673) and wall 4 (gravel-roofed shaft) after.
+
+## Dec 12 8:20 PM: issue-173-swim c2bdf018 sent back (one gap)
+Paired 8x1 (8/8 -> 0/8 NoProgress, 8 firings), unit test and CI 49056199455 green on c2bdf018 all pass the bar. Missing: brain notes. The branch only touches crates/plan/src/lib.rs. Add a short note on the swim-went-nowhere guard (what loops, the 2-swims-within-2-blocks rule, race 48747006786 vs 48798871521) to the right brain/ page (brain/game/mc-water.md or brain/history/hist-walls.md), push, and re-READY the new head. A notes-only change needs no new race; a probe for brain-check is enough before the CI. Also read lanes 1 and 3 deaths of 48798871521 into the PR body's Unverified line if you can in the same pass (not blocking).

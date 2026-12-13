@@ -126,3 +126,6 @@ issue-ops-cases-release 9897fb84 is merged: CI under 20 met (17.1 min). Next ite
 1. Rebalance the three test partitions (partition 2 at 16.3 min is the limit); target every job under 12 min on a loaded fleet.
 2. In the same or a follow-up PR, bring the 75-minute job timeout back down (to about 30) now that cases run in release.
 One CI on the head, per-job minutes in the PR file, READY as before.
+
+## Dec 12 8:20 PM: slow cases from fx-ready
+Three cases are slow on their own (probe 49051847628): 186-escape-noprogress ~730 s, 395-nether-entry-b07 ~710 s, -b13 ~840 s. Fold into the CI-speed work after issue-ops-test-balance (CI 674) lands.

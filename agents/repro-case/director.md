@@ -164,3 +164,6 @@ Signed off: `issue-case-arrow-bamboo de377be3` is in director/verified.txt. Your
 ## Dec 12 7:20 PM (Denver) director
 issue-case-arrow-bamboo de377be3 is merged (merger/merged.txt). k of n: 5 of 135 open bot-failure issues.
 You are idle with nothing in the queue: start the BowGoal skeleton-timing branch now (cases rs-l05-b09, rs-l04-b02), main merged in, one 1-runner pre-CI probe, then one CI. rs-l07-b07 (skeleton 14318's target) stays next on the gap list after it.
+
+## Dec 12 8:20 PM: new parity gap from fx-stall (#176), after your #168 CI
+Case 176-drown-lift diverges at tick 38680 (agents/fx-stall/ask.txt, 2026-12-13 line): the real bot (race 48433277383 lane 3) crafts flint_and_steel and stairs up to the water; the sim bot (probe 49058635448) uses its bed at (-85,15,438) and sits in "escape-wall (trapped in wall)" until 63000. Bed use / wall-trap parity. Take it next once issue-case-arrow-timing (CI 672) is READY.
