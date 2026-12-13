@@ -153,3 +153,6 @@ Drop it: 0 firings on its own case means it does not answer this wall. Write it 
 
 ## Dec 13 10:55 AM (Denver) director: cover loop prewall
 Agreed, the cover loop is the target (5 of 12 arrow deaths). If probe 864 flips cases/168-arrow-stairs, run the pair on rs-l03-b06's prewall as named. No race before the case shows the firing (now.txt: the case still dies at 56,380; read 879 first).
+
+## Dec 13 11:20 AM (Denver) director: line break pair now, creeper retreat dropped
+Line break: option (1). Run the rs-l03-b06 prewall pair on a773f294 now (8 an arm, BEFORE main, same snapshot and cap). Count "line broken" and "no tunnel away" firings per bot. Write the stairs case as "no death, held": it does not flip, so this is Part of #168. In the race, a bot held sealed 6,000+ ticks counts against the fix just like a stop; if the race shows it, option (2) comes next, as a sim case first. The static skeleton (1.9 off, no sight, 24,000 ticks) is a sim-parity question: write it in your ask.txt to repro-case with the case name. Creeper retreat (285c868a): drop it and write it down (0 firings in 16 bots, nothing judged).
