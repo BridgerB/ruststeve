@@ -178,6 +178,11 @@ use crate::walk::{Arrive, TaskStatus, Walk};
 /// many blocks of it on the plane (issue 259: the log tree's stairs began 3 to 10 blocks apart).
 pub const WATER_CUT_NEAR: i32 = 24;
 
+/// After a water cut near the feet, the water sources seen within this many blocks of the feet
+/// (each axis) are scooped before any stairs to a far bank: `cast::OWN_WATER`'s reach, the
+/// water a cast's pour leaves (nether-entry-descent.md wall 2).
+pub const CUT_WATER_NEAR: i32 = 7;
+
 /// Whether the feet's column `(x, z)` is within `WATER_CUT_NEAR` of a water-cut target.
 fn near_cut(cut: Cell, (fx, fz): (i32, i32)) -> bool {
     (cut.0 - fx).abs().max((cut.2 - fz).abs()) <= WATER_CUT_NEAR
@@ -7848,6 +7853,50 @@ impl Plan {
         Some(Task::Stairs(Box::new(st)))
     }
 
+    /// The water a staircase near the feet was cut into, scooped where it stands (fx-gear,
+    /// docs/problems/nether-entry-descent.md wall 2): memory keeps surface water only (water under
+    /// a ceiling is the aquifer trap), so a bot that had cut into a flooded cave with no surface
+    /// source within 24 cut stairs to a far bank through the same water again and again (sprint
+    /// 49023496239: rs-l04-b06 16 cuts at 6 banks from tick 12,220, its bucket filled at 17,800;
+    /// `why` there: 506 sources within 8 of the feet, memory keeping none). Taken only with no
+    /// remembered source within 24 and after a water cut near the feet, so the trap is not
+    /// sought, only the water already open beside the bot.
+    fn cut_water(&mut self, w: &World, remembered: &[Cell], goal: &str, tick: u64) -> Option<Task> {
+        if !remembered.is_empty() {
+            return None;
+        }
+        let feet = crate::path::feet_cell(w.body.as_ref()?.pos);
+        if !self
+            .water_cuts
+            .iter()
+            .any(|c| near_cut(*c, (feet.0, feet.2)))
+        {
+            return None;
+        }
+        let seen = cast::water_seen_near(w, feet, CUT_WATER_NEAR);
+        let found = seen.len();
+        for c in seen
+            .into_iter()
+            .filter(|c| !self.refused_now(*c, tick))
+            .take(CANDIDATES_PER_TICK)
+        {
+            let mut s = scoop::Scoop::new(c, tick);
+            if s.route_now(w, tick) {
+                self.note(
+                    tick,
+                    format!("scoop the cut's water at {c:?}"),
+                    format!(
+                        "no surface source within {}; {found} sources seen within {CUT_WATER_NEAR} of the feet after a water cut, for {goal}",
+                        scoop::SEARCH_RADIUS
+                    ),
+                );
+                return Some(Task::Scoop(Box::new(s)));
+            }
+            self.refuse(c, tick);
+        }
+        None
+    }
+
     /// The nearest remembered surface source a walk reaches (issue 14b); none: explore for one.
     fn scoop(&mut self, w: &World, goal: String, tick: u64) -> Task {
         let candidates: Vec<Cell> = scoop::sources(w)
@@ -7860,6 +7909,9 @@ impl Plan {
         // kit bots walked from pool cell to pool cell a block apart and never scooped).
         let near = candidates.first().copied();
         let tried = candidates.len();
+        if let Some(t) = self.cut_water(w, &candidates, &goal, tick) {
+            return t;
+        }
         for c in candidates {
             let mut s = scoop::Scoop::new(c, tick);
             if s.route_now(w, tick) {

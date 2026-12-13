@@ -474,11 +474,17 @@ const OWN_WATER: i32 = 7;
 /// the cast poured and did not get back (wall 28). Strict no X-ray: a cell is read only when it
 /// has a see-through neighbour.
 pub fn own_water(w: &World, frame: Frame) -> Vec<Cell> {
-    let o = frame.origin;
+    water_seen_near(w, frame.origin, OWN_WATER)
+}
+
+/// The water sources seen (an open face joined to the eye) within `r` of `o` on every axis,
+/// nearest first: the cast's own water, and the water a staircase was just cut into
+/// (`Plan::scoop`, nether-entry-descent.md wall 2).
+pub fn water_seen_near(w: &World, o: Cell, r: i32) -> Vec<Cell> {
     let mut out: Vec<(i32, Cell)> = Vec::new();
-    for dx in -OWN_WATER..=OWN_WATER {
-        for dy in -OWN_WATER..=OWN_WATER {
-            for dz in -OWN_WATER..=OWN_WATER {
+    for dx in -r..=r {
+        for dy in -r..=r {
+            for dz in -r..=r {
                 let c = (o.0 + dx, o.1 + dy, o.2 + dz);
                 let source = w
                     .fluid(c.0, c.1, c.2)
