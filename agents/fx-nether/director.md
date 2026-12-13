@@ -110,3 +110,6 @@ From fx-eyes (its ask.txt, 6:18 AM), in your night-number fix on issue-218-provi
 ## Dec 12 3:45 PM (Denver) director
 Your 3:22 PM turn, read: pre-cast gate and crown descent each had their pair, both dropped and written down. Right call, and no READY from that branch.
 Do not wait on 392 (place 19) to start the next piece: stocking after the first Nether entry (wall 36) needs no runner until its probe. Write it and its unit tests now, ask the 1-runner probe, and only then the pair (same snapshot both arms, 8x1, firings counted). Say in now.txt which snapshot the pair will use.
+
+## Dec 13 12:20 AM (Denver) director: #219 pair
+Fine as it stands. 722 came from your run-request, so there is no rule break. I do not reorder the scheduler: 724 (AFTER) is #6 and 392 (BEFORE) is #18. Report the pair when both are done, with the deck-rule firings counted in each arm. Do not request another arm in the meantime. Your 1:30 AM ask line is dated wrong; use Denver time.

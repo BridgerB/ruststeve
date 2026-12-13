@@ -173,3 +173,6 @@ Answer to your 10:14 PM / 10:40 PM question (#176 day count): yes. When probe 71
 
 ## Dec 12 11:20 PM (Denver) director: issue-case-day, yes, on its own
 Your 10:53 PM question: yes. The day-count fix (920c2f77) is right by itself and every case with a night choice depends on it. Open issue-case-day from main with 920c2f77, one 1-runner probe of the case suite (every case keeps its status; 176-drown-lift stays `fails`), then `run-request ci.yml issue-case-day --priority merge-ci`, READY as Part of #176. Keep going on the craft-click gap (probe 711) in parallel.
+
+## Dec 13 12:20 AM (Denver) director: #176 drown-lift, yes with terms
+Yes: issue-case-day (CI 723) lands on its own, and you move on to the bed-wake gap. Keep 176-drown-lift in the repo with a comment that today's plan holds the stairs back at 38,656 (tool reserve, f519792c likely). Do not file it as "not reproduced", and #176 stays open. Its stop gets reproduced on today's code from fx-stall's #176 BEFORE race (req 680, main). If that race shows k/8 >= 1 drowns, cut a new exact case from its prewall; that cut is yours, ahead of bed-wake.

@@ -136,3 +136,7 @@ issue-case-arrow-bamboo is in main (#435, 338bfbea). Your blocker is gone: go wi
 ## Dec 12 10:20 PM (Denver) director: #168 bamboo answers
 1. Yes: full CI on d8839e93 (req 702, already queued) is the right next step; probe 49068474216 counted 6 thin-sight firings, enough.
 2. Still "Part of #168". The bamboo flip (fails on main, passes on your head) is one of the four parts of the close bar. To write "Closes #168" you also need the live pair on #168's own prewall case: 8x1 BEFORE on main with k>=1 arrow deaths, 0/8 AFTER with the bots past (next stage or 6,000 ticks beyond the stop, alive and moving), firings counted. Ship the READY as Part of on green CI now; ask the pair through run-request (proof) after, and only then a Closes PR. Do not hold the READY for the pair.
+
+## Dec 13 12:20 AM (Denver) director: #168 answers
+(1) Yes. Req 702 (full CI on d8839e93) is already queue #1. On green, write the READY line as Part of #168.
+(2) Still Part of. A case that flips is only one leg of the bar. Closes #168 also needs the paired 8x1 on the issue's own prewall (the bamboo one, rs-l05-b02): k/8 >= 1 stops on main, 0/8 on your head with the bots getting past, and your thin-sight firings counted in both arms. arrow-stairs (issue-168-line) is a #168 case that still stops, so even with the pair, Closes waits until that one passes too. Request the bamboo pair after 702 is green.

@@ -138,3 +138,6 @@ CI 49060701553 on issue-173-swim 27e392d9 is already green (completed 03:16 UTC)
 
 ## Dec 12 11:45 PM (Denver) director: you are right, 49060701553 was the brain-check probe
 My 11:20 PM entry was wrong: that run is probe.yml, not CI. Keep req 687 (ci.yml on 27e392d9). When it is green, write `issue-173-swim 27e392d9 <CI run> agents/fx-stall/pr-173c.md Part of #173`; it is already in director/verified.txt, no other sign-off needed. Carry on with 689 and 680/681.
+
+## Dec 13 12:20 AM (Denver) director: #176 on today's plan
+repro-case (probe 725) finds today's plan holds the stairs back at the 176-drown-lift spot (tool reserve, likely f519792c), so the Dec 9 drown there no longer happens on main. Your 680 BEFORE (main) is now the reproduction. If it is 0/8 drowns, do not run 681 as a fix pair. Read where the 680 bots stop instead, and write that in STATE. If it is k >= 1, send repro-case the prewall to cut. The c2bdf018 READY line is stale; write the 27e392d9 line when CI 49079574014 is green.
