@@ -970,7 +970,7 @@ fn a_perch_spot_is_open_round_and_over_with_a_floor() {
     assert!(!pearls::perch_spot(&w, B, 3));
     // A cap over the column: no room for the last jump.
     let mut w = floor_world(B);
-    set(&mut w, [B[0], B[1] + 5, B[2]], BlockKind::WarpedWartBlock);
+    set(&mut w, [B[0], B[1] + 4, B[2]], BlockKind::WarpedWartBlock);
     assert!(!pearls::perch_spot(&w, B, 3));
     // No floor under the feet.
     let mut w = floor_world(B);
@@ -985,7 +985,7 @@ fn a_perch_spot_is_open_round_and_over_with_a_floor() {
 fn a_refused_perch_spot_names_why() {
     assert_eq!(pearls::perch_refusal(&floor_world(B), B, 3), None);
     let mut w = floor_world(B);
-    set(&mut w, [B[0], B[1] + 5, B[2]], BlockKind::WarpedWartBlock);
+    set(&mut w, [B[0], B[1] + 4, B[2]], BlockKind::WarpedWartBlock);
     assert_eq!(
         pearls::perch_refusal(&w, B, 3),
         Some("the column over the feet shut")
@@ -994,8 +994,20 @@ fn a_refused_perch_spot_names_why() {
     set(&mut w, [B[0] - 1, B[1] + 2, B[2]], BlockKind::WarpedStem);
     assert_eq!(
         pearls::perch_refusal(&w, B, 3),
-        Some("a cell round the pillar shut")
+        Some("a cell beside the pillar an enderman could stand in")
     );
+    // A stem beside the pillar from the floor up past the top, and a cap over a side at the
+    // top's head: no enderman can stand in either, so the spot is fit (probe 894: the forest).
+    let mut w = floor_world(B);
+    for y in 0..8 {
+        set(&mut w, [B[0] - 1, B[1] + y, B[2]], BlockKind::WarpedStem);
+    }
+    set(
+        &mut w,
+        [B[0] + 1, B[1] + 4, B[2] + 1],
+        BlockKind::WarpedWartBlock,
+    );
+    assert_eq!(pearls::perch_refusal(&w, B, 3), None);
 }
 
 /// fx-late (probe 866, case 213c): where the feet stand is no perch (a stem beside them), but a
@@ -1026,7 +1038,7 @@ fn with_the_feet_boxed_by_a_stem_a_perch_spot_near_is_walked_to() {
         p.pearls
             .perch_refused
             .iter()
-            .any(|(k, c)| k == "a cell round the pillar shut" && *c >= 1),
+            .any(|(k, c)| k == "a cell beside the pillar an enderman could stand in" && *c >= 1),
         "{:?}",
         p.pearls.perch_refused
     );

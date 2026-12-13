@@ -456,8 +456,8 @@ const STALK_COLLECT: f64 = 16.0;
 const STALK_STEP: f64 = 4.0;
 
 /// Whether a perch `h` high may stand on the floor cell `f` (the active hunt): a full floor, the
-/// column open for the body at the top and its last jump (`h + 2` over the feet), and every
-/// cell round it open from the feet's level to the top's head. An enderman's melee box is its own
+/// column open for the body at the top (`h + 1` over the feet), and no cell round it where an
+/// enderman could stand with its feet 1 to `h + 1` up (Dec 13: was every cell round it open). An enderman's melee box is its own
 /// grown 0.83 sideways and not at all up (2.9 high), so it reaches no feet 3 over its own; one
 /// standing on a block beside the pillar would. A side with a full floor is the way down (a
 /// step off, a fall of `h`), and no drop or lava within 1.
@@ -477,21 +477,33 @@ pub fn perch_refusal(w: &World, f: [i32; 3], h: i32) -> Option<&'static str> {
     if !full([f[0], f[1] - 1, f[2]]) {
         return Some("no full floor");
     }
-    if !(0..=h + 2).all(|y| open([f[0], f[1] + y, f[2]])) {
+    // The body on the top (feet `h`, head `h + 1`); the last jump's head may touch `h + 2`.
+    if !(0..=h + 1).all(|y| open([f[0], f[1] + y, f[2]])) {
         return Some("the column over the feet shut");
     }
+    // An enderman (3 cells tall) standing beside the pillar with its feet 1 to `h + 1` over the
+    // floor has the top in its melee box (its box is not grown up, so one on the floor at 0
+    // does not). Blocks beside the pillar that no enderman can stand on are no risk: a stem,
+    // a canopy over the top (probe 894, case 213c: "a cell round the pillar shut" refused
+    // 1,142 checks and the column 548 under the warped forest's stems and caps).
     for dx in -1..=1 {
         for dz in -1..=1 {
-            if (dx != 0 || dz != 0) && !(0..=h + 1).all(|y| open([f[0] + dx, f[1] + y, f[2] + dz]))
+            if (dx != 0 || dz != 0)
+                && (1..=h + 1).any(|y| {
+                    let c = [f[0] + dx, f[1] + y, f[2] + dz];
+                    !open([c[0], c[1] - 1, c[2]]) && (0..3).all(|u| open([c[0], c[1] + u, c[2]]))
+                })
             {
-                return Some("a cell round the pillar shut");
+                return Some("a cell beside the pillar an enderman could stand in");
             }
         }
     }
-    if ![[1, 0], [-1, 0], [0, 1], [0, -1]]
-        .iter()
-        .any(|d| full([f[0] + d[0], f[1] - 1, f[2] + d[1]]))
-    {
+    // The way down: a side with a full floor and open from the feet's level to the top's head
+    // (the step off and the fall of `h`).
+    if ![[1, 0], [-1, 0], [0, 1], [0, -1]].iter().any(|d| {
+        full([f[0] + d[0], f[1] - 1, f[2] + d[1]])
+            && (0..=h + 1).all(|y| open([f[0] + d[0], f[1] + y, f[2] + d[1]]))
+    }) {
         return Some("no side with a floor to step down to");
     }
     if ledge(w, (f[0], f[1], f[2]), 1) {
