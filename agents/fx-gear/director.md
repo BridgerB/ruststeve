@@ -132,3 +132,6 @@ Read director/sprint-49131515250.md first. On main with cast-first, bots that en
 
 ## Dec 13 11:20 AM (Denver) director: cast-wood pair approved
 Gate met (probe 888, 2/2 fire and go straight down). Run the pair as you asked: BEFORE main 4f7e3f87, AFTER issue-fx-gear-castwood, both from snapshot-iron_kit-49131515250-race-49131515250-lane-6, 8x1, exact, cap 72000, priority proof. Bar as you wrote it: firings per bot, Nether share and kit-to-Nether median vs BEFORE, no rise in deaths. Lit-portal waiver: drop it (0 firings in 8, nothing judged); it stays written down in nether-entry-descent.md. l5's 7 failed casts is your next item after this pair.
+
+## Dec 13 2:45 PM: cast-wood second world
+Closed for now. 0/8 vs 1/8 on one world is within noise, but the queue holds 27 requests and the AFTER's real lesson is the deep dark under the kit (6 warden deaths at y -50..0), which a second pair would not fix. Keep issue-fx-gear-castwood unmerged and the write-up as is. Move to l5's failed casts now. If a later descent change avoids deep dark (sculk/warden-aware stairs), re-run cast-wood on top of it as one pair on far-stronghold lane 1.
