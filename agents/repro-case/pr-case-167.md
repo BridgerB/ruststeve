@@ -8,6 +8,6 @@ Evidence: probe 49105824728 on main 8b7f1fd4: `case 167-cap-rs-l04-b00 (#167): S
 
 Parity gap (not in this PR): the other cut of the same race, rs-l05-b13 at 45,600, passes in the sim ("reached ready" at 59,400). Both follow the same escape-wall loop to about 48,740, but the real bot takes `in_wall` hits from falling gravel (health 20 to 10 by 48,840, gravel picked up) and ends wedged at (-302, 44, -85) to the cap; the sim has no falling blocks and no suffocation (no gravity on gravel or sand in crates/sim), so its bot digs (-304, 43, -85) instead and climbs out from 49,200. That is the old #197 gravel gap, now taken.
 
-CI: request 784, run id on green.
+CI: run 49108254551 (request 784), green on the head 97e4de50: all 23 cases as their files say; `case 167-cap-rs-l04-b00 (#167): Stopped { at: 72000, why: "no stage past the case's by tick 72000", task: "stairs" }`, expected Fails.
 
-k of n: 6 of 135 once merged (#188, #395, #186, #218, #168, #167).
+k of n (counted from CI 49108254551's case lines; 149 open bot-failure issues at 6:25 AM): 5 of 149 once merged: #167, with #168 (168-arrow-three, 168-arrow-stairs), #188, #218 and #395. #186 no longer counts: its case passes on main since 34e50985 (fx-stall's pocket fix).

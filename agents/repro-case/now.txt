@@ -1,1 +1,1 @@
-#167: CI 784 (b00 case); gravel fall + in_wall model on wip-case-inwall 6336e849, probe 791 (suite + b13)
+#167: issue-case-167 READY (CI 49108254551); gravel/in_wall model on wip-case-inwall, probe 791
