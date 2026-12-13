@@ -1,1 +1,1 @@
-#405 case passes even on the gravel model; parts at 29,000 (sim wants logs, real goes up to the surface); probe 850 real ledger 28,700-30,050
+#176: none in 49109580408 (stays open); #405: probe 852 (rs-l00-b00 of 49109580408), probe 850 (older cut's real ledger); 186-shelter READY
