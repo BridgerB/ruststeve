@@ -1,1 +1,1 @@
-the dragon: recovery-stall meal fires at lane 5's wall in replay (042b6ecb, probe 885), its pair 899/900 queued; night hunt 1x1 firing run 886; seen End races 390/391 wait for the queue
+the dragon: recovery-stall meal pair 899/900 queued (fires at lane 5's wall); night hunt held ground all night with no spider (run 886), second form walks a round (c796b213, probe 934); seen End races 390/391 wait for the queue
