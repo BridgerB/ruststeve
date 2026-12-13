@@ -1067,6 +1067,19 @@ impl Sim {
             let before = it.velocity;
             if self.item_stuck(it.pos) {
                 it.velocity[1] -= ITEM_GRAVITY;
+                {
+                    let h = ITEM_SIZE / 2.0;
+                    let mut ks = Vec::new();
+                    for cx in ((it.pos[0] - h).floor() as i32)..=((it.pos[0] + h).floor() as i32) {
+                        for cz in ((it.pos[2] - h).floor() as i32)..=((it.pos[2] + h).floor() as i32) {
+                            for cy in (it.pos[1].floor() as i32)..=((it.pos[1] + ITEM_SIZE).floor() as i32) {
+                                let st = self.state_at(cx, cy, cz);
+                                ks.push(format!("({cx},{cy},{cz}):{:?}/{:?}", st.and_then(data::block_of_state), self.solid(cx, cy, cz)));
+                            }
+                        }
+                    }
+                    eprintln!("PUSH tick {} id {id} {:?} pos {:?} v {:?} age {} ground {} cells {}", self.ticks, it.stack, it.pos, it.velocity, it.age, it.on_ground, ks.join(" "));
+                }
                 it.velocity = self.push_to_closest_space(it.pos, it.velocity, (id, it.age));
                 it.pos = [
                     it.pos[0] + it.velocity[0],
