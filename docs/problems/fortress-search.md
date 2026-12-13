@@ -285,6 +285,15 @@ More bots see a fortress, and sooner, from the same snapshot than on main, with 
 - **Test**: `ten_empty_legs_move_the_look_and_a_leg_with_food_begins_the_count_again` (crates/plan/tests/animal_relocate.rs).
 - **Judged**: see the PR note; the sim cannot test it (the search ran far outside the case's 4 columns), so the check is a live race from a snapshot at tick 80,000 of rs-l05-b01 (asked of ops).
 
+### Wall 37: the fight walks back onto a deck that eight shooters see (#219)
+
+- **Read** (no runner; #219's lead case, race 48972427419 lane 4 b12, and main's spawn race 49041659963 lanes 5 b09, 5 b12, 2 b13, every blaze fire death): b12 rested from 95,400 "out of sight of 8 shooters", ate, healed to 17.2 by 95,740, and at 95,760 the defend began "fight post at (-116, 63, 34) from (-116, 60, 18): the deck of the spawner at (-117, 63, 36)": the walk back onto the deck under the same 8, hit at 95,900 and alight, retreats with "8 shooters see the bot", dead to a fireball at 96,220. The three fire deaths of 49041659963 stood on or by the deck with 4 to 6 shooters in sight; the shield was raised against "1 threats" while fireballs from the side landed 5.0 each ("health dropped 5.0 with no damage event", 1 to 4 a bot, the fireball noted "vanished with no damage").
+- **Cause**: the post (blaze-fight wall 10) is chosen by where the spawner is, never by who sees it. A shield covers one face and a strike reaches one blaze; a deck more than two blazes see is a place no fight is won from.
+- **Fix** (`defend::open_post_cells`, `POST_EYES` 2, `cover::eyes_on`): the walk to the post takes only the deck cells at most two shooters see; with none, no walk: the fight stays where it is, the blazes coming at it one at a time round its cover. Noted "fight post refused: N shooters or more see every cell of the deck", counted in `Defend::post_refused`.
+- **Tests** (crates/plan/tests/post_eyes.rs): `a_deck_two_shooters_see_is_still_the_post`, `a_deck_three_shooters_see_is_no_post`, `a_shooter_behind_a_wall_does_not_count`.
+- **The sim cannot judge it**: an exact case replays each recorded blow as the health it cost at its tick (crates/bot/src/case.rs), whatever the bot does, so a fight kept off the deck still takes b12's hits there. The live case judges: #219's prewall snapshot, exact, 8 lanes of 1 bot, before main and after this branch.
+- **Risk**: wall 10's sorties from the bridge lost without a post; off the deck the fight may last longer. Counted: "fight post refused" firings, blaze deaths, rods at the cap.
+
 ## What is left
 The search is still blind in rock. A line finds a fortress only if it runs into the bricks (the band's job) or breaks into a cavern that looks onto them. On far-fortress the west fortress lies 165 to 225 blocks off the west line, and nothing a tunnel does sees that far. The next lever is sight from caverns: when a stretch breaks into open air, look across it and walk its edge at the band. Bastions are a second lever: one seen means no fortress in its 432-block region, so the search should leave the region.
 
