@@ -50,6 +50,9 @@ fn the_search_on_the_real_world() {
             err_along: 3.0,
             err_across: 3.0,
         });
+        if let Ok(b) = std::env::var("STRONGHOLD_BOX") {
+            print_box(&c, &b);
+        }
         let ran = case::run(&c, &table, goal_items());
         println!(
             "== {dir}: {:?} after {} ticks (cut at {}, plan recorded {})",
@@ -65,5 +68,65 @@ fn the_search_on_the_real_world() {
         }) {
             println!("  | {}", l.chars().take(300).collect::<String>());
         }
+    }
+}
+
+/// `STRONGHOLD_BOX` = "x0,x1,y0,y1,z0,z1": the case's world (the columns as the server sent
+/// them, and the changes over them) in that box, a layer a y from the top, x across and z down,
+/// each kind a letter with a legend. What the bot could see is not asked: this is the world.
+fn print_box(c: &Case, spec: &str) {
+    let v: Vec<i32> = spec
+        .split(',')
+        .filter_map(|n| n.trim().parse().ok())
+        .collect();
+    let [x0, x1, y0, y1, z0, z1] = v[..] else {
+        println!("STRONGHOLD_BOX: six numbers");
+        return;
+    };
+    let sim = sim::Sim::new(
+        sim::Config {
+            view_distance: 8,
+            simulation_distance: 3,
+            peaceful: true,
+        },
+        c.model().unwrap(),
+    );
+    let mut legend: Vec<String> = Vec::new();
+    let letters: Vec<char> = ".#abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        .chars()
+        .collect();
+    let mut letter = |name: String| {
+        let i = legend.iter().position(|n| *n == name).unwrap_or_else(|| {
+            legend.push(name);
+            legend.len() - 1
+        });
+        letters.get(i).copied().unwrap_or('?')
+    };
+    // Air first ('.'), stone second ('#').
+    letter("Air".to_owned());
+    letter("Stone".to_owned());
+    println!("box x {x0}..{x1} (across), z {z0}..{z1} (down), y {y1} to {y0}");
+    for y in (y0..=y1).rev() {
+        println!("y {y}");
+        for z in z0..=z1 {
+            let row: String = (x0..=x1)
+                .map(|x| {
+                    let name = sim
+                        .state_at(x, y, z)
+                        .and_then(data::block_of_state)
+                        .map_or_else(|| "unloaded".to_owned(), |k| format!("{k:?}"));
+                    let name = if name == "CaveAir" {
+                        "Air".to_owned()
+                    } else {
+                        name
+                    };
+                    letter(name)
+                })
+                .collect();
+            println!("  {z:>5} {row}");
+        }
+    }
+    for (i, n) in legend.iter().enumerate() {
+        println!("  {} = {n}", letters.get(i).copied().unwrap_or('?'));
     }
 }
