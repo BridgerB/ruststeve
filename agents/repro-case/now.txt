@@ -1,1 +1,1 @@
-#176: none in 49109580408 (stays open); #405: probe 852 (rs-l00-b00 of 49109580408), probe 850 (older cut's real ledger); 186-shelter READY
+#405 newer case: stops (no-progress 52,920) but does not drown; lead: sim breaks ice to air, the game to water; probe 855 (IceBlock + real ledger); 186-shelter READY
