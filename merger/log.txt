@@ -1,6 +1,3 @@
-2026-12-11 18:45 issue-187-idle: MERGED PR #389
-2026-12-11 18:45 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
-2026-12-11 18:45 issue-ops-exact-case-schema: head moved (9c73db8b -> f894c53d), waiting for a new READY line
 2026-12-11 18:45 issue-ops-cache: CONFLICTS with main; the agent must merge main
 2026-12-11 18:45 issue-ops-shard: CONFLICTS with main; the agent must merge main
 2026-12-11 18:45 issue-ops-devstart-supply: behind main after update, checks: skipping 
@@ -398,3 +395,6 @@ hint: 'git pull' before pushing again.
 hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-12 14:26 issue-342-lane7: opened PR #429
 2026-12-12 14:26 issue-342-lane7: MERGED PR #429 (green on 78ac79b3)
+2026-12-12 18:25 issue-case-arrow-bamboo: opened PR #435
+2026-12-12 18:25 issue-case-arrow-bamboo: MERGED PR #435 (green on de377be3)
+{"id":647,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-12 18:26 main: CI requested from the scheduler

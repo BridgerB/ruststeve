@@ -173,3 +173,4 @@ issue-case-nether-entry 3096f3dc24b43b605ede9acb53371c235c8c8e8b
 issue-case-route 486c55e4ac0d5dec25c889f952d275a8fc30361d
 issue-ops-ci-skip a58ac242
 issue-342-lane7 78ac79b3
+issue-case-arrow-bamboo de377be31a3ee2def934b719b8e99f4272dd7278
