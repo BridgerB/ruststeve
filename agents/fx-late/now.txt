@@ -1,1 +1,1 @@
-12 ender pearls: active hunt still 0 perches at the wall (probes 866, 894: real cases 213/213b/213c); third cut 4975607d (spot asks only the melee geometry) in probe req 906; no pair until a perch fires
+12 ender pearls: active hunt 0 perches at the wall so far (probes 866/894/906, real case 213c); spot fixed, now naming why no enderman is in line from the top (a550a132, probe req 920); no pair until a perch fires
