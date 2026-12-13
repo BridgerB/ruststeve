@@ -1,1 +1,1 @@
-#218: stock run dropped (696 final in wall 36); dead rest at the spawner is the wall now: probe 713 runs cases/218-rods-idle on main; item (2) read done (shield faces 1 of 4-8 shooters; b12 walked back to the post under 8), 392 queued
+#218: case 218-rods-idle reproduces in the sim (probe 713): sealed rest with no food = dead; exit = food trip on need; probe 714 = why at the overworld portal cell (696 lane 0) before writing it
