@@ -1124,7 +1124,7 @@ Two leads to read next (wip, 1-runner probes): (a) the craft's 6 clicks in the s
 The bed-wake gap stays after.
 Probe 711 asked (1 runner, wip-case-176): parity at 38,650-38,720 (inventory, window, clicks, held) and the recording's own ledger 38,640-38,720 (clicks, cursor, items). READ FOR: the click after which the case's cursor holds Cobblestone 57 and the server's answer to the same click in the recording.
 
-## HANDOFF (Dec 12 11:14 PM Denver, cloud): probe 711 read: the 38,700 split is in the clicks after the craft
+## HANDOFF (Dec 12 11:13 PM Denver, cloud): probe 711 read: the 38,700 split is in the clicks after the craft
 Probe 711 = run 49074668579 (wip-case-176 920c2f77, re-cut). Parity of inventory/window/clicks (the counts are since the run's start in the sim, since the join in the recording; only their steps compare):
 - 38,660-38,680: inventory, window 14 (crafting table) and its slots the same in both (Cobblestone 57 in inventory slot 12, Flint 5 in 18 before the craft).
 - 38,700: the craft done in both, the window closed in both (closed_window menu 14 the same). Clicks: sim 4 -> 9 (+5), recording 691 -> 697 (+6; one answered later: 696). Inventory: the recording has Flint 4 back in slot 18; the sim has NO flint at 38,700 (the grid's leftover 4 not yet back).
