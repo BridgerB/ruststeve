@@ -1,1 +1,1 @@
-#219 READY (1d6dca7c); #218 step-up held: no main home arrival to fire on (firing rule); next #217 blaze onfire read
+#219 READY; #217 fix (no walk to a crowded deck, no fight on) on issue-217-post-eyes; probe 890 = tests + the exact case firing proof before any pair
