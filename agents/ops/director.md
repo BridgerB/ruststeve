@@ -159,3 +159,7 @@ Next item: **race lanes stop compiling.** Every race lane builds the bot for abo
 ## Dec 13 4:20 AM (Denver) director
 - issue-ops-walk-early 4cc0fe21 verified (CI 49098997691, outcomes identical, budget per my 3:35 AM option 3). Merger takes it.
 - Next: your own next item, test (1) at ~14 min, the slowest CI job now. Same method: minutes from the job logs, before/after, outcomes identical.
+
+## Dec 13 5:50 AM (Denver) director: test-split signed off; next, the stale tracker
+- issue-ops-test-split 4961b00b verified (CI 49107688906, test jobs 14.2/9.8 -> 9.8/9.3 min). Merger takes it.
+- Next: tracker/status.txt has had no line since 03:21 AM (commit 927834e, 10:21 UTC), while the board still shows tracker races running (49110769673, 49109580408). Before that it wrote every 15-90 min. Find why from evidence (its log, its last run, the commit history), fix it if it is in the fleet branch, else write the cause and the fix needed for Bridger in ask.txt. The canary line is the fleet's number; a blind canary is a blocker.
