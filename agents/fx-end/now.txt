@@ -1,1 +1,1 @@
-the dragon: recovery-stall meal second form 042b6ecb in probe 885 (tests + replay at lane 5's wall); night hunt 1x1 firing run 886 (old recordings have no plan checkpoints); seen End races 390/391 wait for the queue
+the dragon: recovery-stall meal fires at lane 5's wall in replay (042b6ecb, probe 885), its pair 899/900 queued; night hunt 1x1 firing run 886; seen End races 390/391 wait for the queue
