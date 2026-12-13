@@ -1,1 +1,1 @@
-#186: the climb fix, refusing a stairs target whose stair cell stays water (issue-186-stairs-water addc3ba5), test probe 808. #176: BEFORE 680 (main) is the reproduction.
+#186: stairs-fluid fix green (probe 808), AFTER race req 814 (issue-186-stairs-water b5b758b2). #176: BEFORE 680 (main) is the reproduction.
