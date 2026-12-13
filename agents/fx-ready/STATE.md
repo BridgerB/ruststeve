@@ -766,3 +766,9 @@ issue-167-cast-first head af8b956a = 291b7108 + wall 3 table (2be0d176) + brain 
 BEFORE drop 5/8 (dc5854f8, race 48998613657) -> 1/8 (9d36cb05): #350 issue-342-weak-pick climb_margin = 36: main l02/l04 "tool reserve: climb out for wood" at ~21,700 at (60,14,-163), 178/173 uses vs need 186 (150 w/o margin) -> climbed before the descent (l04 wolf death, l02 ledger ends 30,540). dc5854f8: 2/8 climbs, both deep after 49,000. Rest unattributed (spread).
 NEXT on probe 745: fix FAILED tests / flip changed cases with reasons, then `run-request ci.yml issue-167-cast-first --priority sprint` on the head, READY on green (Part of #167).
 - 2:20 AM director: keep; probe 745 running (run 49090592033), then ONE CI (merge-ci per the 2:20 entry) on the head, READY Part of #167. PR body title line added.
+
+## HANDOFF (fx-ready, push turn 50: probe 745 read, CI asked)
+Probe 745 (run 49090592033, head af8b956a, switch on): plan suite 107 ok, 0 FAILED; world ok; cases shard 1-3 all as expected (168-arrow-skeleton Passes as expected, nothing to flip); shard 0 hit the probe's 1,200 s cap with no line (it holds 187-idle, slow before #439; 395-b13 ~840 s alone).
+Main 0f6d352f (incl. #439 idle retry) merged clean -> head 2b92d4f4. CI req 758 (merge-ci) on 2b92d4f4.
+ON GREEN: fill <RUN> <HEAD> <REQ> in pr-167-cast-first.md; READY line `<date> issue-167-cast-first 2b92d4f4 <run> agents/fx-ready/pr-167-cast-first.md Part of #167`; also read this CI's cases time for 187-idle (director's #187 ask: first CI with #439 in).
+ON RED: read the failed shard; a cases timeout in shard 0 -> per-case times.
