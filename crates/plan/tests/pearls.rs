@@ -1163,3 +1163,26 @@ fn a_perch_with_none_in_line_is_left_after_its_idle_ticks() {
     assert!(c.forward && !c.sneak, "a step off the top: {c:?}");
     assert_eq!(p.pearls.perch_leaves, 1);
 }
+
+/// fx-late (probe 906, case 213c: 863 perch checks refused as "none in line" with no reason): a
+/// calm enderman 20 off is a candidate from a perch's top; a wall between the eyes is named.
+#[test]
+fn a_provoke_refusal_names_the_wall_between_the_eyes() {
+    let mut w = floor_world(B);
+    let at = Burrow::centre(B);
+    enderman(&mut w, 52, [at[0] + 20.0, at[1], at[2]], false);
+    let r = table().pearls.clone();
+    let eye = pearls::eye_in([B[0], B[1] + 3, B[2]]);
+    let s = plan::endermen::endermen(&w)[0];
+    assert_eq!(
+        pearls::provoke_refusal(&w, eye, r.provoke_min, &r, &s),
+        None
+    );
+    for y in 0..8 {
+        set(&mut w, [B[0] + 10, B[1] + y, B[2]], BlockKind::Netherrack);
+    }
+    assert_eq!(
+        pearls::provoke_refusal(&w, eye, r.provoke_min, &r, &s),
+        Some("no line eye to eye")
+    );
+}

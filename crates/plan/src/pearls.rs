@@ -866,32 +866,56 @@ pub fn provoke_candidates_from(
 ) -> Vec<Sighting> {
     endermen::endermen(w)
         .into_iter()
-        .filter(|s| s.ticking && !creepy(w, s.id))
-        // Not on or within 1 of magma, lava or fire: it is hurt there and teleports.
-        .filter(|s| {
-            let f = path::feet_cell(s.pos);
-            !(-1..=1).any(|dx| {
-                (-1..=0).any(|dy| {
-                    (-1..=1).any(|dz| {
-                        w.block_at(world::BlockPos::new(f.0 + dx, f.1 + dy, f.2 + dz))
-                            .is_some_and(|k| burrow::HURTS.contains(&k))
-                    })
-                })
-            })
-        })
-        .filter(|s| {
-            w.entities.get(&s.id).is_none_or(|e| {
-                !e.hurts
-                    .iter()
-                    .any(|h| !h.by_bot && w.session.server_ticks < h.at_tick + HURT_SKIP)
-            })
-        })
-        .filter(|s| {
-            let d = dist(eye, eye_of(s.pos));
-            d >= min && d <= r.provoke_max
-        })
-        .filter(|s| line_open(w, eye, eye_of(s.pos)))
+        .filter(|s| provoke_refusal(w, eye, min, r, s).is_none())
         .collect()
+}
+
+/// Why the sighting `s` is no provoke candidate from `eye`, or none when it is one (the filter
+/// of `provoke_candidates_from`, named for the active hunt's notes: probe 906, Dec 13, case
+/// 213c refused 863 perch checks as "none in line" with no reason).
+pub fn provoke_refusal(
+    w: &World,
+    eye: [f64; 3],
+    min: f64,
+    r: &PearlRules,
+    s: &Sighting,
+) -> Option<&'static str> {
+    if creepy(w, s.id) {
+        return Some("angry");
+    }
+    if !s.ticking {
+        return Some("not ticking");
+    }
+    // Not on or within 1 of magma, lava or fire: it is hurt there and teleports.
+    let f = path::feet_cell(s.pos);
+    if (-1..=1).any(|dx| {
+        (-1..=0).any(|dy| {
+            (-1..=1).any(|dz| {
+                w.block_at(world::BlockPos::new(f.0 + dx, f.1 + dy, f.2 + dz))
+                    .is_some_and(|k| burrow::HURTS.contains(&k))
+            })
+        })
+    }) {
+        return Some("by magma, lava or fire");
+    }
+    if w.entities.get(&s.id).is_some_and(|e| {
+        e.hurts
+            .iter()
+            .any(|h| !h.by_bot && w.session.server_ticks < h.at_tick + HURT_SKIP)
+    }) {
+        return Some("hurt lately");
+    }
+    let d = dist(eye, eye_of(s.pos));
+    if d < min {
+        return Some("within provoke_min");
+    }
+    if d > r.provoke_max {
+        return Some("beyond provoke_max");
+    }
+    if !line_open(w, eye, eye_of(s.pos)) {
+        return Some("no line eye to eye");
+    }
+    None
 }
 
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -2828,7 +2852,26 @@ impl Plan {
             return false;
         }
         let Some(s) = self.perch_target(w, tick, r, feet, h) else {
-            self.perch_refuse("no calm ticking enderman in line from the top");
+            // The nearest enderman not skipped, and why it is no candidate from the top.
+            let eye = eye_in([feet[0], feet[1] + h, feet[2]]);
+            let tries = &self.pearls.tries;
+            let why = endermen::endermen(w)
+                .iter()
+                .find(|s| {
+                    !tries
+                        .iter()
+                        .any(|(i, _, until)| *i == s.id && tick < *until)
+                })
+                .map_or_else(
+                    || "none in line from the top: no enderman known".to_owned(),
+                    |s| {
+                        format!(
+                            "none in line from the top: the nearest {}",
+                            provoke_refusal(w, eye, r.provoke_min, r, s).unwrap_or("skipped")
+                        )
+                    },
+                );
+            self.perch_refuse(&why);
             return false;
         };
         self.pearls.perch = Some(feet);
