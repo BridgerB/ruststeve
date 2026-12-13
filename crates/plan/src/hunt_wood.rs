@@ -62,6 +62,27 @@ pub fn hunt_dig_budget(w: &World) -> i32 {
     held_uses + makeable * STONE_PICKAXE_USES
 }
 
+/// fx-ready (#167, docs/problems/lean-gate.md wall 7): the digs a cast-first bot needs from feet
+/// height `feet_y` on: three a stair down to the lava sea's feet height (`SEA_FEET`), a cast's
+/// (`cast_digs`) and the climb reserve's margin (a leg's digs, `climb_margin`).
+pub fn descent_need(feet_y: i32, rules: &crate::reserve::ReserveRules) -> i32 {
+    rules.climb_digs * (feet_y - crate::SEA_FEET).max(0) + rules.cast_digs + rules.climb_margin
+}
+
+impl Plan {
+    /// fx-ready (#167, wall 7): the digs held and makeable (`hunt_dig_budget`, a table's wood kept
+    /// back when none is held) and the descent's need from the feet (`descent_need`).
+    pub fn descent_digs_held(&self, w: &World) -> Option<(i32, i32)> {
+        let feet = path::feet_cell(w.body?.pos);
+        let rules = self
+            .table
+            .as_ref()
+            .map(|t| t.tool_reserve.clone())
+            .unwrap_or_default();
+        Some((hunt_dig_budget(w), descent_need(feet.1, &rules)))
+    }
+}
+
 /// The eye's distance to a cell's centre.
 fn eye_to(body: &physics::Body, c: Cell) -> f64 {
     let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];

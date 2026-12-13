@@ -6400,7 +6400,24 @@ impl Plan {
             // 49079393471 did, in its 5 of 8).
             if self.cast_first && w.lean_route() {
                 let want = world::stage::READY_LOGS as i32;
-                if logs < want {
+                // fx-ready (#167, docs/problems/lean-gate.md wall 7): under rock, the digs held and
+                // makeable from the pack cover the stairs from here down to the lava sea, a cast and
+                // a margin: no climb for the logs, the descent begins where the bot stands. Race
+                // 49154108809: 6 of 7 cast-first bots made the kit whole at y 0 to 45 with 0 logs,
+                // a table, 9 to 11 sticks and two stone pickaxes, and climbed to the surface for
+                // the 4 logs (l01: 27,980 ticks, 26 "stairs up toward the log").
+                let under = logs < want && !world::stage::open_sky(w);
+                let digs_held = (logs < want).then(|| self.descent_digs_held(w)).flatten();
+                if let Some((held_digs, need)) = digs_held.filter(|(h, n)| under && h >= n) {
+                    self.note(
+                        tick,
+                        "cast first: the descent's digs held under rock".to_owned(),
+                        format!(
+                            "{logs} of {want} logs at {:?}; {held_digs} digs held and makeable, {need} to the lava sea and a cast: no climb for the logs",
+                            w.body.map(|b| path::feet_cell(b.pos))
+                        ),
+                    );
+                } else if logs < want {
                     if !self.cast_logs_noted {
                         self.cast_logs_noted = true;
                         self.note(
