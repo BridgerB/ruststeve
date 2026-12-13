@@ -111,6 +111,7 @@ fn run() -> Result<(), String> {
             .collect();
         let ys = ys.unwrap_or((c[1] - 2, c[1] + 3));
         print!("{}", replay::slice(&name_at, c, radius, ys, &feet));
+        print_fluids(w, c, radius, ys);
     }
     if !seen_kinds.is_empty() {
         print_seen(
@@ -265,4 +266,49 @@ fn print_world(w: &World, events: u64) {
             );
         }
     }
+}
+
+/// The water in the `--blocks` box split into sources and flowing cells, and the water sources
+/// memory keeps within 24 blocks of the box's centre (fx-gear, nether-entry-descent.md wall 2:
+/// bots beside a hundred water cells said "none within 24" and cut stairs to a far bank).
+fn print_fluids(w: &World, c: [i32; 3], radius: i32, (lo, hi): (i32, i32)) {
+    let (mut sources, mut flowing) = (Vec::new(), 0u32);
+    for y in lo..=hi {
+        for x in c[0] - radius..=c[0] + radius {
+            for z in c[2] - radius..=c[2] + radius {
+                let pos = BlockPos::new(x, y, z);
+                if w.block_at(pos) != Some(data::BlockKind::Water) {
+                    continue;
+                }
+                if w.state_at(pos).is_some_and(memory::fluid_source) {
+                    sources.push((x, y, z));
+                } else {
+                    flowing += 1;
+                }
+            }
+        }
+    }
+    println!(
+        "water in the box: {} sources, {flowing} flowing; first sources {:?}",
+        sources.len(),
+        &sources[..sources.len().min(8)]
+    );
+    let Some(dim) = w.dimension.as_ref() else {
+        return;
+    };
+    let kept: Vec<(i32, i32, i32)> = w
+        .memory
+        .sources_near(&dim.name, memory::Fluid::Water, c[0] >> 4, c[2] >> 4, 2)
+        .into_iter()
+        .filter(|s| {
+            let d = |a: i32, b: i32| f64::from(a - b).powi(2);
+            (d(s.0, c[0]) + d(s.1, c[1]) + d(s.2, c[2])).sqrt() <= 24.0
+        })
+        .collect();
+    let in_box = sources.iter().filter(|s| kept.contains(s)).count();
+    println!(
+        "memory keeps {} water sources within 24 of {c:?} ({in_box} of the box's sources); first {:?}",
+        kept.len(),
+        &kept[..kept.len().min(8)]
+    );
 }
