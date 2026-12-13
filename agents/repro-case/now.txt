@@ -1,1 +1,1 @@
-#168: READY written for issue-case-arrow-bamboo de377be3 (merger); next the timing-fix branch once it is in main; rs-l07-b07 gap = skeleton 14318's target (written); rs-l05-b04 off (planner change); shielded after
+#168: 5 of 135 (bamboo branch in main #435); issue-case-arrow-timing 6f300a80 cut from main 31dfa817, pre-CI probe 669 asked (cuts 168-arrow-three and 168-arrow-jungle); then one CI
