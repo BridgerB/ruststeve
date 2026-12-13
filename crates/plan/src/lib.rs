@@ -210,6 +210,11 @@ pub const RETRY_TICKS: u64 = 20;
 /// #187: idle choices in a row before each waits `RETRY_TICKS`: a second of choosing nothing at
 /// every tick, longer than any planner chain that idles a tick or two between its steps.
 pub const IDLE_RUN: u64 = 20;
+/// #187: the wait after each idle choice past `IDLE_RUN`: a quarter second. Short, because a long
+/// idle can end on a world change the choice reads (a bed woken from, a portal reached past sealed
+/// lava): `RETRY_TICKS` (20) here delayed the bed pick-up and the portal walk of two plan tests
+/// (probe 49051847628); five cuts the choices of a long idle fivefold.
+pub const IDLE_WAIT: u64 = 5;
 /// In the Nether, a dig toward a target farther than this on the plane is a travel tunnel
 /// (`tunnel::route`); nearer, the plain cut: a route's reach is 5.
 pub const TUNNEL_FROM: i32 = 8;
@@ -2844,7 +2849,7 @@ impl Plan {
                         tick,
                         "idle: nothing chosen".to_owned(),
                         format!(
-                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses; {} idle choices waited {RETRY_TICKS} ticks",
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses; {} idle choices waited {IDLE_WAIT} ticks",
                             self.aim,
                             self.reserve.climbing,
                             self.reserve.retry_at,
@@ -2866,7 +2871,7 @@ impl Plan {
                 if matches!(chosen, Task::Idle) {
                     self.idle_run += 1;
                     if self.idle_run >= IDLE_RUN && self.retry_at <= tick {
-                        self.retry_at = tick + RETRY_TICKS;
+                        self.retry_at = tick + IDLE_WAIT;
                         self.idle_waits += 1;
                     }
                 } else {

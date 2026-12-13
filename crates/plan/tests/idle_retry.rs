@@ -27,7 +27,7 @@ fn world() -> World {
 }
 
 /// The hold aim chooses nothing: the first `IDLE_RUN` idle choices come a tick apart as before;
-/// after them each waits `RETRY_TICKS`.
+/// after them each waits `IDLE_WAIT`.
 #[test]
 fn idle_choices_in_a_row_wait_their_retry() {
     let mut p = Plan::with_table(Aim::Hold, table());
@@ -44,12 +44,12 @@ fn idle_choices_in_a_row_wait_their_retry() {
         "a choice at every tick before the run is long"
     );
     assert_eq!(p.idle_waits, 0);
-    for t in run - 1..run - 1 + plan::RETRY_TICKS {
+    for t in run - 1..run - 1 + plan::IDLE_WAIT {
         let mut w = w.clone();
         w.ticks = t;
         let _ = p.step(&w);
     }
     assert_eq!(p.idle_run, run, "one choice in the wait");
     assert_eq!(p.idle_waits, 1);
-    assert_eq!(p.retry_at, run - 1 + plan::RETRY_TICKS);
+    assert_eq!(p.retry_at, run - 1 + plan::IDLE_WAIT);
 }
