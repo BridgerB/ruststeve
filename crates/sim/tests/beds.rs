@@ -143,3 +143,69 @@ fn by_day_the_bed_says_no_sleep() {
         Some(&("block.minecraft.bed.no_sleep".to_owned(), true))
     );
 }
+
+fn tick(sim: &mut Sim) -> Vec<S2c> {
+    packets(sim.step(&In::Tick).unwrap())
+}
+
+fn woken(out: &[S2c]) -> bool {
+    out.iter()
+        .any(|p| matches!(p, S2c::Animate { id: 1, action: 2 }))
+        && out.iter().any(|p| {
+            matches!(p, S2c::SetEntityData { entries, .. }
+                if entries.contains(&(6, MetaValue::Pose(0)))
+                    && entries.contains(&(14, MetaValue::BlockPos(None))))
+        })
+}
+
+/// #176: the night passes after 100 ticks of sleep (`Player.isSleepingLongEnough`; the model's
+/// one player is enough, `SleepStatus.sleepersNeeded` 1), the clock moved to the next day's 0
+/// (`ClockTimeMarker.resolveTimeToMoveTo`, the `wake_up_from_sleep` marker) and the player
+/// stood up beside the bed facing it (`BedBlock.findStandUpPosition`: the bed's clockwise side
+/// first, west of a bed facing south).
+#[test]
+fn a_hundred_ticks_asleep_skip_the_night_and_stand_the_player_up_beside_the_bed() {
+    let mut sim = joined(14_000, None);
+    assert!(asleep(&use_head(&mut sim)));
+    for t in 1..=100 {
+        let out = tick(&mut sim);
+        assert!(!woken(&out), "woken at tick {t}");
+    }
+    assert_eq!(sim.sleep.counter, 100);
+    let out = tick(&mut sim);
+    assert!(woken(&out));
+    assert_eq!(sim.sleep.skips, 1);
+    assert_eq!(sim.sleep.asleep, None);
+    assert_eq!(sim.day_time, 24_000);
+    assert!(
+        out.iter().any(|p| matches!(p, S2c::SetTime { clocks, .. }
+        if clocks.iter().any(|c| c.clock == protocol::OVERWORLD_CLOCK && c.total_ticks == 24_000)))
+    );
+    let head = sim.state_at(0, 64, 2).unwrap();
+    assert_eq!(sim::survival::property(head, "occupied"), Some("false"));
+    assert!(out.iter().any(|p| matches!(
+        p,
+        S2c::PlayerPosition { x, y, z, yaw, .. }
+            if (*x + 0.5).abs() < 1e-9 && (*y - 64.0).abs() < 1e-9 && (*z - 2.5).abs() < 1e-9
+                && (*yaw + 90.0).abs() < 1e-4
+    )));
+}
+
+/// Asleep at 23,400, the bed rule ("when_dark", to 23,477) ends the sleep before the 100 ticks:
+/// woken at dawn, the clock not moved.
+#[test]
+fn the_dawn_wakes_a_sleeper_the_skip_has_not_reached() {
+    let mut sim = joined(23_400, None);
+    assert!(asleep(&use_head(&mut sim)));
+    let mut woke = None;
+    for t in 1..=100 {
+        if woken(&tick(&mut sim)) {
+            woke = Some(t);
+            break;
+        }
+    }
+    assert_eq!(woke, Some(78));
+    assert_eq!(sim.sleep.dawn_wakes, 1);
+    assert_eq!(sim.sleep.skips, 0);
+    assert_eq!(sim.day_time, 23_478);
+}

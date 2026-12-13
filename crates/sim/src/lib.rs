@@ -871,6 +871,8 @@ impl Sim {
             self.keep_alive = Some((id, self.ticks));
             out.push(wire(State::Play, &S2c::KeepAlive { id })?);
         }
+        // The sleep: the level's skip, then the player's counter and wake (#176).
+        out.extend(self.tick_sleep()?);
         // The game mode's tick, the item entities, then the player's touch and its menu's
         // changes (ServerPlayer.doTick's broadcastChanges).
         // The level's fluid ticks come before the players' (ServerLevel.tick).
