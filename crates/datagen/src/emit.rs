@@ -252,11 +252,15 @@ fn blocks_rs(g: &Game) -> Result<String> {
         s,
         "/// `(first state id, block)` sorted by state id, for `block_of_state`."
     )?;
-    writeln!(s, "static BY_STATE: [(u32, BlockKind); {n}] = [")?;
+    writeln!(s, "const STATE_RUNS: [(u32, BlockKind); {n}] = [")?;
     for (first, v) in by_state {
         writeln!(s, "    ({first}, BlockKind::{v}),")?;
     }
     writeln!(s, "];\n")?;
+    writeln!(
+        s,
+        "static BY_STATE: [(u32, BlockKind); {n}] = STATE_RUNS;\n"
+    )?;
     let states = g.blocks.iter().map(|b| b.last_state + 1).max().unwrap_or(0);
     writeln!(
         s,
@@ -265,23 +269,48 @@ fn blocks_rs(g: &Game) -> Result<String> {
     writeln!(s, "pub const STATE_COUNT: u32 = {states};\n")?;
     writeln!(
         s,
+        "/// Each state id's run in `BY_STATE` (`u16::MAX`: before the first run), built at compile time so"
+    )?;
+    writeln!(
+        s,
+        "/// `block_of_state` is one index, not a binary search: the search was a fifth of an exact case's"
+    )?;
+    writeln!(
+        s,
+        "/// CPU (Dec 13, perf on cases/395-nether-entry-b13; World::block_at asks it for every cell)."
+    )?;
+    writeln!(s, "static RUN_OF_STATE: [u16; STATE_COUNT as usize] = {{")?;
+    writeln!(s, "    let mut t = [u16::MAX; STATE_COUNT as usize];")?;
+    writeln!(s, "    let mut r = 0;")?;
+    writeln!(s, "    while r < STATE_RUNS.len() {{")?;
+    writeln!(s, "        let end = if r + 1 < STATE_RUNS.len() {{")?;
+    writeln!(s, "            STATE_RUNS[r + 1].0")?;
+    writeln!(s, "        }} else {{")?;
+    writeln!(s, "            STATE_COUNT")?;
+    writeln!(s, "        }};")?;
+    writeln!(s, "        let mut s = STATE_RUNS[r].0;")?;
+    writeln!(s, "        while s < end {{")?;
+    writeln!(s, "            t[s as usize] = r as u16;")?;
+    writeln!(s, "            s += 1;")?;
+    writeln!(s, "        }}")?;
+    writeln!(s, "        r += 1;")?;
+    writeln!(s, "    }}")?;
+    writeln!(s, "    t")?;
+    writeln!(s, "}};")?;
+    writeln!(s)?;
+    writeln!(
+        s,
         "/// The block a state id belongs to; `None` past the last state."
     )?;
     writeln!(
         s,
         "pub fn block_of_state(state: u32) -> Option<BlockKind> {{"
     )?;
-    writeln!(s, "    if state >= STATE_COUNT {{")?;
-    writeln!(s, "        return None;")?;
-    writeln!(s, "    }}")?;
     writeln!(
         s,
-        "    let i = BY_STATE.partition_point(|(first, _)| *first <= state);"
+        "    let r = *RUN_OF_STATE.get(usize::try_from(state).ok()?)?;"
     )?;
-    writeln!(
-        s,
-        "    i.checked_sub(1).and_then(|i| BY_STATE.get(i)).map(|(_, b)| *b)"
-    )?;
+    writeln!(s, "    BY_STATE.get(usize::from(r)).map(|(_, b)| *b)")?;
     writeln!(s, "}}\n")?;
     writeln!(s, "impl BlockKind {{")?;
     writeln!(
