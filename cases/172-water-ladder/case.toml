@@ -244,14 +244,12 @@ pos = [55.5, -19.0, 51.5]
 issue = 172
 signature = "ready|cap|escape"
 stop_tick = 36000
-idle_limit = 4800
+# fx-ready (#167, director Dec 13 4:20 AM): the race's idle stop (24,000 ticks), not 4,800.
+# With cast_first = true (CI 49098991233, probe 49100804908) the bot holds 3 of 4 logs at
+# 37,844 with dusk near (day time 18,712): the wood gather shelters in a night hut at y 5 until
+# dawn (38,000 to 42,600), then cuts stairs up to a log. 7 of 8 bots of the judged pair (race
+# 49079393471) waited such a night for their logs; a race does not stop them, and 4,800 did.
+# The water escape this case was cut for still holds (out of the water at 31,844).
+idle_limit = 24000
 pass_ticks = 6000
-# fx-ready (#167, cast_first = true; CI 49098991233, probe 49100804908): stops again at 42,800,
-# "no progress for 4800 ticks". The water escape still holds (out of the water at 31,844). At
-# 37,844 the kit is whole with 3 of 4 logs: cast first keeps the stock row's wood
-# ("cast first: logs before the descent"), the night is near (day time 18,712), so the wood
-# gather shelters in a hut at y 5 until dawn (38,000 to 42,600) and only then cuts stairs up to a
-# log. 7 of 8 bots of the judged pair (race 49079393471) waited such a night for their logs
-# (huts of about 4,000 to 5,500 ticks), under the race's 24,000-tick idle stop; this case's
-# idle_limit is 4,800. With cast_first = false it passes.
-status = "fails"
+status = "passes"
