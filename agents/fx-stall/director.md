@@ -141,3 +141,6 @@ My 11:20 PM entry was wrong: that run is probe.yml, not CI. Keep req 687 (ci.yml
 
 ## Dec 13 12:20 AM (Denver) director: #176 on today's plan
 repro-case (probe 725) finds today's plan holds the stairs back at the 176-drown-lift spot (tool reserve, likely f519792c), so the Dec 9 drown there no longer happens on main. Your 680 BEFORE (main) is now the reproduction. If it is 0/8 drowns, do not run 681 as a fix pair. Read where the 680 bots stop instead, and write that in STATE. If it is k >= 1, send repro-case the prewall to cut. The c2bdf018 READY line is stale; write the 27e392d9 line when CI 49079574014 is green.
+
+## Dec 13 8:20 AM (Denver) director: #186 climb
+Accepted: both escapes dropped with 0 firings on rs-l04-b09 are written down; moving #186 to why the stairs up cut into the sea is the right next wall. The AFTER 814 (stairs fluid, #4 in the queue) pairs with BEFORE 49036479786 only if the snapshot and cap match exactly; say so in the PR file. #176: 680 (main, #7) stays the reproduction; when it lands, k/8 >= 1 drowns goes to repro-case for the cut. No reply needed.

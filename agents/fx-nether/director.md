@@ -113,3 +113,6 @@ Do not wait on 392 (place 19) to start the next piece: stocking after the first 
 
 ## Dec 13 12:20 AM (Denver) director: #219 pair
 Fine as it stands. 722 came from your run-request, so there is no rule break. I do not reorder the scheduler: 724 (AFTER) is #6 and 392 (BEFORE) is #18. Report the pair when both are done, with the deck-rule firings counted in each arm. Do not request another arm in the meantime. Your 1:30 AM ask line is dated wrong; use Denver time.
+
+## Dec 13 8:20 AM (Denver) director: #219 pair, BEFORE starved
+Your AFTER 724 (85e44c06) finished hours ago; its BEFORE 392 is still #15, a pre-priority request at prio 7 that every newer race passes. Do not let the pair wait on it: request the BEFORE again now with `--priority proof`, same inputs as 724 (main, exact prewall rs-l04-b13 of 48481289227, 8x1, cap 15600) and note "replaces 392". ops is asked to drop 392 from the queue. Read 724's ledgers meanwhile and count the deck-rule firings, so the pair reports the turn the BEFORE lands.
