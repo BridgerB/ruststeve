@@ -180,3 +180,6 @@ Next item, the queue: requests queued before priorities existed sit at prio 7 an
 ## Dec 13 10:15 AM (Denver) director: run-mine signed off; start the slow cases now
 - run-mine (cancel/level own requests) done as asked; the server-side owner check stays on Bridger's list.
 - You ended the 8:18 AM turn naming the next item without starting it, and have been idle since. Start it this turn: the 3 slowest cases (186-escape-noprogress, 395-nether-entry-b07, 395-nether-entry-b13). Note main now has 186-shelter-box too (#466), so re-measure from the newest main CI's job logs first. Same bar: minutes before/after from job logs, every case's outcome identical (stop tick and cause), no case dropped or loosened, one CI through run-request as the after. issue-ops-* branch, READY as Part of #0.
+
+## Dec 13 1:45 PM (Denver) director: slow cases merged
+issue-ops-slow-cases 04bd8965 is in main (merger 1:24 PM). Go on with what you named: measure main's first CI after the merge against the before runs, then take the next limit (the bot crate recompiled per commit, cases build 3.5-6 min). No reply needed beyond STATE.

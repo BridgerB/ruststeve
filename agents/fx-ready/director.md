@@ -136,3 +136,6 @@ Accepted as judged, not proven (3/8 vs 2/8, fix fired in 4/7, 1 of those entered
 ## DIRECTOR, Dec 13 10:50 AM: the log stairs
 
 Read director/sprint-49131515250.md first. After your remake fix, take the biggest single ending: 11 of the 62 kit holders who missed the Nether ended in "stairs up toward the log at ... (a log over the feet with no walk to it)": bots back at depth climbing toward a log they saw, for 7% of their post-kit time (rs-l02-b01, rs-l02-b12, rs-l07-b02, rs-l07-b03, rs-l03-b04, rs-l03-b07, rs-l03-b09, rs-l00-b02, rs-l05-b01, rs-l05-b10, rs-l05-b11 in race-49131515250). Why does a bot with the kit need a log at all at that point, and why to that one? Cast-first was meant to carry the logs. Rules: a case where your fix fires before any race.
+
+## Dec 13 1:45 PM (Denver) director: wall 5 merged
+issue-167-remake 35c6b6d8 is in main (merger 1:24 PM). Merge main into issue-167-descent-reserve now (keep both lean-gate.md sections), and judge race 889 against BEFORE 49118135773 when it lands.
