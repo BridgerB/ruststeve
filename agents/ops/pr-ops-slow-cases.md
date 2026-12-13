@@ -28,8 +28,17 @@ On main 4f7e3f87 (CI 49138336934, the first with 186-shelter-box) `cases (0)` wa
 | 186-shelter-box | 32 s | 86 s |
 Contention, not the cases themselves, doubles or triples them; b13 alone (141 s) is the floor of its shard's run.
 
-### Probe on the head (req 876 on 18cfcbe2), before the one CI
-To fill: clippy on data/datagen/bot, data tests, b13 alone (vs 141 s), each shard's wall and case lines.
+### Probe 49141122111 (req 876 on 18cfcbe2: summed-seconds split + table)
+- clippy (data, datagen, bot, all targets, -D warnings) clean; data tests 16/16 (state_ids_run_0_to_29872 now checks all 29,873 states).
+- All 23 case lines identical to main 49138336934 (outcome, at, why, task, ticks).
+- Shards in turn on one runner: 232 s / 166 s (main 272 / 120). Summed seconds balanced (1,048 / 1,105) but b13 ran alone at the tail of a full shard.
+- b13 alone 156 s (main's probe: 141 s, another runner): the table's gain is not visible across runners; A/B on one runner in the next probe.
+
+### Model split (04bd8965)
+costs.toml now holds CPU seconds, inferred from 49141122111's finish times with 4 cores shared evenly (the model reproduces its walls: 231 / 165). The split minimises the slowest shard's modelled run: greedy, then moves and swaps scored by the slowest run, then the sum of squares. Predicted 178 / 178 s, which is the exhaustive optimum for these costs. b13's shard: b13, b07, 186-escape-noprogress, 176-bed-night, 168-arrow-stairs.
+
+### Probe req 898 on 04bd8965, before the one CI
+To fill: clippy, both shards' walls and every case line, b13 alone branch vs main twice on one runner.
 
 ### After (one CI on the head)
 To fill: both cases jobs' minutes, builds, run seconds, every case line compared with the before (outcome, stop tick, why, ticks identical), whole-run wall.
