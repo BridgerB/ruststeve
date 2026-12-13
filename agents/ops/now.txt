@@ -1,1 +1,1 @@
-#0 queue pairs: run-mine (cancel/level own requests) done; next the 3 slow cases
+#0 slow cases: before = main CI 49138336934 (4f7e3f87, +186-shelter-box); probe 858 (cases alone + b13 perf)
