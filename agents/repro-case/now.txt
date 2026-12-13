@@ -1,1 +1,1 @@
-#176: issue-case-bed be321e88 CI 756 queued (bed night + two #176 cases); req 680 watched.
+#176: issue-case-bed be321e88 READY (CI 49097513181 green); watching req 680 for a drown to cut.

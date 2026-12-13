@@ -13,3 +13,4 @@
 2026-12-12 issue-case-arrow-bamboo de377be31a3ee2def934b719b8e99f4272dd7278 49032938904 agents/repro-case/pr-arrow-model.md Part of #172
 2026-12-12 issue-case-arrow-timing 1551081ebd0a6353af145250f1ab2d1504a01de2 49065119811 agents/repro-case/pr-arrow-timing.md Part of #172
 2026-12-13 issue-case-day 6c332a5e05138ee0218aa40122e8aba57c10d512 49083396726 agents/repro-case/pr-case-day.md Part of #176
+2026-12-13 issue-case-bed be321e889c4ef20c3ce90168d9ca4f1dcd886f71 49097513181 agents/repro-case/pr-case-bed.md Part of #176

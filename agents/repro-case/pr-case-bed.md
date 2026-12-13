@@ -34,7 +34,7 @@ A further new test covers the bed laid with its head. The night test's move now 
   - 168-arrow-jungle, -stairs and -three die at 33,880, 55,580 and 13,240.
   - 188, 218 and both 395 cases stop.
   - Every other case passes.
-- CI: run id to follow (request 756 on be321e88).
+- CI: run 49097513181 on be321e889c4ef20c3ce90168d9ca4f1dcd886f71, success.
 
 **Unverified / not in this PR.**
 - The weather's reset at a skip, the CLIMBABLE and INVALID_SPAWN_INSIDE tags' members, and `NodeEvaluator.isBurningBlock`: the model uses vanilla's lists, said so in the code, not read from the jar.
