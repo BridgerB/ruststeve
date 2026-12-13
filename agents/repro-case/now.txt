@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel model on wip-case-inwall (f19c45bb): probes 824 (suite on ed4ae5f6), 827 (pushes and their cells)
+#167: issue-case-167 READY; gravel model on wip-case-inwall (b7c1b2f8), suite probe 830
