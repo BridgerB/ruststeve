@@ -1,1 +1,1 @@
-#167 wall 5 remake: race 844 queued; wall 6 log stairs: issue-167-descent-reserve aedc33a5, probe 874 (tests + case)
+#167 wall 5 race 844 (next up) + wall 6 race 889 queued, both vs BEFORE 49118135773
