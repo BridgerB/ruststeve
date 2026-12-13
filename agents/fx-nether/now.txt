@@ -1,1 +1,1 @@
-#219 READY (1d6dca7c, CI 49139616546 green); next #218 step-up: firing proof on the real recording before any pair
+#219 READY (1d6dca7c); #218 step-up held: no main home arrival to fire on (firing rule); next #217 blaze onfire read
