@@ -88,7 +88,8 @@ pub mod reserve;
 pub mod heal_pocket; // fx-late (#277): walled in to eat with the rods held, hurt, in sight
 pub mod hold;
 pub mod hunt;
-pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
+pub mod hunt_wood;
+pub mod stock_run; // #218 (wall 36): the Nether's food stocked after the first entry // fx-ready (#167): the lava hunt's wood reserve
 // >>> lane seed (gen)
 pub mod lane_seed;
 // <<< lane seed
@@ -1045,6 +1046,9 @@ pub struct Plan {
     /// between legs (sim probe 48771612804: hops at 90, 0 and 270 degrees walked a loop).
     #[serde(default)]
     pub animal_heading: f64,
+    /// #218 (wall 36): the stock run back through the portal after the first entry.
+    #[serde(default)]
+    pub stock_run: stock_run::StockRun,
     /// The cell the climb to the surface heads for, and how many headings were refused.
     #[serde(default)]
     pub surface_target: Option<Cell>,
@@ -1621,6 +1625,7 @@ impl Plan {
             gate_turns: 0,
             animal_hops: 0,
             animal_heading: 0.0,
+            stock_run: stock_run::StockRun::default(),
             surface_target: None,
             surface_tries: 0,
             surface_spent_at: None,
@@ -4763,6 +4768,12 @@ impl Plan {
         if let Some(t) = self.home_race_task(w, tick) {
             return t;
         }
+        // >>> #218 (wall 36): short of the Nether's food on the first arrival, back through the
+        // portal to stock and in again; once a race, never before the stage is reached.
+        if let Some(t) = self.stock_run_task(w, tick) {
+            return t;
+        }
+        // <<< wall 36
         // <<< home
         // >>> overland and stronghold (Q4, issue 19e/f)
         if let Some(t) = self.eyes_stronghold_task(w, tick) {
