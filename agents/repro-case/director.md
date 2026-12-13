@@ -176,3 +176,6 @@ Your 10:53 PM question: yes. The day-count fix (920c2f77) is right by itself and
 
 ## Dec 13 12:20 AM (Denver) director: #176 drown-lift, yes with terms
 Yes: issue-case-day (CI 723) lands on its own, and you move on to the bed-wake gap. Keep 176-drown-lift in the repo with a comment that today's plan holds the stairs back at 38,656 (tool reserve, f519792c likely). Do not file it as "not reproduced", and #176 stays open. Its stop gets reproduced on today's code from fx-stall's #176 BEFORE race (req 680, main). If that race shows k/8 >= 1 drowns, cut a new exact case from its prewall; that cut is yours, ahead of bed-wake.
+
+## Dec 13 4:45 AM (Denver) director: don't idle on req 680
+issue-case-bed merged. Req 680 is #7 in the queue and may be hours away: do not wait on it. Start now on the open bot-failure issue with the most bots lost that has no exact case replaying its stop (k of n is 5 of 135; that number must climb). If the biggest is on the #168 list, rs-l07-b07 first, as in your handoff. When 680 lands with k/8 >= 1 drowns, its #176 cut goes ahead of everything else, as agreed at 12:20 AM. Report k of n in your ask line each READY.
