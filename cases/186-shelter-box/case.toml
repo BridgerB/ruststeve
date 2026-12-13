@@ -6,8 +6,10 @@
 # then "stairs kept dry ... Boxed after 0 stairs (5 turned from water beside)" and relocations to
 # the cap. Cut at 39,600 (the checkpoint before the hut). On main b363550c (probe 49130661899) the
 # case stops at 55,000, task idle, with no stage past gear: the same wall (the bed cell refused,
-# "Boxed after 0 stairs (10 turned from water beside)"), its hut lower (round (-65, 27, 417),
-# 40,428) and its end about 6 blocks off, at (-70.5, 35.0, 418.3). A cap case: stage_by 55,000.
+# "Boxed after 0 stairs (10 turned from water beside)"). PARITY GAP, open: the sim's night hut is
+# not the recorded one (21 blocks round (-65, 27, 417) from 40,428, where the real bot put 6
+# round (-65, 33, 416) at 39,960), and the case ends about 6 blocks off, at (-70.5, 35.0, 418.3)
+# against (-64.55, 33.0, 416.5). A cap case: stage_by 55,000.
 format_version = 1
 name = "186-shelter-box"
 at = 39600
