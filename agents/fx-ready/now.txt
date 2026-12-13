@@ -1,1 +1,1 @@
-#167 wall 5 KEPT (7/8 vs 2/8), CI 936 for READY; wall 6 race 889 queued
+#167 wall 5 READY (issue-167-remake 35c6b6d8); wall 6 race 889 queued

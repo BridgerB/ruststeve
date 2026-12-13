@@ -13,7 +13,7 @@ Part of #167 (lean-gate.md wall 5).
 | before | ac4a18e9 (main's plan code unchanged to b363550c), race 49118135773 | 2 of 8 | 45,380 | 10 | 5 of 8 | 0, 1, 1 | 1 |
 | after | 8d0e927a, race 49146005840 | 7 of 8 | 44,360 | 2 | 0 of 8 | 1, 2, 0, 1, 2, 2, 2 | 0 |
 
-Firings: the stone-pickaxe refusal in 8 of 8 bots, the table refusal in 2. CI: <RUN> on <HEAD>.
+Firings: the stone-pickaxe refusal in 8 of 8 bots, the table refusal in 2. CI: 49157266215 green on 35c6b6d8 (lint, tests, cases, worlds, walk).
 
 ## Not verified / caveats
 - One arm of 8 on one world; the BEFORE is reused (the plan crate and config/route.toml did not change between its base and this branch's).
