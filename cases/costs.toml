@@ -1,0 +1,28 @@
+# Each case's seconds in a CI cases job ("case <name> ... in N s" in its log), read by
+# crates/bot/tests/cases.rs to balance the two shards: longest first, each to the lighter shard.
+# A case not listed counts the median; add its seconds from its first CI run. The numbers only
+# place cases on shards, they judge nothing: a stale one costs minutes, never a result.
+# Source: main CI 49111923182 (b363550c, Dec 13), 186-shelter-box from 49138336934 (4f7e3f87).
+167-cap-rs-l04-b00 = 64
+168-arrow-bamboo = 67
+168-arrow-jungle = 56
+168-arrow-shielded = 92
+168-arrow-skeleton = 69
+168-arrow-stairs = 7
+168-arrow-three = 11
+172-water-ladder = 79
+173-surface-explore = 20
+173-water-pocket = 27
+176-bed-night = 97
+176-drown-lift = 85
+186-escape-noprogress = 104
+186-shelter-box = 86
+187-idle = 96
+188-table-dig = 41
+218-rods-idle = 99
+342-stairs-lane7 = 60
+342-stairs-underground = 76
+342-stairs-up = 19
+343-idle-boxed-falling = 59
+395-nether-entry-b07 = 109
+395-nether-entry-b13 = 190
