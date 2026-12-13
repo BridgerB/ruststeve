@@ -275,3 +275,73 @@ fn without_the_whole_kit_nothing_changes() {
     );
     assert!(!p.readied);
 }
+
+/// fx-gear (#312, nether-entry-descent.md wall 4): the kit made under rock with a table and sticks
+/// but no logs (sprint 49131515250: a table and 20 to 27 sticks, 0 to 3 logs). `READY_LOGS` is a
+/// table and sticks for a dozen pickaxes, so a table and 24 sticks are its worth: no climb for
+/// logs, the descent at once, and the path noted.
+fn with_wood(mut w: World, sticks: i32) -> World {
+    w.inventory.slots.insert(14, (ItemKind::Stick, sticks));
+    w.inventory.slots.insert(15, (ItemKind::CraftingTable, 1));
+    w
+}
+
+#[test]
+fn a_table_and_the_sticks_are_the_logs_worth() {
+    let w = with_wood(kit_world(1_000), 24);
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: the wood held is the logs' worth ("),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: logs before the descent ("),
+        0,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: no second stocking ("),
+        1,
+        "{all:#?}"
+    );
+    assert!(p.readied);
+}
+
+/// Short of the worth (a table and 20 sticks, 28 of 32): the logs first, as before, and the new
+/// path silent.
+#[test]
+fn short_of_the_worth_the_logs_come_first() {
+    let w = with_wood(kit_world(1_000), 20);
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: logs before the descent ("),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: the wood held is the logs' worth ("),
+        0,
+        "{all:#?}"
+    );
+    assert!(!p.readied);
+}
+
+/// The logs held: the old way, and the new path silent.
+#[test]
+fn with_the_logs_held_the_new_path_is_silent() {
+    let w = with_logs(kit_world(1_000));
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: the wood held is the logs' worth ("),
+        0,
+        "{all:#?}"
+    );
+    assert!(p.readied);
+}
