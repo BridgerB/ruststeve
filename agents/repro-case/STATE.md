@@ -1139,7 +1139,7 @@ Branch issue-case-day from main 2726e27c (#440, the BowGoal timing, merged): 577
 Probe 716 asked (1 runner): the whole case suite on 6c332a5e, then 176-drown-lift cut fresh and run (it is not in main's cases/; the case stays a `fails` when it lands). READ FOR: every case's status the same as main; then ONE CI: run-request ci.yml issue-case-day --priority merge-ci; pr-case-day.md; READY "Part of #176".
 Probe 715 (craft clicks) still in the queue.
 
-## HANDOFF (Dec 12 11:29 PM Denver, cloud): probe 715 read: the case's stairs are held by the tool reserve
+## HANDOFF (Dec 12 11:48 PM Denver, cloud): probe 715 read: the case's stairs are held by the tool reserve
 Probe 715 = run 49077535425 (wip-case-176). `replay ledger` is not a subcommand of this replay build (usage printed); the recording's ledger came from the release asset batches-48433277383.tar.zst (lanes/race-48433277383-lane-3/rs-l03-b06.ledger.txt).
 Real bot: 38,700 end craft (6 clicks), bow kit begun/paused, `start #366 stairs: stairs up toward the surface at (-40, 46, 413)`, cursor empty (cobblestone 57 -> empty); 38,720 sprint refused, stairs; granite and cobblestone dug from 38,720 on. No tool-reserve, dusk or night note.
 Case (CASE log): the same craft (6 clicks) and the same "stairs up toward the surface" choice at 38,658, then `tool reserve: climb out for wood (158 pickaxe uses left at (-64, 22, 413), 162 to climb to y 64; no pickaxe makeable; stairs held back ...)`, `dusk near: no walk out (day time 14959, 0 ticks to dusk)`, `night: mining held back`, `idle: nothing chosen`, 38,678 `night: climb waits (the night's shelter (Hut) is kept till dawn)`, 38,800 the cursor's Cobblestone 57 put down. The stray cursor is a symptom; the split is the tool reserve.
