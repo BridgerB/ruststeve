@@ -1,1 +1,1 @@
-stronghold + End entry: CI 575 red only on main's case 168 (flipped on main in #427); main merged -> 0bfa6b5b, probe 632 then one CI; races 361/362 near the queue's head, 448 at #12; READY held
+stronghold + End entry: head 0bfa6b5b (main 88de4de1 merged) green in probe 632; CI 634 queued #1; races 361/362 near the queue's head, 448 later; READY held

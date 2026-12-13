@@ -233,3 +233,4 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - On 632 green: `run-request ci.yml issue-fx-eyes-search --priority merge-ci --note "fx-eyes head 0bfa6b5b (main 88de4de1 merged); CI 575 on a550d0de red only on case 168 that main flipped in #427"`. Red: read plan.txt / sim.txt for the failing test; a test broken by the merge with #342's stairs changes is fixed on this branch with a unit test, re-probe.
 - Then as in the 11:57 AM HANDOFF for 361/362/448 and the CI result. READY needs: green CI on the head 448 built + 361/448 read.
 - Follow-up branch fx-eyes-search-2 @ 5985397c parked.
+- Probe 632 (run 49046240810) on 0bfa6b5b: every plan test binary green, stronghold sim 2/2, clippy clean. Main not moved. Request 634: ci.yml on issue-fx-eyes-search 0bfa6b5b (merge-ci, queue #1). PR body says so.
