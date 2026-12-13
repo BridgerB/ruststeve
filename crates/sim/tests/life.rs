@@ -283,3 +283,19 @@ fn blocks_beside_the_eye_are_no_wall() {
     }
     assert!((sim.health - 20.0).abs() < 1e-6, "{}", sim.health);
 }
+
+/// `Blocks.<clinit>`'s `isSuffocating(never)`: an eye in leaves or glass is no wall.
+#[test]
+fn leaves_and_glass_never_suffocate() {
+    for k in [
+        BlockKind::OakLeaves,
+        BlockKind::Glass,
+        BlockKind::WhiteStainedGlass,
+    ] {
+        let mut sim = joined(&[((0, 65, 0), k)], &[]);
+        for _ in 0..21 {
+            tick(&mut sim);
+        }
+        assert!((sim.health - 20.0).abs() < 1e-6, "{k:?}: {}", sim.health);
+    }
+}

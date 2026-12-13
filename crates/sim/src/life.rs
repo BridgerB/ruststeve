@@ -120,14 +120,32 @@ const IN_WALL_DAMAGE: f32 = 1.0;
 const IN_WALL_WIDTH: f64 = 0.8;
 const IN_WALL_HEIGHT: f64 = 1.0e-6;
 /// `BlockBehaviour.Properties.isSuffocating`'s default: `blocksMotion` and a full-block
-/// collision shape. The blocks whose `Blocks` entry sets it to `never` or `always` are read
-/// from the jar (`Blocks.<clinit>`, probe 787) into these two lists.
-const NEVER_SUFFOCATES: &[BlockKind] = &[];
-const ALWAYS_SUFFOCATES: &[BlockKind] = &[];
+/// collision shape. `Blocks.<clinit>` (26.1.2 jar, probe 49107875433) sets `never` (the
+/// lambda #8, the one `pistonProperties` also gives `isRedstoneConductor`) for glass, tinted
+/// glass, mangrove roots, moving piston, the copper grates (`COPPER_GRATE` and its copies),
+/// every leaves block (`leavesProperties`; cherry and pale oak leaves set it themselves) and
+/// every stained glass (`registerStainedGlass`); `always` (#118) for farmland, soul sand,
+/// dirt path and mud, whose shapes are less than a block. A closed shulker box and a piston
+/// not extended keep the default through their own predicates.
+const NEVER_SUFFOCATES: &[BlockKind] = &[
+    BlockKind::Glass,
+    BlockKind::TintedGlass,
+    BlockKind::MangroveRoots,
+    BlockKind::MovingPiston,
+];
+const NEVER_SUFFOCATES_NAMED: &[&str] = &["_leaves", "_stained_glass", "copper_grate"];
+const ALWAYS_SUFFOCATES: &[BlockKind] = &[
+    BlockKind::Farmland,
+    BlockKind::SoulSand,
+    BlockKind::DirtPath,
+    BlockKind::Mud,
+];
 
 /// Whether a block suffocates an eye in its collision shape.
 fn suffocates(kind: BlockKind, shape: Option<data::types::Collision>) -> bool {
-    if NEVER_SUFFOCATES.contains(&kind) {
+    let name = kind.name().unwrap_or("");
+    if NEVER_SUFFOCATES.contains(&kind) || NEVER_SUFFOCATES_NAMED.iter().any(|s| name.ends_with(s))
+    {
         return false;
     }
     if ALWAYS_SUFFOCATES.contains(&kind) {
