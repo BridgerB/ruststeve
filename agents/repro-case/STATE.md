@@ -1420,3 +1420,11 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - 1a269722 on wip-case-inwall: cases/186-escape-noprogress replaced with the probe 902 re-cut, status "fails", header notes the old cut's artifact. Re-cut stops 50,780 no-progress escape-water; the real bot's no-progress end was 50,580 (docs/problems/ready-escape.md). No progress.rsw in the re-cut.
 - Queued after wip-case-inwall and #187/#171/#168 rs-l07-b07: 217-onfire-b13 divergence at 67,660 (shooter counted by the sim, not the real planner), 168-arrow-stairs static skeleton. Biggest first by bots lost.
 - Waiting: probe 919 (e5fd3182 ceiling clip; the 186 re-cut also runs there under its own name).
+
+## probe 919 = run 49149402102 on 1a269722 (Dec 13, 12:12 PM)
+- sim 16 suites ok, workspace clippy ok.
+- Fixed by the ceiling clip: 168-arrow-jungle passes 39,520 (= main).
+- 186-escape-noprogress (re-cut): Stopped 50,500 no-progress escape; real 50,580. Exact.
+- New: 342-stairs-lane7 died 24,280 (was no-progress 28,240; main passes 38,980); 343-idle-boxed-falling died 32,700 (passed before; expected passes). Both are skeleton fights at 1-4 health. Probe 925 (throwaway wip-dbg-push2) lists their pushes and runs both with no push.
+- Re-judge: b13 Stopped 71,960 no-progress idle (bot: cap in stairs), 0 of 1. 405-drown-escape passes 35,720 and 405-drown-nether passes 37,820, 0 of 2. 187-idle-gear passes 71,560 (bot boxed under gravel and idled): 0 of 1, the gravel model does not bury it there.
+- k of n stays 6 of 152.
