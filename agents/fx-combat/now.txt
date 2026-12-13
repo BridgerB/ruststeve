@@ -1,1 +1,1 @@
-#168 line break: stairs case has no pickaxe, the tunnel away was dug by hand beside the skeleton; fix a773f294 keeps the pocket sealed; probe #895 (stairs case must flip)
+#168 line break: stairs case no longer dies (a773f294), held sealed alive to a no-progress stop at 79,320 (sim skeleton never leaves); asked the director: pair on the firing or a way out first
