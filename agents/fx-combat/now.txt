@@ -1,1 +1,1 @@
-#168 line break: fires 10x on cases/168-arrow-stairs (pocket closed at 3 health, tunnel away) but the case still dies at 56,380 (was 55,540); probe #879 reads the death after the tunnel
+#168 line break: fires on cases/168-arrow-stairs but the tunnel-away stairs sit 560 ticks at step 0 next to a skeleton 1.9 off, then open toward it (dead 56,380); probe #887 reads the tunnel's window
