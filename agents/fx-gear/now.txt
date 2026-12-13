@@ -1,1 +1,1 @@
-Nether entry (#312): cast-wood pair queued (BEFORE #911 at 9d9e96bd pinned, AFTER #912 castwood 146f3ab6), lane-6 iron_kit snapshot; next item after: l5 failed casts
+Nether entry (#312): cast-wood pair re-queued with the right snapshot path (BEFORE #931, AFTER #932); first try failed on my snapshot input
