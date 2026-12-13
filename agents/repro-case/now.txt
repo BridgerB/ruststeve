@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; 186 cause found (drop left inside landed gravel), fix e28c37db on wip-case-inwall, suite probe 804
+#167: issue-case-167 READY; gravel model on wip-case-inwall, probe 810 (per-entity push random, real 186 item track, suite)
