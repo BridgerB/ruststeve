@@ -1,1 +1,1 @@
-#218 provisioning: pre-cast gate and crown descent both raced and dropped (food at the descent no better); next is stocking after the first Nether entry (wall 36), unit tests first
+#218 wall 36 stock run after the first Nether entry: probe 645 queued; pair (after the probe) on snapshot-nether of race-48949287956 lane 0 (seed cold, bot enters with 0 food), 8x1 cap 36000
