@@ -1,1 +1,1 @@
-#168 creeper retreat under arrows: issue-168-creeper 285c868a (plan tests green 49117350613, wall 9 written), pair #812 before (main b363550c) / #813 after queued; line break NOT READY
+#168 creeper retreat under arrows: pair 812/813 judges nothing (fix fired 0 times, no creeper retreat on main b363550c); NOT READY, asked the director: drop or one matched race on 338bfbea; line break NOT READY
