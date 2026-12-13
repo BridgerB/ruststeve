@@ -1,1 +1,1 @@
-187-idle slowness: 1,481 s -> 265 s, plan suite clean, CI 679 queued (issue-187-idle-retry); cast first dropped
+187-idle fix READY (issue-187-idle-retry, CI 49067310726); next #167 cut asked: night-descent pair or cast first keeping the logs

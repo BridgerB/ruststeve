@@ -735,3 +735,7 @@ ON 675: no FAILED -> brain note (grep "idle: nothing chosen" / step_inner in bra
 Probe 675 (run 49057932501, 2f8c85f3): plan suite 107 binaries ok, no FAILED; 187-idle 265 s. Brain planner.md bullet (pin 2f8c85f3) in faacd33a; main merged -> 3346c244, pushed. CI req 679 (merge-ci). PR body agents/fx-ready/pr-187-idle-retry.md (CI_LINE).
 ON 679 green: fill CI_LINE, ready.txt `2026-12-13 issue-187-idle-retry <head> <run> agents/fx-ready/pr-187-idle-retry.md Part of #187`.
 NEXT (#167, after cast first's drop): the night wait is live again on the lean route: decide with the director whether issue-167-night-descent gets its pair (merge main + fx-nether's night_of/gate_night first), or the "cast first but keep the logs" variant. Asked in ask.txt? Not yet: ask when READY is written.
+
+## HANDOFF (fx-ready, push turn 44: READY issue-187-idle-retry)
+CI 679 = run 49067310726 green on 3346c244; ready.txt line (Part of #187); PR body CI line filled; merges clean with main 9d36cb05.
+Asked the director (ask.txt) for the next #167 cut: (a) night-descent pair or (b) cast first keeping the logs (my pick). Nothing in flight.

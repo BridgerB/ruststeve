@@ -16,6 +16,6 @@ How the wait was chosen (each a probe of the whole plan suite and the case):
 
 So: 174 s before #415, 1,481 s on #415's head, 265 s here. No case changed its outcome (probe 49048045455 ran all 14 with the first rule).
 
-CI: CI_LINE
+CI: run 49067310726, green on the head 3346c244 (main merged in; request 679).
 
 Not verified: no live race. A bot past 20 idle choices answers a world change up to 5 ticks later than before. Other slow cases are slow for their own reasons and unchanged by this (186-escape-noprogress about 730 s, 395-nether-entry-b07 about 710 s, -b13 about 840 s, in probe 49051847628). Why the case's bot idles at all with the gate kept (#187's own stop) is not fixed here.
