@@ -5,8 +5,8 @@ type: how-to
 tags: [incident, regression, flight-recorder, debugging]
 aliases: [flight recorder, INCIDENT.md, regression recording, diagnosis, exact case, cases directory, replay case, PlanCheckpoint, expected-fail case]
 status: verified
-lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@c5829f02
+lastUpdated: 2026-12-12
+verifiedAgainst: ruststeve@5770651f
 sourceRefs:
   - "ruststeve:crates/bot/src/case.rs#pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case, String> {"
   - "ruststeve:crates/bot/src/case.rs#pub fn run(case: &Case, table: &Arc<plan::make::Table>, goal_items: BTreeMap<String, i32>) -> Ran {"
@@ -32,7 +32,7 @@ Every stuck point takes the same path, so every bug ends up permanently guarded.
   - `world.rsw`: the chunk columns round the body (`--radius`, 4 by default: the first case runs true at 4, about 390 KB, and the hooks refuse a file over 500 KB) as the server sent them, the block changes over them, and `later`: the blocks others changed after the cut up to the stop (each block update the bot's own digs and uses did not make and no fluid ran), with the world tick each came at;
   - `memory.rsw`, `plan.rsw`: the bot's memory (never distrusted: its own of that moment) and plan;
   - `bot.rsw`: what else the bot knew and the planner reads: the entities it had seen, its tools' wear, its player state (attributes, saturation, air).
-  `case.toml` also keeps the world's own tick count (`world_ticks`: the planner times its tasks by it) and the tick seed at the cut (`tick_seed`: the planner draws on it).
+  `case.toml` also keeps the world's own tick count (`world_ticks`: the planner times its tasks by it) and the tick seed at the cut (`tick_seed`: the planner draws on it). It keeps the clock's day count too (`day`, `World::day_count` at the cut, #176): the sim's clock starts at day × 24,000 + the time of day, since the plan keys a night's choices by the day (a bed given up "tonight"); a case cut before it runs at day 0.
   A recording from before Dec 2026 has no plan: the case gets a fresh one and says `plan_recorded = false`.
 - **The runner.** `crates/bot/tests/cases.rs` runs every `cases/*/` in the lockstep sim on every CI run (`bot::case::run`): the model world from the columns with a view that reaches all of them, the kit put into its slots, the bot's memory and stage put back after the join, and as the script begins its world tick, server tick, tick seed (the seeds run on as the recording's did), entities, wear and player state (`lockstep::run_prepared`'s `begin`); each tick, before the planner's step, the `later` blocks due are set in the model and sent (`between`); the plan stepped every tick. No `wake_fluids`: the columns are the server's settled state, and waking every fluid ran flows the server never ran. `CASE=<name>` prints the run's ledger, with the bot's place, task and air every minute. It passes past the stop (a stage above the case's, or alive `pass_ticks` past the stop tick) and stops on a death or `idle_limit` ticks with no progress (the race's `Progress`). `idle_limit` is the race's 24,000, or the stretch from the cut to the stop when the cut is inside the bot's idle stretch.
 - **Status.** `status = "fails"` is a case not yet fixed: the test asserts it still stops, so CI stays green and the case stays honest; when a change gets the bot past it, the test fails and says to flip it. The fixing PR sets `"passes"`; from then a regression fails CI.
