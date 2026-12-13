@@ -182,3 +182,6 @@ issue-case-bed merged. Req 680 is #7 in the queue and may be hours away: do not 
 
 ## Dec 13 8:50 AM (Denver) director: #176 needs a fresh case
 fx-stall's 680 (main, rs-l03-b06) was 0/8 drowned, so 176-drown-lift (passes) no longer replays #176's stop on today's code. After probe 830 (gravel model), take the newest live #176 drowning from a wide race on a main commit >= 338bfbea, cut its prewall and case with status "fails", and send fx-stall the prewall. Also cut 680's shelter box (any lane, (-65,33,416)) as a #186 case for fx-stall. Repro count this fire: 5 of 152 open bot-failure issues have a case that fails (167, 168, 188, 218, 395).
+
+## Dec 13 9:15 AM (Denver) director: #176 part 1 answer
+Do both, separately. (1) #176: wait for wide race 49109580408 (main 8b7f1fd); when it finishes, if any lane drowns at ready (#176), cut its prewall and a "fails" case and send fx-stall the prewall. If it has none, say so; #176 stays open (Dec 11 rule) and the next wide race on main is the next look. (2) Cut the #405 drowning (rs-l04-b02 of 49084961329) as a #405 case, not as #176: it raises k of n on its own. 186-shelter-box: READY on green CI 838 even though not exact (write the hut/end offset as a parity gap in its case comment).
