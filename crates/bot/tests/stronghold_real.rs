@@ -62,6 +62,21 @@ fn the_search_on_the_real_world() {
             let k = ran.ledger.iter().filter(|l| l.contains(n)).count();
             println!("  {k:>5}  {n}");
         }
+        // `STRONGHOLD_WINDOW` = "from,to": every ledger line with its tick in it.
+        if let Ok(win) = std::env::var("STRONGHOLD_WINDOW")
+            && let Some((a, b)) = win.split_once(',')
+            && let (Ok(a), Ok(b)) = (a.trim().parse::<u64>(), b.trim().parse::<u64>())
+        {
+            for l in &ran.ledger {
+                let t = l
+                    .split_whitespace()
+                    .next()
+                    .and_then(|n| n.parse::<u64>().ok());
+                if t.is_some_and(|t| (a..=b).contains(&t)) {
+                    println!("  w {}", l.chars().take(300).collect::<String>());
+                }
+            }
+        }
         for l in ran.ledger.iter().filter(|l| {
             (l.contains("stronghold") || l.contains("portal room") || l.contains("end kit: begun"))
                 && !l.contains("stronghold walk to")

@@ -472,7 +472,9 @@ pub fn column_leg(
         ((dx.signum(), 0), ax.min(STAIR_LEG))
     };
     if again > 1 {
-        for _ in 1..again.min(4) {
+        // Round the compass and on round it: from the fourth start in one cell the turn came
+        // back to the third's every time (probe 49152384180: 1,042 legs from one cell).
+        for _ in 0..(again - 1) % 4 {
             dir = quarter(dir);
         }
         return (dir, STAIR_LEG);
@@ -2084,6 +2086,9 @@ mod tests {
         let col = (4, 4);
         assert_eq!(column_leg((10, 40, 4), col, None, 1), ((-1, 0), 6));
         assert_eq!(column_leg((10, 40, 4), col, None, 2), (quarter((-1, 0)), 6));
+        // The fifth start from one cell is the first's heading again, the sixth the second's.
+        assert_eq!(column_leg((10, 40, 4), col, None, 5), ((-1, 0), 6));
+        assert_eq!(column_leg((10, 40, 4), col, None, 6), (quarter((-1, 0)), 6));
         assert_eq!(column_leg((4, 40, 4), col, Some((0, -1)), 1), ((0, -1), 2));
         assert_eq!(column_leg((4, 40, 4), col, None, 1), ((1, 0), 2));
         // Both offsets over 1: the smaller brought within 1 of the middle first.
