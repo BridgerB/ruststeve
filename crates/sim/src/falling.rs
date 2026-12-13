@@ -10,7 +10,7 @@
 //!   cell set to its fluid's legacy block (air for gravel) with updates, an entity at the
 //!   cell's centre (x + 0.5, y, z + 0.5) with no motion.
 //! - `FallingBlockEntity.tick`: `time` + 1, gravity 0.04 (`getDefaultGravity`), the move with
-//!   the blocks' collision; on the ground the motion is scaled (0.7, -0.5, 0.7) and the block
+//!   the blocks' collision; on the ground (the motion scaled, of no use: the body goes) the block
 //!   is set in the entity's cell when that cell `canBeReplaced`, it `canSurvive` there and the
 //!   cell under it is not free; else the entity drops its block as an item. Off the ground, at
 //!   `time` over 100 outside the world's height, or over 600, it drops and goes. Last the
@@ -36,8 +36,6 @@ const DELAY_AFTER_PLACE: u64 = 2;
 const GRAVITY: f64 = 0.04;
 /// `FallingBlockEntity.tick`'s motion scale after each tick.
 const DRAG: f64 = 0.98;
-/// `FallingBlockEntity.tick`: the vertical motion on landing (bc 271: -0.5).
-const LAND_BOUNCE: f64 = -0.5;
 /// `FallingBlockEntity.tick`: out of the world's height after 100 ticks, or 600 at all.
 const LOST_OUTSIDE: u32 = 100;
 const LOST_AFTER: u32 = 600;
@@ -140,7 +138,7 @@ impl Sim {
     }
 
     /// The top of the collision in the cell under a body's bottom, if it stops the body.
-    fn floor_under(&self, cell: Pos) -> Option<f64> {
+    fn fall_floor_top(&self, cell: Pos) -> Option<f64> {
         let kind = self.kind_at_pos(cell)?;
         let top = match data::generated::shapes::collision(kind) {
             Some(Collision::Full) | None => 1.0,
@@ -170,7 +168,7 @@ impl Sim {
                 let mut y = (b.pos[1] - 1e-7).floor() as i32;
                 let lowest = to.floor() as i32 - 1;
                 while y >= lowest {
-                    if let Some(top) = self.floor_under((x, y, z))
+                    if let Some(top) = self.fall_floor_top((x, y, z))
                         && top <= b.pos[1] + 1e-7
                         && top >= to
                     {
@@ -186,7 +184,6 @@ impl Sim {
             }
             let cell = (x, b.pos[1].floor() as i32, z);
             if on_ground {
-                b.vy *= LAND_BOUNCE;
                 let here = self.state_at(cell.0, cell.1, cell.2);
                 let replaceable = here.is_some_and(|s| {
                     let k = data::block_of_state(s);
