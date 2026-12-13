@@ -1,1 +1,1 @@
-#186: AFTER 814 (stairs fluid) queued; cutting the shelter-box prewall (req 832, snapshot_at 400 on the #176 prewall) as the second judge.
+#186: AFTER 814 (stairs fluid) queued; shelter-box prewall cut re-requested (req 837, minutes fixed).
