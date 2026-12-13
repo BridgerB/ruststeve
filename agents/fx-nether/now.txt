@@ -1,1 +1,1 @@
-#218 wall 36 stock run after the first Nether entry: probe 645 queued; pair (after the probe) on snapshot-nether of race-48949287956 lane 0 (seed cold, bot enters with 0 food), 8x1 cap 36000
+#218 wall 36 stock run: probe 645 green (77/77, clippy clean); pair 648 (before, main) / 649 (after, 3a020505) on cold snapshot-nether 48949287956 lane 0, 8x1 cap 36000
