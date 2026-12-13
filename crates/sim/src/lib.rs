@@ -839,23 +839,6 @@ impl Sim {
         }
     }
 
-    /// The overworld clock set (`/time set`, a night skipped): the day time, and a `set_time`
-    /// carrying the overworld clock so the client's clock follows (an exact case plays the
-    /// race server's clock sets through this).
-    pub fn set_day_time(&mut self, total_ticks: i64) -> Result<Vec<Wire>, EncodeError> {
-        self.day_time = total_ticks;
-        let p = S2c::SetTime {
-            game_time: i64::try_from(self.ticks).unwrap_or(i64::MAX),
-            clocks: vec![protocol::ClockUpdate {
-                clock: protocol::OVERWORLD_CLOCK,
-                total_ticks,
-                partial_tick: 0.0,
-                rate: 1.0,
-            }],
-        };
-        Ok(vec![wire(State::Play, &p)?])
-    }
-
     fn tick(&mut self) -> Result<Vec<Wire>, EncodeError> {
         if self.phase != Phase::Play {
             return Ok(Vec::new());

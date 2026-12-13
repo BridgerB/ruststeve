@@ -247,19 +247,7 @@ pub struct CaseWorld {
     /// sim runs these itself; the tally says what the recording had that it should match.
     #[serde(default)]
     pub other_hurts: BTreeMap<String, (u32, f32)>,
-    /// The overworld clock set by the server after the cut (a night skipped by players asleep
-    /// on the race's server, a `/time set`): world tick, the clock's total ticks. The sim's own
-    /// clock only runs on; it is set to each as the bot's world tick reaches it (#176: the race's
-    /// night ended at 38,4xx, the case's ran on and its bot went to bed). Empty in older cases.
-    #[serde(default)]
-    pub clock_sets: Vec<ClockSet>,
 }
-
-/// The overworld clock set by the server: world tick, the clock's total ticks.
-pub type ClockSet = (u64, i64);
-
-/// A clock told more than this far off its own run (in clock ticks) was set, not synced.
-const CLOCK_SET_OFF: i64 = 40;
 
 /// An item that first appeared after the cut: the cell it stood in, its place and velocity.
 pub type Drop = ([i32; 3], [f64; 3], [f64; 3]);
@@ -282,7 +270,6 @@ type After = (
     Vec<Spawn>,
     Vec<Drop>,
     BTreeMap<String, (u32, f32)>,
-    Vec<ClockSet>,
 );
 
 /// `bot.rsw`: the bot's own knowledge at the cut, beyond its memory and plan.
@@ -366,7 +353,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         }
     };
     let (folder, next) = replay_fold(records, event_index)?;
-    let (later, stop_stage, tracks, hurts, spawns, drops, other_hurts, clock_sets) = later_changes(
+    let (later, stop_stage, tracks, hurts, spawns, drops, other_hurts) = later_changes(
         &records[next..],
         Folder::from_checkpoint(folder.world.clone(), folder.events),
         c.expect.stop_tick,
@@ -489,7 +476,6 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
             spawns,
             drops,
             other_hurts,
-            clock_sets,
         },
         memory: w.memory.clone(),
         plan,
@@ -683,7 +669,6 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
     let mut blow: Option<String> = None;
     let mut other_blow: Option<String> = None;
     let mut other_hurts: BTreeMap<String, (u32, f32)> = BTreeMap::new();
-    let mut clock_sets: Vec<ClockSet> = Vec::new();
     // What the recording shows is kept past the stop by the window the case runs: a stall ends
     // the case `pass_ticks` after the stop, and the fight that went on (a blaze's fireballs
     // at a spawner, #218) must be there to be played. The stage the bot had at the stop is kept
@@ -757,21 +742,6 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                             .ok()
                             .and_then(|i| data::generated::registries::DAMAGE_TYPE.get(i))
                             .map(|n| (*n).to_owned());
-                    }
-                    // The overworld clock told off where its own run puts it: set by the server.
-                    Ok(protocol::S2c::SetTime { game_time, clocks }) => {
-                        if let (Some(c), Some(before)) = (
-                            clocks.iter().find(|c| c.clock == protocol::OVERWORLD_CLOCK),
-                            folder.world.day_clock,
-                        ) {
-                            let ran = (game_time.saturating_sub(before.game_time) as f64
-                                * f64::from(before.rate))
-                            .floor() as i64;
-                            let due = before.total_ticks.saturating_add(ran);
-                            if (c.total_ticks - due).abs() > CLOCK_SET_OFF {
-                                clock_sets.push((folder.world.ticks, c.total_ticks));
-                            }
-                        }
                     }
                     Ok(protocol::S2c::SetHealth { health, .. }) => {
                         let other = other_blow.take();
@@ -860,7 +830,6 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
         spawns,
         drops,
         other_hurts,
-        clock_sets,
     ))
 }
 
@@ -1158,7 +1127,6 @@ pub fn run_observed(
     let tracks = &case.world.tracks;
     let mut blows = case.world.hurts.iter().peekable();
     let mut arrivals = case.world.spawns.iter().peekable();
-    let mut clock_sets = case.world.clock_sets.iter().peekable();
     sim.survival.recorded_drops = case.world.drops.iter().copied().collect();
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
     let mut shooters: Vec<String> = Vec::new();
@@ -1285,10 +1253,6 @@ pub fn run_observed(
                 }
                 while let Some((_, x, y, z, s)) = later.next_if(|l| l.0 <= w.ticks) {
                     out.extend(sim.setblock((*x, *y, *z), *s).unwrap_or_default());
-                }
-                // The server's clock set (a night skipped on the race's server).
-                while let Some((_, total)) = clock_sets.next_if(|c| c.0 <= w.ticks) {
-                    out.extend(sim.set_day_time(*total).unwrap_or_default());
                 }
                 out
             },
