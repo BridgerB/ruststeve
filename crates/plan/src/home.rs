@@ -903,11 +903,11 @@ fn burning_fuel_ticks(counts: &crate::make::Counts) -> i32 {
         .sum()
 }
 
-pub(crate) fn dimension(w: &World) -> Option<&str> {
+fn dimension(w: &World) -> Option<&str> {
     w.dimension.as_ref().map(|d| d.name.as_str())
 }
 
-pub(crate) fn flat(a: Cell, b: Cell) -> i32 {
+fn flat(a: Cell, b: Cell) -> i32 {
     let (dx, dz) = (f64::from(a.0 - b.0), f64::from(a.2 - b.2));
     (dx * dx + dz * dz).sqrt().round() as i32
 }
@@ -924,7 +924,7 @@ pub fn carried(w: &World) -> String {
 }
 
 impl Plan {
-    pub(crate) fn home_rules(&self) -> HomeRules {
+    fn home_rules(&self) -> HomeRules {
         self.table
             .as_ref()
             .map_or_else(HomeRules::default, |t| t.home.clone())
@@ -2708,7 +2708,7 @@ impl Plan {
 
     /// Within `approach` of the portal: the walk into it; else a far walk beside it (the far
     /// search bridges lava with held blocks); else a tunnel to it. Each try noted.
-    pub(crate) fn home_approach(&mut self, w: &World, tick: u64, portal: Cell) -> Option<Task> {
+    fn home_approach(&mut self, w: &World, tick: u64, portal: Cell) -> Option<Task> {
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
         let mut cells = portal_cells(w, NETHER, portal);
@@ -3072,7 +3072,7 @@ impl Plan {
     /// Out of the portal's own cell: the first cell beside the feet (south, north, east, west)
     /// that is open with its head cell, on a full floor, and not a portal block, walked to. Noted
     /// and counted; `None` with none.
-    pub(crate) fn home_out_of_portal(&mut self, w: &World, tick: u64, feet: Cell) -> Option<Task> {
+    fn home_out_of_portal(&mut self, w: &World, tick: u64, feet: Cell) -> Option<Task> {
         let mut cells = path::Cells::new(w);
         let portal = |c: Cell| {
             w.block_at(world::BlockPos::new(c.0, c.1, c.2)) == Some(BlockKind::NetherPortal)
@@ -3455,7 +3455,7 @@ impl Plan {
 
     /// Up to the open sky by stairs in rock (overworld-leg wall 1: never through the caves),
     /// stone pickaxes made from the stairs' own cobblestone when the stone uses run low.
-    pub(crate) fn home_climb(&mut self, w: &World, tick: u64, r: &HomeRules) -> Option<Task> {
+    fn home_climb(&mut self, w: &World, tick: u64, r: &HomeRules) -> Option<Task> {
         if !self.ender.home.climb_begun {
             self.ender.home.climb_begun = true;
             self.ender.home.climb_from = w.body.map(|b| path::feet_cell(b.pos));
