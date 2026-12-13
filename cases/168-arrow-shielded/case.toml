@@ -796,4 +796,7 @@ pass_ticks = 6000
 # parity gap: #168 168-arrow-shielded diverges at tick 68,640: the sim's bot is dead, the
 # recorded one ate through 13 hits until 69,400. It stops "died" under its skeleton, 760 ticks
 # early: outside the 600 tick bar, so it is not counted as #168's stop replayed.
-status = "fails"
+# issue-168-unseen (Part of #168): with thin sight once an arrow landed the bot takes cover
+# from the skeleton past the pointed dripstone and is alive and moving 6,000 ticks past the stop
+# (probe 49052891237: passed at 75,400; "under fire past a thin block" 16 times).
+status = "passes"

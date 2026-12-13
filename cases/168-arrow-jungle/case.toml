@@ -839,4 +839,8 @@ signature = "nether|death|death.attack.arrow skeleton"
 stop_tick = 33520
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+# fx-ready (#167, cast_first = true; CI 49098991233, probe 49100804908): now gets past. At
+# 33,011 the kit is whole with 4 logs: "cast first: no second stocking", straight to the descent
+# (not under the open sky), so the surface stocking where the recorded bot was shot dead at
+# 33,520 is not walked. Passed at 39,520, alive and moving.
+status = "passes"
