@@ -976,6 +976,25 @@ impl Sim {
         })
     }
 
+    /// The underside of the lowest block an item's box, rising from its top at `from` to `to`,
+    /// would run into in the cells over its footprint; `None` when the way is open. The
+    /// footprint is shrunk by 1e-7 a side so a drop resting against a wall does not read the
+    /// wall's cells as over it (as `item_stuck`).
+    fn ceiling_over(&self, x: f64, from: f64, to: f64, z: f64) -> Option<f64> {
+        const SHRINK: f64 = 1e-7;
+        let h = ITEM_SIZE / 2.0 - SHRINK;
+        let cells = |lo: f64, hi: f64| (lo.floor() as i32)..=(hi.floor() as i32);
+        // The first cell over the box's top (a top at a cell's face starts in the next one).
+        let lo = (from + SHRINK).floor() as i32;
+        let hi = to.floor() as i32;
+        (lo..=hi).find_map(|cy| {
+            let hit = cells(x - h, x + h)
+                .any(|cx| cells(z - h, z + h).any(|cz| self.solid(cx, cy, cz).is_some()));
+            let bottom = f64::from(cy);
+            (hit && bottom < to && bottom >= from - SHRINK).then_some(bottom)
+        })
+    }
+
     /// Whether an item's box at (x, y, z) would be inside something that collides.
     fn item_blocked(&self, x: f64, y: f64, z: f64) -> bool {
         let h = ITEM_SIZE / 2.0;
@@ -1107,7 +1126,19 @@ impl Sim {
                     z = it.pos[2];
                     it.velocity[2] = 0.0;
                 }
-                let next = [x, it.pos[1] + it.velocity[1], z];
+                let mut next = [x, it.pos[1] + it.velocity[1], z];
+                // Upward, a move into a block's underside stops there and the rise ends
+                // (`Entity.move`: the collided y, then `updateEntityMovementAfterFallOn` zeroes
+                // y on any vertical collision). Without it a drop launched 0.2 up in a 2-high
+                // stair cut went into the rock over it, and the push carried it out the top:
+                // probe 913, case 342-stairs-lane7, 3,393 pushes, a cobblestone from y 33 to 65.
+                if it.velocity[1] > 0.0
+                    && let Some(c) =
+                        self.ceiling_over(x, it.pos[1] + ITEM_SIZE, next[1] + ITEM_SIZE, z)
+                {
+                    next[1] = c - ITEM_SIZE;
+                    it.velocity[1] = 0.0;
+                }
                 let floor = self.floor_under(next[0], it.pos[1].max(next[1]), next[2]);
                 match floor {
                     Some(f) if next[1] <= f => {

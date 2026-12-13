@@ -1122,3 +1122,39 @@ fn armour_cuts_a_fire_blocks_burn() {
     assert_eq!(sim.health, 19.5);
     assert_eq!(sim.survival.life.hurt_by.get("in_fire"), Some(&0.5));
 }
+
+/// `Entity.move`: a drop launched up under a block stops at its underside and falls back,
+/// rather than rising into it and being pushed out the top (probe 913: case
+/// 342-stairs-lane7's stair drops went up through 30 blocks of rock).
+#[test]
+fn a_drop_launched_under_a_ceiling_stays_under_it() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (42, 42), (6, 6), BlockKind::Stone)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    sim.survival.items.insert(
+        9_998,
+        sim::survival::ItemEntity {
+            stack: (data::ItemKind::Cobblestone, 1),
+            pos: [6.5, 41.5, 6.5],
+            velocity: [0.0, 0.2, 0.0],
+            on_ground: false,
+            pickup_delay: 0,
+            age: 0,
+        },
+    );
+    let mut top = 0.0f64;
+    for _ in 0..40 {
+        tick(&mut sim);
+        if let Some(it) = sim.survival.items.get(&9_998) {
+            top = top.max(it.pos[1]);
+        }
+    }
+    let it = sim.survival.items.get(&9_998).copied().unwrap();
+    assert!(
+        top <= 42.0 - 0.25 + 1e-9,
+        "rose into the stone: top y {top}"
+    );
+    assert_eq!(it.pos[1], 41.0, "back on the floor: {:?}", it.pos);
+}
