@@ -689,3 +689,15 @@ Next by the reason that leads:
 - "by magma, lava or fire" / "hurt lately" / "not ticking": the candidate test is right to refuse (it would teleport) -> stalk a different one; the stalk's target choice should use the same test (provoke_refusal from a standing eye) so it does not walk to refused endermen.
 - "within provoke_min": the stalk walks too near (range = half the distance, min 8): walk to within stalk_range only.
 Perch built + fight from it with 0 hits -> table in pr-hunt.md, one full CI, re-request the pair the same turn (Dec 13 10:30 AM section).
+
+## Dec 13 12:10 PM: probe 920 (run 49150010475, a550a132): 0 perches; the reason at the wall is named
+clippy 0, plan pearls 35/35, bot pearls 6/6 + burrow. 213c: Passed, 120 stalks, 18 skips, 0 perch. The one enderman walked to (40149, 7.3 off) is skipped for "none in line from the top: the nearest no line eye to eye" (94); the rest of the "none in line" refusals are endermen beyond provoke_max 36 (501, during the far walks) and not ticking (268). Spot refusals: beside-cell 570, column 456, drop/lava 302, feet 102, way down 43.
+More exact cases at the wall? Race 48481289227's 84 end cases (downloaded to /workspace/scratch/c481, case.toml read): only two bots ended in the forest stage, rs-l01-b03 (= case 213) and rs-l04-b05 (= 213c). So 213c stays the one clean real case.
+Fifth cut fdcfb2ce: perch_near searches 6 round (was 3) and floors 2 up or down (was 1), and the skip note says "near within 6: N fit spots, M with one in line, route true/false". Probe 924: tests + 213c.
+
+## HANDOFF (fx-late, Dec 13 12:10 PM, cloud) 12 ENDER PEARLS: 0 perches at the wall (213c: no line eye to eye at 40149); wider spot search fdcfb2ce in probe 924; no pair until a perch fires
+Branch issue-fx-late-hunt fdcfb2ce (worktree /workspace/wt/hunt), pushed. CI 49044400502 green on 60f83dd5 only.
+IN FLIGHT: req 924 probe (tests + 213c; prints the skip notes with the near-search counts and the first 20 perch lines).
+- perch built + fight from it with 0 hits -> table in pr-hunt.md, one full CI, re-request the pair the same turn (Dec 13 10:30 AM section).
+- "M with one in line" = 0 at 40149 -> the enderman stands where no top within 6 sees its eye (a hollow, under a cap): the stalk should provoke from the ground where the eye does see (the burrow's own way: provoke from M then pocket) or leave it; read the ledger for where 40149 stands (y, the cells round it) before choosing. A probe with the case world's blocks round (-21, 78, 96) answers it.
+- M > 0 and route false -> the route to the spot (Goal::Block) is what fails: try Goal::Near 0.5 or the walk's far_to.

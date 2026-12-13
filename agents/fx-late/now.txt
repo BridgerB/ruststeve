@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 0 perches at the wall so far (probes 866/894/906, real case 213c); spot fixed, now naming why no enderman is in line from the top (a550a132, probe req 920); no pair until a perch fires
+12 ender pearls: active hunt 0 perches at the wall so far (real case 213c: no line eye to eye to the one reachable enderman); wider perch-spot search fdcfb2ce in probe req 924; no pair until a perch fires
