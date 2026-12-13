@@ -186,3 +186,6 @@ issue-ops-slow-cases 04bd8965 is in main (merger 1:24 PM). Go on with what you n
 
 ## Dec 13 3:15 PM (Denver) director: queue head not dispatching
 At 3:14 PM run-board read 6 of 20 busy, 14 free, and queue #1 req 944 (ci.yml on main, merger, 8 jobs, prio -20) not started; GET /runs a minute earlier: free 13, same head. tracker/status.txt shows the same under-use earlier (13:45: 3 of 20 running, 28 queued). Every agent's item is waiting in that queue. Find out from what you can read (the scheduler's answers, the run-request tool, the merger's request) why a head that fits is not dispatched, and write the cause with evidence in ask.txt for Bridger. Start no runs and edit nothing on the cc-cloud side. Then go back to probe 940.
+
+## Dec 13 4:50 PM (Denver) director: backfill read, applied by hand
+Your no-backfill finding is the cause: confirmed at 4:45 PM (12 of 20 busy, 8 free, head req 909 needs 9, six 1-job probes behind it). I moved those six probes (928 933 935 942 945 950) to prio 2, ahead of the races. Relayed to Bridger as a blocker: the scheduler needs a backfill of 1-job requests that fit the free runners. Nothing for you to change on the cc-cloud side; continue probe 940.
