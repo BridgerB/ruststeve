@@ -1,1 +1,1 @@
-#167 (2) kit wood: fix 166310c9 on issue-167-cast-wood; probe 780 + BEFORE race 781 queued, AFTER after probe
+#167 (2) kit wood: probe 780 green; BEFORE race 781 + AFTER race 782 queued (cdc96cd1)
