@@ -1,1 +1,1 @@
-#218 wall 36 stock run DROPPED (pair 2 = 695/696 on snapshot-nether 48964450627 lane 1: 0 food points gained 8/8, the climb never left the deep portal cell, 4/8 stuck in it); revert 1e3ded46; next #218 = no-runner ledger count on non-bastion arrivals; item (2) #219 waits on 392
+#218: stock run dropped (696 final in wall 36); dead rest at the spawner is the wall now: probe 713 runs cases/218-rods-idle on main; item (2) read done (shield faces 1 of 4-8 shooters; b12 walked back to the post under 8), 392 queued
