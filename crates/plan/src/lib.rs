@@ -1022,6 +1022,14 @@ pub struct Plan {
     pub stocked: bool,
     #[serde(default)]
     pub readied: bool,
+    /// fx-ready (#167): the cast-first switch (config/route.toml `cast_first`), on the plan so a
+    /// test of the second stocking can turn it off: with the kit whole on the lean route, no
+    /// second stocking, straight to the descent and the cast.
+    #[serde(default = "cast_first_default")]
+    pub cast_first: bool,
+    /// fx-ready (#167): "cast first: logs before the descent" was noted.
+    #[serde(default)]
+    pub cast_logs_noted: bool,
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
@@ -1598,6 +1606,8 @@ impl Plan {
             fire_held_ticks: 0,
             stocked: false,
             readied: false,
+            cast_first: cast_first_default(),
+            cast_logs_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
             kit_done: false,
@@ -6375,6 +6385,45 @@ impl Plan {
             return Flow::On;
         }
         if !first {
+            // fx-ready (#167, docs/problems/lean-gate.md walls 2 and 3): cast first. The kit is
+            // whole, so the descent and the cast begin from where the bot stands: no climb to the
+            // open sky, no meat or bow. The always-rows (defend, eat, escape)
+            // stay. Wall 2's race (49029754961, 0 of 8 in the Nether against 5) went down with no
+            // logs: its descents ran dry and three lit portals were left for the nether kit's
+            // wood. So the stocking's logs are kept: the stock row until `READY_LOGS` are held,
+            // and with dusk near the wood gather shelters until dawn first (7 of 8 of race
+            // 49079393471 did, in its 5 of 8).
+            if self.cast_first && w.lean_route() {
+                let want = world::stage::READY_LOGS as i32;
+                if logs < want {
+                    if !self.cast_logs_noted {
+                        self.cast_logs_noted = true;
+                        self.note(
+                            tick,
+                            "cast first: logs before the descent".to_owned(),
+                            format!(
+                                "{logs} of {want} logs held at {:?}: the stock row's wood first, no meat or bow",
+                                w.body.map(|b| path::feet_cell(b.pos))
+                            ),
+                        );
+                    }
+                    return Flow::Stock;
+                }
+                self.readied = true;
+                self.note(
+                    tick,
+                    "cast first: no second stocking".to_owned(),
+                    format!(
+                        "the cast's kit is whole at {:?} ({logs} logs, {food} food points, {pieces} pieces of meat held, under the open sky {}): straight to the descent and the cast",
+                        w.body.map(|b| path::feet_cell(b.pos)),
+                        world::stage::open_sky(w)
+                    ),
+                );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "cast first: no second stocking");
+                // <<< 76
+                return Flow::On;
+            }
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
@@ -10817,6 +10866,11 @@ pub fn junk_slot_by(
         return None;
     }
     keep::least_needed(slots, junk, rank)
+}
+
+/// The plan's cast-first default: the compiled switch (config/route.toml).
+pub fn cast_first_default() -> bool {
+    world::stage::ROUTE_CAST_FIRST
 }
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
