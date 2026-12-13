@@ -1,1 +1,1 @@
-test-balance READY (88ec2355, CI 49066469139: tests 227+135 s, cold build 9-11 min); measure = main's first CI after merge; next limit walk 13.5 min
+#0 walk: issue-ops-walk-early 679da928 (landing runs end at their aim), CI #721; test-balance measured: O1 build 9-10 min warm, not under 12
