@@ -15,4 +15,12 @@ The matrix runs `-p plan` in one job and `--workspace --exclude plan` (with the 
 
 ## After
 
-(CI #772: per-job build and test seconds; expected: both jobs under 12 min, total test runner-minutes down since nothing is built twice.)
+CI 49104721242 (request #772, head 161cc6f6): every build and test job green; the run was red only on lint's `brain-check --strict` (ci-on-runners.md cited the old nextest line). Fixed in 4961b00b, CI #783.
+
+| job | main 49094542128 | 161cc6f6 |
+|---|---|---|
+| test (1) / test (plan) | 14.2 min (nextest step 817 s) | 7.7 min (442 s) |
+| test (2) / test (rest) | 9.8 min (574 s) | 7.5 min (424 s) |
+| test runner-minutes | 24.0 | 15.2 |
+
+Both test jobs under 12; about 9 runner-minutes less per CI run. The walk halves on this run (12.8 / 11.8) are main's walk without the early stop (issue-ops-walk-early, verified, not merged yet).
