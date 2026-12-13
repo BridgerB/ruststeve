@@ -3,3 +3,4 @@
 2026-12-10 6:13 AM issue-nether-hog b15df047 48547195451 agents/fx-nether/pr-nether-hog.md Part of #312
 2026-12-10 1:15 PM issue-nether-floor 18132c8c 48631123915 agents/fx-nether/pr-nether-floor.md Part of #312
 2026-12-11 2:11 PM issue-nether-supply 4d1a4cdd 48872041377 agents/fx-nether/pr-nether-supply.md Part of #218
+2026-12-13 10:45 AM issue-219-post-eyes 1d6dca7c 49139616546 agents/fx-nether/pr-219-post-eyes.md Part of #219
