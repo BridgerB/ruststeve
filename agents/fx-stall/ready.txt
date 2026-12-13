@@ -5,3 +5,4 @@
 2026-12-11 issue-188-window 59626b71 48898748949 agents/fx-stall/pr-188.md Part of #188
 2026-12-12 issue-186-escape 97794476 49054627434 agents/fx-stall/pr-186.md Part of #186
 2026-12-13 issue-173-swim c2bdf018 49056199455 agents/fx-stall/pr-173c.md Part of #173
+2026-12-13 issue-173-swim 27e392d9 49079574014 agents/fx-stall/pr-173c.md Part of #173
