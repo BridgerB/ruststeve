@@ -99,3 +99,16 @@ Done in world terms: the bot lights its portal with the nether kit's wood in the
 Fix: cast first's log target is `READY_LOGS` plus the logs the nether-kit row still wants from the pack (`plan::nether_kit_logs`: two sticks for each stone pickaxe short of the row's count with `spare_uses` left, four planks for a table when none is held, less the sticks and planks held; two planks make four sticks, a log is four planks). At most 2 logs more. Both cast-first notes carry the count ("(N for the nether kit's spares)"). fx-gear's lit-portal waiver (issue-fx-gear-litportal) is a separate fix and not merged here. Tests: crates/plan/tests/cast_first.rs (`the_nether_kits_logs_are_counted_from_the_pack`, `the_nether_kits_wood_comes_before_the_descent`).
 
 Judged by: one pair on wall 3's snapshot (lean `iron_kit` of race 48720736143 lane 0, typecraft, exact, 8x1, cap 72,000, revive off). BEFORE is a fresh arm on cast first's head ac4a18e9 (main has route merges since 49079393471's base: #439, #448, #450), AFTER is ac4a18e9 + this. Counted in both: Nether k/8 and median, "tool reserve: climb out for wood", climbs after a lit portal.
+
+### Judged (one pair): not proven, not merged
+
+| arm | ref | Nether | median | portals lit | "tool reserve: climb out for wood" (bots / notes) | climbs after a lit portal |
+|---|---|---|---|---|---|---|
+| before | ac4a18e9, race 49118135773 | 2 of 8 (41,180; 45,380) | 45,380 | 3 (l01, l02, l03) | 5 / 8 | 1 (l03, 180 ticks after it lit; did not enter) |
+| after | cdc96cd1 (ac4a18e9 + this), race 49122502309 | 3 of 8 (39,840; 46,200; 50,400) | 46,200 | 4 (l01, l02, l06, l07) | 3 / 20 | 0 |
+
+Firings: the kit's logs counted above 0 in 4 of 7 cast-first bots (l00, l01, l04, l05; 1 log each, so 5 logs held); 0 in l02, l06, l07 (a table or sticks held). Of the 4 it fired in, 1 entered (l01); l00, l04 and l05 never lit a portal and made all 20 of the arm's climbs (6 or 7 each, most of them a loop near the surface: down a few blocks, out of uses, up, a pickaxe made, again). Of the 3 it did not fire in, 2 entered. 3 vs 2 is the spread of 8 bots, not this fix.
+
+Why the extra log does not reach the portal, from the after ledgers: the descent spends the wood. Per bot (lanes 0..7, l03 died before cast first): crafting tables crafted 4, 3, 2, -, 4, 4, 2, 2 (a log each; the table is placed and left); ladders 2 crafts in every bot (14 sticks, about 2 logs, the 72b ladder row); stone pickaxes crafted toward the nether-kit row 11, 9, 6, -, 11, 10, 6, 6 (the spare row remakes the spares as the descent wears them, 2 sticks each). Some 5 to 9 logs' worth against 4 or 5 carried. l00 at its first deep climb (41,480): 2 sticks and 3 planks left; l04 at y -54 (48,280): 0 sticks, 1 plank.
+
+So the wall is not the count carried but the wood spent between the surface and the portal: tables made again where one was left, the ladder row, and spare pickaxes remade on the way. Next candidates (director's call): pick the table back up after a craft (or none remade while one is remembered within reach), no ladder row on cast first, or the nether-kit spares made only at the lit portal (fx-gear's waiver covers the case with a pickaxe held).
