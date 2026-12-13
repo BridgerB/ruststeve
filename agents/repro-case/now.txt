@@ -1,1 +1,1 @@
-wip-case-inwall: ice rule de675e0d (IceBlock.playerDestroy) + main merged; probe 891 queued (sim tests, clippy, suite + b13\/b00 + both #405 cuts); then the 3 flips (186-escape, 168-jungle, 342-lane7). 6 of 152. Probe 883 (#187) read-only pending.
+wip-case-inwall: ice rule de675e0d pushed. 186 flip cause found (old cut has no drop velocities: sim drop at z -478.67 goes UP, real drifted to -478.07 and went SOUTH); probe 892 re-cuts 186 with velocities. Probe 893 bisects jungle/lane7 by feature. Probe 891 = full suite + b13/b00 + both #405 cuts. 6 of 152.
