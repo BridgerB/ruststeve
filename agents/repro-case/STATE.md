@@ -1205,3 +1205,13 @@ Board at 12:23 AM: CI 723 queue #2, req 680 queue #7.
 - Not modelled yet: the client's STOP_SLEEPING (player_command; the plan's Act::LeaveBed: still a violation in lib.rs's PlayerCommand arm; handlePlayerCommand not read from the jar), the weather reset, the clock's tick order inside the skip tick (the level's tickTime after the move: +1 in the jar's tick?).
 - Probe 729 (DismountHelper, BlockGetter, CollisionGetter, EntityType javap) and probe 732 (sim beds test + clippy on 4b4cea22) queued.
 - Then: a case with a night skip (176-drown-lift itself slept at 36,440 before its cut; the bed-wake gap's evidence case to choose) and the parity of the wake against a recording that slept through a skip.
+
+## HANDOFF (Dec 13 12:30 AM Denver, cloud): probe 729 read; the dismount check as the jar has it (wip-bed-wake 7a5f7a2c)
+Probe 729 = run 49081655846 (main, server=true), kept at /workspace/j729/out/probe-out/.
+- net/minecraft/world/entity/vehicle/DismountHelper.findSafeDismountLocation bc 0-216: checkDangerous and EntityType.isBlockDangerous(cell) -> null (bc 0-19); h = getBlockFloorHeight(nonClimbableShape(cell), () -> nonClimbableShape(cell below)) (bc 20-38); !isBlockFloorValid(h) -> null (bc 40-49; valid = finite and < 1, bc 0-18 of isBlockFloorValid); checkDangerous and h <= 0 and isBlockDangerous(below) -> null (bc 50-79); v = Vec3.upFromBottomCenterOf(cell, h); box = the type's dimensions at v; any non-empty block collision in it -> null (bc 99-151); the PLAYER with INVALID_SPAWN_INSIDE at the cell or above -> null (bc 154-197); outside the world border -> null; else v.
+- BlockGetter.getBlockFloorHeight(shape, below) bc 0-44: the shape non-empty -> its max Y; else below's max Y >= 1 -> max - 1; else -Infinity (a slab under an empty cell is NO floor: my 4b4cea22 reading took top - 1 for it).
+- DismountHelper.nonClimbableShape bc 0-54: CLIMBABLE or an open TrapDoorBlock -> empty; else the collision shape.
+- EntityType.isBlockDangerous bc 0-77: in immuneTo -> false; not fireImmune and NodeEvaluator.isBurningBlock -> true; WITHER_ROSE, SWEET_BERRY_BUSH, CACTUS, POWDER_SNOW -> true.
+Not read: the CLIMBABLE and INVALID_SPAWN_INSIDE tags' members, NodeEvaluator.isBurningBlock (the model uses vanilla's lists, said so in the code).
+7a5f7a2c on wip-bed-wake: Sim::dismount_at rewritten to these lines. Probe 732 (tests + clippy) was already running on 4b4cea22 at 12:3x AM: its result tests the older check; the stand-up test's cell (grass floor, air over) is the same under both.
+Board: CI 723 queue #3, req 680 queue #8.
