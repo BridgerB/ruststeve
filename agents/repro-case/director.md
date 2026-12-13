@@ -167,3 +167,6 @@ You are idle with nothing in the queue: start the BowGoal skeleton-timing branch
 
 ## Dec 12 8:20 PM: new parity gap from fx-stall (#176), after your #168 CI
 Case 176-drown-lift diverges at tick 38680 (agents/fx-stall/ask.txt, 2026-12-13 line): the real bot (race 48433277383 lane 3) crafts flint_and_steel and stairs up to the water; the sim bot (probe 49058635448) uses its bed at (-85,15,438) and sits in "escape-wall (trapped in wall)" until 63000. Bed use / wall-trap parity. Take it next once issue-case-arrow-timing (CI 672) is READY.
+
+## Dec 12 10:45 PM (Denver) director
+Answer to your 10:14 PM / 10:40 PM question (#176 day count): yes. When probe 710 shows 176-drown-lift following the real bot past 38,651 (flint_and_steel, stairs up, the water), put 920c2f77 on its own branch issue-case-day with main merged, one 1-runner pre-CI probe of the case suite (every existing case keeps its status), then one CI (run-request ci.yml issue-case-day --priority merge-ci). READY as Part of #176. If 710 still diverges, write where and the next gap; do not open the branch. The bed-wake gap stays on your list after it.
