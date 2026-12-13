@@ -148,6 +148,9 @@ pub struct Defend {
     pub spawner: Option<Option<crate::path::Cell>>,
     #[serde(default)]
     pub walking_post: bool,
+    /// Times the walk to the post was refused for the shooters seeing the deck (#219).
+    #[serde(default)]
+    pub post_refused: u32,
     /// Swings sent in passing, outside the fight's own swing (wall 12).
     #[serde(default)]
     pub passing_swings: u32,
@@ -632,6 +635,34 @@ pub fn post_cells(
     }
     out.sort();
     out.into_iter().map(|(_, c)| c).collect()
+}
+
+/// Shooters in sight of a deck cell over which the fight does not walk onto it (#219): the
+/// shield faces one blaze and a second is struck or dodged, but race 49041659963's blaze fire
+/// deaths stood on or by the deck with 4 to 6 shooters seeing them (lane 5 b09: fireballs from the
+/// side landed 5.0 each with the shield up against "1 threats"), and #219's lead case
+/// (race 48972427419 lane 4 b12) rested out of sight of 8, healed to 17.2, was walked back to the
+/// post under the same 8 and was dead 460 ticks later.
+pub const POST_EYES: usize = 2;
+
+/// The deck cells (`post_cells`, nearest `toward` first) that at most `POST_EYES` of `eyes`
+/// see, and the fewest eyes on any deck cell (`None` with no deck cell at all).
+pub fn open_post_cells(
+    w: &World,
+    spawner: crate::path::Cell,
+    toward: [f64; 3],
+    eyes: &[[f64; 3]],
+) -> (Vec<crate::path::Cell>, Option<usize>) {
+    let mut fewest: Option<usize> = None;
+    let mut open = Vec::new();
+    for c in post_cells(w, spawner, toward) {
+        let n = crate::cover::eyes_on(w, eyes, c);
+        fewest = Some(fewest.map_or(n, |f| f.min(n)));
+        if n <= POST_EYES {
+            open.push(c);
+        }
+    }
+    (open, fewest)
 }
 
 /// The blaze rod lying on the spawner's deck nearest `pos` (its feet's cell on the deck), not
@@ -1460,6 +1491,7 @@ impl Defend {
             posted_at: None,
             spawner: None,
             walking_post: false,
+            post_refused: 0,
             passing_swings: 0,
             rod_steps: 0,
             fire_steps: 0,
@@ -2941,7 +2973,20 @@ impl Defend {
                             .is_none_or(|t| tick.saturating_sub(t) >= FLEE_RETRY_TICKS)
                     {
                         self.posted_at = Some(tick);
-                        for c in post_cells(w, sp, pos).into_iter().take(COVER_TRIES) {
+                        // #219: not onto a deck more than `POST_EYES` shooters see; the fight
+                        // stays where it is (in cover, the blazes come one at a time).
+                        let (open, fewest) =
+                            open_post_cells(w, sp, pos, &crate::cover::shooters(w));
+                        if open.is_empty()
+                            && let Some(n) = fewest
+                        {
+                            self.post_refused += 1;
+                            self.notes.push(format!(
+                                "fight post refused: {n} shooters or more see every cell of the deck of the spawner at {sp:?} (over {POST_EYES}); the fight stays off it, {} in the fight",
+                                self.post_refused
+                            ));
+                        }
+                        for c in open.into_iter().take(COVER_TRIES) {
                             let mut walk = crate::walk::Walk::new(
                                 c,
                                 crate::path::Goal::Block { pos: c },
