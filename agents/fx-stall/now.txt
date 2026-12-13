@@ -1,1 +1,1 @@
-#186: AFTER 854: the water-cut memory fires but lanes 0/1 still loop 84 cuts (a forest over the sea, relocations clear refusals): not READY; next is the place rule. Shelter pair 881/882 queued.
+#186: place rule (no stairs up from under the sea) on issue-186-climb-place, test and sim firing probe 950; shelter pair 881/882 queued.
