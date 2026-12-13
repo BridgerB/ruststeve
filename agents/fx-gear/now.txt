@@ -1,1 +1,1 @@
-Nether entry (#312): cast-wood gate; sim cases from 2 sprint bots committed; probe 884 runs them (fires or not), then one AFTER race
+Nether entry (#312): cast-wood gate fires in both real cases and the bots go straight down; probe 888 re-runs the fixed test; asked for the lane-6 iron_kit pair
