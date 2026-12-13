@@ -47,6 +47,15 @@ const GROUND_FRICTION: f64 = 0.6 * 0.98;
 const PUSH_SPEED_SPREAD: f32 = 0.2;
 const PUSH_SPEED_MIN: f32 = 0.1;
 const PUSH_KEEP: f64 = 0.75;
+/// A double in [0, 1), an entity's own draw at a tick: splitmix64 of its id and age.
+fn entity_random((id, age): (i32, u32)) -> f64 {
+    let mut z = (u64::from(id as u32) << 32 | u64::from(age)).wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^= z >> 31;
+    (z >> 11) as f64 / (1u64 << 53) as f64
+}
+
 /// An item entity despawns after 6000 ticks (five minutes).
 const ITEM_LIFETIME: u32 = 6000;
 /// How often the server tells the client where an item is (EntityType.ITEM's update interval).
@@ -947,7 +956,7 @@ impl Sim {
     /// up (in that order, the first nearest kept), the side whose neighbour is not a full
     /// collision cube and whose face is nearest; up when none is open. The motion on that
     /// axis becomes the push, the rest is kept at 0.75.
-    fn push_to_closest_space(&mut self, pos: [f64; 3], v: [f64; 3]) -> [f64; 3] {
+    fn push_to_closest_space(&self, pos: [f64; 3], v: [f64; 3], who: (i32, u32)) -> [f64; 3] {
         let c = [pos[0], pos[1] + ITEM_SIZE / 2.0, pos[2]];
         let cell = c.map(|a| a.floor() as i32);
         let d = [0, 1, 2].map(|i| c[i] - f64::from(cell[i]));
@@ -967,8 +976,10 @@ impl Sim {
                 best = (axis, step);
             }
         }
-        let speed =
-            f64::from(self.survival.next_double() as f32 * PUSH_SPEED_SPREAD + PUSH_SPEED_MIN);
+        // The entity's own random (`Entity.random`), not the model's shared stream: a push
+        // draws nothing the other draws (mob drops, arrows' spread) would then see shifted.
+        let r = entity_random(who);
+        let speed = f64::from(r as f32 * PUSH_SPEED_SPREAD + PUSH_SPEED_MIN);
         let mut out = v.map(|a| a * PUSH_KEEP);
         out[best.0] = f64::from(best.1) * speed;
         out
@@ -1012,7 +1023,7 @@ impl Sim {
             // the block).
             if self.item_blocked(it.pos[0], it.pos[1], it.pos[2]) {
                 it.velocity[1] -= ITEM_GRAVITY;
-                it.velocity = self.push_to_closest_space(it.pos, it.velocity);
+                it.velocity = self.push_to_closest_space(it.pos, it.velocity, (id, it.age));
                 it.pos = [
                     it.pos[0] + it.velocity[0],
                     it.pos[1] + it.velocity[1],

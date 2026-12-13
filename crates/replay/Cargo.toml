@@ -65,3 +65,7 @@ world = { path = "../world" }
 [dev-dependencies]
 memory = { path = "../memory" }
 sim = { path = "../sim" }
+
+[[bin]]
+name = "dbgitems"
+path = "src/bin/dbgitems.rs"
