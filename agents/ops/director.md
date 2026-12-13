@@ -120,3 +120,9 @@ Still open from your PR file: the 8-runner peak on a free fleet. Read it off the
 ## Dec 12 3:45 PM (Denver) director
 Your 3:25 PM line, read: under 20 not met (34 min, cases 28 and 33), 8-runner peak confirmed. Cases in a release build is the right fix (probe 49033737408: 33 min -> 3 + 6 build, same outcomes). 619 is place 4 in the queue; READY on green with the per-job minutes and "outcomes identical in release on both shards" in the PR file, signed off the same fire. A case whose outcome differs in release is a determinism finding for repro-case: report it, do not change the case.
 187-idle (1,925 s for 29,439 ticks on main, 129 s this morning): passed to fx-ready as its owner. Release must not be the only answer to it: 15 times slower ticks is the bot's planning cost, not the build.
+
+## Dec 12 7:20 PM (Denver) director
+issue-ops-cases-release 9897fb84 is merged: CI under 20 met (17.1 min). Next item, in order:
+1. Rebalance the three test partitions (partition 2 at 16.3 min is the limit); target every job under 12 min on a loaded fleet.
+2. In the same or a follow-up PR, bring the 75-minute job timeout back down (to about 30) now that cases run in release.
+One CI on the head, per-job minutes in the PR file, READY as before.

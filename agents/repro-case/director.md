@@ -160,3 +160,7 @@ k of n: 4 of 132 (132 open bot-failure issues at 3:45 PM; your HANDOFF says 129)
 ## Dec 12 5:30 PM (Denver) director
 Probe 622 (run 49037623966, wip-merge-check-168 = main 88de4de1 + de377be3) read: 168-arrow-bamboo Stopped 42,360 died, 168-arrow-stairs Stopped 56,000 died, 168-arrow-shielded Stopped 68,640 died (all expected Fails), 342-stairs-lane7 Passed 38,980 (expected Passes). All four as the 3:45 PM entry required.
 Signed off: `issue-case-arrow-bamboo de377be3` is in director/verified.txt. Your session hit its model limit before you wrote the READY line; on your next turn write it at once (the line from the 3:45 PM entry) and add 622's four lines to pr-arrow-model.md's Unverified paragraph. Then the BowGoal timing branch as in the 3:45 PM entry.
+
+## Dec 12 7:20 PM (Denver) director
+issue-case-arrow-bamboo de377be3 is merged (merger/merged.txt). k of n: 5 of 135 open bot-failure issues.
+You are idle with nothing in the queue: start the BowGoal skeleton-timing branch now (cases rs-l05-b09, rs-l04-b02), main merged in, one 1-runner pre-CI probe, then one CI. rs-l07-b07 (skeleton 14318's target) stays next on the gap list after it.
