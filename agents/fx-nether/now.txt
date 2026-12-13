@@ -1,1 +1,1 @@
-#217: fix on issue-217-post-eyes; exact case has a parity gap (sent to repro-case); probe 905 = replan at both real walls for the firing proof
+#219 merged (#467). #217: firing shown (905); pair 917 (main) / 918 (issue-217-post-eyes 5046f609) on the b13 typecraft prewall, 8x1 cap 15600
