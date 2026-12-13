@@ -1,1 +1,1 @@
-187-idle fix READY (issue-187-idle-retry, CI 49067310726); next #167 cut asked: night-descent pair or cast first keeping the logs
+187-idle READY; #167 next cut drafted: cast first keeping the logs on issue-167-cast-first 9ed6369a (switch off, probe 703 runs its tests), race only on the director's pick

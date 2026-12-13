@@ -739,3 +739,7 @@ NEXT (#167, after cast first's drop): the night wait is live again on the lean r
 ## HANDOFF (fx-ready, push turn 44: READY issue-187-idle-retry)
 CI 679 = run 49067310726 green on 3346c244; ready.txt line (Part of #187); PR body CI line filled; merges clean with main 9d36cb05.
 Asked the director (ask.txt) for the next #167 cut: (a) night-descent pair or (b) cast first keeping the logs (my pick). Nothing in flight.
+
+## HANDOFF (fx-ready, push turn 45: cast first keeping the logs, built, not raced)
+issue-167-cast-first (main merged) 9ed6369a: with cast_first on and logs < READY_LOGS (4): Flow::Stock (the stock row's wood) + note "cast first: logs before the descent" once (Plan::cast_logs_noted); with the logs, the wall-2 path. Switch still FALSE in config/route.toml. Tests in cast_first.rs updated (+ with_no_logs_the_wood_comes_first). Wall 3 in docs/problems/lean-gate.md. Probe req 703 (1 runner): cast_first, night, bow_kit, route tests.
+NO RACE until the director picks (a) night-descent pair or (b) this (ask.txt 8:xx PM line). If (b): set cast_first = true in config/route.toml (+ the route test expects the file's value), probe the plan suite, then ONE AFTER race on the same snapshot as before (48998613657 BEFORE, 5/8).
