@@ -52,6 +52,8 @@ path = "src/bin/memkinds.rs"
 [dependencies]
 # `replay case` cuts a `bot::case` (repro-case): the case format and its runner live with the bot.
 bot = { path = "../bot" }
+# `why` reads memory's kept fluid sources (fx-gear, nether-entry-descent.md wall 2).
+memory = { path = "../memory" }
 data = { path = "../data" }
 physics = { path = "../physics" }
 plan = { path = "../plan" }
@@ -63,5 +65,4 @@ results = { path = "../results" }
 world = { path = "../world" }
 
 [dev-dependencies]
-memory = { path = "../memory" }
 sim = { path = "../sim" }
