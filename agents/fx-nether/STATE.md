@@ -658,3 +658,19 @@ WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "sto
 - 7/8 dead to piglins, fortress 0/8, spawner 0/8, all hold 0 food points from start to end. The snapshot's state (lane 4 senses): tick 40 the bot stands IN its nether portal (13,38,5) at a bastion (polished blackstone bricks), hp 9.0, food 12, a piglin at 1; hp 6.8 by tick 240.
 - READ the after arm with this in mind: hp 9.0 > danger 8, so the stock run's trigger fires at once and the bot steps back through the portal it stands in: any drop in piglin deaths is partly LEAVING the bastion, not food. Judge food on the return (points held at "back in the Nether"), the trip's ticks, deaths on the overworld side, and fortress reached; say plainly in the PR that this snapshot confounds the escape with the food. A bot that drops under 8.0 before tick 40 does not run (as designed).
 - Waiting: 685 (AFTER). 649 failed at preflight as expected (ignore).
+
+## Wall 36 first pair READ (684 before main b71b9f7e, run 49062069187 / 685 after 3a020505, run 49063425400): NOT READY
+| | before | after |
+|---|---|---|
+| stock run begun | n/a | 8/8 at tick 40 (health 9.0, 0 of 72 points) |
+| in the overworld | n/a | 8/8 at (118,-53,-57), under rock |
+| back to the portal, why | n/a | 8/8 "dusk near: no night outside", 8-173 ticks in the overworld (day time 18,479 = night) |
+| back in the Nether | n/a | 6/8 (ticks 320-1,460), 0 points held |
+| the way back given up | n/a | 2/8 (lanes 0, 3): stuck re-entering, then NoProgress enter-portal to 24,180 |
+| deaths | 7/8 piglin | 6/8 piglin |
+| spawner | 0/8 | 1/8 (lane 2, 10,840) |
+| food at the spawner | - | 0 |
+- The trip could not stock: the snapshot arrives at NIGHT. Fix 75f4453c: `DAY_LEFT` 4,000 ticks to dusk to begin, note "stock run: not begun, too late in the day", test `a_run_is_never_begun_with_too_little_daylight_left`. Probe **694** (clippy plan + stock_run + provision_gate).
+- OPEN (cause not named): lanes 0 and 3 stepped out to (117,-54,-57) and re-entered (118,-53,-57) at 220/240; every Enter then ended "Deadline" after 400 ticks for 24,000 ticks, the planner's own portal task too; lanes 1 and 7 did the same move at the same tick and went through in 100. Not a cooldown (same timing). Next read if the second pair shows it again: a why probe at the re-entry of race 49063425400 lane 0, tick ~300 (body, the portal cell, the server's view).
+- NEXT: on probe 694 green -> the second pair, priority proof, both arms same inputs: seed=cold lanes=8 bots=1 start=snapshot snapshot=race-48964450627/snapshot-nether-48964450627-race-48964450627-lane-1.tar.zst exact=false goal=race cap=36000 minutes=55 (BEFORE ref main, AFTER ref issue-218-provision; do not push before the after arm starts). That snapshot's bot (rs-l01-b00 of the first gate arm) arrived at day time 965 (morning), health 20, food 12, 0 points, on polished blackstone (a bastion again: piglin brute at 8).
+- In flight: 694, 392, 487.

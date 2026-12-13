@@ -1,1 +1,1 @@
-#218 wall 36 stock run: pair 684 (before, main) / 685 (after, 3a020505) on cold snapshot-nether 48949287956 lane 0, 8x1 cap 36000 minutes 55 (648/649 refused at preflight: minutes 45 < 50)
+#218 wall 36 stock run: first pair 684/685 read (night arrival: trip fired 8/8, stocked 0, 2/8 stuck re-entering the overworld portal; not READY); daylight fix 75f4453c, probe 694; next pair on snapshot-nether of race-48964450627 lane 1 (morning arrival)
