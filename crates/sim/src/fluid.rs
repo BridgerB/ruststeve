@@ -158,7 +158,7 @@ fn is_air(state: u32) -> bool {
 }
 
 /// `BlockState.blocksMotion`: a collision shape (cobwebs and bamboo saplings aside).
-fn blocks_motion(state: u32) -> bool {
+pub(crate) fn blocks_motion(state: u32) -> bool {
     !matches!(collision(state), Collision::Empty)
         && !matches!(
             kind_of(state),

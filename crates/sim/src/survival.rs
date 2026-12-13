@@ -186,6 +186,8 @@ pub struct Survival {
     pub broken: u64,
     pub picked: u64,
     pub clicks: u64,
+    /// Ice broken that melted into water (`IceBlock.playerDestroy`), the ice rule's count.
+    pub ice_melted: u64,
     /// A crafting table's menu, when one is open (issue 11a), and the last container id given.
     pub table: Option<Table>,
     pub(crate) container_counter: i32,
@@ -220,6 +222,7 @@ impl Survival {
             broken: 0,
             picked: 0,
             clicks: 0,
+            ice_melted: 0,
             table: None,
             container_counter: 0,
             furnaces: std::collections::BTreeMap::new(),
@@ -718,6 +721,22 @@ impl Sim {
         if data::dig::harvests(k, held) {
             for item in self.roll_drops(k) {
                 out.extend(self.pop_resource(pos, (item, 1))?);
+            }
+        }
+        // `IceBlock.playerDestroy` (javap probe 49138351813), after the drops: ice broken
+        // without silk touch (the bot never holds it) melts into water (`meltsInto`, a source)
+        // when the block under it `blocksMotion` or is a liquid, unless the dimension has
+        // `WATER_EVAPORATES` (the Nether alone, as its fast lava); else the cell stays air. The
+        // model left air: a bot digging up through ice over water got a breathing hole the
+        // game would have filled (#405's drownings are water escapes).
+        if k == BlockKind::Ice && !self.world.fast_lava() {
+            let below = self.state_at(pos.0, pos.1 - 1, pos.2);
+            if below.is_some_and(|s| {
+                crate::fluid::blocks_motion(s) || crate::fluid::fluid_of(s).is_some()
+            }) {
+                let water = BlockKind::Water.info().map_or(0, |i| i.default_state);
+                out.extend(self.set_and_update(pos, water)?);
+                self.survival.ice_melted += 1;
             }
         }
         Ok(Some(out))

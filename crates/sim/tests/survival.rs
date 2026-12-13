@@ -445,3 +445,43 @@ fn the_use_that_breaks_the_pickaxe_still_drops_the_block() {
     let item = sim.survival.items.values().next().copied().unwrap();
     assert_eq!(item.stack.0, ItemKind::Cobblestone);
 }
+
+/// Joined as `joined`, with ice at (1, 64, 0) in the log's place and `under` beneath it.
+fn joined_on_ice(under: BlockKind) -> Sim {
+    let (mut sim, _) = joined();
+    let state = |k: BlockKind| k.info().map_or(0, |i| i.default_state);
+    sim.setblock((1, 63, 0), state(under)).unwrap();
+    sim.setblock((1, 64, 0), state(BlockKind::Ice)).unwrap();
+    sim
+}
+
+/// Ice by hand: hardness 0.5, 1 / 0.5 / 30 a tick with no tool needed (15 ticks), 1 / 0.5 /
+/// 100 if the model asks for one (50 ticks); 60 is past both.
+fn break_ice(sim: &mut Sim) {
+    dig(sim, 0, 1);
+    for _ in 0..60 {
+        tick(sim);
+    }
+    dig(sim, 2, 2);
+}
+
+/// `IceBlock.playerDestroy`: ice broken without silk touch over a block that blocks motion
+/// melts into a water source.
+#[test]
+fn ice_broken_over_ground_becomes_water() {
+    let mut sim = joined_on_ice(BlockKind::Stone);
+    break_ice(&mut sim);
+    let k = sim.state_at(1, 64, 0).and_then(data::block_of_state);
+    assert_eq!(k, Some(BlockKind::Water), "ice not melted");
+    assert_eq!(sim.survival.ice_melted, 1);
+}
+
+/// Over air the game leaves the cell empty: only a supported ice melts.
+#[test]
+fn ice_broken_over_air_leaves_air() {
+    let mut sim = joined_on_ice(BlockKind::Air);
+    break_ice(&mut sim);
+    let k = sim.state_at(1, 64, 0).and_then(data::block_of_state);
+    assert_eq!(k, Some(BlockKind::Air));
+    assert_eq!(sim.survival.ice_melted, 0);
+}
