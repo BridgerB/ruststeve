@@ -1,1 +1,1 @@
-#0 slow cases READY: issue-ops-slow-cases 04bd8965 (CI 49156000676); next: measure on main after merge
+#0 CI speed: measuring main CI 49160495263 (slow cases merged); next limit = cases build, probe req 940 (timings o3/o2/o1)
