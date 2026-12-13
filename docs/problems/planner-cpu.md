@@ -1,6 +1,6 @@
 # Problem: the planner's CPU per tick, counted only while it works
 
-**Status: open** (found Dec 13, 2026, by ops while making the walk job faster; the budget is Bridger's to rule on, the planner's cost its owner's to fix).
+**Status: open** (found Dec 13, 2026, by ops while making the walk job faster). Budget ruled Dec 13 (Bridger's option 3, via the director): runs end at their aim, and `[budget]` is now the measured cost with room for a slower runner (mean 2,000 µs, p99 150,000 µs). This page is the record that the cost is high; the planner's cost is its owner's to fix, and the budget should come down as it does.
 
 The walk job's three landing measures (`simrace --landings-file`, ci.yml `walk`) check the planner's step against `config/race.toml`'s `[budget]`: mean 500 µs, p99 5,000 µs per tick. Every run passes on main. It passes because each landing ticks on to the cap after its aim is met, and those ticks cost almost nothing.
 
