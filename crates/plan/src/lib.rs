@@ -207,6 +207,14 @@ pub const SEARCH_COLUMNS: i32 = 8;
 /// After a failed task the planner waits this long before choosing again: a choice that fails at
 /// once must not be made every tick (the churn invariant).
 pub const RETRY_TICKS: u64 = 20;
+/// #187: idle choices in a row before each waits `RETRY_TICKS`: a second of choosing nothing at
+/// every tick, longer than any planner chain that idles a tick or two between its steps.
+pub const IDLE_RUN: u64 = 20;
+/// #187: the wait after each idle choice past `IDLE_RUN`: a quarter second. Short, because a long
+/// idle can end on a world change the choice reads (a bed woken from, a portal reached past sealed
+/// lava): `RETRY_TICKS` (20) here delayed the bed pick-up and the portal walk of two plan tests
+/// (probe 49051847628); five cuts the choices of a long idle fivefold.
+pub const IDLE_WAIT: u64 = 5;
 /// In the Nether, a dig toward a target farther than this on the plane is a travel tunnel
 /// (`tunnel::route`); nearer, the plain cut: a route's reach is 5.
 pub const TUNNEL_FROM: i32 = 8;
@@ -1275,6 +1283,12 @@ pub struct Plan {
     /// #258: the tick an idle bot last said why.
     #[serde(default)]
     pub idle_noted: u64,
+    /// #187: choices that came to nothing and waited `RETRY_TICKS` before the next (`step_inner`).
+    #[serde(default)]
+    pub idle_waits: u64,
+    /// #187: idle choices in a row (reset by any other choice).
+    #[serde(default)]
+    pub idle_run: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1654,6 +1668,8 @@ impl Plan {
             // >>> G4
             reserve: reserve::ReserveState::default(),
             idle_noted: 0,
+            idle_waits: 0,
+            idle_run: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -2833,14 +2849,33 @@ impl Plan {
                         tick,
                         "idle: nothing chosen".to_owned(),
                         format!(
-                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses; {} idle choices waited {IDLE_WAIT} ticks",
                             self.aim,
                             self.reserve.climbing,
                             self.reserve.retry_at,
                             self.kit_done,
-                            reserve::pick_uses(w)
+                            reserve::pick_uses(w),
+                            self.idle_waits
                         ),
                     );
+                }
+                // #187 (docs/problems/reserve-idle.md wall 2): choices that came to nothing
+                // `IDLE_RUN` times in a row wait `RETRY_TICKS` before the next, as the choices
+                // that wait set for themselves. Asked at every tick, the whole choice ran again each
+                // time (the nether task's scans, the bow kit's string search, the cache gate): case
+                // 187-idle ran 29,439 ticks in 1,481 s on #415's head, 174 s before it, its stacks in
+                // those scans. A short idle (a window closing, a bed's turn) chooses again at the
+                // next tick as before (a wait on every idle broke 12 plan tests of beds, the portal
+                // way and the spawner pocket, probe 49048045455). The always-rows (defend, eat,
+                // escape) run before the choice and are not held by it.
+                if matches!(chosen, Task::Idle) {
+                    self.idle_run += 1;
+                    if self.idle_run >= IDLE_RUN && self.retry_at <= tick {
+                        self.retry_at = tick + IDLE_WAIT;
+                        self.idle_waits += 1;
+                    }
+                } else {
+                    self.idle_run = 0;
                 }
                 self.begin(chosen);
             } else {
