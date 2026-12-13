@@ -1,1 +1,1 @@
-stronghold + End entry: PR head 0bfa6b5b CI green, race 448 queued; follow-up fx-eyes-search-2: ceiling rule not enough on the real cases (probe 914), well entry c2e894f2 in probe 921
+stronghold + End entry: PR head 0bfa6b5b CI green, fires on the real world, race 448 queued; follow-up fx-eyes-search-2: well-entry tunnel dropped (probe 921: broke tests, never got in), back to the ceiling rule; next: legs across the well's inside

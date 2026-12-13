@@ -282,3 +282,14 @@ Cases cut from race 47824376629 (fresh plan, the eyes' fix given), run on issue-
 - Fix c2e894f2 on fx-eyes-search-2: `stronghold_well`: once descended and within 12 of the column's middle, a tunnel to (col.x, feet.y, col.z), 3 tries; notes "stronghold well: in toward the start stairs' middle", "stronghold well: in the start stairs at". No unit test yet (waiting on whether it gets in on the real world).
 - Request 921 (probe, 1 runner) on fx-eyes-search-2 c2e894f2: plan tests, sim tests, the three real cases (prints the well notes).
 - Not asked of the director yet: the PR head still has these faults; I ask only once the follow-up gets a real case into the room.
+
+## Probe 921 read (run 49150207240): the well entry is DROPPED (reverted, 48d62a1f)
+- c2e894f2 broke 3 unit tests (a_corridor_is_walked_a_stretch_at_a_time, the_search_opens_a_grate_when_no_floor_is_left, the_spiral_keeps_the_depth_the_way_down_ended_at: their worlds put the feet within 12 of the column, so the well tunnel took the turn) and the synthetic sim test (no room in 9,000 ticks), and on the real world it never got in: 3 tries a lane, each tunnel ended east of the well ((1656..1660, 26, -16), (1645, 38, -16), (1659, 17, -9)), then the spiral as before; 0 rooms in 3 lanes.
+- Reverted on fx-eyes-search-2 (git revert, pushed). The branch is back to be8479a5's behaviour (ceiling rule; sim and unit tests green in probe 914).
+- What the real cases say is still open: the stairs legs run down along the well's wall (COLUMN_HALF 2) and never open its 3 by 3 inside; the tunnel planner's routes toward the middle go round the well (why not read yet: infested bricks in the wall at (1650, 24..26, -12/-13) are refused; maybe that, maybe its cost). Next idea to try in the sim on the real case, not yet done: COLUMN_HALF 1, so the legs cross the inside and the stairs cut into the well's air from above (the earlier TypeScript check of the zigzag must be redone for half 1).
+- Lane 1 starves in every run (food 14 to 0 from 37,720 to 53,000, health 0.58): the search never eats. Not in my rules; note for the director if 448 shows it.
+
+## HANDOFF (Dec 13 11:58 AM)
+- PR head issue-fx-eyes-search @ 0bfa6b5b, CI green (49047685028); its path fires on the real world (probe 896: bricks 3/3, corridor walks 2/3, room 0/3). Race pair 361/448 queued (not re-requested). READY after 361/448 are read.
+- Follow-up fx-eyes-search-2 @ 48d62a1f: floor bricks, doors, wood points, spiral depth fix, ceiling rule, the real-world test (STRONGHOLD_CASES, STRONGHOLD_BOX). Green in probe 914 (plan, sim). Real cases: no room yet.
+- The probe command that cuts and runs the three real cases is in this file's probe 896/914 sections (lane artifacts of 47824376629, `*.ledger.txt`, absolute paths).
