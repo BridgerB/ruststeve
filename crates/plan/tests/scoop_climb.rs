@@ -203,50 +203,90 @@ fn a_place_is_new_at_the_span_on_any_axis() {
     assert!(plan::surface_place_new(at, (55, 10, 247)));
 }
 
-/// fx-gear (docs/problems/nether-entry-descent.md wall 2): the feet in a room cut at y 13 with a
-/// water source beside it under a stone ceiling (memory keeps surface water only, so none is on
-/// record). `cut`: a staircase near the feet was already cut into water.
-fn cave_water(cut: bool) -> (Plan, World) {
+/// fx-gear (docs/problems/nether-entry-descent.md wall 2), the shape of rs-l02-b02 of sprint
+/// 49023496239 at tick 13,260 (`why`: the feet in a shaft at y 37, a lake of 132 sources over
+/// and beside it under a stone roof, memory keeping none): here the feet at y 13 in a two-high
+/// shaft (8, 13..14, 8), a cell open east of the head (9, 14, 8) and a lake 3 by 5 by 3 of
+/// sources east of it (10..12, 14..16, 6..10), stone over it (no source with air over it).
+fn cave_lake() -> (Plan, World) {
     let mut w = world([8.5, 13.0, 8.5]);
     for y in 13..=14 {
         set(&mut w, (8, y, 8), BlockKind::Air);
-        set(&mut w, (9, y, 8), BlockKind::Air);
     }
-    set(&mut w, (10, 13, 8), BlockKind::Water);
-    let mut p = Plan::with_table(Aim::Race, table());
-    if cut {
-        p.water_cuts.push((30, 63, 8));
+    set(&mut w, (9, 14, 8), BlockKind::Air);
+    for x in 10..=12 {
+        for y in 14..=16 {
+            for z in 6..=10 {
+                set(&mut w, (x, y, z), BlockKind::Water);
+            }
+        }
     }
-    (p, w)
+    (Plan::with_table(Aim::Race, table()), w)
 }
 
-fn cut_scoops(p: &Plan) -> usize {
-    p.events
-        .iter()
-        .filter(|e| e.what.starts_with("scoop the cut's water at "))
-        .count()
+fn with_eyes(w: &mut World, wet: bool) {
+    if let Some(b) = w.body.as_mut() {
+        b.in_water = wet;
+        b.eye_in_water = wet;
+    }
+}
+
+fn said(p: &Plan, what: &str) -> usize {
+    p.events.iter().filter(|e| e.what.starts_with(what)).count()
 }
 
 #[test]
-fn after_a_water_cut_the_water_beside_the_feet_is_scooped() {
-    let (mut p, mut w) = cave_water(true);
-    run(&mut p, &mut w, 100, 3);
-    assert!(cut_scoops(&p) >= 1, "{:#?}", notes(&p));
+fn stairs_cut_into_cave_water_scoop_it_where_they_met_it() {
+    let (mut p, mut w) = cave_lake();
+    let dim = w.dimension.as_ref().map(|d| d.name.clone()).unwrap();
     assert!(
-        p.events
-            .iter()
-            .any(|e| e.what == "scoop the cut's water at (10, 13, 8)"),
+        w.memory
+            .sources_near(&dim, memory::Fluid::Water, 0, 0, 2)
+            .is_empty(),
+        "the roofed lake is not kept"
+    );
+    // No water on record: the scoop's climb cuts stairs up (the sprint bot's stairs to a bank).
+    run(&mut p, &mut w, 100, 3);
+    assert!(matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
+    assert_eq!(said(&p, "scoop the cut's water"), 0, "{:#?}", notes(&p));
+    // The stairs meet the water: the eyes under it past the trap's count, then out on dry land.
+    with_eyes(&mut w, true);
+    run(
+        &mut p,
+        &mut w,
+        103,
+        u64::from(plan::escape::TRAP_AFTER_TICKS) + 4,
+    );
+    assert_eq!(p.water_cut_cells, vec![(8, 13, 8)], "{:#?}", notes(&p));
+    with_eyes(&mut w, false);
+    run(
+        &mut p,
+        &mut w,
+        200,
+        u64::from(plan::escape::DRY_TICKS_TO_CLEAR) + 20,
+    );
+    assert!(
+        said(&p, "scoop the cut's water at ") >= 1,
         "{:#?}",
         notes(&p)
     );
     assert!(matches!(p.task, Task::Scoop(_)), "{:#?}", notes(&p));
-    assert_eq!(climbed(&p), 0, "{:#?}", notes(&p));
 }
 
 #[test]
-fn with_no_water_cut_the_cave_water_is_not_sought() {
-    // The aquifer rule stands: cave water is not scooped before a cut shows the bot is at it.
-    let (mut p, mut w) = cave_water(false);
+fn with_no_cut_the_cave_lake_is_not_sought() {
+    // The aquifer rule stands: the same lake, no stairs cut into it, no scoop of it.
+    let (mut p, mut w) = cave_lake();
+    run(&mut p, &mut w, 100, 30);
+    assert_eq!(said(&p, "scoop the cut's water"), 0, "{:#?}", notes(&p));
+    assert!(p.water_cut_cells.is_empty());
+}
+
+#[test]
+fn a_cut_far_from_the_feet_is_not_taken() {
+    // A cut 40 blocks off (past CUT_FEET_NEAR): its water is not this bot's.
+    let (mut p, mut w) = cave_lake();
+    p.water_cut_cells.push((48, 13, 8));
     run(&mut p, &mut w, 100, 3);
-    assert_eq!(cut_scoops(&p), 0, "{:#?}", notes(&p));
+    assert_eq!(said(&p, "scoop the cut's water"), 0, "{:#?}", notes(&p));
 }

@@ -76,3 +76,67 @@ fn water_under_a_ceiling_is_never_kept() {
         "kept roofed water"
     );
 }
+
+/// fx-gear (docs/problems/nether-entry-descent.md wall 2), the shape of rs-l02-b02 of sprint
+/// 49023496239 at tick 13,260 (a shaft at y 37 beside a lake of sources under a stone roof,
+/// memory keeping none), closed loop with the model: the feet in a shaft at y 50 (0, 50..51, 0),
+/// a cell open east of the head (1, 51, 0), a lake 3 by 5 by 3 of sources east of it
+/// (2..4, 51..53, -2..2) under the stone. With the stairs' cut at the feet on record, the
+/// bucket is filled from the lake; with none, the lake is not sought.
+fn cave_lake(cut: bool) -> (Plan, bot::lockstep::Run) {
+    let mut m = flat_world(2, 63).unwrap();
+    for y in 50..=51 {
+        m.set_block(0, y, 0, state(BlockKind::Air)).unwrap();
+    }
+    m.set_block(1, 51, 0, state(BlockKind::Air)).unwrap();
+    for x in 2..=4 {
+        for y in 51..=53 {
+            for z in -2..=2 {
+                m.set_block(x, y, z, state(BlockKind::Water)).unwrap();
+            }
+        }
+    }
+    m.spawn = [0.5, 50.0, 0.5];
+    let goals = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let table = std::sync::Arc::new(bot::goals_table(goals).unwrap());
+    let mut p = Plan::with_table(Aim::WaterBucket, table);
+    if cut {
+        p.water_cut_cells.push((0, 50, 0));
+    }
+    let mut sim = Sim::new(CONFIG, m);
+    sim.survival.give((ItemKind::Bucket, 2));
+    sim.survival.give((ItemKind::StonePickaxe, 1));
+    let run = bot::lockstep::run_acting(sim, "rs-cut", 1, 600, 0, |w, _| {
+        let c = p.step(w);
+        (c, p.take_acts())
+    });
+    (p, run)
+}
+
+#[test]
+fn the_cut_cave_water_fills_the_bucket() {
+    let (p, run) = cave_lake(true);
+    let fired = p
+        .events
+        .iter()
+        .filter(|e| e.what.starts_with("scoop the cut's water at "))
+        .count();
+    println!("cut-water scoops: {fired}; met {}", p.met);
+    assert!(fired >= 1, "{:#?}", p.events);
+    assert!(p.met, "not met: {:#?}", p.events);
+    assert_eq!(plan::held(&run.world).get(&ItemKind::WaterBucket), Some(&1));
+    assert!(run.sim.violations.is_empty(), "{:?}", run.sim.violations);
+}
+
+#[test]
+fn with_no_cut_the_cave_lake_is_not_scooped() {
+    let (p, run) = cave_lake(false);
+    assert!(
+        !p.events
+            .iter()
+            .any(|e| e.what.starts_with("scoop the cut's water at ")),
+        "{:#?}",
+        p.events
+    );
+    assert_eq!(plan::held(&run.world).get(&ItemKind::WaterBucket), None);
+}
