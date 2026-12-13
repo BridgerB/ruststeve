@@ -1,1 +1,1 @@
-#167: probe 779 runs hal's two cap cuts (rs-l05-b13, rs-l04-b00) as stage_by cases on main
+#167: issue-case-167 97e4de50 CI 784 (b00 stops at 72,000); gravel/suffocation gap for b13, jar probe 785
