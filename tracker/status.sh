@@ -8,7 +8,7 @@ F=/workspace/fleet
 S=/workspace/scratch/status
 [ -d "$F/.git" ] || git clone -q --branch fleet --single-branch https://github.com/$R "$F"
 mkdir -p "$S"
-git -C "$F" pull -q --rebase || exit 0
+git -C "$F" pull -q --rebase --autostash || exit 0
 OUT=$F/tracker/status.txt
 now() { TZ=America/Denver date '+%F %R'; }
 NEW=$S/new.txt
@@ -29,5 +29,5 @@ bash "$F/tracker/schedule.sh" 2>>"$S/err.txt" >>"$NEW"
 { [ -f "$OUT" ] && grep -v '^# tracker status' "$OUT"; cat "$NEW"; } | tail -n 400 >"$S/body.txt"
 { echo "# tracker status, $(now) Denver"; cat "$S/body.txt"; } >"$OUT"
 git -C "$F" add tracker/status.txt
-git -C "$F" commit -qm "tracker: status" && { git -C "$F" push -q || { git -C "$F" pull -q --rebase && git -C "$F" push -q; }; }
+git -C "$F" commit -qm "tracker: status" && { git -C "$F" push -q || { git -C "$F" pull -q --rebase --autostash && git -C "$F" push -q; }; }
 exit 0

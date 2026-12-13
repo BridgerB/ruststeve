@@ -154,3 +154,9 @@ if [ -n "$(git -C "$F" status --porcelain merger)" ]; then
   [ "$pushed" = 1 ] && [ "$try" -gt 1 ] && log "fleet push went through on try $try (rebased on others' commits)"
   [ "$pushed" = 1 ] || log "fleet push FAILED after 3 tries: merged.txt kept locally, committed as leftovers next run"
 fi
+rc=$?
+# The canary rides on the merger's 20-minute cron (Dec 13: no 'tracker-status' cron exists, and status.txt went an
+# hour without a line between ops turns). After our own push, so it cannot touch merged.txt; its outcome, its output
+# and its time (capped) do not change this run's exit.
+timeout 300 bash "$F/tracker/status.sh" >/dev/null 2>&1 || log "tracker/status.sh failed or timed out (rc $?), committed as leftovers next run"
+exit $rc

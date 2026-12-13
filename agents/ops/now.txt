@@ -1,1 +1,1 @@
-cases not the CI limit (main 9.0 min, walk-wood ends last); merger push retry fixed
+status.sh from the merger: wired, waiting for two merger runs (:25/:45) to write status.txt with no ops turn
