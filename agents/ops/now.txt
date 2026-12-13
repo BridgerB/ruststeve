@@ -1,1 +1,1 @@
-CI under 20 MET on cases-release (CI 49039781096: 17.1 min, was 34); READY 9897fb84; next limit test(2) 16.3 min
+test partitions: probe #668 (suite at opt-level 1, 1 runner) before the rebalance PR; target every job under 12 min
