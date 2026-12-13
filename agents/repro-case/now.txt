@@ -1,1 +1,1 @@
-#176: CI 723 issue-case-day queued; watching req 680; bed-wake jar read 2 probe 728 queued (727 read).
+#176: CI 723 issue-case-day queued; req 680 watched; bed-wake model wip-bed-wake 4b4cea22, probes 729 (dismount jar) and 732 (tests) queued.
