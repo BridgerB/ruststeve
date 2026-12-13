@@ -1,1 +1,1 @@
-Nether entry (#312): cast-wood gate fires in both real cases and the bots go straight down; probe 888 re-runs the fixed test; asked for the lane-6 iron_kit pair
+Nether entry (#312): cast-wood sim gate green (probe 888, 2/2 fire and descend); waiting on the director for the lane-6 race pair
