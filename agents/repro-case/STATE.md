@@ -1133,3 +1133,8 @@ Reading (hypothesis, not yet shown click by click): the sim returns the crafting
 NEXT probe: the case's clicks and the server's answers one by one at 38,650-38,800 against the recording's (needs a wip print: the sim's `container_click` handling and its slot updates, or `replay ledger` of the recording, whose output 711's awk did not match: read probe-out/ledger.txt's format first). Then the jar's `AbstractContainerMenu.removed` / `CraftingMenu.removed` (clearContainer: when the grid goes back) if the sim's order differs.
 Still: no issue-case-day branch (10:45 PM terms); ask.txt 10:53 PM asks whether to land the day-count fix alone.
 Probe 715 asked (1 runner, wip-case-176): the recording's ledger (head for its format, lines at 38,640-38,809) and the case run's log (same ticks, and every click/cursor line), saved in probe-out. READ FOR: the first click the case's bot sends after the craft that the recording's bot did not (or sent against a different inventory), and the server's answer to it.
+
+## HANDOFF (Dec 12 11:24 PM Denver, cloud): issue-case-day opened (director 11:20 PM)
+Branch issue-case-day from main 2726e27c (#440, the BowGoal timing, merged): 5770651f fix(case) = 920c2f77 reworded, 6c332a5e docs(brain) incident-to-regression (case.toml's day; pin 5770651f). Pushed. Older cases have no `day` and run at day 0 as before.
+Probe 716 asked (1 runner): the whole case suite on 6c332a5e, then 176-drown-lift cut fresh and run (it is not in main's cases/; the case stays a `fails` when it lands). READ FOR: every case's status the same as main; then ONE CI: run-request ci.yml issue-case-day --priority merge-ci; pr-case-day.md; READY "Part of #176".
+Probe 715 (craft clicks) still in the queue.

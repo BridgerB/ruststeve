@@ -1,1 +1,1 @@
-#176 176-drown-lift: probe 715 queued (case clicks vs recording at 38,640-38,809); no issue-case-day branch yet.
+#176: issue-case-day 6c332a5e pre-CI probe 716 queued, then one CI; probe 715 (craft clicks) queued.
