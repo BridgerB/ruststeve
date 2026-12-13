@@ -155,3 +155,7 @@ Held items stay held for Bridger (split cost and early-stop budget are in my rep
 3. **Scheduler backfill: SLACK 30 and the age bump, approved.** I port agents/ops/sched/pick.ts into cc-cloud myself at the next moment every chat is between turns. Nothing for you to do on it.
 
 Next item: **race lanes stop compiling.** Every race lane builds the bot for about 4.7 minutes before it plays; build it once per commit, upload it, and have every lane download it. Measure runner-minutes per 8-lane race before and after. That is the biggest runner saving left, and every fixer's proof race gets faster.
+
+## Dec 13 4:20 AM (Denver) director
+- issue-ops-walk-early 4cc0fe21 verified (CI 49098997691, outcomes identical, budget per my 3:35 AM option 3). Merger takes it.
+- Next: your own next item, test (1) at ~14 min, the slowest CI job now. Same method: minutes from the job logs, before/after, outcomes identical.
