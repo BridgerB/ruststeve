@@ -152,7 +152,7 @@ Judged by: one AFTER arm on the same snapshot (lean `iron_kit` of race 487207361
 
 Firings: "remake refused: stone pickaxe, one with spare uses held" in 8 of 8 (7 to 20 notes a bot), "remake refused: crafting table, one at hand" in 2 (l06, l07, once each). Stone pickaxes crafted toward the nether kit on the descent: 32 (3, 10, 4, 3, 3, 3, 2, 4) against 24: each is made one at a time when none fresh is held, so more of them, but no climb out for wood in any bot. The one bot that did not enter (l02) lit its portal at 44,480 and then stood at a table "press stone past a stack of furnaces" to no-progress (the press loop, director's sprint note; not this wall). Endings after entry: wither skeleton (l00), blaze (l03), lava (l04, l07), the cap in the fortress search (l01, l05, l06): fx-nether's and fx-combat's walls. Lane 4 entered after the evidence's last upload (49,760): its case (race asset) stops at 52,240 with the stage `nether`; the summary says "stops at fortress: died in lava".
 
-## Wall 6 (built, being raced): no wood climb on cast first's descent
+## Wall 6 (kept): no wood climb on cast first's descent
 
 Sprint race 49131515250 (main b363550c, cast first merged; director/sprint-49131515250.md): of the 62 kit holders that missed the Nether, 11 ended in "stairs up toward the log at ... (a log over the feet with no walk to it)". Read from the lane evidence (ledgers to about tick 64,800; the cap is 72,000), the last such episode of each bot and what began it:
 
@@ -177,3 +177,16 @@ Done in world terms: a cast-first bot below the surface with a cast's digs in ha
 Fix (crates/plan/src/reserve.rs, hunt_wood.rs; config/goals.toml `[tool_reserve] cast_digs = 131`): on cast first's descent (`Plan::cast_descent`: the race aim, `readied` with cast first on the lean route, the overworld, no portal lit), the climb reserve does not begin a climb while the uses held are `cast_digs` or more (note "cast first: no climb out for wood"), and the lava hunt's wood step makes no trip from under rock (note "cast first: no wood trip from below"); each note once a `retry_ticks`, with a count. Under a cast's uses the climb stands as before. Cast first's own log step (rs-l05-b10) and the bots before the kit are not changed here.
 
 Tests: crates/plan/tests/descent_reserve.rs. Case: 167-descent-climb, cut from rs-l00-b02 at 53,800 (220 ticks before its climb), run on this branch and on main's plan code (probe 874).
+
+### Judged (one AFTER arm against wall 5's BEFORE): kept
+
+The same snapshot and inputs as wall 5 (lean `iron_kit` of race 48720736143 lane 0, typecraft, exact, 8x1, cap 72,000, revive off). The AFTER is main b363550c + this (race-fxready-descent-after 0231abe5, wall 5 not in it); the BEFORE is race 49118135773 (ac4a18e9; the plan crate and route.toml unchanged to b363550c).
+
+| arm | Nether | median | "tool reserve: climb out for wood" before a lit portal (bots) | portals lit |
+|---|---|---|---|---|
+| before, race 49118135773 | 2 of 8 (41,180; 45,380) | 45,380 | 5 | 3 |
+| after, race 49154108809 | **5 of 8** (41,960; 47,560; 49,720; 50,140; 74,260) | 49,720 | 1 (l06) | 7 |
+
+Firings: "cast first: no wood trip from below" in 6 of 7 cast-first bots (1 to 4 notes each, once a retry), "cast first: no climb out for wood" in 2 (l02, l04; 1 to 3 holds each). l03 died to a creeper at 18,580, before cast first. Of the 7 that lit, 2 did not enter: l04 lit at 48,160 and turned to the nether kit's wood 220 ticks later (the lit-portal case: the descent rule ends once a portal is lit; fx-gear's castwood item), l06 lit at 76,400 and was at the cap in its stash before the Nether. The median is later than the before's because three more bots enter, two of them late (l01 74,260 after a 28,000-tick log step, below).
+
+Left for the next wall: every "stairs up toward the log" before a lit portal in this arm (l01 26, l02 11, l04 20 starts) is cast first's own "logs before the descent": the kit was made whole under ground (y 0, 15, 14) with 0 logs, and the stock row climbed for its 4 (rs-l05-b10 of the sprint did the same). The run (race 49154108809) ended "cancelled" only by its insight job; every lane and the release published.
