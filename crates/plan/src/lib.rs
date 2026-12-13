@@ -1215,6 +1215,19 @@ pub struct Plan {
     /// cut down onto the same ledge 209 times, 16,000 ticks to the cap.
     #[serde(default)]
     pub own_backed: Vec<Cell>,
+    /// fx-ready (#167, ready-wood.md wall 6): where the last stairs down were boxed over a drop
+    /// (`Stairs::over_drop`), and the cells already climbed out of, once a cell. Race
+    /// 48129825984's rs-l01-b00 was boxed 529 times at (64, 7, 47/48), a cave under y 5, from
+    /// 27,900 to its idle end.
+    #[serde(default)]
+    pub drop_boxed: Option<Cell>,
+    #[serde(default)]
+    pub drop_climbed: Vec<Cell>,
+    /// fx-ready (#342 lane 7, ready-wood.md wall 6): after the climb out of a pocket boxed over
+    /// a drop, where it was boxed, the climb's heading, and the stairs tasks up toward the sky left
+    /// before the descent begins elsewhere (`DROP_BACK_HOPS`).
+    #[serde(default)]
+    pub drop_away: Option<(Cell, (i32, i32), u8)>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1607,6 +1620,9 @@ impl Plan {
             own_into: None,
             own_back: None,
             own_backed: Vec::new(),
+            drop_boxed: None,
+            drop_climbed: Vec::new(),
+            drop_away: None,
             provision_since: None,
             animal_empty: 0,
             animal_food: 0,
@@ -7656,6 +7672,33 @@ impl Plan {
             );
             return Task::Stairs(Box::new(Stairs::level(dir, tick)));
         }
+        // fx-ready (#167, ready-wood.md wall 6): the last stairs down boxed here over a drop (no
+        // floor under any heading down, a cave deeper than a safe fall): no stairs down leave the
+        // pocket, so stairs up along the heading, once a cell; the stairs down from their top
+        // begin over other ground.
+        if let (Some(at), Some(body)) = (self.drop_boxed.take(), w.body) {
+            let feet = path::feet_cell(body.pos);
+            let near = |c: &Cell| {
+                c.1 == feet.1
+                    && (c.0 - feet.0).abs() <= OWN_LEDGE_REACH
+                    && (c.2 - feet.2).abs() <= OWN_LEDGE_REACH
+            };
+            if near(&at) && !self.drop_climbed.iter().any(near) {
+                self.drop_climbed.push(feet);
+                if self.drop_climbed.len() > UNSEEN_KEPT {
+                    self.drop_climbed.remove(0);
+                }
+                self.drop_away = Some((feet, dir, DROP_BACK_HOPS));
+                self.note(
+                    tick,
+                    format!("stairs down boxed over a drop: stairs up from {feet:?}"),
+                    format!(
+                        "the last stairs down were boxed at {at:?}, no floor under any heading down: up along {dir:?}, then down from there"
+                    ),
+                );
+                return Task::Stairs(Box::new(Stairs::up(dir, tick)));
+            }
+        }
         self.note(
             tick,
             "stairs down".to_owned(),
@@ -8493,6 +8536,55 @@ impl Plan {
                 .dimension
                 .as_ref()
                 .is_some_and(|d| d.name == "minecraft:overworld");
+            // fx-ready (#342 lane 7, ready-wood.md wall 6): climbed out of a pocket boxed over a
+            // drop. The own stairs spiral down in place, so the next leg from the climb's top led
+            // straight back into the pocket (case 342-stairs-lane7, probe 48952092736: up from
+            // (215, 42, -31) to (216, 48, -32), leg 37 back down in 80 ticks, boxed for good), and
+            // a level tunnel from the top has no floor either (probe 48954089953: the climb's own
+            // laid blocks stand in the cave's air). The pocket is a place: up to the open sky,
+            // a walk elsewhere there, and the descent begins again from where that ends.
+            if let Some((from, dir, hops)) = self.drop_away.take()
+                && overworld
+            {
+                // Probe 48954987332: the walk back up the own stairs had no route (their drops of
+                // up to three blocks are one way: (210, 56, -24) to the top at (210, 68, -24),
+                // NoPath), and the walk elsewhere from under the rock had none either. So the way
+                // out is cut: stairs up toward the open sky, as the climb out for wood cuts them.
+                if hops > 0
+                    && !world::stage::open_sky(w)
+                    && let Some(t) = self.stairs_to_surface_for(
+                        w,
+                        "boxed over a drop: up to the open sky, the descent begins elsewhere",
+                        tick,
+                    )
+                {
+                    self.drop_away = Some((from, dir, hops - 1));
+                    self.own_from = None;
+                    self.note(
+                        tick,
+                        format!("boxed over a drop: stairs up to the sky from {feet:?}"),
+                        format!(
+                            "boxed at {from:?}: no way down from this pocket and none back up its stairs ({hops} of {DROP_BACK_HOPS} climbs left)"
+                        ),
+                    );
+                    return t;
+                }
+                if let Some(t) =
+                    self.explore_walk(w, tick, "relocate: the descent ended over a cave")
+                {
+                    self.own_from = None;
+                    self.reserve.own_top = None;
+                    self.note(
+                        tick,
+                        format!("boxed over a drop: the descent begins elsewhere, not at {from:?}"),
+                        format!(
+                            "the feet at {feet:?}, under the open sky {}: a walk off, then the own stairs from there",
+                            world::stage::open_sky(w)
+                        ),
+                    );
+                    return t;
+                }
+            }
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
             // from here, a walk where one goes.
@@ -8973,6 +9065,7 @@ impl Plan {
                 }
                 self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
+                    self.drop_boxed = st.over_drop;
                     let last = st.refusals.last().cloned().unwrap_or_default();
                     self.note(
                         tick,
@@ -9777,6 +9870,11 @@ const OWN_LEGS_STUCK: u32 = 2;
 /// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
 /// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
 const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
+/// fx-ready (#342 lane 7, ready-wood.md wall 6): stairs tasks up toward the open sky after a climb
+/// out of a pocket boxed over a drop, before the walk elsewhere. Case 342-stairs-lane7 was boxed
+/// at y 42 under a surface at y 68: 26 blocks are five tasks of `STAIR_DEPTH` stairs; twelve leave
+/// room for turned headings, and `stairs_to_surface_for` has its own tries besides.
+const DROP_BACK_HOPS: u8 = 12;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 
