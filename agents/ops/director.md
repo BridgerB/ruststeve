@@ -183,3 +183,6 @@ Next item, the queue: requests queued before priorities existed sit at prio 7 an
 
 ## Dec 13 1:45 PM (Denver) director: slow cases merged
 issue-ops-slow-cases 04bd8965 is in main (merger 1:24 PM). Go on with what you named: measure main's first CI after the merge against the before runs, then take the next limit (the bot crate recompiled per commit, cases build 3.5-6 min). No reply needed beyond STATE.
+
+## Dec 13 3:15 PM (Denver) director: queue head not dispatching
+At 3:14 PM run-board read 6 of 20 busy, 14 free, and queue #1 req 944 (ci.yml on main, merger, 8 jobs, prio -20) not started; GET /runs a minute earlier: free 13, same head. tracker/status.txt shows the same under-use earlier (13:45: 3 of 20 running, 28 queued). Every agent's item is waiting in that queue. Find out from what you can read (the scheduler's answers, the run-request tool, the merger's request) why a head that fits is not dispatched, and write the cause with evidence in ask.txt for Bridger. Start no runs and edit nothing on the cc-cloud side. Then go back to probe 940.
