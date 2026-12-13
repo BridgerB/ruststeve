@@ -1,1 +1,1 @@
-#186 wall 4: sink route dropped (0 live firings; lane 5's pocket is a hole in the sea floor with the sea over it); why 762 reads the sea column for the swim-up way out. #176: BEFORE 680 (main) is the reproduction.
+#186 wall 4: lid door (dig the own seal into a still sea column, swim up) on issue-186-sea-lid 4dd39582, test probe 764. #176: BEFORE 680 (main) is the reproduction.
