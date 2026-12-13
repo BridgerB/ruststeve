@@ -218,7 +218,18 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - fx-eyes-search-2 @ 5985397c: sim 4/4 (bars, iron door, oak door, the plain run), plan lib 160/160 (the wood-points test in it), overland_stronghold 33/33, clippy clean (plan, bot).
 - Nothing more is requested for it. It waits for issue-fx-eyes-search to merge; then merge main into it, one probe, one CI, a second PR draft (pr-fx-eyes-search-2.md). Its contents: floor bricks left alone, iron/oak door sim tests, wood points ring.
 
-## HANDOFF (Dec 12, see the stamp in the commit)
+## HANDOFF (Dec 12 12:23 PM, superseded)
 - PR head: issue-fx-eyes-search @ a550d0de (0 behind main 09a986f9). In flight: CI 575 (queue #9), races 361 (#17), 362 (#18), 448 (#25). No probes in flight.
 - Follow-up: fx-eyes-search-2 @ 5985397c, green in probe 578, parked.
 - Next turn is started by 575, 361, 362 or 448 reporting: see the 11:57 AM HANDOFF for each. Nothing else is owed that a probe can answer: silverfish need 362's cases (not in the sim); the bot-failure issue needs 361's cases.
+
+## Dec 12 05:31 PM: CI 575 red on main's case only; main merged; probe before the new CI
+- CI 575 = run 49041471928 on a550d0de: lint, test, walk, worlds, cases (1), (2), (3) green; cases (0) red ONLY on "case 168-arrow-skeleton (#168) now gets past ... mark it status = passes". Main's own CI 49005858044 on 09a986f9 failed the same way; main flipped it in #427 (559dfc62, "168-arrow-skeleton gets past on main"). Not mine.
+- Merged origin/main 88de4de1 into issue-fx-eyes-search: 0bfa6b5b, clean (main brought #342's stairs fixes into crates/plan: stairs.rs, hunt_wood test, lib.rs auto-merged). Pushed.
+- Request 632 (probe, proof, 1 runner, queue #1) on issue-fx-eyes-search 0bfa6b5b: all plan tests, the stronghold sim tests, clippy (plan, bot, results). On green: ONE ci.yml request (merge-ci) on 0bfa6b5b. 575 is spent (red, finished), nothing to cancel.
+- Queue at 5:31 PM: 361 #4, 362 #5, 448 #12. 448 builds the branch head at its start: if it starts before the new CI, it builds 0bfa6b5b (the head the CI will judge, unless the probe is red and the head moves). Write down the sha 448 built when it reports.
+
+## HANDOFF (Dec 12 05:31 PM)
+- On 632 green: `run-request ci.yml issue-fx-eyes-search --priority merge-ci --note "fx-eyes head 0bfa6b5b (main 88de4de1 merged); CI 575 on a550d0de red only on case 168 that main flipped in #427"`. Red: read plan.txt / sim.txt for the failing test; a test broken by the merge with #342's stairs changes is fixed on this branch with a unit test, re-probe.
+- Then as in the 11:57 AM HANDOFF for 361/362/448 and the CI result. READY needs: green CI on the head 448 built + 361/448 read.
+- Follow-up branch fx-eyes-search-2 @ 5985397c parked.
