@@ -1,1 +1,1 @@
-test partitions: probe #668 (suite at opt-level 1, 1 runner) before the rebalance PR; target every job under 12 min
+CI speed: tests at opt-level 1, 2 partitions (probe 49055521579: suite 378 s, all pass); issue-ops-test-balance 88ec2355, CI #674
