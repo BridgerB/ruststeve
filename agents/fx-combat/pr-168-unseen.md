@@ -1,4 +1,4 @@
-DRAFT, not READY: waits for issue-case-arrow-bamboo in main, then main merged, one probe of cases/168-arrow-shielded on the real head and one full CI (director, Dec 12 2:15 PM). Branch issue-168-unseen, head 78028bb6 today.
+DRAFT, not READY: waits for CI #662 (ci.yml on issue-168-unseen c410f6aa, main 338bfbea merged). Then the READY line, Part of #168.
 
 ## fix: an arrow that landed proves the line past a partial block (Part of #168)
 
@@ -13,7 +13,8 @@ Change: `under_fire` already needs a bow shooter's hit within 200 ticks; with th
 - cases/168-arrow-shielded, before (probe 49021461860, the note alone): stops as the bot did, health 15.3, 8.8, 5.5, dead in the smelt; the note fired three times with the dripstone named.
 - after (probe 49022281539, the fix with the case's branch merged in a scratch branch): "Passed, alive and moving 6000 ticks past the stop" at 85,240. "under fire past a thin block" 4 times by tick 70,291 (the read was cut at 70,940), each followed by "defend Skeleton 19861 (under fire)", a retreat, "in cover" and a fire hold ended "healed" after 28 to 112 ticks.
 - plan tests: probe 49023302998 on 78028bb6, all green, the new dripstone test among them; brain-check 0.
-- TO FILL after main is merged: the probe of the case on the real head; the full CI run and its head.
+- on the real head (probe 49052891237, issue-168-unseen e99ecc70 = main 338bfbea merged, with main's arrow model): Passed at 75,400, alive and moving 6000 ticks past the stop; "under fire past a thin block" 16 times, 16 defends under fire, 13 fire holds, each ended "healed". The case's status is set to "passes" on this branch (c1f8269e).
+- CI: TO FILL (request #662 on c410f6aa).
 
 ### Not shown
 
