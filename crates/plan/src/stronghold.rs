@@ -1163,9 +1163,6 @@ impl Plan {
         tick: u64,
     ) -> Option<Task> {
         let [fx, fz] = self.stronghold.at_fix?;
-        // The spiral runs at the height the way down ended at (the bricks' own), never back down
-        // to `search_y` under them (probe 49006062747: a leg toward (16, -20, 0) from y 17).
-        let centre = (fx, self.stronghold.depth.unwrap_or(rules.search_y), fz);
         let col = stair_column([fx, fz], rules.stair_off);
         // Stone bricks seen exposed: the stronghold's walls.
         let bricks = crate::exposed_near(
@@ -1323,6 +1320,10 @@ impl Plan {
             Some(_) | None => {
                 let n = self.stronghold.spiral;
                 self.stronghold.spiral += 1;
+                // The height the way down ended at (the bricks' own), not `search_y` under them
+                // (probe 49006062747), read here: the way down may have ended in this same call
+                // (probe 49143444722 lane 1: the first leg went for y -20 from the bricks at 27).
+                let centre = (fx, self.stronghold.depth.unwrap_or(rules.search_y), fz);
                 let t = spiral_point(centre, n, rules.spiral_first, rules.spiral_step);
                 self.stronghold.spiral_target = Some(t);
                 self.note(
