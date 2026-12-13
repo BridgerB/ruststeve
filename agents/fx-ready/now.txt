@@ -1,1 +1,1 @@
-#167 cast first: CI 771 on ac4a18e9 (172 idle_limit 24000, 168 flipped), READY on green
+#167 cast first READY (ac4a18e9, CI 49103233610); waiting on sign-off

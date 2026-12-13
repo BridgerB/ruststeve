@@ -785,3 +785,7 @@ Probe 768 (run 49100804908): both cases fire cast first. 172-water-ladder: 37,84
 KEY: the AFTER arm (race 49079393471) did the same night wait 7/8 (0 logs at the kit, dusk near, hut ~4-5.5k ticks, logs at dawn): the 5/8 includes it. So no code change (going on after dusk = wall 2's 0 logs). Flipped both cases with reasons; corrected "no waited night" wording (lib.rs comment + note reason, route.toml, lean-gate.md, route-switch.md). Head 934762a5. CI req 769 (merge-ci, first).
 ON GREEN: fill <RUN> <HEAD> <REQ> in pr-167-cast-first.md, READY line, ask line.
 - 4:20 AM director: 168 flip ok; 172-water-ladder stays passes with idle_limit 24000 (ac4a18e9). CI 769 (934762a5) cancelled as stale; CI req 771 on ac4a18e9. READY on green.
+
+## HANDOFF (fx-ready, push turn 53: cast first READY)
+CI 771 = run 49103233610 green on ac4a18e9: 19 cases as their files say (172-water-ladder Passed at 42,840 with idle_limit 24000; 168-arrow-jungle Passed 39,520; 187-idle 87 s). Merges clean with main 30981ae1. READY line written (Part of #167). PR body complete.
+NEXT: wait for sign-off/merge; (a) night-descent pair waits on fx-nether's night_of on main (director).

@@ -22,7 +22,7 @@ The first version (no logs either, 4d846f44) went 0/8 against 5/8 (race 49029754
 
 Main's own before on this snapshot: 5/8 on dc5854f8 (fx-gear's race 48998613657, base main e01fdeed) and 1/8 on 9d36cb05. Read from both arms' ledgers, the main difference is #350 (issue-342-weak-pick), which adds `climb_margin = 36` to the tool reserve's climb need. On 9d36cb05, lanes 2 and 4 noted "tool reserve: climb out for wood" at tick ~21,700 at (60, 14, -163) with 178 and 173 uses against a need of 186 (150 + 36), before their descent began; without the margin (need 150) neither climbs. Lane 4 died to a wolf on the surface (33,900); lane 2's ledger ends at 30,540. On dc5854f8, 2/8 noted the climb, both deep (y -54 and -19) and both after tick 49,000. The rest of the drop (on 9d36cb05 three bots ended "no progress" in escape, stairs and redig) is not traced to one merge here and may be the spread of 8 bots. The after arm carries #350 too, so the pair is like for like.
 
-CI: run <RUN>, green on the head <HEAD> (request <REQ>).
+CI: run 49103233610, green on the head ac4a18e9 (main 0f6d352f merged in; request 771). All 19 cases as their files say; 172-water-ladder passes at 42,840, 168-arrow-jungle at 39,520.
 
 Not verified / caveats:
 - One world, one snapshot (typecraft): eight bots from one start.
