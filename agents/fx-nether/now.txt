@@ -1,1 +1,1 @@
-#219: pair before 826 / after 724: blaze deaths 2/8 -> 0/8, rods 40 -> 45, deck refusals 324 in 6/8; CI 856 on 1d6dca7c, READY on green
+#219 READY (1d6dca7c, CI 49139616546 green); next #218 step-up: firing proof on the real recording before any pair

@@ -32,4 +32,5 @@ The sim cannot judge this change: an exact case replays each recorded blow as th
 - The two arms built on different main commits (b363550c against 2726e27c); between them main changed defend for #168 (arrow sight past partial blocks), arrows not fireballs.
 - 7 of 8 after bots ended at the cap hurt (health 1.3 to 7.2); off the deck the fight lasts longer (wall 10's risk).
 
-CI: request 856 on 1d6dca7c (pending).
+CI: run 49139616546 (request 856) green on 1d6dca7c; merges clean with main 4f7e3f87.
+READY (Dec 13 10:31 AM Denver): issue-219-post-eyes 1d6dca7c, CI 49139616546 green, merges clean with main 4f7e3f87. Part of #219.
