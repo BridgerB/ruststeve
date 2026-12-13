@@ -1,1 +1,1 @@
-Nether entry (#312): failed casts on main with cast-first (BEFORE 8b7f1fd4); waiting for the 7 AM sprint to count them; l5 of 763 read (a cast cut by an unreachable skeleton x7)
+Nether entry (#312): kit-to-lava measured (climb for logs 5,700 median, 56 bots); fix = cast-first gate counts wood held (issue-fx-gear-castwood); probe 875 cuts real cases at the gate
