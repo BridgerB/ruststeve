@@ -1384,7 +1384,7 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - 10:28 AM: #187 (153 bots): race 49109580408 has one, rs-l00-b08 (reached gear, stopped 72,620 idle, 12 tasks failed in a row, at (288,56,-390)); its exact case is published. Probe 873 (/workspace/j779/c187.sh) names it 187-idle-gear, issue 187, signature ready|no-progress|idle, fails, and runs it on main.
 - 10:41 AM: probe 873 (main 4f7e3f87): 187-idle-gear (cut stop 48,620, real idle from there to 72,620) PASSES (71,680). The sim bot is near the real stall place (289,55,-391 against 288,56,-390), stairing toward logs, pressing furnaces, an explore that fails NoPath; it keeps making progress points. Probe 883 on throwaway branch probe-8b7f1fd (delete after): the case at 8b7f1fd plus the real ledger 48,000-50,500.
 
-## #187 probe 883 read (Dec 13, 11:05 AM) — read only
+## #187 probe 883 read (Dec 13, 10:58 AM) — read only
 - Run 49142185058 on 8b7f1fd (the bot's own commit): 187-idle-gear (rs-l00-b08 of 49109580408) still PASSES (71,680). Not a commit gap.
 - Real ledger 48,000-50,500: stairs up from (295,48,-390) fail NoPath, then 49,460 cut 6 stairs to (289,53,-390); 49,540 into gravel at (288,55..57,-390): escape-wall x4 (in_wall 20 -> 11, each "dig (288,55,-390)", gravel 10 -> 14). From 49,740 "Boxed at (288,56,-390): falling block over" all four sides at y 57 and 58; relocate 4..6 of 6 all Boxed; idle to the cap.
 - Cause class: falling gravel (in_wall + Boxed), the same gap as wip-case-inwall's gravel model. Main has no falling blocks, so the sim never buries the bot. Next look: run 187-idle-gear on wip-case-inwall (a 4th cut for the common gap). probe-8b7f1fd deleted.
