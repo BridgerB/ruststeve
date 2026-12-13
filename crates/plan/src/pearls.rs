@@ -449,7 +449,11 @@ const STALK_LOOK_EVERY: u64 = 5;
 /// Walks begun to one enderman with no perch taken before it is skipped.
 const STALK_TRIES: u32 = 4;
 /// Cells (on the plane) round the feet searched for a perch spot when the feet's own is refused.
-const PERCH_NEAR: i32 = 3;
+/// (Dec 13: was 3; probe 920, case 213c: the one enderman walked to had no line from any
+/// fit spot within 3.)
+const PERCH_NEAR: i32 = 6;
+/// Floor heights round the feet searched for a perch spot (up or down).
+const PERCH_NEAR_UP: i32 = 2;
 /// A pearl on the ground within this of the feet is walked to (the active hunt's collect).
 const STALK_COLLECT: f64 = 16.0;
 /// A pearl within this of the feet on the plane is stepped to, with no walk.
@@ -801,6 +805,10 @@ pub struct PearlState {
     pub perch_walks: u32,
     #[serde(default)]
     pub perch_walk: Option<[i32; 3]>,
+    /// The last search for a perch spot near: fit spots found, those with one in line from the
+    /// top, and whether the walk to the nearest of those had a route.
+    #[serde(default)]
+    pub perch_near_last: Option<(u32, u32, bool)>,
     /// Pearl items a collect's walk was begun to (one walk a pearl).
     #[serde(default)]
     pub pearl_walked: Vec<i32>,
@@ -2950,7 +2958,7 @@ impl Plan {
         let mut spots: Vec<(i32, [i32; 3])> = Vec::new();
         for dx in -PERCH_NEAR..=PERCH_NEAR {
             for dz in -PERCH_NEAR..=PERCH_NEAR {
-                for dy in -1..=1 {
+                for dy in -PERCH_NEAR_UP..=PERCH_NEAR_UP {
                     if dx == 0 && dz == 0 {
                         continue;
                     }
@@ -2962,14 +2970,25 @@ impl Plan {
             }
         }
         spots.sort_unstable();
-        let (f, s) = spots
+        #[allow(clippy::cast_possible_truncation)]
+        let fit = spots.len() as u32;
+        let lined: Vec<([i32; 3], Sighting)> = spots
             .into_iter()
-            .find_map(|(_, f)| self.perch_target(w, tick, r, f, h).map(|s| (f, s)))?;
+            .filter_map(|(_, f)| self.perch_target(w, tick, r, f, h).map(|s| (f, s)))
+            .collect();
+        #[allow(clippy::cast_possible_truncation)]
+        let n_lined = lined.len() as u32;
+        let Some(&(f, s)) = lined.first() else {
+            self.pearls.perch_near_last = Some((fit, 0, false));
+            return None;
+        };
         let c = (f[0], f[1], f[2]);
         let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
         if !walk.route_now(w, tick) {
+            self.pearls.perch_near_last = Some((fit, n_lined, false));
             return None;
         }
+        self.pearls.perch_near_last = Some((fit, n_lined, true));
         self.pearls.perch_walk = Some(f);
         self.pearls.perch_walks += 1;
         self.walks += 1;
@@ -3649,10 +3668,16 @@ impl Plan {
                 tick,
                 format!("enderman {} skipped", s.id),
                 format!(
-                    "stalked {} times to {:.1} off with no perch in line (here: {}; refusals in the run: {}); skipped {} ticks",
+                    "stalked {} times to {:.1} off with no perch in line (here: {}; near within {PERCH_NEAR}: {}; refusals in the run: {}); skipped {} ticks",
                     n - 1,
                     s.dist,
                     self.pearls.perch_why.as_deref().unwrap_or("none"),
+                    self.pearls.perch_near_last.map_or_else(
+                        || "not searched".to_owned(),
+                        |(fit, lined, route)| format!(
+                            "{fit} fit spots, {lined} with one in line, route {route}"
+                        )
+                    ),
                     self.perch_refusals(),
                     r.provoke_skip_ticks
                 ),
