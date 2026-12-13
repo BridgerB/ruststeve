@@ -1,1 +1,1 @@
-cast first DROPPED (0/8 vs 5/8; cause: no logs at the kit, docs/problems/lean-gate.md wall 2); now 187-idle slow on main: probe 625 times it on five merge heads
+187-idle slow since my #415 (lean gate): probe 630 takes stacks + ledger, fix next; cast first dropped
