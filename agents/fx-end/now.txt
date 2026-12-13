@@ -1,1 +1,1 @@
-the dragon: no race without a firing: probes 877 (recovery-stall meal) and 878 (End kit night hunt) re-step the branch planners on the real recordings at their walls (867/870 lacked --bin replay); seen End races 390/391 wait for the queue
+the dragon: the recovery-stall meal fired 0 times replayed at lane 5's wall (the dragon was strafing, not holding); second form 042b6ecb in probe 885; night hunt firing probe 878; seen End races 390/391 wait for the queue
