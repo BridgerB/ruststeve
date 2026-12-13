@@ -1,1 +1,1 @@
-#168 line break: stairs case no longer dies (a773f294), held sealed alive to a no-progress stop at 79,320 (sim skeleton never leaves); asked the director: pair on the firing or a way out first
+#168 line break: rs-l03-b06 pair #909 (before, main 4f7e3f87) / #910 (after, a773f294 code) queued; stairs case written no death, held (Part of #168); creeper retreat dropped
