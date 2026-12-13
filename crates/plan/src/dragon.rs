@@ -5673,7 +5673,7 @@ impl Plan {
         let (_, since) = self.dragon.recover_best?;
         if tick < since + RECOVER_STALL_TICKS
             || !matches!(self.task, Task::Idle)
-            || !w.player.food.is_some_and(|f| f < REGEN_FOOD)
+            || w.player.food.is_none_or(|f| f >= REGEN_FOOD)
             || self.stall_meal_held(w)
         {
             return None;
