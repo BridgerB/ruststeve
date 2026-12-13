@@ -1,1 +1,1 @@
-Nether entry (#312): l5 failed casts: coverage first (cast state on every cast end, issue-fx-gear-castcut); probe 945 cuts l5 case and prints each try
+Nether entry (#312): l5 failed casts: coverage first (cast state on cast ends); probe 953 (945 failed to compile, fixed)
