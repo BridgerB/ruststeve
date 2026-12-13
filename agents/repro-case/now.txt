@@ -1,1 +1,1 @@
-#167: issue-case-167 97e4de50 CI 784 (b00 stops at 72,000); gravel/suffocation gap for b13, jar probe 785
+#167: CI 784 for 167-cap-rs-l04-b00; in_wall damage on wip-case-inwall (probes 786-788) for the b13 cut
