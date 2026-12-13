@@ -142,5 +142,15 @@ done <"$VER"
 tail -n 400 "$LOG" >"$LOG.t" && mv "$LOG.t" "$LOG"
 if [ -n "$(git -C "$F" status --porcelain merger)" ]; then
   git -C "$F" add merger && git -C "$F" commit -qm "merger: $(TZ=America/Denver date +%R)" || true
-  git -C "$F" push -q 2>>"$LOG" || { git -C "$F" pull -q --rebase --autostash && git -C "$F" push -q; } || echo "fleet push failed"
+  # Another writer (status.sh, agents) may push the fleet branch between our pull and push: rebase and retry, so no
+  # merged.txt line is lost. Git's own rejection text stays out of the log (Dec 13: a "rejected" tail read as a loss
+  # when the retry had pushed). The outcome line is committed with the next run's leftovers.
+  pushed=0
+  for try in 1 2 3; do
+    if git -C "$F" push -q 2>/dev/null; then pushed=1; break; fi
+    git -C "$F" pull -q --rebase --autostash 2>/dev/null || git -C "$F" rebase --abort 2>/dev/null
+    sleep $((try * 5))
+  done
+  [ "$pushed" = 1 ] && [ "$try" -gt 1 ] && log "fleet push went through on try $try (rebased on others' commits)"
+  [ "$pushed" = 1 ] || log "fleet push FAILED after 3 tries: merged.txt kept locally, committed as leftovers next run"
 fi

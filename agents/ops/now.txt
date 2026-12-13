@@ -1,1 +1,1 @@
-#0 idle: race-lane prebuilt binary already in main (#413); awaiting next item
+cases not the CI limit (main 9.0 min, walk-wood ends last); merger push retry fixed
