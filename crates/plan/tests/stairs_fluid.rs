@@ -122,3 +122,33 @@ fn a_stair_whose_cell_stays_water_refuses_the_target() {
         p.events
     );
 }
+
+/// Issue 186 (race 49172236879 lanes 0 and 1: 84 cuts into one sea from one place, twelve trees
+/// in turn, every relocation forgetting the refusals): three water cuts from near the feet and no
+/// stairs go up from there; from a place with none they do.
+#[test]
+fn no_stairs_up_from_a_place_whose_stairs_cut_into_water_three_times() {
+    let mut w = world([8.5, 50.0, 8.5]);
+    for y in 50..=51 {
+        set(&mut w, (8, y, 8), state(BlockKind::Air));
+    }
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::StonePickaxe, 1));
+    w.ticks = 100;
+    let mut fresh = plan::Plan::new(plan::Aim::Race);
+    assert!(fresh.wood_climb(&w, 100).is_some(), "{:#?}", fresh.events);
+    let mut p = plan::Plan::new(plan::Aim::Race);
+    p.water_cut_places = vec![(9, 51, 8), (7, 49, 10), (12, 52, 4)];
+    assert_eq!(plan::water_cuts_near(&p.water_cut_places, (8, 50, 8)), 3);
+    assert!(p.wood_climb(&w, 100).is_none());
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "climb: under water here, no stairs up from (8, 50, 8)"),
+        "{:#?}",
+        p.events
+    );
+    // Far from those places: none near.
+    assert_eq!(plan::water_cuts_near(&p.water_cut_places, (30, 50, 8)), 0);
+}

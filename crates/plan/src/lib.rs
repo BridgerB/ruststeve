@@ -190,6 +190,13 @@ pub const FAILURE_MEMORY_TICKS: u64 = 600;
 /// refused one by one for `FAILURE_MEMORY_TICKS` each, and came round again: 84 stairs cut into
 /// the same sea from 26,880 to 34,980. Five minutes of the game.
 pub const WATER_CUT_MEMORY_TICKS: u64 = 6000;
+/// Issue 186: water cuts from within `WATER_CUT_PLACE_RADIUS` of the feet (on the plane, and
+/// as far up or down) after which no stairs go up from there. Race 49172236879 lanes 0 and 1:
+/// from feet under a frozen sea, twelve trees' logs were cut toward in turn, each into the sea,
+/// and every relocation (which forgets refusals, the bot not moving) began the round again: 84
+/// cuts. A place with three is under the water.
+pub const WATER_CUT_PLACE_MAX: usize = 3;
+pub const WATER_CUT_PLACE_RADIUS: i32 = 8;
 /// After this many failures a target is refused for good (`blocked-after`).
 pub const BLOCKED_AFTER: u32 = 3;
 /// An explore walks this far on its heading (`explore-distance`).
@@ -862,6 +869,13 @@ pub struct Plan {
     /// Targets whose stairs were cut by water (issue 259): later stairs near them keep dry.
     #[serde(default)]
     pub water_cuts: Vec<Cell>,
+    /// Issue 186: where each water cut began (the feet, or the stair's fluid cell); kept through
+    /// a relocation, which does not move the bot.
+    #[serde(default)]
+    pub water_cut_places: Vec<Cell>,
+    /// Issue 186: the last place stairs up were given up as under water (noted once a place).
+    #[serde(default)]
+    pub climb_under_water: Option<Cell>,
     /// Targets whose walks stopped getting closer (`NoProgress`), cleared on a relocation.
     pub stalled: Vec<Cell>,
     /// Where a `never_fight` mob was fled from, until when, and how far round it work waits.
@@ -1554,6 +1568,8 @@ impl Plan {
             stuck: false,
             refused_areas: Vec::new(),
             water_cuts: Vec::new(),
+            water_cut_places: Vec::new(),
+            climb_under_water: None,
             stalled: Vec::new(),
             dangers: Vec::new(),
             site: None,
@@ -4029,7 +4045,7 @@ impl Plan {
                         && matches!(self.task, Task::Stairs(_))
                         && let Some((target, _, _)) = self.toward.take()
                     {
-                        self.refuse_water_cut(target, tick);
+                        self.refuse_water_cut(target, Some(path::feet_cell(body.pos)), tick);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
@@ -4592,7 +4608,10 @@ impl Plan {
     /// Issue 186: a target whose stairs cut into water (an escape cut them, or a stair's cell
     /// stayed a fluid): refused `WATER_CUT_MEMORY_TICKS`, with every target within
     /// `AREA_RADIUS` of it (one trunk's logs, one sea's shore), and kept in `water_cuts`.
-    fn refuse_water_cut(&mut self, target: Cell, tick: u64) {
+    fn refuse_water_cut(&mut self, target: Cell, from: Option<Cell>, tick: u64) {
+        if let Some(c) = from {
+            self.water_cut_places.push(c);
+        }
         self.refuse(target, tick);
         let until = tick + WATER_CUT_MEMORY_TICKS;
         if let Some(e) = self.refused.get_mut(&target) {
@@ -8093,6 +8112,28 @@ impl Plan {
         if (bank.1 > fy && !above_ok) || self.refused_now(bank, tick) {
             return None;
         }
+        // Issue 186: no stairs up from a place whose stairs cut into water time and again.
+        if bank.1 > fy {
+            let feet = (fx, fy, fz);
+            let cuts = water_cuts_near(&self.water_cut_places, feet);
+            if cuts >= WATER_CUT_PLACE_MAX {
+                let new_place = self
+                    .climb_under_water
+                    .is_none_or(|c| water_cuts_near(&[c], feet) == 0);
+                if new_place {
+                    self.climb_under_water = Some(feet);
+                    self.note(
+                        tick,
+                        format!("climb: under water here, no stairs up from {feet:?}"),
+                        format!(
+                            "{cuts} water cuts from within {WATER_CUT_PLACE_RADIUS} of the feet; {what} at {bank:?} refused"
+                        ),
+                    );
+                }
+                self.refuse(bank, tick);
+                return None;
+            }
+        }
         // In the Nether a far target gets the travel tunnel: a searched way through rock, over
         // the lava sea's level, that comes to the target's own height at its end, where the cut
         // below goes six down for a target one lower and six up for one two higher (lane 14 of
@@ -9262,7 +9303,7 @@ impl Plan {
                     if let Some(cell) = st.fluid_stayed
                         && let Some((target, _, _)) = self.toward.take()
                     {
-                        self.refuse_water_cut(target, tick);
+                        self.refuse_water_cut(target, Some(cell), tick);
                         self.note(
                             tick,
                             format!("refused {target:?}"),
@@ -11115,4 +11156,16 @@ mod bank_tests {
             "no stairs up toward water above: {t:?}"
         );
     }
+}
+
+/// Issue 186: the water cuts in `places` within `WATER_CUT_PLACE_RADIUS` of `feet` (on the
+/// plane and up or down).
+pub fn water_cuts_near(places: &[Cell], feet: Cell) -> usize {
+    places
+        .iter()
+        .filter(|c| {
+            (c.0 - feet.0).abs().max((c.2 - feet.2).abs()) <= WATER_CUT_PLACE_RADIUS
+                && (c.1 - feet.1).abs() <= WATER_CUT_PLACE_RADIUS
+        })
+        .count()
 }
