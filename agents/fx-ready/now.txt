@@ -1,1 +1,1 @@
-#167 wall 5 no remakes on the descent: AFTER race 844 + test probe 846
+#167 wall 5 no remakes on the descent: tests green (846), AFTER race 844 queued
