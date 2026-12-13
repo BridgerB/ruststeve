@@ -1,1 +1,1 @@
-the dragon: seen End green in the sim on edges over and under the platform (issue-70-seen-end 36e375b7, probe 557); night hunt test-green; both wait on their End races (free queue)
+the dragon: main kills it 2/8 from the bow island snapshot (race 346); fixing the recovery stall that held lane 5 (issue-70-recover-meal c9c43792, probe 667); seen End and night hunt wait on their races
