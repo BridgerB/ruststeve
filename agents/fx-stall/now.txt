@@ -1,1 +1,1 @@
-#186: AFTER 854 on rs-l04-b09 queued; shelter-box pair queued on snapshot-at-400 (BEFORE 860 main, AFTER 861 issue-186-stairs-water).
+#186: AFTER 854 (rs-l04-b09) queued; shelter pair withdrawn per the firing rule; sim-case probe 865 checks firing at the shelter.
