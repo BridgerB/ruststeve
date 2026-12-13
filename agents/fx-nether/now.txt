@@ -1,1 +1,1 @@
-#218: why 714 read (portal exit is a step up; home_out_of_portal saw none); fix de3e1542 on issue-218-dead-rest, probe 718 (tests); next the re-entry step-out and the dead-rest food trip, case 218-rods-idle as the sim proof
+#219: deck rule on issue-219-post-eyes (93e4b470 + docs 7edd7b3a), probe 719 tests; pair = 392 (main) / after on the same b13 exact prewall once 719 is green; #218 step-up de3e1542 green (718)
