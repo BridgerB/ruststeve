@@ -1,1 +1,1 @@
-#176 176-drown-lift: diverges at 38,651 on the case's day count (sim clock day 0, race day 1); wip fix 920c2f77 (Start::day), probe 710 asked; #168 READY written
+#176 176-drown-lift: day-count fix (wip 920c2f77) holds at 38,651; diverges again at 38,700 (cursor left holding cobblestone after the flint_and_steel craft, bot idle); no branch yet; next: the craft's clicks
