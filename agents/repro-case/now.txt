@@ -1,1 +1,1 @@
-#168: READY written for issue-case-arrow-bamboo de377be3; next the timing-fix branch once it is in main; rs-l07-b07 narrowed to skeleton 14318's sight (probe 654); rs-l05-b04 off the list (planner change)
+#168: READY written for issue-case-arrow-bamboo de377be3 (merger); next the timing-fix branch once it is in main; rs-l07-b07 gap = skeleton 14318's target (written); rs-l05-b04 off (planner change); shielded after
