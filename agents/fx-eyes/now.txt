@@ -1,1 +1,1 @@
-stronghold + End entry: head 0bfa6b5b CI green (49047685028); READY waits for races 361 (#2) / 448 (#10); 362 #3; follow-up fx-eyes-search-2 parked
+stronghold + End entry: head 0bfa6b5b CI green; Dec 13 rule: firing check on the real recording (probe 869, lanes 1/4/5 of 47824376629) before race 448 runs; races queued
