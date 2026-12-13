@@ -31,3 +31,11 @@ The wall is in this snapshot (every bot of both arms cut stairs to a bank into w
 - A scan that found sources but routed none wrote nothing, so the ledger cannot tell "no source seen within 7" from "no stand reached".
 
 A next try, if any, keys on the cut itself (the cell the stairs met the water, kept when the escape starts), takes the seen sources whether or not unroutable remembered ones exist, and notes every scan that finds sources but routes none.
+
+## Redone on the cut cell (director, Dec 13 12:25 AM), judged, and dropped
+
+efba8829 keeps the cell where a staircase met water (`Plan::water_cut_cells`) and, with the feet within 16 of it, tries the sources seen within 7 of it before any remembered source; a scan that routes none notes "cut water not scooped". Sim gate passed (probe 49081827730: the plan test records the cut and fires; the physics sim fills the bucket from a roofed lake beside a shaft, "cut-water scoops: 1; met true").
+
+After race 49084594261 (efba8829 = main b71b9f7e + the fix) against before 49069465620, the same snapshot: Nether 3/8 (65,380, 67,420, 67,700) against 5/8 (median 53,880). "scoop the cut's water" 0 times; "cut water not scooped" 11 to 32 times in every bot (181 in all). The scans see the water (178 sources within 7 of the cut 63 times, 100 sources 20 times, 108 sources 4 times; a few cuts with 0 to 4), but `Scoop::route_now` routes a stand to none of the two tried each time. Water cuts per bot 6, 4, 6, 3, 11, 10, 13, 7 (before 1, 8, 8, 8, 8, 2, 7, 8). Worse on its own target: dropped, the branch stays unmerged.
+
+What this says: the wall is not only that memory forgets cave water. The flooded cave around the cut has no stand the scoop's planner accepts (the sim's dry shaft beside a still lake had one; a real cut floods the shaft). A next fix would be in the scoop's stand (a stand in water, or the bucket used from the escape's own swim, where the eyes are next to the source), and it needs a case cut from this snapshot's recording at a "cut water not scooped" tick (rs-l04-b00 of 49084594261 at 10,020, cut at (-32, 11, 115)), not a hand-built lake.
