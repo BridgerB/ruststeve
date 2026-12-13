@@ -1,1 +1,1 @@
-#168 creeper retreat under arrows: pair 812/813 judges nothing (fix fired 0 times, no creeper retreat on main b363550c); NOT READY, asked the director: drop or one matched race on 338bfbea; line break NOT READY
+deaths before the Nether: creeper retreat dropped and written (issue-168-creeper d6455b9c, docs only); waiting on the 7 AM sprint 49131515250 to count by cause; #171 preview: 5 zombie / 10 arrow deaths of 112 on main 92e048d5
