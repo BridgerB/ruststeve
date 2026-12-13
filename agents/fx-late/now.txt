@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 60f83dd5 (main 88de4de1 merged): CI req 626 (491 red only on main's 168 flip, fixed by #427); 8x1 pair (req 434 fix, req 474 main) waits for a free queue
+12 ender pearls: active hunt 60f83dd5, CI green 49044400502; READY waits on the 8x1 pair (req 434 fix, req 474 main), queued behind the road

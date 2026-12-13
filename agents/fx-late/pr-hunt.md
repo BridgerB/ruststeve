@@ -29,14 +29,14 @@ The model forest, 3 seeds x 36,000 ticks, natural spawns (probe 48960793152; dev
 | 22 | 11 / 7 | 27 / 14 | 0 | 20 |
 | 23 | 3 / 2 | 23 / 12 | 0 | 20 |
 
-The paired race (8 lanes x 1 bot, seed wreck-treasure, `race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst`, cap 184960): PENDING, requests 356 (main) and 434 (this branch).
+The paired race (8 lanes x 1 bot, seed wreck-treasure, `race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-4.tar.zst`, cap 184960): PENDING, requests 474 (main) and 434 (this branch); they run when the queue has room (late-game races wait behind the road).
 
 | arm | run | kills | hunt ticks | kills per 10k | pearls picked | pearls_12 | deaths | perches built | fights from a perch | hits on a perch |
 |---|---|---|---|---|---|---|---|---|---|---|
 | main | | | | | | | | | | |
 | fix | | | | | | | | | | |
 
-CI: PENDING (request 459 on 7edabaef).
+CI: green, run 49044400502 on 60f83dd5 (main 88de4de1 merged).
 
 ## Not verified
 
