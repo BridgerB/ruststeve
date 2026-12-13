@@ -1,1 +1,1 @@
-#405 case passes on main (probe 839); probe 841 runs it at its commit 92e048d + real ledger; #176 waits on race 49109580408; 186-shelter READY
+#405 case passes on main (probe 839); probe 843 (841 failed: no ref) runs it at its commit 92e048d + real ledger; #176 waits on race 49109580408; 186-shelter READY
