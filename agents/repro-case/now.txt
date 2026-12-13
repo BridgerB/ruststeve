@@ -1,1 +1,1 @@
-#405 newer case: not ice; real run starts with falling sand + in_wall; probe 862 runs it on the gravel model; 186-shelter READY
+#405 no replaying case (asked: finish falling-block model or park); starting #187; 186-shelter READY
