@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 60f83dd5 CI green; pair cancelled by the director; probe req 866 (cases 213/213b/213c, active on vs off) decides whether the 8x1 pair is re-asked
+12 ender pearls: active hunt perched 0 times at the wall (probe 866, real cases 213/213b/213c): pair dropped; second cut b36b2fc7 (stalk per id, perch refusals named, perch-near walk) in probe req 894

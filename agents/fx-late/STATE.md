@@ -643,3 +643,24 @@ READY needs the pair: same steps as the Dec 12 HANDOFF (split.ts per arm, per-la
 Branch issue-fx-late-hunt 60f83dd5 (worktree /workspace/wt/hunt), pushed, CI green run 49044400502. No race requests of mine are queued.
 IN FLIGHT: req 866 probe. On its end: gh run download <id> into /workspace/scratch; read the six case ledgers whole (probe-out/{on,off}-<case>.log) and the counts at the probe.log tail. Then the two branches in the "pair 434/474 CANCELLED" section just above (exact run-request lines there). Write the counts in pr-hunt.md (a "fires at the wall" table: case, arm, stalks, perches built, fights from a perch, perch hits, kills, pearls picked, outcome) and here.
 READY after the re-asked pair: split.ts per arm, per-lane perch counts, ready.txt line `<day> issue-fx-late-hunt <head> <green CI id> agents/fx-late/pr-hunt.md Part of #225` (a new head needs a new CI).
+
+## Dec 13: probe 866 (run 49140689772, 60f83dd5): the active hunt does NOT perch at the wall -> pair dropped
+Exact cases from real recordings, active hunt on / off (counts from the ledgers):
+| case | arm | outcome | stalks | perches | provokes | kills | skipped: no route / stalked |
+|---|---|---|---|---|---|---|---|
+| 213 (rs-l01-b03 of 48481289227, at 206400) | on | Passed 217620 | 116 | 0 | 0 | 0 | ~190 / 0 |
+| 213 | off | Stopped 230580 no progress idle | 0 | 0 | 0 | 0 | - |
+| 213b (rs-l02-b03 of 48375769335, at 211200) | on | Stopped 237540 no progress idle | 138 | 0 | 0 | 0 | most / 13 |
+| 213b | off | Stopped 237540 | 0 | 0 | 0 | 0 | - |
+| 213c (rs-l04-b05 of 48481289227, at 240000) | on | Passed 248200 | 134 | 0 | 0 | 0 | 0 / 8 |
+| 213c | off | Passed 248200 | 0 | 0 | 0 | 0 | - |
+(213 and 213b "off" stop where main's case files say passes: those case.toml files are from issue-fx-late-213 and may be stale against today's main; not my question here, not read further.)
+Rule (FLEET-RULES Dec 13): 0 perches at the wall -> no pair. The pair (434/474) stays dropped; written in docs/problems/pearls-hunt.md wall 6.
+Why, from the 213c ledger read: (a) stalk_last one slot reset on every change of target -> 40271 (y 51, no route) and 40445 (y 101) stalked in turn 42 times; (b) 40149 reached at 7.4 off 3 times, perch_here false, reason never written. 213/213b: stranded bots, every stalk "no route".
+Second cut b36b2fc7 (+ docs 12fc4bbf), pushed: stalk_tries per id; perch_refusal reasons counted (perch_refused, perch_why, named in the skip note); perch_near: a walk to the nearest fit spot within 3 with one in line ("perch spot near: walk to", perch_walks). Plan tests: a_refused_perch_spot_names_why, with_the_feet_boxed_by_a_stem_a_perch_spot_near_is_walked_to. Never compiled: probe 894 does clippy, plan + bot pearls tests, and the three cases with the active hunt.
+
+## HANDOFF (fx-late, Dec 13 11:20 AM, cloud) 12 ENDER PEARLS: active hunt at the wall: 0 perches (probe 866); second cut b36b2fc7 in probe 894; no pair until a perch fires
+Branch issue-fx-late-hunt 12fc4bbf (b36b2fc7 code + docs; worktree /workspace/wt/hunt), pushed. CI 49044400502 was green on 60f83dd5 only: a new head needs a new CI before READY.
+IN FLIGHT: req 894 probe. On its end: gh run download <id> into /workspace/scratch; read clippy/plan/bot logs (fix any red: cargo fmt, push, probe again) and the three case ledgers WHOLE. Counts printed at probe.log's tail: stalk enderman, perch spot near, perch at, perch built at, provoke, fight, perch: hurt, perch left, pearl picked, skips; and the last skip note with "refusals in the run".
+- perch built at > 0 and fights from a perch > 0 with 0 perch: hurt in a case -> fires at the wall: fill the table in pr-hunt.md, one full CI on the head (run-request ci.yml issue-fx-late-hunt --priority merge-ci), and re-request the pair the same turn (exact lines in the Dec 13 10:30 AM section above).
+- still 0 perches -> the refusal reasons say what to change (e.g. "a cell round the pillar shut" in the forest -> a perch that needs fewer cells open, or the walk's look for a spot); change, plan test, probe the cases again. No race.
