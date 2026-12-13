@@ -5,13 +5,14 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-12
-verifiedAgainst: ruststeve@34e50985 clojurecraft@be85a92
+lastUpdated: 2026-12-13
+verifiedAgainst: ruststeve@1a1b77f0 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
   - "ruststeve:crates/plan/src/lib.rs#fn always(&mut self, w: &World, body: &physics::Body, tick: u64) -> Option<Controls> {"
   - "ruststeve:config/goals.toml#id = \"escape-water\""
+  - "ruststeve:crates/plan/src/lib.rs#fn begin_swim(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {"
   - "ruststeve:crates/bot/tests/escape.rs#fn a_pit_with_no_bank_is_notched() {"
   - "ruststeve:crates/plan/tests/water_escape.rs#fn seagrass_under_water_is_no_bank() {"
   - "clojurecraft:src/clojurecraft/trap.clj#(defn trapped-tick"
@@ -62,6 +63,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 ## Issue 13b
 - **A wall** (`TrapKind::Wall`): the eyes in a full block (gravel fallen into a tunnel, `in_wall` damage): the eye and feet cells are dug with the best tool held.
 - **A swim off an island** (`Escape::swim`, `Task::Swim`): the water escape's machinery with its bank preset to dry footing 10 to 32 blocks away, started by the planner when it gives up beside water ([[planner]]); the water row does not cut it (it is in water on purpose), lava, fire and a wall do. Model test: an island 3 wide in a lake 41 wide.
+- **A swim that went nowhere** (#173, `Plan::begin_swim`, `SWIM_NOWHERE` 2, `SWIM_NOWHERE_MAX` 2): a relocation's swim is given up once the last two swims each ended within 2 blocks on the plane (and 2 up or down) of where they began ("swim given up: it went nowhere"); the relocation goes on to its stairs up. A swim that ends further off, or a start away from the last one's, starts the count again. The loop it ends: a pocket of air over a lake, rock round it, where the swim ends "swum across" in place and the same boxed stairs are planned again (race 48700650329 lane 0: 170 cycles, 22,000 ticks). Paired 8x1 on that prewall: NoProgress 8/8 on main (race 48747006786) against 0/8 with the guard (race 48798871521), 8 firings (test `swims_that_went_nowhere_are_given_up`).
 
 ## Issue 16: what an escape says (docs/problems/nether-walk.md)
 - An escape's end is written with what it did (`Escape::report`: seals, digs, refusals, the trail): on "out of the lava" and when the run ends with the escape running ("escape-lava ended with the run"). Its start says whether the lava was at the door, and where.
