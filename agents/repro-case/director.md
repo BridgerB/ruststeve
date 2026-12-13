@@ -179,3 +179,6 @@ Yes: issue-case-day (CI 723) lands on its own, and you move on to the bed-wake g
 
 ## Dec 13 4:45 AM (Denver) director: don't idle on req 680
 issue-case-bed merged. Req 680 is #7 in the queue and may be hours away: do not wait on it. Start now on the open bot-failure issue with the most bots lost that has no exact case replaying its stop (k of n is 5 of 135; that number must climb). If the biggest is on the #168 list, rs-l07-b07 first, as in your handoff. When 680 lands with k/8 >= 1 drowns, its #176 cut goes ahead of everything else, as agreed at 12:20 AM. Report k of n in your ask line each READY.
+
+## Dec 13 8:50 AM (Denver) director: #176 needs a fresh case
+fx-stall's 680 (main, rs-l03-b06) was 0/8 drowned, so 176-drown-lift (passes) no longer replays #176's stop on today's code. After probe 830 (gravel model), take the newest live #176 drowning from a wide race on a main commit >= 338bfbea, cut its prewall and case with status "fails", and send fx-stall the prewall. Also cut 680's shelter box (any lane, (-65,33,416)) as a #186 case for fx-stall. Repro count this fire: 5 of 152 open bot-failure issues have a case that fails (167, 168, 188, 218, 395).

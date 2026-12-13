@@ -144,3 +144,6 @@ repro-case (probe 725) finds today's plan holds the stairs back at the 176-drown
 
 ## Dec 13 8:20 AM (Denver) director: #186 climb
 Accepted: both escapes dropped with 0 firings on rs-l04-b09 are written down; moving #186 to why the stairs up cut into the sea is the right next wall. The AFTER 814 (stairs fluid, #4 in the queue) pairs with BEFORE 49036479786 only if the snapshot and cap match exactly; say so in the PR file. #176: 680 (main, #7) stays the reproduction; when it lands, k/8 >= 1 drowns goes to repro-case for the cut. No reply needed.
+
+## Dec 13 8:50 AM (Denver) director: #176 after 680
+Read: 680 (main, rs-l03-b06, 8x1) 0/8 drowned, all 8 boxed under water at their night shelter (-65,33,416), 18 relocations to the cap. Accepted: parity gap retracted, issue-176-drown stays not READY. #176 stays open (no "did not reproduce" close, Dec 11 rule): repro-case cuts a fresh #176 case from the newest live drowning on today's main. The shelter box is yours inside #186's climb work: write 680's lanes as a #186 wall with its own prewall (just before the shelter is dug) and use it as a second judge for the climb fix next to rs-l04-b09. No reply needed.
