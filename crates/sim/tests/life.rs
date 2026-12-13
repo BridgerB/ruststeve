@@ -248,3 +248,38 @@ fn eating_does_not_raise_the_off_hand_shield() {
     );
     assert_eq!(sim.survival.life.blocking_slot, 45);
 }
+
+/// `LivingEntity.baseTick`: an eye in a stone block takes 1 of `in_wall`, once in ten ticks
+/// (`hurtServer`'s invulnerable half takes no second hit of the same 1); #167's gravel.
+#[test]
+fn an_eye_in_stone_takes_in_wall_once_in_ten_ticks() {
+    // Joined at (0.5, 64, 0.5): the eye at 65.62, in the cell (0, 65, 0).
+    let mut sim = joined(&[((0, 65, 0), BlockKind::Stone)], &[]);
+    let mut hurts = 0;
+    for _ in 0..21 {
+        for p in tick(&mut sim) {
+            if matches!(p, S2c::DamageEvent { entity_id: 1, .. }) {
+                hurts += 1;
+            }
+        }
+    }
+    assert_eq!(hurts, 3, "ticks 1, 11 and 21");
+    assert!((sim.health - 17.0).abs() < 1e-6, "{}", sim.health);
+}
+
+/// The wall is the eye's: blocks beside the eye's box (0.48 wide) hurt nothing.
+#[test]
+fn blocks_beside_the_eye_are_no_wall() {
+    let mut sim = joined(
+        &[
+            ((1, 65, 0), BlockKind::Stone),
+            ((0, 65, 1), BlockKind::Stone),
+            ((-1, 65, 0), BlockKind::Stone),
+        ],
+        &[],
+    );
+    for _ in 0..40 {
+        tick(&mut sim);
+    }
+    assert!((sim.health - 20.0).abs() < 1e-6, "{}", sim.health);
+}
