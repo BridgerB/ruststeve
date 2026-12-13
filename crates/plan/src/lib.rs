@@ -1030,6 +1030,10 @@ pub struct Plan {
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
+    /// fx-gear (#312, nether-entry-descent.md wall 5): where the cast stood when another task
+    /// replaced it (`cast::Cast::cut_text`), put on its end line by `track`.
+    #[serde(default)]
+    pub cast_cut: Option<String>,
     /// fx-ready (#167, wall 5): "remake refused: stone pickaxe" was noted since the spare row
     /// last began.
     #[serde(default)]
@@ -2582,13 +2586,19 @@ impl Plan {
         }
         if let Some(o) = self.open.take() {
             self.task_counts.ended += 1;
+            // fx-gear (#312, wall 5): a cast cut by the run's end says where it stood.
+            let why = if let Task::Cast(k) = &self.task {
+                format!("{why}; {}", k.cut_text())
+            } else {
+                why.to_owned()
+            };
             self.records.push(TaskRecord::Ended {
                 id: o.id,
                 at,
                 task: o.task,
                 ticks: at.saturating_sub(o.at),
                 outcome: Some("the run ended".to_owned()),
-                why: Some(why.to_owned()),
+                why: Some(why),
             });
         }
     }
@@ -2616,6 +2626,9 @@ impl Plan {
         if !matches!(task, Task::Idle) {
             self.task_serial += 1;
         }
+        if let Task::Cast(k) = &self.task {
+            self.cast_cut = Some(k.cut_text());
+        }
         self.task = task;
     }
 
@@ -2635,13 +2648,25 @@ impl Plan {
                 notes.last()
             };
             self.task_counts.ended += 1;
+            let mut outcome = note.map(|n| n.what.clone());
+            let mut why = note.map(|n| n.why.clone());
+            // fx-gear (#312, wall 5): a cast's end says where it stood (a cut cast read "- (-)").
+            if o.task == "cast"
+                && let Some(state) = self.cast_cut.take()
+            {
+                outcome = outcome.or_else(|| Some("cast ended with no note this tick".to_owned()));
+                why = Some(match why {
+                    Some(w) => format!("{w}; {state}"),
+                    None => state,
+                });
+            }
             self.records.push(TaskRecord::Ended {
                 id: o.id,
                 at,
                 task: o.task,
                 ticks: at.saturating_sub(o.at),
-                outcome: note.map(|n| n.what.clone()),
-                why: note.map(|n| n.why.clone()),
+                outcome,
+                why,
             });
         }
         if begun {

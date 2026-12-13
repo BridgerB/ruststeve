@@ -266,6 +266,24 @@ enum Work {
     WayDig(Box<Dig>),
 }
 
+impl Work {
+    /// The work's name, for the notes.
+    fn name(&self) -> &'static str {
+        match self {
+            Work::Idle => "idle",
+            Work::Walk(_) => "walk",
+            Work::Dig(_) => "dig",
+            Work::Placed { .. } => "placed",
+            Work::Aim { .. } => "aim",
+            Work::Sent { .. } => "sent",
+            Work::Refill(_) => "refill",
+            Work::Tunnel(_) => "tunnel",
+            Work::ToStation(_) => "to the station",
+            Work::WayDig(_) => "way dig",
+        }
+    }
+}
+
 /// The lava bucket filled before the room is cut (issue 83, docs/problems/lava-portal.md wall 1:
 /// race 46139640077 lane 0 cut two rooms, 68 and 50 ops, and lost both at their first lava pour
 /// with 0 fills; 6,040 ticks). A fresh cast holding no lava bucket, with a lava pour still to
@@ -809,6 +827,29 @@ impl Cast {
             ),
             None => "no regressions".to_owned(),
         }
+    }
+
+    /// fx-gear (#312, docs/problems/nether-entry-descent.md wall 5): where a cast stood when its
+    /// task ended, for the end line. Race 49101723529's l5 cast 7 times at one site and each was
+    /// cut by a defend; three ends read "- (-)" and none said which op it had reached.
+    pub fn cut_text(&self) -> String {
+        let op = match self.op.and_then(|i| self.plan.get(i).map(|o| (i, o))) {
+            Some((i, o)) => format!(
+                "op {} of {} ({})",
+                i + 1,
+                self.plan.len(),
+                crate::build::op_text(o)
+            ),
+            None => format!("no op in hand of {}", self.plan.len()),
+        };
+        format!(
+            "cast state: {op}, {} ops done this try, work {}, {} station misses; {}; {}",
+            self.done_ops,
+            self.work.name(),
+            self.station_misses,
+            self.tries_text(),
+            self.refill_text()
+        )
     }
 
     /// The op being worked, for the notes.
