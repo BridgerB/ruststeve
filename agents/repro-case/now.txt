@@ -1,1 +1,1 @@
-#176 176-drown-lift: day-count fix (wip 920c2f77) holds at 38,651; diverges again at 38,700 (cursor left holding cobblestone after the flint_and_steel craft, bot idle); no branch yet; next: the craft's clicks
+#176 176-drown-lift: probe 715 queued (case clicks vs recording at 38,640-38,809); no issue-case-day branch yet.
