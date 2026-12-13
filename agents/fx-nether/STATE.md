@@ -675,3 +675,16 @@ WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "sto
 - NEXT: on probe 694 green -> the second pair, priority proof, both arms same inputs: seed=cold lanes=8 bots=1 start=snapshot snapshot=race-48964450627/snapshot-nether-48964450627-race-48964450627-lane-1.tar.zst exact=false goal=race cap=36000 minutes=55 (BEFORE ref main, AFTER ref issue-218-provision; do not push before the after arm starts). That snapshot's bot (rs-l01-b00 of the first gate arm) arrived at day time 965 (morning), health 20, food 12, 0 points, on polished blackstone (a bastion again: piglin brute at 8).
 - In flight: 694, 392, 487.
 - Probe 694 = run 49067640638 GREEN on 75f4453c (clippy plan clean; 12/12: stock_run 6, provision_gate 6). PAIR 2 requested, priority proof: **695** BEFORE (main) / **696** AFTER (issue-218-provision, builds the head at start = 75f4453c; do not push before it starts), snapshot race-48964450627/snapshot-nether-48964450627-race-48964450627-lane-1.tar.zst, seed cold, 8x1, cap 36000, minutes 55. Judge with judge-gate.ts (stock-run notes, add "not begun, too late in the day") + eats.ts: food points at "back in the Nether", trip ticks, overworld deaths, stuck re-entries, fortress/spawner reached, food at the spawner. In flight: 695, 696, 392, 487.
+
+## Wall 36 second pair, BEFORE read (request 695, run 49069134733, main 9d36cb05, cold snapshot-nether 48964450627 lane 1, 8x1 cap 36000)
+| lane | ending | tick | spawner at |
+|---|---|---|---|
+| 0 | piglin arrow | 980 | - |
+| 1 | onFire (piglin) | 4,360 | - |
+| 2 | piglin melee | 600 | 520 |
+| 3 | piglin arrow | 1,820 | - |
+| 4 | piglin brute | 2,220 | 660 |
+| 5 | piglin brute | 2,580 | - |
+| 6 | magma cube | 12,000 | 2,400 |
+| 7 | piglin arrow | 3,000 | - |
+- 8/8 dead (7 piglin, 1 magma cube), spawner 3/8 (ticks 520-2,400), rods 0, 0 food points held from start to end in every lane, food bar 10-11 at death. Waiting: 696 (AFTER, 75f4453c). In flight: 696, 392, 487.
