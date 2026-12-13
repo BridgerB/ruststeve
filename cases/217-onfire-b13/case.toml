@@ -491,4 +491,7 @@ stop_tick = 69620
 idle_limit = 24000
 pass_ticks = 6000
 stop_stage = "spawner"
+# Parity gap (repro-case, Dec 13): the sim diverges at tick 67660 (real: "walk: route lays ladders" to
+# (-214, 55, 165); sim: "walk: no ladders under a shooter (1 shooters in range)" to (-219, 49, 169))
+# and idles to no-progress at 93120 short of the spawner. Re-judge k of n once the shooter gap is closed.
 status = "fails"
