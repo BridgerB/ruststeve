@@ -1324,3 +1324,12 @@ Next: probe 791 (falling gravel + in_wall, the suite with both #167 cuts) -> iss
 
 ## HANDOFF (Dec 13 6:40 AM Denver, cloud): probe 791 did not build; fixed 3aea3fc5, probe 793
 Probe 791 = run 49109397602 on 6336e849: sim did not compile (E0592: falling.rs's floor_under clashes with survival.rs's floor_under); nothing else read. 3aea3fc5: renamed fall_floor_top; dropped the landing's `vy *= -0.5` (written and never read: the body is gone that tick) and its const. Probe 793 = the same command as 791 (sim tests, clippy, whole suite with both #167 cuts) on 3aea3fc5. READ FOR as in the 6:05 AM HANDOFF.
+
+## HANDOFF (Dec 13 7:00 AM Denver, cloud): probe 793 read: b13 stops; 186 flips -> stopped for the director; probe 797
+Probe 793 = run 49110756303 on 3aea3fc5: cargo test -p sim all green (16 binaries), clippy exit 0. Suite with both #167 cuts:
+- 167-cap-rs-l05-b13: Stopped 71,940 "no progress for 23720 ticks", task idle (stall from 48,220; the recorded bot: last good progress ~48,280, task idle at 71,980, stuck at (-302, 44, -85)). It now replays.
+- 167-cap-rs-l04-b00: Stopped 72,000 stairs (unchanged).
+- 186-escape-noprogress FLIPS Passes -> Stopped 49,840 "no progress for 24000 ticks", escape (stall from 25,840; before fx-stall's 34e50985 it stopped at 49,920). A passing case that flips: stopped for the director's call (ask.txt).
+- Timing moves, outcomes the same: 172-water-ladder passes at 42,000 (was 42,840), 176-drown-lift 48,940 (48,520), 342-stairs-underground 36,360 (38,960). Every other case as on main (CI 49108254551's lines).
+Reading so far (not proven): fx-stall's own live AFTER race 611 still stalled 1/8 in this exact pocket (gravel roof, the original #186 bot's spot, "escape: no burrow from"), and their sink branch found the pocket stands on gravel. The case passed on main through the model's instant gravel; with gravel falling as the jar has it, the case's bot stalls again, which is what the live bots do. Probe 797 (wip vs main, CASE=186 ledgers) to show where the two runs part and whether falling gravel is the cause.
+No branch for the gravel model until the director's call on 186.

@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel/in_wall model wip-case-inwall 3aea3fc5, probe 793
+#167: issue-case-167 READY; gravel model flips 186 to stopped: waiting for the director; probe 797
