@@ -1396,3 +1396,10 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
   - #167 b13 (167-cap-rs-l05-b13): Stopped 71,960 no-progress, task idle; the bot capped at 72,000 in stairs. Not exact: 0 of 1. b00: Stopped 72,000 stage-by, task stairs: matches.
   - #405 405-drown-escape (rs-l00-b00 of 49109580408): PASSES 35,720 (real drowned 29,720). 405-drown-nether (rs-l04-b02 of 49084961329): PASSES 37,820. 0 of 2. The ice rule did not move either (same ticks as before); in -escape the sim digs up column -24 through ice with air under it (the bot's own shaft), which stays air in the game too; the real bot dug column -25 into cobblestone. The split is the route, before any ice.
 - k of n stays 6 of 152.
+
+## flips bisected, probe 893 = run 49143228415 (Dec 13, 11:20 AM)
+- On de675e0d, each piece switched off in turn, cases 168-arrow-jungle and 342-stairs-lane7:
+  - base / no launch fallback / no impulse sends: jungle died 34,180; lane7 no-progress 28,240 (28,260 no impulse).
+  - NO PUSH (item_stuck off): jungle PASSES 39,520, lane7 PASSES 38,980 (= main).
+- The push out of blocks flips both. Probe 913 (throwaway branch wip-dbg-push) lists every push in both cases.
+- 186: probe 892 cut into ./cases (--out is the case dir); re-run as probe 902 with --out cases/186-recut.
