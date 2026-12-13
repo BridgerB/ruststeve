@@ -1,1 +1,1 @@
-stronghold + End entry: head 0bfa6b5b CI green; Dec 13 rule: firing check on the real recording (probe 869, lanes 1/4/5 of 47824376629) before race 448 runs; races queued
+stronghold + End entry: head 0bfa6b5b CI green; new path fires on the real recording (probe 896: bricks on the way down 3/3 lanes, corridor walks 2/3, room 0/3) so race 448 stays queued; follow-up fx-eyes-search-2 works the well's inside

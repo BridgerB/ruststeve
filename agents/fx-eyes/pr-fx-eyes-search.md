@@ -34,6 +34,7 @@ Since gen-xray a frame is on record only once a ray from the eye reaches it, so 
 - CI on the head: green, run 49047685028 on 0bfa6b5b (main 88de4de1 merged in): lint, test 1-3, walk, worlds, cases 0-1, ci-ok. CI 575 (run 49041471928) on a550d0de was green but for cases (0), red only on case 168-arrow-skeleton getting past (main flipped it to passes in #427). 538 was cancelled by me before it started.
 - Before (main), request 361, typecraft overworld snapshot lane 0, 8 lanes of 1 bot, cap 72,000: PENDING.
 - After (this branch), request 448, the same snapshot, 8 lanes of 1 bot, cap 72,000, revive false: PENDING. Firings to count: "stronghold search: stone bricks seen", "stronghold wall broken", "stronghold corridor walk", "stronghold way kept", "overland throw spot moved".
+- **Firing on the real world** (the Dec 13 rule; probe 49143444722): cases cut by `replay case` from race 47824376629 lanes 1, 4 and 5 just before each bot reached the fix, run on this branch's planner in the lockstep sim on the real columns (fresh plan, the eyes' fix given). "stronghold search: stone bricks seen at ... on the way down" fired in 3 of 3 (where the race's old code wrote "0 stone bricks seen exposed" on every leg), "stronghold corridor walk" in 2 of 3 (2 and 4 walks). No lane reached the room there: the corridor walk stood on the start stairs' well's wall top and the wall's breaks dug down through it; the follow-up works on that.
 
 ## What is unverified
 

@@ -250,3 +250,19 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Caveats for the reading: the recording has no plan checkpoint (fresh plan, not the bot's own); the sim has no stronghold point for eyes (the fix is given, no throw needed); mobs are listed, not run.
 - Probe 869 (run 49140899356): no case cut. My command took the binary ledger (`*ledger*` matched rs-l0N-b00.ledger.rsl first), found no line, and passed --at -200. The lane artifacts hold rs-l0N-b00.rsr, .ledger.txt, .ledger.rsl, .senses.txt, .case.txt, race.log. Request 880: the same probe reading `*.ledger.txt`, the tick as the line's first number of 4+ digits, a lane skipped when none (queue #3).
 - Probe 880 (run 49142172218): the three cases were cut (lane 1 at 37,720, at (1633, 72, 21); lane 4 at 39,160, at (1629, 64, -51); lane 5 at 35,180, at (1627, 64, -15); fresh plan, 285 columns each), but the test read nothing: `cargo test` runs in crates/bot, and the paths were relative. Ledger arrival ticks: lane 1 37,920, lane 4 39,360, lane 5 35,380 (lane 5 "at depth y 29" at 37,140 on the old code). Request 896: the same with absolute paths (queue #7).
+
+## Probe 896 read (run 49143444722): the new path FIRES on the real world (Dec 13 rule met for 448)
+Cases cut from race 47824376629 (fresh plan, the eyes' fix given), run on issue-fx-eyes-search 0bfa6b5b's planner in the lockstep sim on the real columns, ~27,000 ticks each:
+| lane | cut | stairs legs | bricks seen on the way down | corridor walks | wall breaks | spiral legs | room |
+|---|---|---|---|---|---|---|---|
+| 1 | 37,720 at (1633, 72, 21) | 25 | 1: (1661, 24, -6) at 51,445 (13,000 ticks of legs, food 1) | 0 (1 no route) | 0 | 12 | 0 |
+| 4 | 39,160 at (1629, 64, -51) | 8 | 1: (1651, 24, -20) at 41,729 | 2 | 7 | 12 | 0 |
+| 5 | 35,180 at (1627, 64, -15) | 41 | 1: (1650, 24, -20) at 43,601 | 4 | 6 | 12 | 0 |
+- On the race the old code (c234d257) wrote "0 stone bricks seen exposed" on every spiral leg in these three lanes. Now all three see bricks on the way down and lanes 4 and 5 walk corridors. So 448 measures a path that fires; it stays queued (not re-requested).
+- No room in any of the three. What the stories show (for the follow-up branch, not the PR head):
+  a. lanes 4 and 5: corridor walk 1 went to (1650/1651, 28, -14), the top of the start stairs' well's north wall; then the 4 wall breaks dug that wall down from its top ((1650..1651, 26..28, -14)); then the spiral at y 25. The bot never got inside the well; its inside is stairs, not a stone-brick floor (`brick()` takes only stone bricks, mossy, cracked).
+  b. lane 1: the first spiral leg went for y -20 (the depth latched in the same call after the centre was read). Fixed on fx-eyes-search-2 fa7866a0.
+  c. lane 5: legs 7 to 29 went up and down between y 28 and 71 (pickaxe-making trips to the surface for logs: "stronghold pickaxes ... made here" with uses 140 to 0); 8,400 ticks from the cut to the bricks.
+  d. lane 4: 12 spiral legs from (1638, 58, -26) with the feet unmoved (tunnel refused each), then the search over.
+  e. lane 1: food 14 to 1 over the search (no eating in it); health 0.58 by 58,247.
+- fx-eyes-search-2 now = PR head 0bfa6b5b + the parked follow-up (floor bricks, doors, wood points) + fa7866a0 + the real-world test (141bdeb5). Next on it: (a) first: what is in and round the well at (1650..1654, 17..27, -14..-10) on the real columns (a probe that prints the case's blocks there), then the corridor floor rule for the well's stairs.
