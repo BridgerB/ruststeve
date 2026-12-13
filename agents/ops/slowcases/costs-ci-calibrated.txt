@@ -1,0 +1,25 @@
+167-cap-rs-l04-b00 = 48
+168-arrow-bamboo = 38
+168-arrow-jungle = 37
+168-arrow-shielded = 58
+168-arrow-skeleton = 54
+168-arrow-stairs = 2
+168-arrow-three = 5
+172-water-ladder = 50
+173-surface-explore = 10
+173-water-pocket = 13
+176-bed-night = 60
+176-drown-lift = 53
+186-escape-noprogress = 68
+186-shelter-box = 60
+187-idle = 58
+188-table-dig = 22
+218-rods-idle = 69
+342-stairs-lane7 = 38
+342-stairs-underground = 45
+342-stairs-up = 9
+343-idle-boxed-falling = 37
+395-nether-entry-b07 = 80
+395-nether-entry-b13 = 136
+optimum 156 A: 395-nether-entry-b13,168-arrow-skeleton,168-arrow-stairs,173-surface-explore,173-water-pocket,186-escape-noprogress,218-rods-idle,395-nether-entry-b07
+current split under CI-calibrated costs: 137 184
