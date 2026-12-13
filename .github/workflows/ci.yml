@@ -133,13 +133,22 @@ jobs:
     # both long heading sims at 431 and 305 s; at opt-level 1 they take 76 and 62). So two partitions,
     # opt-level 1, 20 minutes; the bot's `worlds` binary is left to the worlds job (it runs the
     # same test in release with 1,000 worlds).
+    # Dec 13: split by package, not by --partition. A partition splits the tests after the build, so
+    # both jobs built all 237 test binaries: 587 s of test (1)'s 14 minutes (main CI 49094542128;
+    # 317 rustc calls sccache cannot cache, 239 of them test harnesses, every one at opt-level 1),
+    # for 227 s of tests. plan owns 105 of those binaries, so one job builds and runs plan's tests
+    # and the other everything else, each building only its own.
     timeout-minutes: 20
     env:
       CARGO_PROFILE_TEST_OPT_LEVEL: 1
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        include:
+          - part: plan
+            args: -p plan
+          - part: rest
+            args: "--workspace --exclude plan -E 'not (package(bot) and (binary(cases) or binary(worlds)))'"
     steps:
       - uses: actions/checkout@v7
       - run: rustup show
@@ -156,7 +165,7 @@ jobs:
       # ~41 minutes on a loaded fleet and hit this job's timeout).
       # --no-fail-fast (Dec 12): a red main stopped every branch's run at main's own first failure, before the
       # branch's tests (CI 48944096625 ran 468 of 779 in partition 1; agents then asked for probes to see theirs).
-      - run: cargo nextest run --workspace --locked --no-tests=pass --no-fail-fast -E 'not (package(bot) and (binary(cases) or binary(worlds)))' --partition count:${{ matrix.part }}/2
+      - run: cargo nextest run --locked --no-tests=pass --no-fail-fast ${{ matrix.args }}
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
