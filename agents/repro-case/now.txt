@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel model parity error on 186 (wip-case-inwall), probe 799
+#167: issue-case-167 READY; 186 parity error on wip-case-inwall, debug probe 802 (cells round the gravel dig)
