@@ -900,6 +900,9 @@ pub struct Plan {
     /// When "no fight post: hurt, no cover found" may next be noted.
     #[serde(default)]
     pub unposted_at: u64,
+    /// #217: the walks to the fight post (no fight on) refused for the shooters seeing the deck.
+    #[serde(default)]
+    pub post_refused: u32,
     /// No cover cell with a route was found: the search waits until this tick.
     #[serde(default)]
     pub cover_none_until: u64,
@@ -1564,6 +1567,7 @@ impl Plan {
             unhealed_at: 0,
             floor_noted_at: 0,
             unposted_at: 0,
+            post_refused: 0,
             cover_none_until: 0,
             leave_tries: 0,
             brew_rods_noted: 0,
@@ -5707,10 +5711,35 @@ impl Plan {
             && let Some(sp) = defend::spawner_near(w)
             && !defend::on_post(path::feet_cell(body.pos), sp)
         {
-            for c in defend::post_cells(w, sp, body.pos)
-                .into_iter()
-                .take(CANDIDATES_PER_TICK)
+            // >>> #217 (wall 38 of docs/problems/fortress-search.md): the deck rule of #219 for
+            // the walk with no fight on. #217's cases rested out of sight of 8 shooters, then
+            // walked "fight post at ... no fight on" onto the deck under the same 8 and burned
+            // (race 49109580408 lane 4 b13: 120 ticks from the deck to death; race 49084778401
+            // lane 2 b01). With every deck cell seen by more than `defend::POST_EYES`: no walk
+            // and no dig to it; the bot waits where it is, the defend row taking what comes.
+            let (open, fewest) =
+                defend::open_post_cells(w, sp, body.pos, &crate::cover::shooters(w));
+            if open.is_empty()
+                && let Some(n) = fewest
             {
+                self.post_refused += 1;
+                if tick >= self.unposted_at {
+                    self.unposted_at = tick + FAILURE_MEMORY_TICKS;
+                    self.note(
+                        tick,
+                        "fight post refused, no fight on".to_owned(),
+                        format!(
+                            "{n} shooters or more see every cell of the deck of the spawner at {sp:?} (over {}); the bot waits off it; {} in the run",
+                            defend::POST_EYES,
+                            self.post_refused
+                        ),
+                    );
+                }
+                self.retry_at = tick + RETRY_TICKS;
+                return Task::Idle;
+            }
+            // <<< #217
+            for c in open.into_iter().take(CANDIDATES_PER_TICK) {
                 if self.refused_now(c, tick) {
                     continue;
                 }

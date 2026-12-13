@@ -122,3 +122,87 @@ fn a_shooter_behind_a_wall_does_not_count() {
     let (open, _) = plan::defend::open_post_cells(&w, (6, 64, 0), w.body.unwrap().pos, &eyes);
     assert!(!open.is_empty());
 }
+
+fn race_plan() -> plan::Plan {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut p = plan::Plan::with_table(
+        plan::Aim::Race,
+        Arc::new(plan::make::Table::new(&goals).unwrap()),
+    );
+    p.stocked = true;
+    p
+}
+
+fn notes(p: &plan::Plan) -> Vec<String> {
+    p.events_since(0)
+        .iter()
+        .map(|e| format!("{}: {} ({})", e.tick, e.what, e.why))
+        .collect()
+}
+
+/// The spawner leg at full health, fed, a sword held, the spawner seen.
+fn at_the_fortress(w: &mut World) {
+    w.player.food = Some(20);
+    w.player.saturation = Some(5.0);
+    w.stage_reached = Some(world::stage::Stage::Spawner);
+    w.inventory.slots.insert(36, (data::ItemKind::IronSword, 1));
+    w.inventory
+        .slots
+        .insert(37, (data::ItemKind::CookedBeef, 16));
+    w.inventory
+        .slots
+        .insert(38, (data::ItemKind::Cobblestone, 64));
+    for _ in 0..64 {
+        w.look_round();
+    }
+}
+
+fn run(w: &mut World, p: &mut plan::Plan, steps: u64) {
+    for t in 0..steps {
+        w.ticks = t;
+        w.session.server_ticks = t;
+        p.step(w);
+        p.take_acts();
+    }
+}
+
+/// #217 (race 49109580408 lane 4 b13, race 49084778401 lane 2 b01): with no fight on, the walk
+/// to the post is refused when three shooters see every deck cell, and noted.
+#[test]
+fn no_fight_on_a_deck_three_shooters_see_is_not_walked_to() {
+    let mut w = by_the_spawner();
+    at_the_fortress(&mut w);
+    blazes(&mut w, &OVER);
+    let mut p = race_plan();
+    run(&mut w, &mut p, 40);
+    let all = notes(&p);
+    assert!(
+        all.iter()
+            .any(|n| n.contains("fight post refused, no fight on")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains(": fight post at")),
+        "{all:#?}"
+    );
+}
+
+/// The same with two shooters: the post is walked to as before.
+#[test]
+fn no_fight_on_a_deck_two_shooters_see_is_walked_to() {
+    let mut w = by_the_spawner();
+    at_the_fortress(&mut w);
+    blazes(&mut w, &OVER[..2]);
+    let mut p = race_plan();
+    run(&mut w, &mut p, 40);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains(": fight post at")),
+        "{all:#?}"
+    );
+    assert!(
+        !all.iter().any(|n| n.contains("fight post refused")),
+        "{all:#?}"
+    );
+}
