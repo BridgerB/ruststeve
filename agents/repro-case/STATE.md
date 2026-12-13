@@ -1234,3 +1234,7 @@ parity gap: #176 176-bed-night diverges at tick 36,451: the bot lays its bed at 
 Jar (727's BedBlock.txt): getStateForPlacement bc 0-66: FACING = the context's horizontal direction, null when the head cell (clicked.relative(facing)) cannot be replaced or is outside the border; setPlacedBy bc 18-54: setBlock(head, state with PART HEAD, 3), then neighbours.
 wip-bed-wake 104e5b7e: the sim's placement of a bed item faces the look (Direction.fromYRot: floor(yaw/90 + 0.5) & 3: south, west, north, east), refuses with the head's cell not replaceable, and sets the head; test a_bed_laid_faces_the_look_and_lays_its_head.
 Probe 740 asked (1 runner): tests + clippy and the 176-bed-night case again. READ FOR: placed, asleep, "1 of 9", up at once, stairs at 36,440 as the real bot.
+
+## HANDOFF (Dec 13 1:03 AM Denver, cloud): CI 723 green: READY issue-case-day
+CI 723 = run 49083396726 on issue-case-day 6c332a5e (the branch head): success. READY written: 2026-12-13 issue-case-day 6c332a5e05138ee0218aa40122e8aba57c10d512 49083396726 agents/repro-case/pr-case-day.md Part of #176. pr-case-day.md's CI line filled.
+After its merge: 176-drown-lift re-cut on main (day = 1) with status "passes" and the comment (director 12:20 AM), on my next case branch (the bed one).

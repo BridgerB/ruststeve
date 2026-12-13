@@ -8,7 +8,7 @@ Part of #172 (exact cases), issue #176 (176-drown-lift: the bed taken again in t
 
 **Evidence.**
 - Pre-CI probe 49077541560 on 6c332a5e (release): the cases test passes (`test result: ok`), with every case at its expected status (the 168-arrow cases die where they did on main, and every passing case still passes).
-- CI: run id to follow.
+- CI: run 49083396726 on 6c332a5e, green (every job; the cases test as the pre-CI probe).
 
 **Unverified / not in this PR.**
 - 176-drown-lift itself is not added: it is not yet a counted case. With the day kept it follows the real bot through the craft, but at 38,700 it splits again. The case's tool reserve counts 158 pickaxe uses against the climb's 162 and holds the stairs back, and the night then keeps the bot idle. The real bot started the stairs at once and drowned by 40,940; the case lives (Passed 48,520). That gap is being chased separately (probe 720).
