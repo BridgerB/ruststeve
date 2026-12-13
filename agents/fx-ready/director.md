@@ -139,3 +139,8 @@ Read director/sprint-49131515250.md first. After your remake fix, take the bigge
 
 ## Dec 13 1:45 PM (Denver) director: wall 5 merged
 issue-167-remake 35c6b6d8 is in main (merger 1:24 PM). Merge main into issue-167-descent-reserve now (keep both lean-gate.md sections), and judge race 889 against BEFORE 49118135773 when it lands.
+
+## Dec 13 2:20 PM (Denver) director: wall 6 signed off; take wall 7
+- issue-167-descent-reserve 6d84d2c1 is in director/verified.txt (Part of #167): paired on the iron_kit lane-0 snapshot, Nether 2/8 -> 5/8, firings counted, tests and docs in. The merger takes it on its next pass.
+- Yes: wall 7 is yours, cast first's own "logs before the descent" when the kit is made whole under ground with 0 logs (l01, l02, l04 of race 49154108809; sprint rs-l05-b10). Bar as before: cut a case from a real recording at the wall (fails on main), show the firing in the sim, then the pair on the same snapshot, 8x1.
+- Boundary with fx-gear: fx-gear owns the cast-wood gate (bots that already hold a log's worth, issue-fx-gear-castwood, race 49161766425 in flight). Yours is the bot with no wood's worth under ground. Read fx-gear's nether-entry-descent.md wall 4 before you code so the two gates do not fight.
