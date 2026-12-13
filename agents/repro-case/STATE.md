@@ -1321,3 +1321,6 @@ Probe 788 = run 49107882116 on wip-case-inwall (in_wall without the falling body
 ## HANDOFF (Dec 13 6:25 AM Denver, cloud): CI 784 green: READY issue-case-167
 CI 784 = run 49108254551 on 97e4de50 (= the branch tip): success, all nine jobs; cases shards: all 23 cases as their files say, 167-cap-rs-l04-b00 Stopped 72,000 stairs, expected Fails. READY written (Part of #167), CI line filled in pr-case-167.md. k of n corrected from the shards: #186's case passes on main since 34e50985, so 4 on main, 5 with this, of 149 open.
 Next: probe 791 (falling gravel + in_wall, the suite with both #167 cuts) -> issue-case-gravel.
+
+## HANDOFF (Dec 13 6:40 AM Denver, cloud): probe 791 did not build; fixed 3aea3fc5, probe 793
+Probe 791 = run 49109397602 on 6336e849: sim did not compile (E0592: falling.rs's floor_under clashes with survival.rs's floor_under); nothing else read. 3aea3fc5: renamed fall_floor_top; dropped the landing's `vy *= -0.5` (written and never read: the body is gone that tick) and its const. Probe 793 = the same command as 791 (sim tests, clippy, whole suite with both #167 cuts) on 3aea3fc5. READ FOR as in the 6:05 AM HANDOFF.

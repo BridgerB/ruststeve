@@ -1,1 +1,1 @@
-#167: issue-case-167 READY (CI 49108254551); gravel/in_wall model on wip-case-inwall, probe 791
+#167: issue-case-167 READY; gravel/in_wall model wip-case-inwall 3aea3fc5, probe 793
