@@ -702,11 +702,11 @@ IN FLIGHT: req 924 probe (tests + 213c; prints the skip notes with the near-sear
 - "M with one in line" = 0 at 40149 -> the enderman stands where no top within 6 sees its eye (a hollow, under a cap): the stalk should provoke from the ground where the eye does see (the burrow's own way: provoke from M then pocket) or leave it; read the ledger for where 40149 stands (y, the cells round it) before choosing. A probe with the case world's blocks round (-21, 78, 96) answers it.
 - M > 0 and route false -> the route to the spot (Goal::Block) is what fails: try Goal::Near 0.5 or the walk's far_to.
 
-## Dec 13 12:35 PM: probe 924 (run 49151535161, fdcfb2ce): 0 perches; 34 fit spots, 0 with a line
+## Dec 13 12:26 PM: probe 924 (run 49151535161, fdcfb2ce): 0 perches; 34 fit spots, 0 with a line
 The run is marked failure only by the command's last grep finding no perch lines (exit 1); clippy 0, plan 35/35, bot pearls 6/6 + burrow, case 213c Passed. Each skip of 40149 (7.3-7.6 off, 6 times): "near within 6: 34 fit spots, 0 with one in line, route false". Others (40271 53 off, 40445 60 off, 43480, 43793) skipped after 4 walks that never got near. So no top within 6 of the bot sees 40149's eye. line_open needs every ray cell known and Empty (an unseen cell blocks it).
 Diag (throwaway, scratch branch wip-fxl-hunt-diag ad0f6159, never merged): crates/bot/tests/diag_213c.rs runs 213c with an observer and, when the bot is within 10 of 40149, prints the block map round it (# full . empty + partial ? unknown ! no shape), the rays from the bot's eye and a top 3 up with each cell's block. Probe 928.
 
-## HANDOFF (fx-late, Dec 13 12:35 PM, cloud) 12 ENDER PEARLS: 0 perches at the wall; diag probe 928 reads why no top sees 40149; no pair until a perch fires
+## HANDOFF (fx-late, Dec 13 12:26 PM, cloud) 12 ENDER PEARLS: 0 perches at the wall; diag probe 928 reads why no top sees 40149; no pair until a perch fires
 Branch issue-fx-late-hunt fdcfb2ce (worktree /workspace/wt/hunt), pushed. CI 49044400502 green on 60f83dd5 only. Scratch: wip-fxl-hunt-diag (delete when done: git push origin --delete wip-fxl-hunt-diag).
 IN FLIGHT: req 928 probe (diag). Read probe-out/diag.log WHOLE (the maps and the rays).
 - '?' cells on the ray (unseen blocks) -> line_open treats unknown as shut: for the perch, a ray through unknown cells should count as no line only when the bot has seen that column... decide from the map.
