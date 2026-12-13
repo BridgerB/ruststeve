@@ -1111,3 +1111,7 @@ parity gap: #176 176-drown-lift diverges at tick 38,651: the case's sim clock co
 Fix on wip-case-176 920c2f77 (not compiled yet): `Start::day` (#[serde(default)], World::day_count at the cut); the sim's clock starts at day x 24,000 + day_time. Older cases (day None) start at day 0 as before. 176-drown-lift needs a re-cut (it is fx-stall's case, on issue-176-drown).
 Probe 710 (1 runner): clippy bot; re-cut; run (release); parity --decide 38600 and bodies at 38,700/39,000/40,000/40,900. READ FOR: the decide line (both worlds craft flint_and_steel?), the case outcome against stop 40,940 (gear-death-drown), and what the bot does next (stairs as recorded?).
 The sim's bed that never wakes stays a separate gap (written 9:46 PM).
+
+## HANDOFF (Dec 12 10:44 PM Denver, cloud): director's 10:45 PM entry taken
+If probe 710 (run 49072817694, running at 10:44 PM) shows 176-drown-lift following the real bot past 38,651 (craft flint_and_steel, stairs up, the water): branch issue-case-day from main with 920c2f77's change (one commit, fix(case) message), main merged; ONE 1-runner pre-CI probe of the whole case suite in release (every existing case keeps its status) + clippy; then ONE CI `run-request ci.yml issue-case-day --priority merge-ci`; pr-case-day.md; READY `... Part of #176`. The re-cut 176-drown-lift is fx-stall's case: the branch carries only the format/runner change unless the director says otherwise (ask then).
+If 710 still diverges: write where and the next gap; no branch. Bed-wake gap after it.
