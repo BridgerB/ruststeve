@@ -193,6 +193,100 @@ fn boxed_under_a_river_digs_a_door_into_its_column_and_swims_up() {
     );
 }
 
+/// Issue 186 (race 48815558272 lane 4 bot 9, `why` at 30000): afloat in a flooded shaft of its
+/// own stairs under a sea, a lid two over the feet, rock all round, no bank, notch or water
+/// door: it trod in place 21,000 ticks. Here the shaft is (8, 50 to 51, 8) with the water coming
+/// in from the north, the sea a layer at y 53 (no notch under it), dirt east of the feet (the
+/// test holds no pickaxe). The escape burrows east two cells, walks in and shuts the door with
+/// two of its blocks; the water left in the far cell drains and the body is on dry land.
+#[test]
+fn a_flooded_shaft_with_nowhere_to_swim_is_burrowed_out_of_and_shut() {
+    let mut w = world([8.5, 50.2, 8.5]);
+    for y in 50..=51 {
+        set(&mut w, (8, y, 8), water(0));
+        set(&mut w, (8, y, 7), water(0));
+        set(&mut w, (9, y, 8), state(BlockKind::Dirt));
+        set(&mut w, (10, y, 8), state(BlockKind::Dirt));
+    }
+    for x in 4..=12 {
+        for z in 4..=12 {
+            set(&mut w, (x, 53, z), water(0));
+        }
+    }
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::Cobblestone, 10));
+    let shut = |e: &Escape| {
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: burrow shut at (9, 50, 8)")
+    };
+    let mut e = Escape::new(TrapKind::Water, &w, 0);
+    let done = (0..6000u64).find(|t| {
+        let (c, act) = e.step(&w, *t);
+        match act {
+            Some(world::Act::Dig {
+                step: world::DigStep::Finish,
+                pos,
+                ..
+            }) => {
+                // The shaft's water runs into what is dug.
+                let level = if pos.x == 9 { 1 } else { 2 };
+                set(&mut w, (pos.x, pos.y, pos.z), water(level));
+            }
+            Some(world::Act::UseOn { pos, face: 1 }) => {
+                set(
+                    &mut w,
+                    (pos.x, pos.y + 1, pos.z),
+                    state(BlockKind::Cobblestone),
+                );
+            }
+            Some(world::Act::Hold { slot }) => w.held = slot,
+            Some(_) | None => {}
+        }
+        move_body(&mut w, &c);
+        shut(&e)
+    });
+    let body = w.body.unwrap_or_default();
+    assert!(
+        done.is_some(),
+        "not shut in at {:?}: {} {:?}",
+        body.pos,
+        e.report(),
+        e.notes
+    );
+    assert_eq!(e.burrows, 1, "{}", e.report());
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: burrow begun from (8, 50, 8) toward (1, 0)"),
+        "{:?}",
+        e.notes
+    );
+    assert_eq!(
+        body.pos[0].floor(),
+        10.0,
+        "not in the far cell: {:?}",
+        body.pos
+    );
+    // Cut off from the shaft, the flowing water left in the far cell drains.
+    for y in 50..=51 {
+        set(&mut w, (10, y, 8), state(BlockKind::Air));
+    }
+    let start = done.unwrap_or(0) + 1;
+    let dry = (start..start + 200).find(|t| {
+        let (c, _) = e.step(&w, *t);
+        move_body(&mut w, &c);
+        w.body.is_some_and(|b| dry_land(&w, &b))
+    });
+    assert!(
+        dry.is_some(),
+        "not on dry land at {:?}: {}",
+        w.body.unwrap_or_default().pos,
+        e.report()
+    );
+}
+
 #[test]
 fn a_water_door_needs_water_open_to_the_air_over_it() {
     use plan::escape::water_door;
