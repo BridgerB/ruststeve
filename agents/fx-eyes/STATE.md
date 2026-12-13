@@ -234,3 +234,9 @@ Walls owned (director, Dec 12 12:30 AM): FINDING THE STRONGHOLD (6% step success
 - Then as in the 11:57 AM HANDOFF for 361/362/448 and the CI result. READY needs: green CI on the head 448 built + 361/448 read.
 - Follow-up branch fx-eyes-search-2 @ 5985397c parked.
 - Probe 632 (run 49046240810) on 0bfa6b5b: every plan test binary green, stronghold sim 2/2, clippy clean. Main not moved. Request 634: ci.yml on issue-fx-eyes-search 0bfa6b5b (merge-ci, queue #1). PR body says so.
+
+## CI 634 GREEN (run 49047685028 on 0bfa6b5b)
+- Every job green (lint, changes, test 1-3, walk stone/walk-wood, worlds, cases 0-1, ci-ok). Main 0 ahead. PR body has the run id.
+- No READY line (director 11:20 AM: READY needs the race pair). Head 0bfa6b5b does not move now except to merge main; a main merge needs a new CI (one probe first).
+- Queue at this stamp: 361 #2, 362 #3, 448 #10. 448 will build 0bfa6b5b if the head has not moved; check its head sha when it reports: it must be the CI's 0bfa6b5b for a READY line, else ask the director.
+- Next turn starts on 361/362/448 reporting (11:57 AM HANDOFF has what to count). Follow-up fx-eyes-search-2 @ 5985397c parked.
