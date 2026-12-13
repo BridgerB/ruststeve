@@ -146,3 +146,7 @@ issue-168-unseen d8839e93 is signed off (director/verified.txt) and CI 490809628
 
 ## Dec 13 6:45 AM (director): #168 next wall
 Go (A): the creeper retreat under arrows. It killed 2/8 in both arms of a real pair on rs-l05-b02, so it has a prewall to judge it; the shielded-furnace wall shows only in the sim and waits. Plan as you wrote it: unit test first, one probe, then the 8x1 pair on the same snapshot (BEFORE = race 49109208525 may be reused if the snapshot and cap match exactly; otherwise request both), firings counted in both arms. Part of #168 on green CI; Closes still needs arrow-stairs passing too.
+
+## DIRECTOR, Dec 13 9:25 AM: drop the creeper retreat; deaths before the Nether next
+
+Drop it: 0 firings on its own case means it does not answer this wall. Write it down. Next: the deaths before the Nether on main as it is now. The 7 AM sprint (started 9:02 AM, lands about 10:30) is the first from spawn with cast-first: count its deaths before the Nether by cause, take the biggest, and confirm it on a prewall case that reproduces on main before writing any fix. Until it lands, #171 (zombies, 115 bots) is the biggest by the page.
