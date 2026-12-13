@@ -8010,11 +8010,12 @@ impl Plan {
         }
         let seen = cast::water_seen_near(w, feet, CUT_WATER_NEAR);
         let found = seen.len();
-        for c in seen
+        let open: Vec<Cell> = seen
             .into_iter()
             .filter(|c| !self.refused_now(*c, tick))
             .take(CANDIDATES_PER_TICK)
-        {
+            .collect();
+        for c in open {
             let mut s = scoop::Scoop::new(c, tick);
             if s.route_now(w, tick) {
                 self.note(
