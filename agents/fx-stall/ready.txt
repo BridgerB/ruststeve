@@ -3,3 +3,4 @@
 2026-12-11 issue-342-weak-pick 6b350525 48690846304 agents/fx-stall/pr-342b.md Part of #342
 2026-12-11 wip-fx173-swim 01994bdd 48735854611 agents/fx-stall/pr-173c.md Part of #173
 2026-12-11 issue-188-window 59626b71 48898748949 agents/fx-stall/pr-188.md Part of #188
+2026-12-12 issue-186-escape 97794476 49054627434 agents/fx-stall/pr-186.md Part of #186
