@@ -1081,3 +1081,9 @@ CI 672 = run 49065119811, head 1551081ebd0a6353af145250f1ab2d1504a01de2, success
 Main is now b71b9f7e (#437 issue-186-escape: crates/plan/src/escape.rs +338, 186-escape-noprogress marked passes). Clean merge. Throwaway wip-merge-check-timing d5047dccce93267d6e5dc9f26af139e87d18b890 = main + 1551081e; probe 693 runs the six #168 cases and 186-escape-noprogress (release).
 ON 693 as expected (three 13,240, jungle 33,880, bamboo 42,360, stairs 55,580, shielded 68,640 Stopped; skeleton Passed; 186-escape-noprogress Passed): READY `2026-12-12 issue-case-arrow-timing 1551081ebd0a6353af145250f1ab2d1504a01de2 49065119811 agents/repro-case/pr-arrow-timing.md Part of #172`, 693 into the Unverified paragraph. Any one off -> name it to the director and stop. If fx-combat's 662 (168-arrow-shielded passes) lands first: merge main, re-run 168-arrow-shielded with the timing in a probe before READY.
 Then #176 (176-drown-lift at 38,680).
+
+## HANDOFF (Dec 12 9:45 PM Denver, cloud): probe 693 read, READY written for issue-case-arrow-timing; #176 next
+Probe 693 = run 49067143899 on d5047dcc (main b71b9f7e + 1551081e): three 13,240, jungle 33,880, bamboo 42,360, stairs 55,580, shielded 68,640 Stopped; skeleton Passed 56,520; 186-escape-noprogress Passed 33,080. All as expected. Main still b71b9f7e at 9:45 PM.
+READY: `2026-12-12 issue-case-arrow-timing 1551081ebd0a6353af145250f1ab2d1504a01de2 49065119811 agents/repro-case/pr-arrow-timing.md Part of #172`. When merged, #168 has four counted cases (bamboo, stairs, three, jungle); k of n stays 5 of 135 by issue.
+If fx-combat's issue-168-unseen (168-arrow-shielded passes) merges after this, its branch carries the case under the old timing: it must re-run shielded on main with the BowGoal (theirs to do; say so to the director if asked).
+NEXT: #176 176-drown-lift parity gap at 38,680 (director 8:20 PM).

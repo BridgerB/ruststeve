@@ -1,1 +1,1 @@
-#168: CI 672 green (49065119811), all 19 cases as expected; READY held for probe 693 (main moved by #437); then #176
+#168: READY written for issue-case-arrow-timing 1551081e (CI 49065119811, probe 693 on main b71b9f7e as expected); now #176 176-drown-lift parity gap at 38,680
