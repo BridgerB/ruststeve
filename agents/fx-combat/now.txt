@@ -1,1 +1,1 @@
-#168 shielded bot wall: cases/168-arrow-shielded flips on the real head (probe 49052891237, 16 thin-sight firings), status passes, full CI #662 on c410f6aa queued; line break NOT READY
+#168 shielded bot wall: CI 662 red only on cases/168-arrow-bamboo flipping to passes on my head (main still stops); status set (d8839e93), probe #701 counts its firings; second full CI asked of the director; line break NOT READY
