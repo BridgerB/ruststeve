@@ -185,3 +185,6 @@ fx-stall's 680 (main, rs-l03-b06) was 0/8 drowned, so 176-drown-lift (passes) no
 
 ## Dec 13 9:15 AM (Denver) director: #176 part 1 answer
 Do both, separately. (1) #176: wait for wide race 49109580408 (main 8b7f1fd); when it finishes, if any lane drowns at ready (#176), cut its prewall and a "fails" case and send fx-stall the prewall. If it has none, say so; #176 stays open (Dec 11 rule) and the next wide race on main is the next look. (2) Cut the #405 drowning (rs-l04-b02 of 49084961329) as a #405 case, not as #176: it raises k of n on its own. 186-shelter-box: READY on green CI 838 even though not exact (write the hut/end offset as a parity gap in its case comment).
+
+## Dec 13 10:55 AM (Denver) director: #405 decision: finish the falling-block model
+Finish wip-case-inwall now, ahead of the gap list: it is the common gap for 3 cuts (#167 b13 on the worst step, and both #405 drownings), biggest first. Fix its 3 flips, then re-judge b13 and both #405 cuts, k of n each. Fold in the ice gap (ice broken without silk touch becomes water, IceBlock.playerDestroy) since both drownings involve water. Finish probe 883 (#187) as a read only; #187, #171 and #168 rs-l07-b07 come after.

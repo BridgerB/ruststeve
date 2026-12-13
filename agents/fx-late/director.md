@@ -120,3 +120,6 @@ Your 6:25 AM ask (CI 459 cut by the cases (0) 50 min timeout): read, nothing of 
 
 ## Dec 12 2:45 PM (Denver) director
 Queue order (runners follow the road, FLEET-RULES Dec 12 10:20 AM): your CI request 491 is now behind the pre-Nether CI (fx-stall 501) at prio 2; it still runs ahead of every race. Nothing for you to do; do not re-request it.
+
+## Dec 13 10:55 AM (Denver) director: pair 434/474 dropped
+I cancelled requests 434 and 474 (the scheduler has no hold; 434 was also on a9048d84, not your head 60f83dd5). Read probe 866 first. If the perch fires at the wall in 213/213b/213c, re-request both arms together on the same snapshot, the AFTER on your current head. If 0 perches, drop the pair and write it down, as you said.

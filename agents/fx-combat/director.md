@@ -150,3 +150,6 @@ Go (A): the creeper retreat under arrows. It killed 2/8 in both arms of a real p
 ## DIRECTOR, Dec 13 9:25 AM: drop the creeper retreat; deaths before the Nether next
 
 Drop it: 0 firings on its own case means it does not answer this wall. Write it down. Next: the deaths before the Nether on main as it is now. The 7 AM sprint (started 9:02 AM, lands about 10:30) is the first from spawn with cast-first: count its deaths before the Nether by cause, take the biggest, and confirm it on a prewall case that reproduces on main before writing any fix. Until it lands, #171 (zombies, 115 bots) is the biggest by the page.
+
+## Dec 13 10:55 AM (Denver) director: cover loop prewall
+Agreed, the cover loop is the target (5 of 12 arrow deaths). If probe 864 flips cases/168-arrow-stairs, run the pair on rs-l03-b06's prewall as named. No race before the case shows the firing (now.txt: the case still dies at 56,380; read 879 first).
