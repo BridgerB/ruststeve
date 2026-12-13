@@ -1,1 +1,1 @@
-#219: deck rule on issue-219-post-eyes (93e4b470 + docs 7edd7b3a), probe 719 tests; pair = 392 (main) / after on the same b13 exact prewall once 719 is green; #218 step-up de3e1542 green (718)
+#219: deck rule on issue-219-post-eyes 85e44c06; probe 722 re-runs tests (719 red on a test bug); pair = 392 / after on the same b13 snapshot once green
