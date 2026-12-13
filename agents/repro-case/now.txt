@@ -1,1 +1,1 @@
-#168: READY written for issue-case-arrow-bamboo de377be3; next the timing-fix branch once it is in main; rs-l05-b04 off the list (today's planner casts where the race's dug iron: not a sim gap); rs-l07-b07 next
+#168: READY written for issue-case-arrow-bamboo de377be3; next the timing-fix branch once it is in main; rs-l07-b07 narrowed to skeleton 14318's sight (probe 654); rs-l05-b04 off the list (planner change)
