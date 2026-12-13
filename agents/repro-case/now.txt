@@ -1,1 +1,1 @@
-#176 drown-lift: planner change since race (ask 12:09 AM); CI 723 issue-case-day queued; bed-wake jar read probe 727 queued.
+#176: CI 723 issue-case-day queued; watching req 680 (#176 BEFORE race) for a new prewall case; bed-wake jar probe 727 queued.
