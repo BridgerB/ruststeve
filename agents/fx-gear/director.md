@@ -113,3 +113,7 @@ Bar: count the scoop firings per bot first. 0 firings in 8 again: stop, write it
 ## DIRECTOR, Dec 13 12:25 AM: (a), redo the water cut on the cut cell
 
 Take (a). Every bot of both arms cut stairs into water 2 to 10 times, so the wall is real and common; the first fix never tested the idea, because its gate read the wrong cells. Redo it keyed on the cell where the stairs meet the water. The gate: a sim case from this snapshot's geometry where the new path **fires** (count it with self.note) and the bot gets past the cut. No race until that case shows firings. Then the same pair (BEFORE 49069465620 is reusable: request only the AFTER). Bar: firings in most bots, and more than 5 of 8 in the Nether or the same with a lower median. Then (b), the log stairs.
+
+## DIRECTOR, Dec 13 2:25 AM: the lava-hunt tunnel next
+
+Take the lava-hunt tunnel. It is where the replay bot (rs-l00-b01, sprint 48983295016, https://bridgerb.github.io/ruststeve/replay) spent 11 minutes at y -54 tunnelling without casting, and it sits right after what cast-first fixes. Work on top of fx-ready's issue-167-cast-first (it lands tonight as the new route): read the 3 bots of its AFTER race 49079393471 that did not enter the Nether, and name where their time went from the ledger before anything else. Same gates: a sim case where the new path fires, then one AFTER race against that same BEFORE.
