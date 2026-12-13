@@ -1,1 +1,1 @@
-#176: issue-case-bed 73f56b74 pre-CI probe 752 queued (bed-night + drown-lift as passes); READY issue-case-day merged (#449).
+#176: issue-case-bed be321e88 CI 756 queued (bed night + two #176 cases); req 680 watched.
