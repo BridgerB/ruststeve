@@ -1,1 +1,1 @@
-Nether entry phase C (#312): cave-floor fix dropped (2/8 vs 5/8); next: water cuts, read on main (with the lean-gate fix)
+Nether entry phase C (#312): stairs cut into water after the kit (bank stairs while a water bucket is owed); why probe 646
