@@ -1,1 +1,1 @@
-#167 cast first: CI req 758 on 2b92d4f4 (main merged), READY on green
+#167 cast first: CI 758 red on 2 cases from the switch; probe 768 reads their ledgers

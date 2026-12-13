@@ -772,3 +772,10 @@ Probe 745 (run 49090592033, head af8b956a, switch on): plan suite 107 ok, 0 FAIL
 Main 0f6d352f (incl. #439 idle retry) merged clean -> head 2b92d4f4. CI req 758 (merge-ci) on 2b92d4f4.
 ON GREEN: fill <RUN> <HEAD> <REQ> in pr-167-cast-first.md; READY line `<date> issue-167-cast-first 2b92d4f4 <run> agents/fx-ready/pr-167-cast-first.md Part of #167`; also read this CI's cases time for 187-idle (director's #187 ask: first CI with #439 in).
 ON RED: read the failed shard; a cases timeout in shard 0 -> per-case times.
+
+## HANDOFF (fx-ready, push turn 51: CI 758 red on 2 cases)
+CI 758 = run 49098991233 on 2b92d4f4: lint, test, worlds, walk green; cases red on 2, both from the switch (main 0f6d352f CI 49094542128 green):
+- 172-water-ladder (expected Passes) now Stopped at 42,800 "no progress for 4800 ticks" task stairs: gear-stage, iron-armour bot at y 10, day_time 12,032 (night), stairing up toward a log at (108, 67, 26), "log walk refused: enclosed". Hypothesis: cast first's "logs before the descent" sends it for wood where main waited the night.
+- 168-arrow-jungle (new on main, expected Fails) now Passes (alive and moving past the stop).
+187-idle in this CI (first with #439): 116 s (the director's #187 ask; main before #415 174 s, on #415 1,481 s).
+Probe req 768: CASE=172-water-ladder and 168-arrow-jungle ledgers -> probe-out/<case>.txt. THEN: if 172's stall is the cast-first wood walk at night -> fix (e.g. no logs-before-descent walk at night / under rock -> fall back to the old flow) or flip with reason (director's call if it is a regression); 168-arrow-jungle -> flip to passes with the reason. Then ONE CI again.
