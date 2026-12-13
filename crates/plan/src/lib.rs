@@ -1030,6 +1030,10 @@ pub struct Plan {
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
+    /// fx-ready (#167, wall 5): "remake refused: stone pickaxe" was noted since the spare row
+    /// last began.
+    #[serde(default)]
+    pub spare_remake_noted: bool,
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
@@ -1608,6 +1612,7 @@ impl Plan {
             readied: false,
             cast_first: cast_first_default(),
             cast_logs_noted: false,
+            spare_remake_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
             kit_done: false,
@@ -7116,6 +7121,11 @@ impl Plan {
         }
         let (choice, short) = make::make_traced(&table, &counts, &near, gather_now, &wear, goal);
         self.goal_wants(&goal.id, &short, tick); // keep (issue 77): the want lines
+        // fx-ready (#167, docs/problems/lean-gate.md wall 5): on the descent no new table is
+        // made while one placed stands at hand: it is taken up (or walked to and taken up).
+        if let Some(t) = self.table_remake_refused(w, &choice, tick) {
+            return t;
+        }
         // >>> shield (docs/problems/shield.md): the kit's tools held, the shields the held iron
         // and wood make are made next; an act that would be a trip (a gather, a mine) skips them.
         let (goal, choice) = match shield::kit_row(&counts).and_then(|r| table.until(r)) {
@@ -7264,11 +7274,19 @@ impl Plan {
         if spare_row {
             let fresh = fresh_pickaxes(w, table.survival.spare_uses);
             let pick: make::Counts = [(data::ItemKind::StonePickaxe, 1)].into_iter().collect();
-            let want = goal
+            let row_want = goal
                 .provides
                 .iter()
                 .find(|(n, _)| n.have(&pick) > 0)
                 .map_or(0, |(_, n)| *n);
+            // fx-ready (#167, wall 5): on the descent the row stops at one with uses to spare;
+            // the rest of the nether kit is made at the lit portal (`kit_row`).
+            let due = self.spares_need(w, &table.survival);
+            let want = if self.descent_spares(w) {
+                row_want.min(due)
+            } else {
+                row_want
+            };
             let crafts = matches!(
                 &choice,
                 make::Choice::Act(r)
@@ -7276,8 +7294,17 @@ impl Plan {
             );
             if fresh >= want || !crafts {
                 self.sparing = false;
-                if fresh < table.survival.spare_pickaxes {
+                if fresh < due {
                     self.spares_retry_at = tick + SPARES_RETRY_TICKS;
+                }
+                if fresh >= want && want < row_want {
+                    self.note(
+                        tick,
+                        "remake refused: stone pickaxe, one with spare uses held".to_owned(),
+                        format!(
+                            "{fresh} of the nether kit's {row_want} stone pickaxes with uses to spare: the rest at the lit portal"
+                        ),
+                    );
                 }
                 self.note(
                     tick,
@@ -8491,21 +8518,120 @@ impl Plan {
         let table_near = self
             .at_hand(w, data::BlockKind::CraftingTable, tick)
             .is_some();
-        if !spares_due(w, rules, table_near) {
+        let need = self.spares_need(w, rules);
+        if !spares_due_under(w, rules, table_near, need) {
+            // fx-ready (#167, wall 5): the old count would have begun the row here; said once
+            // a bout (reset when the row begins), so the refusals are counted.
+            if need < rules.spare_pickaxes
+                && !self.spare_remake_noted
+                && spares_due(w, rules, table_near)
+            {
+                self.spare_remake_noted = true;
+                self.note(
+                    tick,
+                    "remake refused: stone pickaxe, one with spare uses held".to_owned(),
+                    format!(
+                        "{} stone pickaxes with {} uses or more held, {need} on the descent (not {}): the rest at the lit portal",
+                        fresh_pickaxes(w, rules.spare_uses),
+                        rules.spare_uses,
+                        rules.spare_pickaxes
+                    ),
+                );
+            }
             return false;
         }
         self.sparing = true;
+        self.spare_remake_noted = false;
         self.note(
             tick,
             "spare pickaxes".to_owned(),
             format!(
-                "{} stone pickaxes with {} uses or more held, under {}: made now, from the pack",
+                "{} stone pickaxes with {} uses or more held, under {need}: made now, from the pack",
                 fresh_pickaxes(w, rules.spare_uses),
                 rules.spare_uses,
-                rules.spare_pickaxes
             ),
         );
         true
+    }
+
+    /// fx-ready (#167, docs/problems/lean-gate.md wall 5): the race is on cast first's descent
+    /// (the kit whole, `readied`, cast first on the lean route, no portal lit yet).
+    fn descent_spares(&self, w: &World) -> bool {
+        self.aim == Aim::Race
+            && self.readied
+            && self.cast_first
+            && w.lean_route()
+            && self.portal.is_none()
+            && !self.kit_row
+    }
+
+    /// The fresh stone pickaxes under which the spare row begins: `spare_pickaxes`, or on cast
+    /// first's descent `DESCENT_SPARES` (no new one while one with spare uses is held).
+    fn spares_need(&self, w: &World, rules: &make::SurvivalRules) -> i32 {
+        if self.descent_spares(w) {
+            DESCENT_SPARES.min(rules.spare_pickaxes)
+        } else {
+            rules.spare_pickaxes
+        }
+    }
+
+    /// fx-ready (#167, docs/problems/lean-gate.md wall 5): the needs planner's next step is a new
+    /// crafting table while one placed stands at hand (`TABLE_AT_HAND`), on cast first's descent
+    /// or at its lit portal: that one is dug and carried instead (walked to first when beyond a
+    /// dig's reach). Race 49118135773 (wall 5's BEFORE): 10 tables crafted in 6 bots between
+    /// "no second stocking" and a lit portal, a log each; lane 0 at 28,660 and 34,340 made the
+    /// nether-kit row's "held" table beside the one its pickaxes were just made at, and left
+    /// that one (`carry_table` does not dig while a table is held).
+    pub fn table_remake_refused(
+        &mut self,
+        w: &World,
+        choice: &make::Choice<'_>,
+        tick: u64,
+    ) -> Option<Task> {
+        let make::Choice::Act(r) = choice else {
+            return None;
+        };
+        let new_table = matches!(r.act, Some(make::Act::Craft(rec)) if rec.id == "crafting_table");
+        if !new_table
+            || self.aim != Aim::Race
+            || !self.readied
+            || !self.cast_first
+            || !w.lean_route()
+            || craft::count(w, data::ItemKind::CraftingTable) > 0
+        {
+            return None;
+        }
+        let t = self.at_hand(w, data::BlockKind::CraftingTable, tick)?;
+        if self.bed_keeps_table(w, tick) {
+            return None;
+        }
+        if let Some(task) = self.carry_table(w, tick) {
+            self.note(
+                tick,
+                "remake refused: crafting table, one at hand".to_owned(),
+                format!("the table at {t:?} is taken up, not a new one crafted"),
+            );
+            return Some(task);
+        }
+        let mut walk = Walk::new(
+            t,
+            Goal::Near {
+                pos: t,
+                range: walk::REACH - 0.5,
+            },
+            Arrive::Goal,
+            tick,
+        );
+        if !walk.route_now(w, tick) {
+            return None;
+        }
+        self.walks += 1;
+        self.note(
+            tick,
+            "remake refused: crafting table, one at hand".to_owned(),
+            format!("walk back to the table at {t:?} to take it up, not a new one crafted"),
+        );
+        Some(Task::Explore(walk))
     }
 
     /// The lava hunt's own stairs (overworld-leg wall 1): six steps down in rock, toward `pool`
@@ -10196,10 +10322,26 @@ pub fn fresh_pickaxes(w: &World, spare_uses: i32) -> i32 {
 /// Whether spare pickaxes are due: fewer than `spare_pickaxes` fresh ones held and the makings
 /// of one in the pack (overworld-leg wall 2).
 pub fn spares_due(w: &World, rules: &make::SurvivalRules, table_near: bool) -> bool {
-    rules.spare_pickaxes > 0
-        && fresh_pickaxes(w, rules.spare_uses) < rules.spare_pickaxes
-        && pickaxe_makeable(w, table_near)
+    spares_due_under(w, rules, table_near, rules.spare_pickaxes)
 }
+
+/// `spares_due` with `need` in place of `spare_pickaxes` (cast first's descent: `DESCENT_SPARES`).
+pub fn spares_due_under(
+    w: &World,
+    rules: &make::SurvivalRules,
+    table_near: bool,
+    need: i32,
+) -> bool {
+    need > 0 && fresh_pickaxes(w, rules.spare_uses) < need && pickaxe_makeable(w, table_near)
+}
+
+/// fx-ready (#167, docs/problems/lean-gate.md wall 5): the stone pickaxes with spare uses the
+/// spare row keeps on cast first's descent: one, made when none is held. Race 49118135773
+/// (wall 5's BEFORE): 24 stone pickaxes crafted toward the nether kit between "no second
+/// stocking" and a lit portal in 6 bots, 16 of them in rows begun with one with spare uses
+/// held (`spare_pickaxes` 2, the row then making up to its 4), two sticks each; the 3 that lit
+/// held 0 or 1 log there. The nether-kit row makes its four at the lit portal.
+const DESCENT_SPARES: i32 = 1;
 
 /// Tasks the cook phase may begin: planks from five logs, a table and a furnace made and placed,
 /// a batch a kind of meat and a log or two gathered are under twenty; the shields' wood and
