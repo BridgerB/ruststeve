@@ -1410,3 +1410,8 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - But the case still stops: Stopped 50,780 no-progress, task escape (old cut 49,840). Story: DropUnreachable 24,236, flint from (-176,14,-478), flint_and_steel 25,300, stairs up toward (-137,76,-468) into water at (-166,37,-477) (DigFailed: water still there after 8 digs), escape-water loops, stuck from about 26,780. Signature ready|no-progress|escape = the real bot's, which stopped at 26,580 in escape.
 - Reading: on main the case passes only because the sim's drop sat in the dug cell (no launch); with the drop as the server threw it the bot walks the real path and the escape fix (34e50985) does not free it. The case was passing for a sim reason.
 - Proposal for the gravel PR: replace 186-escape-noprogress with the re-cut, status = "fails". #186 already counts via 186-shelter-box, so k of n stays 6 of 152.
+
+## pushes listed, probe 913 = run 49147278757 (Dec 13, 11:43 AM)
+- jungle: 12 pushes (moss carpet, wheat seeds, and a fresh jungle_log drop at age 4 at y 65.78, its top in the log over it). lane7: 3,393 pushes, nearly every stair drop (cobblestone, andesite, dirt) from age 2, pushed up through the rock: cobblestone 1119 from y 33 to 65.
+- Cause: the sim's item move had no ceiling. A drop launched 0.2 up in a 2-high cut rose into the block over it; the push then carried it out the top. Entity.move clips at the underside and zeroes vy.
+- Fix e5fd3182 (ceiling_over, test a_drop_launched_under_a_ceiling_stays_under_it). Probe 919: sim, clippy, whole suite + b13/b00 + both 405 + 187-idle-gear + 186 re-cut. wip-dbg-push deleted.

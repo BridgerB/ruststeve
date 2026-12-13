@@ -1,1 +1,1 @@
-wip-case-inwall: ice rule de675e0d pushed. 186 flip cause found (old cut has no drop velocities: sim drop at z -478.67 goes UP, real drifted to -478.07 and went SOUTH); probe 892 re-cuts 186 with velocities. Probe 893 bisects jungle/lane7 by feature. Probe 891 = full suite + b13/b00 + both #405 cuts. 6 of 152.
+wip-case-inwall e5fd3182: ceiling clip for rising drops (the push flips' cause, probe 913); probe 919 judges all (suite, b13/b00, 405 x2, 187-idle-gear, 186 re-cut). 186 re-cut decision asked. 6 of 152.
