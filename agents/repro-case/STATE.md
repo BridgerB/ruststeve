@@ -1088,7 +1088,7 @@ READY: `2026-12-12 issue-case-arrow-timing 1551081ebd0a6353af145250f1ab2d1504a01
 If fx-combat's issue-168-unseen (168-arrow-shielded passes) merges after this, its branch carries the case under the old timing: it must re-run shielded on main with the BowGoal (theirs to do; say so to the director if asked).
 NEXT: #176 176-drown-lift parity gap at 38,680 (director 8:20 PM).
 
-## HANDOFF (Dec 12 9:58 PM Denver, cloud): #176 176-drown-lift gap read from the files; probe 700 asked
+## HANDOFF (Dec 12 9:46 PM Denver, cloud): #176 176-drown-lift gap read from the files; probe 700 asked
 The case is on fx-stall's branch issue-176-drown (not main): rs-l03-b06 of race 48433277383 (commit c8f3590a), cut 38,400, stop 40,940, signature gear-death-drown.
 Sim (probe 49058635448, case-fix.log): smelt ends 38,650; 38,651 "bed: dark, a bed held or placed (day time 14939)" -> walk to the bed (-85, 15, 439); 38,941 "bed: use at (-85, 15, 438)"; then "idle: nothing chosen" and 38,942 "escape-wall (trapped in wall)"; the bot sits at (-84.5, 15.5625, 438.5) to 63,000.
 Recorded (ledger lane 3): at 36,440 it placed the bed at (-85, 15, 439), slept, and "bed: the night will not pass (1 of 9 asleep)", "bed: none tonight (the night will not pass: the hut or the dig-in instead)", the bed left standing. At 38,680 smelt ends and it crafts flint_and_steel, then stairs up toward (-40, 46, 413). No bed line after 36,440.
