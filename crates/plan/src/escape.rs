@@ -649,6 +649,16 @@ pub const MAX_BURROWS: u32 = 2;
 pub const BURROW_TICKS: u64 = 2400;
 /// Issue 186: clicks a burrow's door seal may take.
 pub const MAX_BURROW_CLICKS: u32 = 12;
+/// Issue 186 wall 4: cells a burrow may start under the feet, down the feet's own water column
+/// (race 49019209745 lane 5: afloat at (-170, 46, -478), every roof at y 48 the sea floor's
+/// gravel; a cell down, at lane 3's (-170, 45, -478), north is rock under stone roofs).
+pub const BURROW_SINK: i32 = 2;
+/// Issue 186 wall 4: air a burrow under the feet needs to begin: the eyes go under for its sink
+/// and four digs on the floor (each up to 60 ticks with a stone pickaxe on stone, five times the
+/// time with the eyes under), with 300 the most.
+pub const BURROW_DOWN_AIR: i32 = 240;
+/// Issue 186 wall 4: air under which a burrow under the feet is given up, to the drown guard.
+pub const BURROW_AIR_FLOOR: i32 = 60;
 
 /// Issue 186: a burrow in hand: two cells into dry rock from `from` along `dir`, then the door
 /// (the first cell) shut behind the body.
@@ -660,6 +670,9 @@ pub struct Burrow {
     /// The body stands in the far cell: the door is being shut.
     pub sealing: bool,
     pub clicks: u32,
+    /// Wall 4: `from` is under the feet, down their own water column: sunk to first.
+    #[serde(default)]
+    pub sink: bool,
 }
 
 impl Burrow {
@@ -702,6 +715,7 @@ pub fn burrow_dir(
                 since: 0,
                 sealing: false,
                 clicks: 0,
+                sink: false,
             };
             let cells = b.cells();
             cells.iter().all(|c| {
@@ -724,6 +738,23 @@ pub fn burrow_dir(
                 })
                 && cells.iter().any(|c| full_at(*c))
         })
+}
+
+/// Issue 186 wall 4: the cell a burrow under the feet starts from: the lowest water cell down
+/// the feet's own column (`wet_at`, not `full_at`), at most `BURROW_SINK` under the feet, on a
+/// full floor. None with the feet's own floor full (the burrow from the feet is the one), or no
+/// floor in reach.
+pub fn burrow_floor(
+    feet: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    wet_at: impl Fn(Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    (1..=BURROW_SINK)
+        .map(|d| (x, y - d, z))
+        .take_while(|c| wet_at(*c) && !full_at(*c))
+        .last()
+        .filter(|c| full_at((c.0, c.1 - 1, c.2)))
 }
 
 /// Ready-escape wall 3: a bank to sink to, not swim at: its floor's cell under the feet's and
@@ -1158,6 +1189,26 @@ impl Escape {
                 }
             });
         }
+        if b.sink {
+            let air = w.player.air.unwrap_or(0);
+            if air < BURROW_AIR_FLOOR {
+                give_up(
+                    self,
+                    format!("air {air} under {BURROW_AIR_FLOOR} under the feet's level"),
+                );
+                return None;
+            }
+            // Down the feet's own column to the burrow's floor first: its digs on the ground.
+            if feet_cell(body.pos).1 > b.from.1 {
+                return Some((
+                    Controls {
+                        sneak: true,
+                        ..still
+                    },
+                    None,
+                ));
+            }
+        }
         // The head's cell before the feet's, the door before the far cell.
         if let Some(cell) = [a2, a1, b2, b1].into_iter().find(|c| full(kind_at(w, *c))) {
             self.start_dig(w, cell, tick);
@@ -1309,11 +1360,12 @@ impl Escape {
         if let Some(d) = &mut self.dig {
             let (mut c, act, status) = d.step(w, tick);
             // Keep the head up while digging out of water. A burrow's digs (issue 186) are from
-            // the floor when the eyes are out: afloat a block breaks five times slower.
-            c.jump = if self.burrow.is_some() {
-                body.eye_in_water
-            } else {
-                body.in_water
+            // the floor when the eyes are out: afloat a block breaks five times slower. One under
+            // the feet (wall 4) is dug from its floor, the eyes under: no rise off it.
+            c.jump = match self.burrow {
+                Some(b) if b.sink => false,
+                Some(_) => body.eye_in_water,
+                None => body.in_water,
             };
             match status {
                 DigStatus::Running => return (c, act),
@@ -1436,44 +1488,67 @@ impl Escape {
                     .iter()
                     .map(|k| crate::held(w).get(k).copied().unwrap_or(0))
                     .sum();
-                if self.nowhere >= BURROW_AFTER
-                    && self.burrows < MAX_BURROWS
-                    && blocks >= 2
-                    && let Some(dir) = burrow_dir(
-                        feet,
-                        |c| full(kind_at(w, c)),
-                        |c| {
-                            kind_at(w, c).is_some()
-                                && !full(kind_at(w, c))
-                                && !is_water(w, c)
-                                && !is_lava(w, c)
-                        },
-                        |c| {
-                            matches!(
-                                kind_at(w, c),
-                                Some(BlockKind::Gravel | BlockKind::Sand | BlockKind::RedSand)
-                            )
-                        },
-                        |c| is_water(w, c) || is_lava(w, c),
+                let full_at = |c: Cell| full(kind_at(w, c));
+                let open_at = |c: Cell| {
+                    kind_at(w, c).is_some()
+                        && !full(kind_at(w, c))
+                        && !is_water(w, c)
+                        && !is_lava(w, c)
+                };
+                let falls_at = |c: Cell| {
+                    matches!(
+                        kind_at(w, c),
+                        Some(BlockKind::Gravel | BlockKind::Sand | BlockKind::RedSand)
                     )
-                {
+                };
+                let wet_at = |c: Cell| is_water(w, c) || is_lava(w, c);
+                let ready =
+                    self.nowhere >= BURROW_AFTER && self.burrows < MAX_BURROWS && blocks >= 2;
+                let air = w.player.air.unwrap_or(0);
+                // Wall 4: from the feet, else from under them down their own water column.
+                let way = if ready {
+                    burrow_dir(feet, full_at, open_at, falls_at, wet_at)
+                        .map(|dir| (feet, dir, false))
+                        .or_else(|| {
+                            (air >= BURROW_DOWN_AIR)
+                                .then(|| burrow_floor(feet, full_at, |c| is_water(w, c)))
+                                .flatten()
+                                .and_then(|from| {
+                                    burrow_dir(from, full_at, open_at, falls_at, wet_at)
+                                        .map(|dir| (from, dir, true))
+                                })
+                        })
+                } else {
+                    None
+                };
+                if let Some((from, dir, sink)) = way {
                     self.burrows += 1;
                     self.nowhere = 0;
                     let b = Burrow {
-                        from: feet,
+                        from,
                         dir,
                         since: tick,
                         sealing: false,
                         clicks: 0,
+                        sink,
                     };
+                    if sink {
+                        self.notes.push((
+                            format!("escape: burrow sunk to {from:?} from {feet:?}"),
+                            format!(
+                                "no direction from the feet; {} cells down their water column, air {air}",
+                                feet.1 - from.1
+                            ),
+                        ));
+                    }
                     self.notes.push((
-                        format!("escape: burrow begun from {feet:?} toward {dir:?}"),
+                        format!("escape: burrow begun from {from:?} toward {dir:?}"),
                         format!(
                             "no bank or notch in {BURROW_AFTER} searches from {feet:?}; {blocks} blocks held for the door; burrow {}",
                             self.burrows
                         ),
                     ));
-                    self.trail(tick, format!("burrow from {feet:?} toward {dir:?}"));
+                    self.trail(tick, format!("burrow from {from:?} toward {dir:?}"));
                     self.burrow = Some(b);
                     return self.step(w, tick);
                 } else if self.nowhere == BURROW_AFTER {
@@ -1983,6 +2058,30 @@ mod fill_tests {
             ),
             None
         );
+    }
+
+    /// Issue 186 wall 4 (race 49019209745 lanes 3 and 5, `why` at 31000, probe 49027337244):
+    /// afloat at (-170, 46, -478) in a flooded shaft, every roof at y 48 gravel or the sea; the
+    /// same shaft's water a cell down, on rock: the burrow starts there. Two down is the most; a
+    /// floor under the feet, a cell that is not water, or no floor in reach: none.
+    #[test]
+    fn a_burrow_starts_down_the_feet_own_water_column() {
+        let feet = (-170, 46, -478);
+        let shaft = |c: Cell| c.0 == -170 && c.2 == -478 && (45..=47).contains(&c.1);
+        let full = |c: Cell| !shaft(c);
+        assert_eq!(burrow_floor(feet, full, shaft), Some((-170, 45, -478)));
+        // From the top of a deeper shaft: two down, no further.
+        let deep = |c: Cell| c.0 == -170 && c.2 == -478 && (40..=47).contains(&c.1);
+        assert_eq!(burrow_floor((-170, 47, -478), |c| !deep(c), deep), None);
+        let three = |c: Cell| c.0 == -170 && c.2 == -478 && (44..=47).contains(&c.1);
+        assert_eq!(
+            burrow_floor((-170, 46, -478), |c| !three(c), three),
+            Some((-170, 44, -478))
+        );
+        // On the floor already: the burrow from the feet is the one.
+        assert_eq!(burrow_floor((-170, 45, -478), full, shaft), None);
+        // Air under the feet, not water: no sink.
+        assert_eq!(burrow_floor(feet, |c| c.1 < 45, |c| c.1 >= 46), None);
     }
 
     /// Blaze wall 22: lava over the head, beside the head or beside the feet is at the door;

@@ -287,6 +287,91 @@ fn a_flooded_shaft_with_nowhere_to_swim_is_burrowed_out_of_and_shut() {
     );
 }
 
+/// Issue 186 wall 4 (race 49019209745 lane 5, `why` at 31000): afloat in a flooded shaft a cell
+/// over its floor, every roof at the feet's level gravel under the sea, rock a level down. Here
+/// the shaft is (8, 50 to 52, 8) under a gravel lid, fed from the north, gravel over all at y 53:
+/// no burrow from the feet (51). The escape sinks to (8, 50, 8), burrows east from there, walks
+/// in and shuts the door.
+#[test]
+fn a_flooded_shaft_with_gravel_over_the_feet_is_burrowed_out_of_a_level_down() {
+    let mut w = world([8.5, 51.2, 8.5]);
+    for x in 4..=12 {
+        for z in 4..=12 {
+            set(&mut w, (x, 53, z), state(BlockKind::Gravel));
+        }
+    }
+    for y in 50..=52 {
+        set(&mut w, (8, y, 8), water(0));
+        set(&mut w, (8, y, 7), water(0));
+    }
+    for y in 50..=51 {
+        set(&mut w, (9, y, 8), state(BlockKind::Dirt));
+        set(&mut w, (10, y, 8), state(BlockKind::Dirt));
+    }
+    w.player.air = Some(300);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::Cobblestone, 10));
+    let shut = |e: &Escape| {
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: burrow shut at (9, 50, 8)")
+    };
+    let mut e = Escape::new(TrapKind::Water, &w, 0);
+    let done = (0..8000u64).find(|t| {
+        let (c, act) = e.step(&w, *t);
+        match act {
+            Some(world::Act::Dig {
+                step: world::DigStep::Finish,
+                pos,
+                ..
+            }) => {
+                let level = if pos.x == 9 { 1 } else { 2 };
+                set(&mut w, (pos.x, pos.y, pos.z), water(level));
+            }
+            Some(world::Act::UseOn { pos, face: 1 }) => {
+                set(
+                    &mut w,
+                    (pos.x, pos.y + 1, pos.z),
+                    state(BlockKind::Cobblestone),
+                );
+            }
+            Some(world::Act::Hold { slot }) => w.held = slot,
+            Some(_) | None => {}
+        }
+        move_body(&mut w, &c);
+        shut(&e)
+    });
+    let body = w.body.unwrap_or_default();
+    assert!(
+        done.is_some(),
+        "not shut in at {:?}: {} {:?}",
+        body.pos,
+        e.report(),
+        e.notes
+    );
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what.starts_with("escape: burrow sunk to (8, 50, 8) from")),
+        "{:?}",
+        e.notes
+    );
+    assert!(
+        e.notes
+            .iter()
+            .any(|(what, _)| what == "escape: burrow begun from (8, 50, 8) toward (1, 0)"),
+        "{:?}",
+        e.notes
+    );
+    assert_eq!(
+        body.pos[0].floor(),
+        10.0,
+        "not in the far cell: {:?}",
+        body.pos
+    );
+}
+
 #[test]
 fn a_water_door_needs_water_open_to_the_air_over_it() {
     use plan::escape::water_door;
