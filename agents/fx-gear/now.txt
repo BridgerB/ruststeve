@@ -1,1 +1,1 @@
-Nether entry phase C (#312): stairs cut into water: scoop the cut water (issue-fx-gear-wetcut); after race 666
+Nether entry phase C (#312): stairs cut into water: scoop the cut water (issue-fx-gear-wetcut); pair 697/698 on rs-l02-b02
