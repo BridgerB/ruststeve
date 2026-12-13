@@ -1,6 +1,3 @@
-2026-12-11 19:25 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
-2026-12-11 19:25 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
-2026-12-11 19:25 issue-nether-floor: behind main after update, checks: pass skipping 
 X Pull request BridgerB/ruststeve#348 is not mergeable: the merge commit cannot be cleanly created.
 To have the pull request merged after all the requirements have been met, add the `--auto` flag.
 2026-12-11 19:25 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
@@ -398,3 +395,6 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-12 22:25 issue-case-arrow-timing: opened PR #440
 2026-12-12 22:25 issue-case-arrow-timing: MERGED PR #440 (green on 1551081e)
 {"id":708,"position":4,"jobs":8,"jobs_ahead":27,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-12 22:26 main: CI requested from the scheduler
+2026-12-13 00:25 issue-173-swim: opened PR #448
+2026-12-13 00:25 issue-173-swim: MERGED PR #448 (green on 27e392d9)
+{"id":730,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 00:25 main: CI requested from the scheduler
