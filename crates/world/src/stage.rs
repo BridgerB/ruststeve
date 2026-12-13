@@ -21,6 +21,10 @@ pub const ROUTE_TOML: &str = include_str!("../../../config/route.toml");
 /// pickaxe, not the armour and sword. Read at compile time, so a race has an arm of each.
 pub const ROUTE_LEAN: bool = contains(ROUTE_TOML.as_bytes(), b"\nlean = true");
 
+/// The cast-first switch (config/route.toml [switch] `cast_first`): on the lean route, no second
+/// stocking between the kit and the cast.
+pub const ROUTE_CAST_FIRST: bool = contains(ROUTE_TOML.as_bytes(), b"\ncast_first = true");
+
 /// `needle` in `hay`, at compile time.
 const fn contains(hay: &[u8], needle: &[u8]) -> bool {
     let mut i = 0;

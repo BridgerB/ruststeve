@@ -91,6 +91,21 @@ pub fn run_acting(
     settle: u64,
     controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
 ) -> Run {
+    run_acting_until(sim, name, seed, ticks, settle, || false, controls)
+}
+
+/// `run_acting`, ending before the next tick once `done` says so: the landing measures
+/// (`bot::landings`) end a run whose aim is met instead of ticking on to the cap (Dec 13: the
+/// stone measure ran every one of its 232 landings to 11,980 ticks, 199 of them past the goal).
+pub fn run_acting_until(
+    sim: Sim,
+    name: &str,
+    seed: u64,
+    ticks: u64,
+    settle: u64,
+    done: impl FnMut() -> bool,
+    controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
+) -> Run {
     run_prepared(
         sim,
         name,
@@ -101,16 +116,19 @@ pub fn run_acting(
             prepare: |_: &mut World| {},
             begin: |_: &mut World| None,
             between: |_: &mut Sim, _: &World| Vec::new(),
+            done,
         },
         controls,
     )
 }
 
 /// What a case does to a run beyond the planner's step (`run_prepared`).
-pub struct Hooks<P, B, W> {
+pub struct Hooks<P, B, W, D> {
     pub prepare: P,
     pub begin: B,
     pub between: W,
+    /// Asked before each tick: true ends the run there (`run_acting_until`).
+    pub done: D,
 }
 
 /// `run_acting`, with `prepare` given the bot's world once the opening packets are in and
@@ -121,24 +139,26 @@ pub struct Hooks<P, B, W> {
 /// cut, from which the seeds run on as the recording's did (the planner draws on `World::seed`).
 /// `between` is given the model and the bot's world each tick before the model's tick: a case
 /// sets there the blocks others changed in the recording, and its packets go to the bot.
-pub fn run_prepared<P, B, W>(
+pub fn run_prepared<P, B, W, D>(
     mut sim: Sim,
     name: &str,
     seed: u64,
     ticks: u64,
     settle: u64,
-    hooks: Hooks<P, B, W>,
+    hooks: Hooks<P, B, W, D>,
     mut controls: impl FnMut(&World, u64) -> (physics::Controls, Vec<world::Act>),
 ) -> Run
 where
     P: FnOnce(&mut World),
     B: FnOnce(&mut World) -> Option<u64>,
     W: FnMut(&mut Sim, &World) -> Vec<sim::Wire>,
+    D: FnMut() -> bool,
 {
     let Hooks {
         prepare,
         begin,
         mut between,
+        mut done,
     } = hooks;
     let mut world = World::new();
     let mut counts = Counts::default();
@@ -162,7 +182,7 @@ where
     let mut teleports_at_script = None;
     let mut min_health_in_script: Option<f32> = None;
     for t in 0..ticks {
-        if !sim.open() || world.death.is_some() {
+        if !sim.open() || world.death.is_some() || done() {
             break;
         }
         // Before the planner's step, as the recording's packets came before the bot's.

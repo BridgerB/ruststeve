@@ -63,6 +63,8 @@ pub struct Arrow {
     pub pos: [f64; 3],
     pub vel: [f64; 3],
     pub age: u32,
+    /// `AbstractArrow.baseDamage`: a hit deals `ceil(|velocity| × base)`.
+    pub base: f64,
 }
 
 /// A walker's step a tick for `lap` ticks from `home`, then still.
@@ -209,6 +211,7 @@ impl Sim {
             pos,
             vel,
             age: 0,
+            base: BASE_DAMAGE,
         });
         self.survival.life.arrows_shot += 1;
         let mut uuid = [0u8; 16];
@@ -259,7 +262,10 @@ impl Sim {
         Ok(out)
     }
 
-    /// Where along `a` to `b` the first cell that collides is, sampled every `STEP`.
+    /// Where along `a` to `b` the first cell that collides is, sampled every `STEP`. A partial
+    /// block stops the arrow under its top only, as `Sim::sight` reads one: a skeleton's
+    /// arrows, loosed 0.1 under its eye and climbing, flew over the pointed dripstone tip
+    /// beside it in the recording and all ended in it here (#168, rs-l06-b11).
     fn arrow_block(&self, a: [f64; 3], b: [f64; 3]) -> Option<f64> {
         let len = (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
         let samples = (len / STEP).ceil().max(1.0);
@@ -269,7 +275,7 @@ impl Sim {
             let q = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
             #[allow(clippy::cast_possible_truncation)]
             let c = q.map(|v| v.floor() as i32);
-            self.solid(c[0], c[1], c[2]).is_some()
+            self.line_meets(c, q, a, b)
         })
     }
 
@@ -408,24 +414,57 @@ impl Sim {
 
 /// `Skeleton.performRangedAttack` shoots at 1.6 (`AbstractSkeleton`: `getArrowVelocity` 1.6).
 const MOB_ARROW_SPEED: f64 = 1.6;
-/// Its inaccuracy `14 - difficulty × 4`, taken at normal difficulty (2): 6 on hard, 10 on normal.
-const MOB_INACCURACY: f64 = 10.0;
+/// The races' difficulty id (`Difficulty`: peaceful 0, easy 1, normal 2, hard 3;
+/// config/race.toml runs normal).
+const DIFFICULTY_ID: f64 = 2.0;
+/// Its inaccuracy (`AbstractSkeleton.performRangedAttack`, 26.1.2 jar, bytecode 115 to 139:
+/// `14 - getDifficulty().getId() * 4`): 6 on normal.
+const MOB_INACCURACY: f64 = 14.0 - DIFFICULTY_ID * 4.0;
+/// `Projectile.getMovementToShoot`: each axis of the unit aim gets
+/// `random.triangle(0, 0.0172275 × inaccuracy)`.
+const SHOOT_SPREAD: f64 = 0.0172275;
+/// A mob's arrow (`ProjectileUtil.getMobArrow` calls `AbstractArrow.setBaseDamageFromMob(power)`,
+/// bytecode 0 to 33): base damage `power × 2 + random.triangle(difficulty id × 0.11, 0.57425)`,
+/// with the bow's power 1 at the goal's 20 ticks of draw (`RangedBowAttackGoal`:
+/// `BowItem.getPowerForTime(ticksUsingItem)`).
+const MOB_BASE_SPREAD: f64 = 0.57425;
+const MOB_BASE_STEP: f64 = 0.11;
 /// `RangedBowAttackGoal`: attack radius 15 (`attackRadiusSqr` 225), the draw it holds before a
 /// shot (20 ticks of use) and the gap to the next draw (`attackIntervalMin` 40 off hard).
 const MOB_RANGE: f64 = 15.0;
 const MOB_DRAW: u64 = 20;
-const MOB_INTERVAL: u64 = 40;
+const MOB_INTERVAL: i32 = 40;
+/// Ticks out of sight after which the goal lets a draw go and starts none (`seeTime` under
+/// -60, bytecode 413-429 and 503-509); the sim also takes it as the target forgotten.
+const MOB_UNSEEN: i32 = -60;
+
+/// A skeleton's `RangedBowAttackGoal` fields (26.1.2 jar, `tick` bytecode 46-100 and 398-529):
+/// `attackTime` counts down every tick the bow is not in use, in sight or out of it, and a
+/// draw starts when it is at or under 0; `seeTime` counts ticks in sight up and out of sight
+/// down, from 0 at each change; a draw held 20 ticks is loosed on a tick with sight, and sets
+/// `attackTime` to the interval. A break in sight neither ends a draw nor shortens the wait.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BowGoal {
+    pub attack_time: i32,
+    pub see_time: i32,
+    pub drawing_since: Option<u64>,
+}
 /// A skeleton's eye over its feet (1.99 high, eye 1.74), and the player's body third the arrow
 /// is aimed at (`getY(0.3333)`).
 const SKELETON_EYE: f64 = 1.74;
 const AIM_AT: f64 = 0.3333;
 /// The player's box grows by the arrow's margin (`ProjectileUtil`, as the fireball's).
 const HIT_MARGIN: f64 = 0.3;
+/// The most mob arrows whose end a run keeps (`Life::mob_arrow_ends`).
+const ARROW_ENDS: usize = 24;
 
 impl Sim {
     /// The skeletons' tick (`RangedBowAttackGoal.tick`), for a case's replay (`mobs_shoot`):
-    /// one with the player in sight within 15 draws 20 ticks, looses an arrow, and waits 40
-    /// before drawing again. Mobs stand where the recording's track puts them; no strafing.
+    /// one that has seen the player within 15 draws 20 ticks, looses an arrow on a tick with
+    /// sight, and waits 40 before drawing again, whatever its sight does meanwhile (`BowGoal`).
+    /// The goal runs from the first tick with sight (the target taken) until the mob is dead,
+    /// out of range or 60 ticks without sight. Mobs stand where the recording's track puts
+    /// them; no strafing.
     pub(crate) fn tick_skeletons(&mut self) -> Result<Vec<Wire>, EncodeError> {
         let mut out = Vec::new();
         if !self.survival.life.mobs_shoot {
@@ -443,31 +482,60 @@ impl Sim {
             let head = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
             let d2: f64 = (0..3).map(|i| (head[i] - eye[i]).powi(2)).sum();
             let live = m.dead_at.is_none() && self.health > 0.0 && self.ticking(m.pos);
-            if !(live && d2 <= MOB_RANGE * MOB_RANGE && self.sight(eye, head)) {
-                self.survival.life.skeleton_draw.remove(&id);
+            if !(live && d2 <= MOB_RANGE * MOB_RANGE) {
+                self.survival.life.skeleton_bow.remove(&id);
                 continue;
             }
-            let ready = *self
-                .survival
-                .life
-                .skeleton_draw
-                .entry(id)
-                .or_insert(self.ticks + MOB_DRAW);
-            if self.ticks < ready {
+            let sees = self.sight(eye, head);
+            let mut goal = match self.survival.life.skeleton_bow.get(&id) {
+                Some(g) => *g,
+                None if sees => BowGoal {
+                    attack_time: -1,
+                    see_time: 0,
+                    drawing_since: None,
+                },
+                None => continue,
+            };
+            if sees != (goal.see_time > 0) {
+                goal.see_time = 0;
+            }
+            goal.see_time += if sees { 1 } else { -1 };
+            if goal.see_time < MOB_UNSEEN {
+                self.survival.life.skeleton_bow.remove(&id);
                 continue;
             }
-            self.survival
-                .life
-                .skeleton_draw
-                .insert(id, self.ticks + MOB_INTERVAL + MOB_DRAW);
+            let mut looses = false;
+            match goal.drawing_since {
+                Some(since) => {
+                    if sees && self.ticks >= since + MOB_DRAW {
+                        goal.drawing_since = None;
+                        goal.attack_time = MOB_INTERVAL;
+                        looses = true;
+                    }
+                }
+                None => {
+                    goal.attack_time -= 1;
+                    if goal.attack_time <= 0 {
+                        goal.drawing_since = Some(self.ticks);
+                    }
+                }
+            }
+            self.survival.life.skeleton_bow.insert(id, goal);
+            if !looses {
+                continue;
+            }
             let from = [eye[0], eye[1] - START_DROP, eye[2]];
             let (dx, dz) = (self.pos[0] - from[0], self.pos[2] - from[2]);
             let dy = self.pos[1] + 1.8 * AIM_AT - from[1] + dx.hypot(dz) * 0.2;
             let len = (dx * dx + dy * dy + dz * dz).sqrt().max(1e-9);
-            // `Projectile.shoot`: a gaussian of 0.0075 × inaccuracy on each axis.
+            // `RandomSource.triangle(mode, deviation)`: mode + deviation × (a - b).
+            let base = BASE_DAMAGE
+                + DIFFICULTY_ID * MOB_BASE_STEP
+                + MOB_BASE_SPREAD * (self.survival.next_double() - self.survival.next_double());
             let mut gauss = || {
-                let s: f64 = (0..4).map(|_| self.survival.next_double()).sum();
-                (s - 2.0) * 3f64.sqrt() * 0.0075 * MOB_INACCURACY
+                SHOOT_SPREAD
+                    * MOB_INACCURACY
+                    * (self.survival.next_double() - self.survival.next_double())
             };
             let vel = [
                 (dx / len + gauss()) * MOB_ARROW_SPEED,
@@ -480,6 +548,7 @@ impl Sim {
                 pos: from,
                 vel,
                 age: 0,
+                base,
             });
             self.survival.life.mob_arrows_shot += 1;
             self.survival.life.mob_arrow_from.insert(aid, id);
@@ -502,6 +571,46 @@ impl Sim {
         Ok(out)
     }
 
+    /// For a case's ledger: each live skeleton within `MOB_RANGE` + 1 of the player's eye, with
+    /// the gates `tick_skeletons` puts on its shot (ticking, range, sight, and the first cell
+    /// that ends the sight line), and the arrows the mobs have shot so far. A case whose bot was
+    /// shot in the recording and is not in the sim reads its cause here.
+    pub fn shooters_report(&self) -> Vec<String> {
+        let head = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];
+        let mut out = Vec::new();
+        for (id, m) in &self.survival.life.mobs {
+            if !matches!(m.kind, EntityKind::Skeleton | EntityKind::Stray) || m.dead_at.is_some() {
+                continue;
+            }
+            let eye = [m.pos[0], m.pos[1] + SKELETON_EYE, m.pos[2]];
+            let d = (0..3)
+                .map(|i| (head[i] - eye[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            if d > MOB_RANGE + 1.0 {
+                continue;
+            }
+            // The cell that ends the line, with its block state.
+            let stop = self
+                .sight_stop(eye, head)
+                .map(|c| (c, self.state_at(c.0, c.1, c.2)));
+            out.push(format!(
+                "skeleton {id} at ({:.1}, {:.1}, {:.1}), {d:.1} from the eye ({:.1}, {:.1}, {:.1}): ticking {}, sight {}, line ends at {stop:?}; {} mob arrows shot in the run, {} landed",
+                m.pos[0],
+                m.pos[1],
+                m.pos[2],
+                head[0],
+                head[1],
+                head[2],
+                self.ticking(m.pos),
+                self.sight(eye, head),
+                self.survival.life.mob_arrows_shot,
+                self.survival.life.mob_arrows_landed,
+            ));
+        }
+        out
+    }
+
     /// The mobs' arrows in flight: a block ends one, the player's box takes `ceil(|v| × 2)` as
     /// `arrow` (`AbstractArrow.onHitEntity`, less armour; a raised shield stops it).
     pub(crate) fn tick_mob_arrows(&mut self) -> Result<Vec<Wire>, EncodeError> {
@@ -520,11 +629,14 @@ impl Sim {
             let lo = [0, 1, 2].map(|i| body[i] - HIT_MARGIN);
             let hi = [0, 1, 2].map(|i| body[i + 3] + HIT_MARGIN);
             let hit = self.health > 0.0 && segment_box(a.pos, b, lo, hi).is_some_and(|t| t <= end);
+            let mut how = "flew out its life";
             if hit {
                 let speed = (0..3).map(|i| a.vel[i].powi(2)).sum::<f64>().sqrt();
                 #[allow(clippy::cast_possible_truncation)]
-                let damage = (speed * BASE_DAMAGE).ceil() as f32;
+                let damage = (speed * a.base).ceil() as f32;
+                how = "met the player's box and took no health";
                 if let Some(slot) = self.shield_stops(a.pos) {
+                    how = "stopped by the shield";
                     out.extend(self.shield_takes(slot, damage)?);
                 } else {
                     // The shooter is the damage's cause, as the server sends it.
@@ -533,12 +645,34 @@ impl Sim {
                     let landed = self.hit_from(damage, "arrow", "death.attack.arrow", a.pos)?;
                     self.survival.life.blow_cause = None;
                     if !landed.is_empty() {
+                        how = "landed";
                         self.survival.life.mob_arrows_landed += 1;
                     }
                     out.extend(landed);
                 }
             }
             if hit || stop.is_some() || a.age >= LIFE {
+                // Where it ended, for a case's ledger (`Life::mob_arrow_ends`).
+                if self.survival.life.mob_arrow_ends.len() < ARROW_ENDS {
+                    let at = [0, 1, 2].map(|i| a.pos[i] + (b[i] - a.pos[i]) * end);
+                    #[allow(clippy::cast_possible_truncation)]
+                    let c = at.map(|v| v.floor() as i32);
+                    let what = if !hit && stop.is_some() {
+                        format!(
+                            "ended in the block at ({}, {}, {}), state {:?}",
+                            c[0],
+                            c[1],
+                            c[2],
+                            self.state_at(c[0], c[1], c[2])
+                        )
+                    } else {
+                        how.to_owned()
+                    };
+                    self.survival.life.mob_arrow_ends.push(format!(
+                        "arrow {} at age {} {what}, at ({:.2}, {:.2}, {:.2}); the player's feet ({:.2}, {:.2}, {:.2})",
+                        a.id, a.age, at[0], at[1], at[2], self.pos[0], self.pos[1], self.pos[2]
+                    ));
+                }
                 self.survival.life.mob_arrow_from.remove(&a.id);
                 out.push(wire(State::Play, &S2c::RemoveEntities { ids: vec![a.id] })?);
                 continue;

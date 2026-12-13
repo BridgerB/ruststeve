@@ -208,6 +208,14 @@ pub const SEARCH_COLUMNS: i32 = 8;
 /// After a failed task the planner waits this long before choosing again: a choice that fails at
 /// once must not be made every tick (the churn invariant).
 pub const RETRY_TICKS: u64 = 20;
+/// #187: idle choices in a row before each waits `RETRY_TICKS`: a second of choosing nothing at
+/// every tick, longer than any planner chain that idles a tick or two between its steps.
+pub const IDLE_RUN: u64 = 20;
+/// #187: the wait after each idle choice past `IDLE_RUN`: a quarter second. Short, because a long
+/// idle can end on a world change the choice reads (a bed woken from, a portal reached past sealed
+/// lava): `RETRY_TICKS` (20) here delayed the bed pick-up and the portal walk of two plan tests
+/// (probe 49051847628); five cuts the choices of a long idle fivefold.
+pub const IDLE_WAIT: u64 = 5;
 /// In the Nether, a dig toward a target farther than this on the plane is a travel tunnel
 /// (`tunnel::route`); nearer, the plain cut: a route's reach is 5.
 pub const TUNNEL_FROM: i32 = 8;
@@ -483,6 +491,10 @@ pub const EXPLORED_KEPT: usize = 24;
 pub const EXPLORED_NEAR: f64 = 12.0;
 /// The most a swim off an island takes.
 pub const SWIM_TICKS: u64 = 1200;
+/// fx-stall (#173): blocks round where a relocation's swim began within which its end counts as
+/// having gone nowhere, and the swims in a row that may before the relocation skips the swim.
+pub const SWIM_NOWHERE: i32 = 2;
+pub const SWIM_NOWHERE_MAX: u32 = 2;
 /// A target that failed `NoPath` refuses every target within this of it: one unreachable tree
 /// is not tried log by log (clojurecraft's `area-radius`).
 pub const AREA_RADIUS: f64 = 6.0;
@@ -1057,6 +1069,14 @@ pub struct Plan {
     pub stocked: bool,
     #[serde(default)]
     pub readied: bool,
+    /// fx-ready (#167): the cast-first switch (config/route.toml `cast_first`), on the plan so a
+    /// test of the second stocking can turn it off: with the kit whole on the lean route, no
+    /// second stocking, straight to the descent and the cast.
+    #[serde(default = "cast_first_default")]
+    pub cast_first: bool,
+    /// fx-ready (#167): "cast first: logs before the descent" was noted.
+    #[serde(default)]
+    pub cast_logs_noted: bool,
     /// The lean route's gate was noted once (config/route.toml).
     #[serde(default)]
     pub lean_noted: bool,
@@ -1099,6 +1119,15 @@ pub struct Plan {
     /// The latest hit tick read by `learn_shots`.
     #[serde(default)]
     pub shot_seen: u64,
+    /// When "arrows land, no shooter named" was last noted (#168, `defend::fire_unanswered`),
+    /// and how often in the run.
+    #[serde(default)]
+    pub fire_unanswered_at: Option<u64>,
+    #[serde(default)]
+    pub fire_unanswered: u64,
+    /// Under-fire defends on a shooter seen only past a partial block (#168).
+    #[serde(default)]
+    pub fire_thin: u64,
     /// Feet cells where a crowd of melee mobs hurt the bot (#171, `shot::learn_crowd`), and the
     /// tick of the last blow there: walks keep clear, and targets near them are refused.
     #[serde(default)]
@@ -1262,6 +1291,19 @@ pub struct Plan {
     /// cut down onto the same ledge 209 times, 16,000 ticks to the cap.
     #[serde(default)]
     pub own_backed: Vec<Cell>,
+    /// fx-ready (#167, ready-wood.md wall 6): where the last stairs down were boxed over a drop
+    /// (`Stairs::over_drop`), and the cells already climbed out of, once a cell. Race
+    /// 48129825984's rs-l01-b00 was boxed 529 times at (64, 7, 47/48), a cave under y 5, from
+    /// 27,900 to its idle end.
+    #[serde(default)]
+    pub drop_boxed: Option<Cell>,
+    #[serde(default)]
+    pub drop_climbed: Vec<Cell>,
+    /// fx-ready (#342 lane 7, ready-wood.md wall 6): after the climb out of a pocket boxed over
+    /// a drop, where it was boxed, the climb's heading, and the stairs tasks up toward the sky left
+    /// before the descent begins elsewhere (`DROP_BACK_HOPS`).
+    #[serde(default)]
+    pub drop_away: Option<(Cell, (i32, i32), u8)>,
     /// When the portal's food check first found the bot short, and whether it has said the bot
     /// goes in short (wall 3).
     #[serde(default)]
@@ -1309,6 +1351,12 @@ pub struct Plan {
     /// #258: the tick an idle bot last said why.
     #[serde(default)]
     pub idle_noted: u64,
+    /// #187: choices that came to nothing and waited `RETRY_TICKS` before the next (`step_inner`).
+    #[serde(default)]
+    pub idle_waits: u64,
+    /// #187: idle choices in a row (reset by any other choice).
+    #[serde(default)]
+    pub idle_run: u64,
     // <<< G4
     // >>> boats (73c): the boat gate's counts (`boat_leg`).
     #[serde(default)]
@@ -1357,6 +1405,13 @@ pub struct Plan {
     pub relocate: bool,
     /// Walks failed in a row with water beside the feet: the next relocation swims (wall 24).
     pub maroon: bool,
+    /// fx-stall (#173): where the last relocation's swim began, and the swims in a row that
+    /// ended within `SWIM_NOWHERE` blocks of it (a pocket of air over a lake: the swim ends
+    /// "swum across" in place, 170 times in race 48700650329 lane 0).
+    #[serde(default)]
+    pub swim_from: Option<path::Cell>,
+    #[serde(default)]
+    pub swim_nowhere: u32,
     #[serde(default)]
     pub refused_prey: Vec<i32>,
     /// The shield's raise and lower, and what it met (docs/problems/shield.md).
@@ -1615,6 +1670,8 @@ impl Plan {
             line_move: None,
             stocked: false,
             readied: false,
+            cast_first: cast_first_default(),
+            cast_logs_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
             kit_done: false,
@@ -1671,6 +1728,9 @@ impl Plan {
             own_into: None,
             own_back: None,
             own_backed: Vec::new(),
+            drop_boxed: None,
+            drop_climbed: Vec::new(),
+            drop_away: None,
             provision_since: None,
             animal_empty: 0,
             animal_food: 0,
@@ -1683,6 +1743,9 @@ impl Plan {
             unladdered: BTreeMap::new(),
             shot_cells: Vec::new(),
             shot_seen: 0,
+            fire_unanswered_at: None,
+            fire_unanswered: 0,
+            fire_thin: 0,
             crowd_cells: Vec::new(),
             crowd_seen_noted_at: 0,
             meals: 0,
@@ -1702,6 +1765,8 @@ impl Plan {
             // >>> G4
             reserve: reserve::ReserveState::default(),
             idle_noted: 0,
+            idle_waits: 0,
+            idle_run: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
             // <<< structures (84)
@@ -1718,6 +1783,8 @@ impl Plan {
             trail: Vec::new(),
             relocate: false,
             maroon: false,
+            swim_from: None,
+            swim_nowhere: 0,
             refused_prey: Vec::new(),
             shield: shield::Shield::default(),
             shield_done: false,
@@ -1921,6 +1988,7 @@ impl Plan {
         let acts_before = self.acts.len();
         self.learn_shots(w, w.session.server_ticks);
         self.learn_crowd(w, w.session.server_ticks);
+        self.note_fire_unanswered(w, w.session.server_ticks);
         let c = self.step_inner(w);
         // fx-late (blaze defend): `hold::toward`'s number-key swaps with no main slot free,
         // counted, the first and every tenth noted.
@@ -1979,6 +2047,34 @@ impl Plan {
         // (`moves`); after the gate, so it reads the verdict.
         self.retreat_facing(w, c)
         // <<< strafe
+    }
+
+    /// Arrows land and the under-fire check names no shooter: said with what the check sees,
+    /// at most once in `defend::UNDER_FIRE_TICKS` (#168).
+    fn note_fire_unanswered(&mut self, w: &World, tick: u64) {
+        if self
+            .fire_unanswered_at
+            .is_some_and(|at| tick < at + defend::UNDER_FIRE_TICKS)
+        {
+            return;
+        }
+        let Some(rules) = self.table.as_ref().map(|t| t.survival.clone()) else {
+            return;
+        };
+        let Some(why) = defend::fire_unanswered(w, &rules) else {
+            return;
+        };
+        self.fire_unanswered_at = Some(tick);
+        self.fire_unanswered += 1;
+        self.note(
+            tick,
+            "arrows land, no shooter named".to_owned(),
+            format!(
+                "{why}; task {}; {} in the run",
+                self.task.name(),
+                self.fire_unanswered
+            ),
+        );
     }
 
     // >>> lane seed (gen)
@@ -2892,14 +2988,33 @@ impl Plan {
                         tick,
                         "idle: nothing chosen".to_owned(),
                         format!(
-                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses",
+                            "aim {:?}, chosen before the reserve gate {pre_gate}, climbing {}, reserve retry_at {}, kit_done {}, {} pickaxe uses; {} idle choices waited {IDLE_WAIT} ticks",
                             self.aim,
                             self.reserve.climbing,
                             self.reserve.retry_at,
                             self.kit_done,
-                            reserve::pick_uses(w)
+                            reserve::pick_uses(w),
+                            self.idle_waits
                         ),
                     );
+                }
+                // #187 (docs/problems/reserve-idle.md wall 2): choices that came to nothing
+                // `IDLE_RUN` times in a row wait `RETRY_TICKS` before the next, as the choices
+                // that wait set for themselves. Asked at every tick, the whole choice ran again each
+                // time (the nether task's scans, the bow kit's string search, the cache gate): case
+                // 187-idle ran 29,439 ticks in 1,481 s on #415's head, 174 s before it, its stacks in
+                // those scans. A short idle (a window closing, a bed's turn) chooses again at the
+                // next tick as before (a wait on every idle broke 12 plan tests of beds, the portal
+                // way and the spawner pocket, probe 49048045455). The always-rows (defend, eat,
+                // escape) run before the choice and are not held by it.
+                if matches!(chosen, Task::Idle) {
+                    self.idle_run += 1;
+                    if self.idle_run >= IDLE_RUN && self.retry_at <= tick {
+                        self.retry_at = tick + IDLE_WAIT;
+                        self.idle_waits += 1;
+                    }
+                } else {
+                    self.idle_run = 0;
                 }
                 self.begin(chosen);
             } else {
@@ -3161,6 +3276,17 @@ impl Plan {
                 if landed || tick.saturating_sub(since) > SWIM_TICKS {
                     self.task = Task::Idle;
                     self.retry_at = tick;
+                    // Where it ended against where it began: a swim that went nowhere is counted.
+                    if let (Some(from), Some(b)) = (self.swim_from, w.body) {
+                        let at = path::feet_cell(b.pos);
+                        if (from.0 - at.0).abs().max((from.2 - at.2).abs()) <= SWIM_NOWHERE
+                            && (from.1 - at.1).abs() <= 2
+                        {
+                            self.swim_nowhere += 1;
+                        } else {
+                            self.swim_nowhere = 0;
+                        }
+                    }
                     self.note(
                         tick,
                         if landed { "swum across" } else { "swim over" }.to_owned(),
@@ -4123,6 +4249,22 @@ impl Plan {
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
                             self.fire_last = Some((fire.0, tick));
+                            // #168: a shooter the plain sight check does not see.
+                            if defend::past_a_thin_block(w, fire.0) {
+                                self.fire_thin += 1;
+                                self.note(
+                                    tick,
+                                    format!(
+                                        "under fire past a thin block: {:?} {}",
+                                        fire.1, fire.0
+                                    ),
+                                    format!(
+                                        "its arrows land and its line passes a partial block: \
+                                         cover is looked for behind full blocks; {} in the run",
+                                        self.fire_thin
+                                    ),
+                                );
+                            }
                             self.fire_hold_begin(tick);
                             self.note(
                                 tick,
@@ -6333,6 +6475,45 @@ impl Plan {
             return Flow::On;
         }
         if !first {
+            // fx-ready (#167, docs/problems/lean-gate.md walls 2 and 3): cast first. The kit is
+            // whole, so the descent and the cast begin from where the bot stands: no climb to the
+            // open sky, no meat or bow. The always-rows (defend, eat, escape)
+            // stay. Wall 2's race (49029754961, 0 of 8 in the Nether against 5) went down with no
+            // logs: its descents ran dry and three lit portals were left for the nether kit's
+            // wood. So the stocking's logs are kept: the stock row until `READY_LOGS` are held,
+            // and with dusk near the wood gather shelters until dawn first (7 of 8 of race
+            // 49079393471 did, in its 5 of 8).
+            if self.cast_first && w.lean_route() {
+                let want = world::stage::READY_LOGS as i32;
+                if logs < want {
+                    if !self.cast_logs_noted {
+                        self.cast_logs_noted = true;
+                        self.note(
+                            tick,
+                            "cast first: logs before the descent".to_owned(),
+                            format!(
+                                "{logs} of {want} logs held at {:?}: the stock row's wood first, no meat or bow",
+                                w.body.map(|b| path::feet_cell(b.pos))
+                            ),
+                        );
+                    }
+                    return Flow::Stock;
+                }
+                self.readied = true;
+                self.note(
+                    tick,
+                    "cast first: no second stocking".to_owned(),
+                    format!(
+                        "the cast's kit is whole at {:?} ({logs} logs, {food} food points, {pieces} pieces of meat held, under the open sky {}): straight to the descent and the cast",
+                        w.body.map(|b| path::feet_cell(b.pos)),
+                        world::stage::open_sky(w)
+                    ),
+                );
+                // >>> 76 (bow_kit): every end of the kit writes its reason (bow-mobs.md wall 4b).
+                self.bow_kit_close(w, tick, "cast first: no second stocking");
+                // <<< 76
+                return Flow::On;
+            }
             // The stage's own bar and the whole reserve (overworld-leg wall 4): a bot resumed
             // from a `ready` snapshot with less than the reserve hunts on the surface again, on
             // the clock below, before it goes down.
@@ -7746,6 +7927,33 @@ impl Plan {
             );
             return Task::Stairs(Box::new(Stairs::level(dir, tick)));
         }
+        // fx-ready (#167, ready-wood.md wall 6): the last stairs down boxed here over a drop (no
+        // floor under any heading down, a cave deeper than a safe fall): no stairs down leave the
+        // pocket, so stairs up along the heading, once a cell; the stairs down from their top
+        // begin over other ground.
+        if let (Some(at), Some(body)) = (self.drop_boxed.take(), w.body) {
+            let feet = path::feet_cell(body.pos);
+            let near = |c: &Cell| {
+                c.1 == feet.1
+                    && (c.0 - feet.0).abs() <= OWN_LEDGE_REACH
+                    && (c.2 - feet.2).abs() <= OWN_LEDGE_REACH
+            };
+            if near(&at) && !self.drop_climbed.iter().any(near) {
+                self.drop_climbed.push(feet);
+                if self.drop_climbed.len() > UNSEEN_KEPT {
+                    self.drop_climbed.remove(0);
+                }
+                self.drop_away = Some((feet, dir, DROP_BACK_HOPS));
+                self.note(
+                    tick,
+                    format!("stairs down boxed over a drop: stairs up from {feet:?}"),
+                    format!(
+                        "the last stairs down were boxed at {at:?}, no floor under any heading down: up along {dir:?}, then down from there"
+                    ),
+                );
+                return Task::Stairs(Box::new(Stairs::up(dir, tick)));
+            }
+        }
         self.note(
             tick,
             "stairs down".to_owned(),
@@ -8583,6 +8791,55 @@ impl Plan {
                 .dimension
                 .as_ref()
                 .is_some_and(|d| d.name == "minecraft:overworld");
+            // fx-ready (#342 lane 7, ready-wood.md wall 6): climbed out of a pocket boxed over a
+            // drop. The own stairs spiral down in place, so the next leg from the climb's top led
+            // straight back into the pocket (case 342-stairs-lane7, probe 48952092736: up from
+            // (215, 42, -31) to (216, 48, -32), leg 37 back down in 80 ticks, boxed for good), and
+            // a level tunnel from the top has no floor either (probe 48954089953: the climb's own
+            // laid blocks stand in the cave's air). The pocket is a place: up to the open sky,
+            // a walk elsewhere there, and the descent begins again from where that ends.
+            if let Some((from, dir, hops)) = self.drop_away.take()
+                && overworld
+            {
+                // Probe 48954987332: the walk back up the own stairs had no route (their drops of
+                // up to three blocks are one way: (210, 56, -24) to the top at (210, 68, -24),
+                // NoPath), and the walk elsewhere from under the rock had none either. So the way
+                // out is cut: stairs up toward the open sky, as the climb out for wood cuts them.
+                if hops > 0
+                    && !world::stage::open_sky(w)
+                    && let Some(t) = self.stairs_to_surface_for(
+                        w,
+                        "boxed over a drop: up to the open sky, the descent begins elsewhere",
+                        tick,
+                    )
+                {
+                    self.drop_away = Some((from, dir, hops - 1));
+                    self.own_from = None;
+                    self.note(
+                        tick,
+                        format!("boxed over a drop: stairs up to the sky from {feet:?}"),
+                        format!(
+                            "boxed at {from:?}: no way down from this pocket and none back up its stairs ({hops} of {DROP_BACK_HOPS} climbs left)"
+                        ),
+                    );
+                    return t;
+                }
+                if let Some(t) =
+                    self.explore_walk(w, tick, "relocate: the descent ended over a cave")
+                {
+                    self.own_from = None;
+                    self.reserve.own_top = None;
+                    self.note(
+                        tick,
+                        format!("boxed over a drop: the descent begins elsewhere, not at {from:?}"),
+                        format!(
+                            "the feet at {feet:?}, under the open sky {}: a walk off, then the own stairs from there",
+                            world::stage::open_sky(w)
+                        ),
+                    );
+                    return t;
+                }
+            }
             // Legs begun from this same cell: two that left the feet where they were (every
             // heading refused: a ledge over a cave, its floors air) and the old hunt takes over
             // from here, a walk where one goes.
@@ -9063,6 +9320,7 @@ impl Plan {
                 }
                 self.heading = self.turned(); // >>> lane seed (gen): the seed's side
                 if let Task::Stairs(st) = std::mem::replace(&mut self.task, Task::Idle) {
+                    self.drop_boxed = st.over_drop;
                     let last = st.refusals.last().cloned().unwrap_or_default();
                     self.note(
                         tick,
@@ -9318,15 +9576,45 @@ impl Plan {
         self.explore_walk(w, tick, why)
     }
 
+    /// A relocation's swim to a far shore, unless the last `SWIM_NOWHERE_MAX` ended where they
+    /// began: the bot stands in a pocket of air over a lake (a pillar, rock round it) and the
+    /// swim never leaves it, "swum across" in place and the same boxed stairs planned again (race
+    /// 48700650329 lane 0, #173: 170 cycles, 22,000 ticks). Then the relocation goes on to its
+    /// stairs up. Noted when it gives the swim up.
+    fn begin_swim(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
+        let body = w.body?;
+        let feet = path::feet_cell(body.pos);
+        let near = |a: path::Cell, b: path::Cell| {
+            (a.0 - b.0).abs().max((a.2 - b.2).abs()) <= SWIM_NOWHERE && (a.1 - b.1).abs() <= 2
+        };
+        if self.swim_from.is_some_and(|f| !near(f, feet)) {
+            self.swim_nowhere = 0;
+        }
+        if self.swim_nowhere >= SWIM_NOWHERE_MAX {
+            self.note(
+                tick,
+                "swim given up: it went nowhere".to_owned(),
+                format!(
+                    "{} swims in a row ended within {SWIM_NOWHERE} blocks of {feet:?}",
+                    self.swim_nowhere
+                ),
+            );
+            return None;
+        }
+        let e = escape::Escape::swim(w, tick)?;
+        self.swim_from = Some(feet);
+        self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
+        Some(Task::Swim(Box::new(e), tick))
+    }
+
     fn explore_walk(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {
         let body = w.body?;
         // Marooned (every walk failed, water beside the feet): swim to a far shore
         // (docs/problems/iron-kit.md wall 24).
         if std::mem::take(&mut self.maroon)
-            && let Some(e) = escape::Escape::swim(w, tick)
+            && let Some(t) = self.begin_swim(w, tick, why)
         {
-            self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
-            return Some(Task::Swim(Box::new(e), tick));
+            return Some(t);
         }
         // gen-g4 (docs/problems/fortress-search.md wall 9): a leg along the heading's quarter
         // first, as the wood explore's (`explore::wood_explore`, G2). The `Afar` leg below ends
@@ -9407,10 +9695,9 @@ impl Plan {
         // No walk off at all with water beside the feet: swim (a relocation after boxed stairs
         // on a lake shore never armed `maroon`, which walk failures set: wall 26).
         if wet(w, &body)
-            && let Some(e) = escape::Escape::swim(w, tick)
+            && let Some(t) = self.begin_swim(w, tick, why)
         {
-            self.note(tick, format!("swim to {:?}", e.target), why.to_owned());
-            return Some(Task::Swim(Box::new(e), tick));
+            return Some(t);
         }
         // Issue 173: a relocation shut in rock, no walk off, no swim, no sky over the feet: stairs
         // up along the turned heading. Race 48259709703 lane 1 stood in a pocket of air in the
@@ -9867,6 +10154,11 @@ const OWN_LEGS_STUCK: u32 = 2;
 /// so its feet drift along the ledge: race 47959658911's rs-l01-b03 began 150 legs from three
 /// cells side by side at y 15, each a new cell to the count, for 6,600 ticks.
 const OWN_LEDGE_REACH: i32 = stairs::MAX_LEVEL_STEPS as i32;
+/// fx-ready (#342 lane 7, ready-wood.md wall 6): stairs tasks up toward the open sky after a climb
+/// out of a pocket boxed over a drop, before the walk elsewhere. Case 342-stairs-lane7 was boxed
+/// at y 42 under a surface at y 68: 26 blocks are five tasks of `STAIR_DEPTH` stairs; twelve leave
+/// room for turned headings, and `stairs_to_surface_for` has its own tries besides.
+const DROP_BACK_HOPS: u8 = 12;
 /// Ticks before spare pickaxes are asked for again once they could not be made.
 const SPARES_RETRY_TICKS: u64 = 2400;
 
@@ -10666,6 +10958,11 @@ pub fn junk_slot_by(
     keep::least_needed(slots, junk, rank)
 }
 
+/// The plan's cast-first default: the compiled switch (config/route.toml).
+pub fn cast_first_default() -> bool {
+    world::stage::ROUTE_CAST_FIRST
+}
+
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
 /// held.
 /// The race's kit before the cast: the gear, a water bucket, an empty bucket and flint and steel.
@@ -10722,6 +11019,27 @@ mod bank_tests {
         assert!(!p.refused_now((13, 65, -111), 100 + 2 * FAILURE_MEMORY_TICKS));
         assert!(p.stalled_area((13, 65, -111), 400));
         assert!(p.refused_now((14, 65, -110), u64::MAX - 1));
+    }
+
+    /// fx-stall (#173): after `SWIM_NOWHERE_MAX` swims that ended where they began, a relocation
+    /// no longer starts a swim (it returns None and notes it), and one that left the cell resets
+    /// the count. With no water loaded `Escape::swim` finds nothing, so the count is all that
+    /// is seen here.
+    #[test]
+    fn swims_that_went_nowhere_are_given_up() {
+        let w = at(70.0);
+        let mut p = Plan::new(Aim::Race);
+        p.swim_from = Some((0, 70, 0));
+        p.swim_nowhere = SWIM_NOWHERE_MAX;
+        assert!(p.begin_swim(&w, 100, "relocate").is_none());
+        assert_eq!(
+            p.swim_nowhere, SWIM_NOWHERE_MAX,
+            "still counted at the same cell"
+        );
+        // Far from where the last swim began, the count starts again.
+        p.swim_from = Some((40, 70, 0));
+        let _ = p.begin_swim(&w, 200, "relocate");
+        assert_eq!(p.swim_nowhere, 0);
     }
 
     /// Issue 259: stairs kept dry only near a target whose stairs were cut into water.

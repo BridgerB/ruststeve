@@ -107,6 +107,18 @@ pub struct Start {
     /// The overworld's time of day, when the bot knew it.
     #[serde(default)]
     pub day_time: Option<i64>,
+    /// The overworld clock's day count (its total ticks over 24,000), when the bot knew it: the
+    /// plan keys a night's choices by it (`World::day_count`: a bed given up "tonight"), and a
+    /// sim clock started at the time of day alone counts day 0 (#176: the bed given up on day 1
+    /// at 36,440 was taken again in the case). `None` in older cases.
+    #[serde(default)]
+    pub day: Option<i64>,
+    /// The sleepers the recording's server needed for a night's skip, from its first
+    /// "sleep.players_sleeping <asleep> <needed>" after the cut (a race lane's
+    /// server holds the race's bots: #176's "1 of 9"); `None` when none was told, or in an
+    /// older case: the model's one player is enough.
+    #[serde(default)]
+    pub sleepers_needed: Option<i32>,
     /// Saturation and air as the bot knew them (the planner reads both: the sprint budget, the
     /// water escape); `None` in a case cut before they were kept, or when the server never said.
     #[serde(default)]
@@ -425,6 +437,8 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         held: w.held,
         stage: w.stage_reached.map(|s| s.name().to_owned()),
         day_time: w.day_time(),
+        day: w.day_count(),
+        sleepers_needed: sleepers_needed(&records[next..]),
         saturation: w.player.saturation,
         air: w.player.air,
         dig: open_dig(&records[..next]),
@@ -555,6 +569,21 @@ fn exhaustion_at(records: &[Record], at: u64, cut: usize) -> Result<f32, String>
 }
 
 /// The bot's dig open at the end of `records`: its last dig action a START, within a minute.
+/// The first "sleep.players_sleeping <asleep> <needed>" the server told in `records`: its
+/// `needed`.
+fn sleepers_needed(records: &[Record]) -> Option<i32> {
+    records.iter().find_map(|rec| {
+        let Record::Event(record::EventRecord::Packet { state, id, body }) = rec else {
+            return None;
+        };
+        let Ok(protocol::S2c::SystemChat { text, .. }) = protocol::decode(*state, *id, body) else {
+            return None;
+        };
+        let rest = text.strip_prefix("sleep.players_sleeping ")?;
+        rest.split(' ').nth(1)?.parse().ok()
+    })
+}
+
 fn open_dig(records: &[Record]) -> Option<OpenDig> {
     let mut age = 0u64;
     for rec in records.iter().rev() {
@@ -1070,8 +1099,12 @@ pub fn run_observed(
     if let Some(e) = m.start.exhaustion {
         sim.survival.life.exhaustion = e;
     }
+    if let Some(n) = m.start.sleepers_needed {
+        sim.sleep.needed = n;
+    }
     if let Some(t) = m.start.day_time {
-        sim.day_time = t;
+        // The clock's total ticks: the day count kept, the time of day as cut.
+        sim.day_time = m.start.day.unwrap_or(0) * world::time::DAY_TICKS + t;
     }
     // The items on the ground the bot knew, under their ids: it walks into them and picks them
     // up. A block's drop waits 10 ticks (`ItemEntity.setDefaultPickUpDelay`), less its age.
@@ -1129,6 +1162,9 @@ pub fn run_observed(
     let mut arrivals = case.world.spawns.iter().peekable();
     sim.survival.recorded_drops = case.world.drops.iter().copied().collect();
     let mut along: BTreeMap<i32, usize> = BTreeMap::new();
+    let mut shooters: Vec<String> = Vec::new();
+    let mut shooters_due = 0u64;
+    let mut ends_told = 0usize;
     // Past the stop by pass_ticks, or by the idle limit and a second when that is longer: a
     // bot that stalled for its whole idle limit (a prewall cut, 24,000 ticks) must have the
     // room to stall again, or the window ending would pass it. The sim's stall may begin a little
@@ -1204,6 +1240,25 @@ pub fn run_observed(
                         start: sim.ticks.saturating_sub(back),
                     });
                 }
+                // The skeletons in range and the gates on their shot, every 300 ticks: a case whose
+                // bot was shot in the recording and is not here says why (#168's shielded bot).
+                if w.ticks >= shooters_due && shooters.len() < SHOOTER_LINES {
+                    shooters_due = w.ticks + 300;
+                    let now = w.session.server_ticks;
+                    shooters.extend(
+                        sim.shooters_report()
+                            .into_iter()
+                            .map(|s| format!("{now:>6} mobs  {s}")),
+                    );
+                    // Where the mobs' first arrows ended (the sim keeps a few), once each.
+                    let ends = &sim.survival.life.mob_arrow_ends;
+                    shooters.extend(
+                        ends.iter()
+                            .skip(ends_told)
+                            .map(|s| format!("{now:>6} mobs  by now: {s}")),
+                    );
+                    ends_told = ends.len();
+                }
                 let mut out = Vec::new();
                 // Each mob to its recorded place of this tick, until it dies.
                 for (id, track) in tracks {
@@ -1234,6 +1289,7 @@ pub fn run_observed(
                 }
                 out
             },
+            done: || false,
         },
         |w, t| {
             ticks = t;
@@ -1302,12 +1358,18 @@ pub fn run_observed(
             }
         }
     });
+    // Ahead of the run's lines: a failing case's tail stays the bot's last tasks.
+    shooters.extend(ledger);
+    let ledger = shooters;
     Ran {
         outcome,
         ledger,
         ticks,
     }
 }
+
+/// The most lines of `Sim::shooters_report` a case's ledger keeps.
+const SHOOTER_LINES: usize = 64;
 
 /// A cap-made case (`Expect::stage_by`) has failed once its tick is reached with no stage above the
 /// case's: the bot may be alive and moving, the wall is that it got nowhere.

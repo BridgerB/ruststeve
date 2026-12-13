@@ -316,3 +316,82 @@ fn a_jockey_s_rider_is_the_shooter_where_its_spider_walks() {
     assert_eq!((id, kind), (51, EntityKind::Skeleton));
     assert!(d < 4.5, "{d}");
 }
+
+/// #168, the shielded bot's wall: arrows land and the check names no shooter. The ledger then
+/// says what the check sees of each bow shooter, once in `UNDER_FIRE_TICKS`.
+#[test]
+fn arrows_that_land_with_no_shooter_named_are_said_with_what_the_check_sees() {
+    let table = goal_table();
+    let r = &table.survival;
+    // No arrow: nothing to say. A shooter in line: answered, nothing to say.
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    assert_eq!(defend::fire_unanswered(&w, r), None);
+    arrow(&mut w, 990);
+    assert_eq!(defend::fire_unanswered(&w, r), None);
+    // The shooter sealed in rock beside the tunnel: the arrow landed, no shooter is named.
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 41, [5.5, 20.0, 3.5]);
+    arrow(&mut w, 990);
+    let said = defend::fire_unanswered(&w, r).expect("an arrow, no shooter named");
+    assert!(said.contains("1 arrow hits"), "{said}");
+    assert!(said.contains("Skeleton 41"), "{said}");
+    assert!(said.contains("seen by the check: false"), "{said}");
+    // The plan notes it once, and not again within the span.
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let _ = p.step(&w);
+    let _ = p.step(&w);
+    let n = p
+        .events
+        .iter()
+        .filter(|e| e.what == "arrows land, no shooter named")
+        .count();
+    assert_eq!(n, 1);
+    assert_eq!(p.fire_unanswered, 1);
+}
+
+/// #168, the shielded bot's wall (probe 49021461860): a pointed dripstone on the skeleton's
+/// line made it "unseen" while 6 arrows landed past it. With an arrow landed, only a full
+/// block stops the line.
+#[test]
+fn a_shooter_past_a_pointed_dripstone_whose_arrow_landed_is_under_fire() {
+    let table = goal_table();
+    let r = &table.survival;
+    let put = |w: &mut World, c: (i32, i32, i32), k: BlockKind| {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: c,
+            state: state(k),
+        }));
+    };
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    for y in [20, 21] {
+        put(&mut w, (4, y, 0), BlockKind::PointedDripstone);
+    }
+    arrow(&mut w, 990);
+    let (id, kind, _) = defend::under_fire(&w, r).expect("the arrow landed past the dripstone");
+    assert_eq!((id, kind), (40, EntityKind::Skeleton));
+    assert!(defend::past_a_thin_block(&w, 40));
+    assert_eq!(defend::fire_unanswered(&w, r), None, "answered");
+    // The plan begins the defend and says which kind of sight it was.
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let _ = p.step(&w);
+    assert!(matches!(p.task, Task::Defend(_)), "{:?}", p.task.name());
+    assert_eq!(p.fire_thin, 1);
+    assert_eq!(
+        p.events
+            .iter()
+            .filter(|e| e.what.starts_with("under fire past a thin block"))
+            .count(),
+        1
+    );
+    // A full block there: no line, not under fire.
+    for y in [20, 21] {
+        put(&mut w, (4, y, 0), BlockKind::Stone);
+    }
+    assert_eq!(
+        defend::under_fire(&w, r),
+        None,
+        "a full block stops the line"
+    );
+}

@@ -182,7 +182,11 @@ pub fn run_one(
     };
     let mut seen: Option<(bool, bool)> = None;
     let mut tick_us = Vec::new();
-    let run = crate::lockstep::run_acting(
+    // The run ends once the aim is reached or met (both stay set): what is measured (reached,
+    // the stall before it, the CPU of the ticks that walked there) is all before it. Not on
+    // `stuck`, so a stopped planner's stall is counted as before.
+    let met = std::cell::Cell::new(false);
+    let run = crate::lockstep::run_acting_until(
         {
             let mut s = sim::Sim::new(config, world).seeded(i as u64 + 1);
             for k in kit {
@@ -194,6 +198,7 @@ pub fn run_one(
         i as u64 + 1,
         ticks,
         crate::SETTLE_TICKS,
+        || met.get(),
         |w, _| {
             if seen.is_none() {
                 let in_view = plan::log_in_view(w, start, min_distance);
@@ -202,6 +207,7 @@ pub fn run_one(
             let t0 = Instant::now();
             let c = p.step(w);
             tick_us.push(u64::try_from(t0.elapsed().as_micros()).unwrap_or(u64::MAX));
+            met.set(p.reached.is_some() || p.met);
             (c, p.take_acts())
         },
     );

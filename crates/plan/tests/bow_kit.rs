@@ -547,6 +547,9 @@ fn the_clean_flow_runs_the_kit_on_a_ready_world() {
     w.inventory.slots.insert(42, (ItemKind::IronPickaxe, 1));
     add(&mut w, 50, EntityKind::Chicken, [10.5, 64.0, 0.5]);
     let mut p = Plan::with_table(Aim::Race, table());
+    // The bow kit is made in the second stocking, which the cast-first switch
+    // (config/route.toml) skips: off here.
+    p.cast_first = false;
     for _ in 0..5 {
         p.step(&w);
         w.session.server_ticks += 20;

@@ -5,13 +5,14 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@9f7f7507 clojurecraft@be85a92
+lastUpdated: 2026-12-13
+verifiedAgainst: ruststeve@1a1b77f0 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
   - "ruststeve:crates/plan/src/lib.rs#fn always(&mut self, w: &World, body: &physics::Body, tick: u64) -> Option<Controls> {"
   - "ruststeve:config/goals.toml#id = \"escape-water\""
+  - "ruststeve:crates/plan/src/lib.rs#fn begin_swim(&mut self, w: &World, tick: u64, why: &str) -> Option<Task> {"
   - "ruststeve:crates/bot/tests/escape.rs#fn a_pit_with_no_bank_is_notched() {"
   - "ruststeve:crates/plan/tests/water_escape.rs#fn seagrass_under_water_is_no_bank() {"
   - "clojurecraft:src/clojurecraft/trap.clj#(defn trapped-tick"
@@ -43,6 +44,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - **Water plants are water** (fx-gear, `docs/problems/ready-escape.md` wall 1): seagrass, tall seagrass and kelp have no collision and the routes class them clear, so the bank search took a lake floor's seagrass for dry banks and the water's top read a seagrass column as air; race 47778094173's rs-l07-b05, shut in a pocket under a lake, swam at such banks 2 to 3 over its water for 22,500 ticks. `escape::is_water` counts them, and `Escape::footing` takes no cell with water or a water plant at the feet or the head; a search whose old pick was such a cell is counted in the report ("seagrass banks passed over"), the first noted "escape: seagrass is no bank" (`seagrass_under_water_is_no_bank`).
 - **A wall to the dry side** (fx-gear, `docs/problems/ready-escape.md` wall 2): stuck with nothing in the way it may dig, the escape digs the cardinal wall toward the bank (the larger step first) when it is one cell thick with open space past it at the feet's height, head cell then feet's, never one holding water back and never with water or lava past it (`escape::wall_door`, noted "escape: wall door dug at …", counted as "wall doors"). On the shore gear snapshot a pocket under a lake at (-57, 35, 390) refused its banks in a dry cave one stone block west for 13,000 to 22,700 ticks: the only wall `in_the_way` tried was the diagonal's, with the lake on top (`a_wall_one_block_thick_with_air_behind_is_dug_through`).
 - **A nook under the feet** (fx-gear, `docs/problems/ready-escape.md` wall 3): toward a bank whose cell is under the feet's and within `LOW_BANK_REACH` 2.5 on the plane, jump is let go and sneak held so the body sinks, and the drop left counts as progress (`escape::sinks_to`, noted once "escape: sink to the bank under the feet", counted as "sink ticks"). Race 47856978684 lane 0 bot 2 floated 2.2 from a two-high nook a cell down with dirt over its top cell, jump held, and refused it in turn for 5,440 ticks (`a_near_bank_a_cell_down_is_sunk_to`).
+- **A burrow out of a flooded pocket** (fx-stall, issue 186, `docs/problems/ready-escape.md` wall 4): after `BURROW_AFTER` (5) searches with no bank or notch from one feet cell and two seal blocks held, `burrow_dir` gives a cardinal direction whose next two cells, two high, are rock or dry air with a full floor, a full roof that does not fall, and no fluid beside, over or past them; `Escape::burrow_step` digs them (from the floor when the eyes are out), walks the body into the far cell and shuts the door cell behind it with two held blocks, so the water left drains and dry land holds. Notes "escape: burrow begun from", "escape: burrow shut at", "escape: burrow given up from", and "escape: no burrow from" when the fifth search finds no such direction (a pool in an iceberg, a shaft whose roofs are the sea floor's gravel: open); at most `MAX_BURROWS` (2) an escape, `BURROW_TICKS` (2,400) each.
 - **Lava**: the nearest standable cell within 6 (dy −1 to +2), at once; jump is held in lava.
 - **Fire**: the nearest standable cell within 2 (a fire cell is never standable).
 - An escape dig collects nothing, and a block water flows into counts as gone ([[digging]]).
@@ -61,6 +63,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 ## Issue 13b
 - **A wall** (`TrapKind::Wall`): the eyes in a full block (gravel fallen into a tunnel, `in_wall` damage): the eye and feet cells are dug with the best tool held.
 - **A swim off an island** (`Escape::swim`, `Task::Swim`): the water escape's machinery with its bank preset to dry footing 10 to 32 blocks away, started by the planner when it gives up beside water ([[planner]]); the water row does not cut it (it is in water on purpose), lava, fire and a wall do. Model test: an island 3 wide in a lake 41 wide.
+- **A swim that went nowhere** (#173, `Plan::begin_swim`, `SWIM_NOWHERE` 2, `SWIM_NOWHERE_MAX` 2): a relocation's swim is given up once the last two swims each ended within 2 blocks on the plane (and 2 up or down) of where they began ("swim given up: it went nowhere"); the relocation goes on to its stairs up. A swim that ends further off, or a start away from the last one's, starts the count again. The loop it ends: a pocket of air over a lake, rock round it, where the swim ends "swum across" in place and the same boxed stairs are planned again (race 48700650329 lane 0: 170 cycles, 22,000 ticks). Paired 8x1 on that prewall: NoProgress 8/8 on main (race 48747006786) against 0/8 with the guard (race 48798871521), 8 firings (test `swims_that_went_nowhere_are_given_up`).
 
 ## Issue 16: what an escape says (docs/problems/nether-walk.md)
 - An escape's end is written with what it did (`Escape::report`: seals, digs, refusals, the trail): on "out of the lava" and when the run ends with the escape running ("escape-lava ended with the run"). Its start says whether the lava was at the door, and where.

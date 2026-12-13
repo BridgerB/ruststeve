@@ -963,8 +963,9 @@ pub const BOW_SHOOTERS: &[EntityKind] =
     &[EntityKind::Skeleton, EntityKind::Stray, EntityKind::Bogged];
 
 /// Under fire: an arrow from a bow shooter of a `ranged` kind hit the bot within
-/// `UNDER_FIRE_TICKS`, and a live one of those kinds within `ranged_radius` has a clear line to
-/// the body (`cover::seen_body`). The nearest such shooter, with its distance.
+/// `UNDER_FIRE_TICKS`, and a live one of those kinds within `ranged_radius` has a line to the
+/// body past full blocks (`cover::seen_body_thin`: the arrow landed, so a partial block on the
+/// line did not stop it). The nearest such shooter, with its distance.
 ///
 /// `foe_except` leaves a shooter past `defend_radius` alone under `engage_health` (a blaze's
 /// rule), and an ignored one (no way to it) at any health; neither had any other answer, so in
@@ -1001,9 +1002,94 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
         .filter(|(_, e)| !e.dead && shooter(e.kind))
         .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind, e.pos))
         .filter(|(d, ..)| *d <= rules.ranged_radius)
-        .filter(|(.., p)| crate::cover::seen_body(w, &[crate::cover::shooter_eye(*p)], body.pos))
+        .filter(|(.., p)| {
+            crate::cover::seen_body_thin(w, &[crate::cover::shooter_eye(*p)], body.pos)
+        })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
         .map(|(d, id, k, _)| (id, k, d))
+}
+
+/// Whether the shooter `under_fire` named is one the plain check does not see: its line passes
+/// a partial block (#168, the shielded bot's wall). For the ledger's count.
+pub fn past_a_thin_block(w: &World, foe: i32) -> bool {
+    let (Some(body), Some(e)) = (w.body, w.entities.get(&foe)) else {
+        return false;
+    };
+    !crate::cover::seen_body(w, &[crate::cover::shooter_eye(e.pos)], body.pos)
+}
+/// Arrows land and `under_fire` names no shooter (#168, the shielded bot's wall: rs-l06-b11 of
+/// race 48968079296 stood at its furnace in a collect and eat loop to its death, 6 arrows
+/// landed, no defend begun): what each live bow shooter within twice `ranged_radius` is to the
+/// check, for the ledger. `None` when no arrow hit within `UNDER_FIRE_TICKS` or a shooter is
+/// named.
+pub fn fire_unanswered(w: &World, rules: &SurvivalRules) -> Option<String> {
+    let body = w.body?;
+    let now = w.session.server_ticks;
+    let arrows = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now)
+        .filter(|h| h.damage_type == "arrow" || h.cause.is_some_and(|k| BOW_SHOOTERS.contains(&k)))
+        .count();
+    if arrows == 0 || under_fire(w, rules).is_some() {
+        return None;
+    }
+    let causes: Vec<String> = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick.saturating_add(UNDER_FIRE_TICKS) >= now)
+        .map(|h| format!("{} by {:?} at {}", h.damage_type, h.cause, h.at_tick))
+        .collect();
+    let mut shooters: Vec<(f64, String)> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| !e.dead && BOW_SHOOTERS.contains(&e.kind))
+        .map(|(id, e)| (distance(body.pos, e.pos), *id, e))
+        .filter(|(d, ..)| *d <= rules.ranged_radius * 2.0)
+        .map(|(d, id, e)| {
+            let eye = crate::cover::shooter_eye(e.pos);
+            let seen = crate::cover::seen_body(w, &[eye], body.pos);
+            let thin = crate::cover::seen_body_thin(w, &[eye], body.pos);
+            // The first cell with a block on the line from its eye to the bot's eye.
+            let aim = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+            let stop = crate::scoop::ray_cells(eye, aim)
+                .into_iter()
+                .find(|c| {
+                    w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+                        .and_then(data::generated::shapes::collision)
+                        != Some(data::types::Collision::Empty)
+                })
+                .map(|c| (c, w.block_at(world::BlockPos::new(c.0, c.1, c.2))));
+            (
+                d,
+                format!(
+                    "{:?} {id} {d:.1} off, {:.1} over the feet, a ranged kind: {}, in range {}: {}, \
+                     seen by the check: {seen}, past partial blocks: {thin}, its line to the eye stops \
+                     at {stop:?}",
+                    e.kind,
+                    e.pos[1] - body.pos[1],
+                    rules.ranged.contains(&e.kind),
+                    rules.ranged_radius,
+                    d <= rules.ranged_radius
+                ),
+            )
+        })
+        .collect();
+    shooters.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Some(format!(
+        "{arrows} arrow hits within {UNDER_FIRE_TICKS} ticks ({}); health {:?}; bow shooters known: {}",
+        causes.join(", "),
+        w.player.health,
+        if shooters.is_empty() {
+            "none".to_owned()
+        } else {
+            shooters
+                .into_iter()
+                .map(|(_, s)| s)
+                .collect::<Vec<_>>()
+                .join("; ")
+        }
+    ))
 }
 // <<< under fire
 
@@ -1450,7 +1536,15 @@ impl Defend {
         let still = Controls::default();
         let eyes = crate::cover::shooters(w);
         let feet = crate::path::feet_cell(body.pos);
-        if !crate::cover::seen_body(w, &eyes, body.pos) {
+        // Under fire (#168): cover is behind full blocks, as the check that began this defend
+        // read the line (`under_fire`); else it ends "in cover" where the arrows land.
+        let thin = self.fired_on;
+        let seen = if thin {
+            crate::cover::seen_body_thin(w, &eyes, body.pos)
+        } else {
+            crate::cover::seen_body(w, &eyes, body.pos)
+        };
+        if !seen {
             if near {
                 return None;
             }
@@ -1469,7 +1563,12 @@ impl Defend {
             // A cell walked to and still seen from (a wall's top the body slides off, a blaze
             // that moved) is not walked to again: one bot walked to (127, 62, 165) eleven times
             // in 220 ticks and burned there (race 45338756013 lane 2).
-            for c in crate::cover::cover_cells(w, &eyes)
+            let cells = if thin {
+                crate::cover::cover_cells_thin(w, &eyes)
+            } else {
+                crate::cover::cover_cells(w, &eyes)
+            };
+            for c in cells
                 .into_iter()
                 .filter(|c| !self.cover_tried.contains(c) && !edge(w, *c))
                 .take(COVER_TRIES)

@@ -1,15 +1,17 @@
 ---
 title: The route switch (lean gate)
-description: The data switch in config/route.toml that picks the gear gate before the Nether - lean (an iron pickaxe, the default) or current (iron armour and a sword) - what each asks for, the paired evidence that made lean the default, and the note it writes.
+description: The data switch in config/route.toml that picks the gear gate before the Nether - lean (an iron pickaxe, the default) or current (iron armour and a sword) - what each asks for, the paired evidence that made lean the default, the cast_first switch (no second stocking but the logs), and the notes they write.
 type: reference
 tags: [plan, route, gear, lean, switch, nether, iron]
 aliases: [route switch, lean route, ROUTE_LEAN, gear-lean, route.toml]
 status: verified
-lastUpdated: 2026-12-12
-verifiedAgainst: ruststeve@2e0041c1
+lastUpdated: 2026-12-13
+verifiedAgainst: ruststeve@291b7108
 sourceRefs:
   - "ruststeve:crates/world/src/stage.rs#pub const ROUTE_LEAN: bool"
   - "ruststeve:config/route.toml#[switch]"
+  - "ruststeve:crates/world/src/stage.rs#pub const ROUTE_CAST_FIRST: bool"
+  - "ruststeve:crates/plan/tests/cast_first.rs#fn with_no_logs_the_wood_comes_first() {"
   - "ruststeve:crates/plan/tests/route.rs#fn the_lean_route_is_the_default() {"
   - "ruststeve:crates/world/src/stage.rs#pub fn gear_passed(w: &World) -> bool {"
 related:
@@ -33,6 +35,9 @@ The ledger note "lean route: gear-lean row" once, when the lean row is first cho
 
 ## The gate stays passed
 The iron pickaxe is the digging tool (250 uses) and wears out long before the cast. In the two lean races of the evidence, 162 of 194 kit holders held no iron pickaxe again before the Nether and went back to the `gear-lean` row 487 times; 35% of their bot-ticks after the kit were spent without one (docs/problems/lean-gate.md). `plan::geared`, `plan::kit_made` and `Stage::Ready` read the kept gate; `Stage::Gear.holds` is still "held now".
+
+## Cast first (cast_first = true, lean only)
+`[switch] cast_first` (`world::stage::ROUTE_CAST_FIRST`, the default of `Plan::cast_first`) drops the second stocking on the lean route: once the kit is whole, `clean_flow` stocks only the stock row's wood until `READY_LOGS` (4) logs are held (note "cast first: logs before the descent", once), then goes straight to the descent and the cast (note "cast first: no second stocking"): no meat hunt and no bow. With the logs short and dusk near, the wood gather shelters in a night hut until dawn first (7 of 8 bots of the judged after arm did). Judged on one pair from the lean `iron_kit` snapshot of race 48720736143 lane 0, 8x1, cap 72,000: Nether 1/8 (main 9d36cb05, race 49074648531) -> 5/8, median 40,880 (291b7108, race 49079393471); both notes 8/8. A first version that also skipped the logs went 0/8 against 5/8 and was dropped: the lean bot gets its logs at the second stocking, and without them it climbed out for wood mid-descent (docs/problems/lean-gate.md walls 2 and 3). Tests that read the second stocking set `cast_first = false`.
 
 ## Where the lean bots are lost next
 They pile up at `nether|cap|stairs` (the stairs step before the portal), not at the gear step.

@@ -94,6 +94,9 @@ fn race_plan() -> plan::Plan {
         Arc::new(plan::make::Table::new(&goals).unwrap()),
     );
     p.stocked = true;
+    // These tests are of the second stocking's night: the cast-first switch (config/route.toml)
+    // skips that stocking, so it is off here.
+    p.cast_first = false;
     p
 }
 
