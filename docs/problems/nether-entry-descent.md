@@ -14,3 +14,20 @@ Phase C is the way from the made kit to the lava the cast needs. Wall 1 (a stair
 The after race 49059836560 (race-fxwet-after 9d24e8ec = dc5854f8 + the fix, the lean iron_kit typecraft snapshot of race 48720736143 lane 0, exact, 8x1, cap 72,000) fired the path 0 times in 8 bots: every bot filled its bucket from surface water at tick 15,020 to 15,040, right after the start, so the wall is not in that snapshot. Nether 0/8 against the before arm's 5/8 (48998613657), with 3 deaths (skeleton, witch, zombie) and 3 to 6 iron pickaxes broken per bot (dc5854f8 lacks main's lean-gate fix 2e0041c1). With 0 firings the pair says nothing about the fix.
 
 The snapshot that holds the wall is the sprint's own: snapshot-iron_kit-49023496239-race-49023496239-lane-2 is rs-l02-b02 at its kit (9,720), the bot that cut into the cave water four times from 13,260. A pair there on main 88de4de1 (before) and on the fix merged with main (after) would judge it.
+
+## Judged on the wall's own snapshot, and dropped
+
+Director's yes (Dec 12 9:50 PM): one pair on snapshot-iron_kit-49023496239-race-49023496239-lane-2 (rs-l02-b02 at its kit, tick 9,720; far-fortress), exact, 8x1, cap 72,000.
+
+| arm | run | ref | in the Nether | entry ticks | water cuts per bot l0..l7 | first scoop | "scoop the cut's water" |
+|---|---|---|---|---|---|---|---|
+| before | 49069465620 | main b71b9f7e | 5/8 | 40,660, 42,940, 53,880, 57,160, 68,260 | 1, 8, 8, 8, 8, 2, 7, 8 | 14,280 to 19,300 | - |
+| after | 49073650710 | 3d71eaad (fix + b71b9f7e) | 3/8 in the summary (2 entry ticks in the last evidence: 51,220, 56,920) | | 5, 10, 8, 6, 5, 2, 5, 5 | 14,880 to 19,080 | 0 in 8 |
+
+The wall is in this snapshot (every bot of both arms cut stairs to a bank into water), but the path never fired, so the fix is dropped and issue-fx-gear-wetcut stays unmerged. The after arm's lane 2 ledger says why it stayed silent:
+
+- Its gate "no remembered source within 24" is the wrong test: at 9,900 and 10,900 memory held sources within 24 whose stands no route reached ("no scoop routes: 2 sources within 24, first (-26, 17, 114)"), so `cut_water` stepped aside and the bank stairs were cut as before.
+- Its gate "a water cut near the feet" reads `water_cuts`, which holds the refused bank targets, not where the stairs met the water; a bank 33 blocks off on the plane is not near the feet that were in the water.
+- A scan that found sources but routed none wrote nothing, so the ledger cannot tell "no source seen within 7" from "no stand reached".
+
+A next try, if any, keys on the cut itself (the cell the stairs met the water, kept when the escape starts), takes the seen sources whether or not unroutable remembered ones exist, and notes every scan that finds sources but routes none.
