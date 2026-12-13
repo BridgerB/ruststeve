@@ -1,6 +1,3 @@
-2026-12-11 19:25 issue-case-radius: behind main after update, checks: skipping 
-2026-12-11 19:25 issue-case-lastuse: behind main after update, checks: skipping 
-2026-12-11 19:45 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
 2026-12-11 19:45 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
 2026-12-11 19:45 issue-nether-floor: behind main after update, checks: pass skipping 
 X Pull request BridgerB/ruststeve#348 is not mergeable: the merge commit cannot be cleanly created.
@@ -398,3 +395,6 @@ hint: 'git pull' before pushing again.
 hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-13 01:45 issue-168-unseen: opened PR #450
 2026-12-13 01:45 issue-168-unseen: MERGED PR #450 (green on d8839e93)
+2026-12-13 02:45 issue-ops-walk-queue: opened PR #452
+2026-12-13 02:45 issue-ops-walk-queue: MERGED PR #452 (green on 353db50e)
+{"id":754,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 02:46 main: CI requested from the scheduler
