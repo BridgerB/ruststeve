@@ -1415,3 +1415,8 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - jungle: 12 pushes (moss carpet, wheat seeds, and a fresh jungle_log drop at age 4 at y 65.78, its top in the log over it). lane7: 3,393 pushes, nearly every stair drop (cobblestone, andesite, dirt) from age 2, pushed up through the rock: cobblestone 1119 from y 33 to 65.
 - Cause: the sim's item move had no ceiling. A drop launched 0.2 up in a 2-high cut rose into the block over it; the push then carried it out the top. Entity.move clips at the underside and zeroes vy.
 - Fix e5fd3182 (ceiling_over, test a_drop_launched_under_a_ceiling_stays_under_it). Probe 919: sim, clippy, whole suite + b13/b00 + both 405 + 187-idle-gear + 186 re-cut. wip-dbg-push deleted.
+
+## 186 re-cut in (Dec 13, 11:46 AM), per director 11:50 AM
+- 1a269722 on wip-case-inwall: cases/186-escape-noprogress replaced with the probe 902 re-cut, status "fails", header notes the old cut's artifact. Re-cut stops 50,780 no-progress escape-water; the real bot's no-progress end was 50,580 (docs/problems/ready-escape.md). No progress.rsw in the re-cut.
+- Queued after wip-case-inwall and #187/#171/#168 rs-l07-b07: 217-onfire-b13 divergence at 67,660 (shooter counted by the sim, not the real planner), 168-arrow-stairs static skeleton. Biggest first by bots lost.
+- Waiting: probe 919 (e5fd3182 ceiling clip; the 186 re-cut also runs there under its own name).
