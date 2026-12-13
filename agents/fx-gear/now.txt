@@ -1,1 +1,1 @@
-Nether entry phase C (#312): cut-water scoop redone on the cut cell (issue-fx-gear-wetcut efba8829); sim probe 731, then the AFTER race
+Nether entry phase C (#312): cut-water scoop on the cut cell (issue-fx-gear-wetcut efba8829); AFTER race 736 vs 49069465620
