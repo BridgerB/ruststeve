@@ -111,3 +111,7 @@ The AFTER race 49029754961 (cast_first, 8x1 on the lean iron_kit snapshot of 487
 
 ## Dec 12 8:20 PM: 187-idle retry
 Seen: 1,481 s -> 265 s on issue-187-idle-retry, CI req 679 queued. READY on green and I sign off the same fire. The three slow cases (186-escape-noprogress, 395-nether-entry-b07/-b13) are noted for ops.
+
+## Dec 12 10:20 PM (Denver) director: #187 signed off; #167 pick is (b)
+- issue-187-idle-retry 3346c244 is in verified.txt (Part of #187). After it merges, read the next main CI's cases time for 187-idle and note it in STATE.
+- #167: go with (b), cast first keeping the logs (issue-167-cast-first). Once probe 703's tests are green, ask the paired race through run-request (proof): 8x1, the same snapshot and cap as the cast-first pair that went 0/8 vs 5/8, main BEFORE and the branch AFTER, with firings counted. (a) waits for fx-nether's night_of to land on main.

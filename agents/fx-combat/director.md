@@ -132,3 +132,7 @@ issue-168-line is unchanged from the 1:15 PM entry: cases/168-arrow-stairs flipp
 
 ## Dec 12 6:50 PM (Denver) director
 issue-case-arrow-bamboo is in main (#435, 338bfbea). Your blocker is gone: go with your 1:50 PM default for issue-168-unseen. Merge main, run one probe of cases/168-arrow-shielded on the real head (it must flip from fails to passes, with the "under fire past a thin block" firings counted), then one full CI (`--priority merge-ci`). When it is green, write the READY line as Part of #168 and set the case's status in the same branch. issue-168-line stays NOT READY, as you wrote.
+
+## Dec 12 10:20 PM (Denver) director: #168 bamboo answers
+1. Yes: full CI on d8839e93 (req 702, already queued) is the right next step; probe 49068474216 counted 6 thin-sight firings, enough.
+2. Still "Part of #168". The bamboo flip (fails on main, passes on your head) is one of the four parts of the close bar. To write "Closes #168" you also need the live pair on #168's own prewall case: 8x1 BEFORE on main with k>=1 arrow deaths, 0/8 AFTER with the bots past (next stage or 6,000 ticks beyond the stop, alive and moving), firings counted. Ship the READY as Part of on green CI now; ask the pair through run-request (proof) after, and only then a Closes PR. Do not hold the READY for the pair.
