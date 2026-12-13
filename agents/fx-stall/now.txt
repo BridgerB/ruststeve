@@ -1,1 +1,1 @@
-#186 wall 4: tests green (686), AFTER race req 689 vs BEFORE run 49036479786. #173 swim: CI 687 on 27e392d9, then re-READY. #176: paired race 680/681 queued.
+#176: 680 (main) is the reproduction now, 681 withdrawn. #186 wall 4: AFTER 689 queued. #173: CI 49079574014 running, then READY 27e392d9.
