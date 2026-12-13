@@ -3077,6 +3077,7 @@ impl Plan {
         let portal = |c: Cell| {
             w.block_at(world::BlockPos::new(c.0, c.1, c.2)) == Some(BlockKind::NetherPortal)
         };
+        let mut up = false;
         let out = [(0, 1), (0, -1), (1, 0), (-1, 0)]
             .into_iter()
             .map(|(dx, dz)| (feet.0 + dx, feet.1, feet.2 + dz))
@@ -3107,6 +3108,28 @@ impl Plan {
                                 }))
                     })
                     .map(|(_, c)| c)
+            })
+            // Else a step up (#218, race 49069288466: the overworld portal at (99, -53, 25) is
+            // walled at the feet on every face and the one way out is south onto a block, air
+            // over it twice; four of eight bots stood in the portal cell from tick 200 to the
+            // read at 12,040, every stair dig refused): a face with a full block at the feet's
+            // height, open over it to the head, and room over the bot's own head for the jump.
+            .or_else(|| {
+                let head_room = cells.at((feet.0, feet.1 + 2, feet.2)) != path::Class::Solid;
+                [(0, 1), (0, -1), (1, 0), (-1, 0)]
+                    .into_iter()
+                    .map(|(dx, dz)| (feet.0 + dx, feet.1, feet.2 + dz))
+                    .find(|c| {
+                        head_room
+                            && !portal(*c)
+                            && cells.at(*c) == path::Class::Solid
+                            && cells.at((c.0, c.1 + 1, c.2)) == path::Class::Clear
+                            && cells.at((c.0, c.1 + 2, c.2)) == path::Class::Clear
+                    })
+                    .map(|c| {
+                        up = true;
+                        (c.0, c.1 + 1, c.2)
+                    })
             })
             // Over a drop (F2, race 45796865676: the room south of the portal floors at y -54,
             // so (125, -52, -107) stands on nothing and the walk to it was refused 162 times):
@@ -3140,7 +3163,11 @@ impl Plan {
                 tick,
             );
             walk.waypoints = Some(vec![out]);
-            walk.more.kinds = vec![path::MoveKind::Walk];
+            walk.more.kinds = vec![if up {
+                path::MoveKind::JumpUp
+            } else {
+                path::MoveKind::Walk
+            }];
             walk.route = Some(path::Status::Found);
         }
         self.walks += 1;
@@ -3149,8 +3176,9 @@ impl Plan {
             tick,
             format!("home: out of the portal to {out:?}"),
             format!(
-                "from {feet:?}, a portal block; exit {}",
-                self.ender.home.portal_exits
+                "from {feet:?}, a portal block; exit {}{}",
+                self.ender.home.portal_exits,
+                if up { "; a step up" } else { "" }
             ),
         );
         Some(Task::Explore(walk))

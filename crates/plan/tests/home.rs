@@ -1965,6 +1965,40 @@ fn out_of_a_portal_facing_a_pit_the_way_home_steps_down_into_it() {
     );
 }
 
+/// #218 (race 49069288466, lane 0; why at tick 300): the overworld portal walled at the feet on
+/// every face, the only way out a step up south onto a block with air over it twice; the bot
+/// stood in the portal cell from its arrival, every stair dig refused. Out by the step up.
+#[test]
+fn out_of_a_portal_walled_at_the_feet_the_way_home_steps_up() {
+    let mut w = world(
+        home::OVERWORLD,
+        0,
+        column(BlockKind::Stone, 6),
+        [8.5, 40.0, 8.5],
+    );
+    kit(&mut w);
+    for y in 40..=42 {
+        set(&mut w, (8, y, 8), BlockKind::NetherPortal);
+        set(&mut w, (9, y, 8), BlockKind::NetherPortal);
+        set(&mut w, (7, y, 8), BlockKind::Obsidian);
+        set(&mut w, (10, y, 8), BlockKind::Obsidian);
+    }
+    set(&mut w, (8, 39, 8), BlockKind::Obsidian);
+    set(&mut w, (8, 40, 9), BlockKind::Stone);
+    set(&mut w, (8, 40, 7), BlockKind::Stone);
+    for y in 41..=42 {
+        set(&mut w, (8, y, 9), BlockKind::Air);
+    }
+    w.stage_reached = Some(world::stage::Stage::Pearls12);
+    let mut p = racer();
+    run(&mut p, &mut w, 100, 3);
+    assert!(
+        noted(&p, "home: out of the portal to (8, 41, 9)"),
+        "{:?}",
+        notes(&p)
+    );
+}
+
 /// Wall 25 (#215, race 48151366480): five stairs up from the portal the bot stood in a cave
 /// pocket, air over the head (no ceiling within 8) and round it on every side, more than
 /// `stairs::ROCK_FROM` from where the climb began; every heading refused as a cave and the bot
