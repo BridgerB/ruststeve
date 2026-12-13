@@ -1,0 +1,16 @@
+# Nether entry, phase C: the descent after the kit (fx-gear, Part of #312)
+
+Phase C is the way from the made kit to the lava the cast needs. Wall 1 (a stair over a cave floor) was judged and dropped on issue-fx-gear-ledge (b1152630, this file there): it fired in 6 of 8 bots and no bot stopped at a cave floor.
+
+## Wall 2: stairs to a far bank cut into the water beside the bot
+
+- Seen: main's sprint race 49023496239 (8d962a1, 8 seeds x 14 bots, cap 72,000): 82 bots made the kit, 9 entered the Nether. From the kit to the first water bucket: median 3,700 ticks, p75 4,760, 9 bots never; 179,160 ticks on the water way before the scoop; 26 bots cut stairs into water before it. rs-l04-b06: kit at 10,380, 16 cuts at 6 banks, its bucket filled at 17,800. rs-l02-b02: kit at 9,720, 4 cuts on one bank at 13,260 to 13,500, filled at 17,560.
+- Read (`why` with the source split, probe 49052189227): rs-l02-b02 at 13,120 and 13,260 stood among 132 water sources (radius 8, y 33 to 44; 0 to 3 flowing), rs-l04-b06 at 12,220 and 12,360 among 506 (0 to 5 flowing). Memory kept 0 water sources within 24 in all four.
+- Cause: `memory::SeenSource::check` keeps water only with air straight over it (issue 14b: cave water under a ceiling is the aquifer trap). The cave water is never on record, `Plan::scoop` finds no source within 24, and cuts stairs up to a far surface bank through the same water, again and again.
+- Fix (issue-fx-gear-wetcut d0b89b48, 10b2d431): `Plan::cut_water`: with no remembered source within 24 and a water cut near the feet (`water_cuts`, `WATER_CUT_NEAR`), the sources seen within `CUT_WATER_NEAR` (7) of the feet are scooped; noted "scoop the cut's water at". The memory rule stays, so cave water is not sought before a cut. Tests: `after_a_water_cut_the_water_beside_the_feet_is_scooped`, `with_no_water_cut_the_cave_water_is_not_sought` (probe 49053249740, green).
+
+## Judged on the wrong snapshot
+
+The after race 49059836560 (race-fxwet-after 9d24e8ec = dc5854f8 + the fix, the lean iron_kit typecraft snapshot of race 48720736143 lane 0, exact, 8x1, cap 72,000) fired the path 0 times in 8 bots: every bot filled its bucket from surface water at tick 15,020 to 15,040, right after the start, so the wall is not in that snapshot. Nether 0/8 against the before arm's 5/8 (48998613657), with 3 deaths (skeleton, witch, zombie) and 3 to 6 iron pickaxes broken per bot (dc5854f8 lacks main's lean-gate fix 2e0041c1). With 0 firings the pair says nothing about the fix.
+
+The snapshot that holds the wall is the sprint's own: snapshot-iron_kit-49023496239-race-49023496239-lane-2 is rs-l02-b02 at its kit (9,720), the bot that cut into the cave water four times from 13,260. A pair there on main 88de4de1 (before) and on the fix merged with main (after) would judge it.
