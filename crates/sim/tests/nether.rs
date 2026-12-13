@@ -507,8 +507,8 @@ fn digging_a_lakes_bank_lets_the_lava_out() {
     assert_eq!(sim.health, 20.0);
 }
 
-/// `FallingBlock`: gravel over a cell that comes free falls into it, and the gravel on it
-/// follows.
+/// `FallingBlock`: gravel over a cell that comes free falls into it, a block at a time, and the
+/// gravel on it follows.
 #[test]
 fn gravel_falls_into_a_cell_that_comes_free() {
     let mut stage = Stage::new(1, 40, 60);
@@ -517,6 +517,10 @@ fn gravel_falls_into_a_cell_that_comes_free() {
         .spawn((0, 41, 0));
     let (mut sim, _) = joined(stage.build().unwrap());
     sim.setblock((6, 40, 6), state(BlockKind::Air)).unwrap();
+    // 2 ticks to the first fall, about 6 to land, the second 2 behind it.
+    for _ in 0..25 {
+        tick(&mut sim);
+    }
     let column: Vec<Option<BlockKind>> = (39..=42).map(|y| kind(&sim, 6, y, 6)).collect();
     assert_eq!(
         column,
@@ -527,6 +531,45 @@ fn gravel_falls_into_a_cell_that_comes_free() {
             Some(BlockKind::Air)
         ]
     );
+}
+
+/// `FallingBlock.getDelayAfterPlace` and `FallingBlockEntity`: the freed cell stays air for 2
+/// ticks, the gravel leaves its cell on the third and lands a few ticks on; a cell dug under a
+/// column is filled again by the block above it, one at a time (#167's head cell).
+#[test]
+fn gravel_waits_two_ticks_then_falls_as_a_body() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (41, 44), (6, 6), BlockKind::Gravel)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    sim.setblock((6, 41, 6), state(BlockKind::Air)).unwrap();
+    tick(&mut sim);
+    assert_eq!(kind(&sim, 6, 42, 6), Some(BlockKind::Gravel), "still held");
+    tick(&mut sim);
+    assert_eq!(
+        kind(&sim, 6, 42, 6),
+        Some(BlockKind::Air),
+        "left on the 2nd tick"
+    );
+    assert_eq!(sim.falling.bodies.len(), 1);
+    for _ in 0..30 {
+        tick(&mut sim);
+    }
+    let column: Vec<Option<BlockKind>> = (40..=45).map(|y| kind(&sim, 6, y, 6)).collect();
+    assert_eq!(
+        column,
+        [
+            Some(BlockKind::Netherrack),
+            Some(BlockKind::Gravel),
+            Some(BlockKind::Gravel),
+            Some(BlockKind::Gravel),
+            Some(BlockKind::Air),
+            Some(BlockKind::Air)
+        ]
+    );
+    assert_eq!((sim.falling.fell, sim.falling.landed), (3, 3));
+    assert!(sim.falling.bodies.is_empty());
 }
 
 /// A tick that answers the server's keep-alives, for runs past 600 ticks.

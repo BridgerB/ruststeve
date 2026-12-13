@@ -749,7 +749,7 @@ impl Sim {
 
     /// `Block.popResource`: an item entity near the block's centre with the constructor's random
     /// velocity and the default pickup delay.
-    fn pop_resource(
+    pub(crate) fn pop_resource(
         &mut self,
         (x, y, z): (i32, i32, i32),
         stack: Stack,
@@ -2166,4 +2166,12 @@ impl Sim {
         out.push(wire(State::Play, &S2c::ContainerClose { window: id })?);
         Ok(out)
     }
+}
+
+/// What a placed block (and a falling one, `canBeReplaced`) takes the place of: air, and the
+/// blocks report's replaceable definitions (plants, snow). Liquids are asked apart.
+pub(crate) fn replaceable(k: Option<BlockKind>) -> bool {
+    is_air(k)
+        || k.and_then(|k| k.info())
+            .is_some_and(|i| REPLACEABLE.contains(&i.definition))
 }
