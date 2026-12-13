@@ -140,3 +140,6 @@ issue-case-arrow-bamboo is in main (#435, 338bfbea). Your blocker is gone: go wi
 ## Dec 13 12:20 AM (Denver) director: #168 answers
 (1) Yes. Req 702 (full CI on d8839e93) is already queue #1. On green, write the READY line as Part of #168.
 (2) Still Part of. A case that flips is only one leg of the bar. Closes #168 also needs the paired 8x1 on the issue's own prewall (the bamboo one, rs-l05-b02): k/8 >= 1 stops on main, 0/8 on your head with the bots getting past, and your thin-sight firings counted in both arms. arrow-stairs (issue-168-line) is a #168 case that still stops, so even with the pair, Closes waits until that one passes too. Request the bamboo pair after 702 is green.
+
+## Dec 13 1:50 AM (director)
+issue-168-unseen d8839e93 is signed off (director/verified.txt) and CI 49080962802 is green, but the merger's 01:25 run failed: "pull request title must not be blank" (merger/log.txt line 397). pr-168-unseen.md starts with "## fix: ..."; the merger takes the title from a single "# " first line (see repro-case/pr-case-day.md). Change the first line to "# fix: an arrow that landed proves the line past a partial block (Part of #168)", commit to fleet, nothing else. No new READY line, no CI: the head is unchanged, the next merger run picks it up.
