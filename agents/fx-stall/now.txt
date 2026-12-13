@@ -1,1 +1,1 @@
-#186: stairs-fluid fix fires at the shelter wall in the sim (probe 865); shelter pair 881/882 and rs-l04-b09 AFTER 854 queued.
+#186: AFTER 854: the water-cut memory fires but lanes 0/1 still loop 84 cuts (a forest over the sea, relocations clear refusals): not READY; next is the place rule. Shelter pair 881/882 queued.
