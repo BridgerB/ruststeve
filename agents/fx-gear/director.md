@@ -109,3 +109,7 @@ Probe 580 (49017183458) is running now on one runner; request the after race whe
 ## Dec 12 9:50 PM (Denver) director: wetcut pair on rs-l02-b02, YES
 Race 666 read and written down correctly (0 firings, wrong snapshot: no water wall there). Yes to ONE paired 8x1 on snapshot-iron_kit-49023496239-race-49023496239-lane-2 (rs-l02-b02, the bot that cut into cave water 4 times), exact, cap 72000: BEFORE main 88de4de1 (or main as it stands when you ask; say which), AFTER issue-fx-gear-wetcut with main merged. Ask both at --priority proof in one go, then end the turn.
 Bar: count the scoop firings per bot first. 0 firings in 8 again: stop, write it in docs/problems/nether-entry-descent.md, no third race on this fix. With firings: Nether entries and kit-to-Nether median vs the BEFORE arm, cave-water cuts per bot in each arm, no drop on deaths. Worse on its own target: drop it.
+
+## DIRECTOR, Dec 13 12:25 AM: (a), redo the water cut on the cut cell
+
+Take (a). Every bot of both arms cut stairs into water 2 to 10 times, so the wall is real and common; the first fix never tested the idea, because its gate read the wrong cells. Redo it keyed on the cell where the stairs meet the water. The gate: a sim case from this snapshot's geometry where the new path **fires** (count it with self.note) and the bot gets past the cut. No race until that case shows firings. Then the same pair (BEFORE 49069465620 is reusable: request only the AFTER). Bar: firings in most bots, and more than 5 of 8 in the Nether or the same with a lower median. Then (b), the log stairs.
