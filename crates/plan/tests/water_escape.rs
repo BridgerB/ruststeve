@@ -289,15 +289,17 @@ fn a_flooded_shaft_with_nowhere_to_swim_is_burrowed_out_of_and_shut() {
 
 /// Issue 186 wall 4 (race 49019209745 lane 5, `why` at 31000): afloat in a flooded shaft a cell
 /// over its floor, every roof at the feet's level gravel under the sea, rock a level down. Here
-/// the shaft is (8, 50 to 52, 8) under a gravel lid, fed from the north, gravel over all at y 53:
-/// no burrow from the feet (51). The escape sinks to (8, 50, 8), burrows east from there, walks
-/// in and shuts the door.
+/// the shaft is (8, 50 to 52, 8) under a gravel lid, fed from the north, gravel over all at y 53
+/// and the sea on it at y 54 (no notch: a notch at the float level has the sea over it): no
+/// burrow from the feet (51). The escape sinks to (8, 50, 8), burrows east from there, walks in
+/// and shuts the door.
 #[test]
 fn a_flooded_shaft_with_gravel_over_the_feet_is_burrowed_out_of_a_level_down() {
     let mut w = world([8.5, 51.2, 8.5]);
     for x in 4..=12 {
         for z in 4..=12 {
             set(&mut w, (x, 53, z), state(BlockKind::Gravel));
+            set(&mut w, (x, 54, z), water(0));
         }
     }
     for y in 50..=52 {
