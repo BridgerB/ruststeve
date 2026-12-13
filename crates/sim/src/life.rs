@@ -365,6 +365,53 @@ const SOURCE_PLAYERS: i32 = 7;
 /// The steps a flight or a line of sight is sampled at, in blocks.
 const SAMPLE: f64 = 0.2;
 
+/// A bamboo stalk's collision column in its cell, as `[x0, z0, x1, z1]`
+/// (`BambooStalkBlock.getCollisionShape`: a column 3 of 16 wide, moved by the state's XZ
+/// offset, which `BlockBehaviour` takes from `Mth.getSeed(x, 0, z)`: each axis
+/// `((seed bits & 15) / 15 - 0.5) × 0.5`, held within 0.25).
+pub fn bamboo_stalk(x: i32, z: i32) -> [f64; 4] {
+    let l = i64::from(x.wrapping_mul(3_129_871)) ^ i64::from(z).wrapping_mul(116_129_781);
+    let l = l
+        .wrapping_mul(l)
+        .wrapping_mul(42_317_861)
+        .wrapping_add(l.wrapping_mul(11));
+    let seed = l >> 16;
+    #[allow(clippy::cast_precision_loss)]
+    let off = |bits: i64| {
+        let f = (bits & 15) as f32 / 15.0;
+        ((f64::from(f) - 0.5) * 0.5).clamp(-0.25, 0.25)
+    };
+    let (ox, oz) = (off(seed), off(seed >> 8));
+    let (lo, hi) = (6.5 / 16.0, 9.5 / 16.0);
+    [
+        f64::from(x) + lo + ox,
+        f64::from(z) + lo + oz,
+        f64::from(x) + hi + ox,
+        f64::from(z) + hi + oz,
+    ]
+}
+
+/// Whether the segment `a` to `b` passes through the box `lo` to `hi` (slabs).
+pub(crate) fn segment_meets_box(a: [f64; 3], b: [f64; 3], lo: [f64; 3], hi: [f64; 3]) -> bool {
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for i in 0..3 {
+        let d = b[i] - a[i];
+        if d.abs() < 1e-12 {
+            if a[i] < lo[i] || a[i] > hi[i] {
+                return false;
+            }
+            continue;
+        }
+        let (u, v) = ((lo[i] - a[i]) / d, (hi[i] - a[i]) / d);
+        t0 = t0.max(u.min(v));
+        t1 = t1.min(u.max(v));
+        if t0 > t1 {
+            return false;
+        }
+    }
+    true
+}
+
 /// A fire block a fireball left, and its own clock (`FireBlock.tick`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fire {
@@ -553,6 +600,9 @@ pub struct Life {
     pub mob_arrow_from: std::collections::BTreeMap<i32, i32>,
     pub mob_arrows_shot: u64,
     pub mob_arrows_landed: u64,
+    /// Where the run's first mob arrows ended (a block, the player, the shield, their life),
+    /// for a case's ledger: a case whose bot is shot less than its recording reads why.
+    pub mob_arrow_ends: Vec<String>,
 }
 
 impl Default for Life {
@@ -626,6 +676,7 @@ impl Default for Life {
             mob_arrow_from: std::collections::BTreeMap::new(),
             mob_arrows_shot: 0,
             mob_arrows_landed: 0,
+            mob_arrow_ends: Vec::new(),
         }
     }
 }
@@ -884,29 +935,53 @@ impl Sim {
         Ok(out)
     }
 
-    /// Whether nothing that collides lies between two points (sampled; a partial block counts
-    /// as a whole one).
+    /// Whether nothing that collides lies between two points (sampled). A partial block stops
+    /// the line up to its top only (`Collision::Partial`: a slab's lower half, a pointed
+    /// dripstone's 0.6875), across the whole cell: the game clips its real box
+    /// (`ClipContext.Block.COLLIDER`), and counting it as a whole cube hid the bot from a
+    /// skeleton whose eye was over a dripstone tip beside it (#168, rs-l06-b11 at 68,400: ten
+    /// arrows in the recording, none here).
     pub fn sight(&self, a: [f64; 3], b: [f64; 3]) -> bool {
+        self.sight_stop(a, b).is_none()
+    }
+
+    /// The first sampled point between two points that lies in something that collides, as
+    /// its cell, or `None` with a clear line (`sight`).
+    pub fn sight_stop(&self, a: [f64; 3], b: [f64; 3]) -> Option<(i32, i32, i32)> {
         let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let len = d.iter().map(|v| v * v).sum::<f64>().sqrt();
         let steps = (len / SAMPLE).ceil().max(1.0) as u32;
-        (0..=steps).all(|i| {
+        (0..=steps).find_map(|i| {
             let t = f64::from(i) / f64::from(steps);
             let p = [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
-            self.state_at(
+            let c = (
                 p[0].floor() as i32,
                 p[1].floor() as i32,
                 p[2].floor() as i32,
-            )
-            .is_none()
-                || self
-                    .solid(
-                        p[0].floor() as i32,
-                        p[1].floor() as i32,
-                        p[2].floor() as i32,
-                    )
-                    .is_none()
+            );
+            // Outside the model's columns nothing is known to collide.
+            self.state_at(c.0, c.1, c.2)?;
+            self.line_meets([c.0, c.1, c.2], p, a, b).then_some(c)
         })
+    }
+
+    /// Whether the segment `a` to `b`, sampled at `p` inside cell `c`, is in what collides
+    /// there: under a flat box's top, anywhere in a cube, and for a bamboo stalk only where the
+    /// segment crosses the stalk's own thin column (`bamboo_stalk`).
+    pub(crate) fn line_meets(&self, c: [i32; 3], p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> bool {
+        let Some(top) = self.solid(c[0], c[1], c[2]) else {
+            return false;
+        };
+        let bamboo = self
+            .state_at(c[0], c[1], c[2])
+            .and_then(data::block_of_state)
+            .is_some_and(|k| k == BlockKind::Bamboo);
+        if !bamboo {
+            return p[1] - p[1].floor() < top;
+        }
+        let [x0, z0, x1, z1] = bamboo_stalk(c[0], c[2]);
+        let (lo, hi) = ([x0, f64::from(c[1]), z0], [x1, f64::from(c[1]) + 1.0, z1]);
+        segment_meets_box(a, b, lo, hi)
     }
 
     /// The blazes' tick (`Blaze$BlazeAttackGoal.tick`).
@@ -1925,17 +2000,24 @@ impl Sim {
         )?])
     }
 
-    /// `use_item`: start eating the held food when there is room for it.
-    pub(crate) fn on_use_item(&mut self, sequence: i32) -> Result<Vec<Wire>, EncodeError> {
-        // A shield in either hand goes up (the offhand is menu slot 45).
+    /// `use_item`: the item in the packet's hand is used (`handleUseItem`:
+    /// `getItemInHand(hand)`), the main hand's 0 or the off hand's 1 (menu slot 45): a shield
+    /// there goes up, the main hand's food is eaten when there is room for it. A use of the
+    /// main hand never raises an off-hand shield: it did here, and with no release after a
+    /// meal the shield then stood up for the rest of the run (#168, rs-l06-b11: 13 of the
+    /// sim's first 24 arrows "stopped by the shield" of a bot that only ate; the recording's
+    /// took 10 of 17).
+    pub(crate) fn on_use_item(
+        &mut self,
+        hand: i32,
+        sequence: i32,
+    ) -> Result<Vec<Wire>, EncodeError> {
         // Not while an axe's blow has it cooling down (`ItemCooldowns`: the use is refused).
         let shield = |s: Option<(ItemKind, i32)>| s.is_some_and(|(k, _)| k == ItemKind::Shield);
-        let slot = if shield(self.survival.held_stack()) {
-            Some(self.survival.held_slot_index())
-        } else if shield(self.survival.slots.get(45).copied().flatten()) {
-            Some(45)
+        let slot = if hand == 1 {
+            shield(self.survival.slots.get(45).copied().flatten()).then_some(45)
         } else {
-            None
+            shield(self.survival.held_stack()).then(|| self.survival.held_slot_index())
         };
         if let Some(slot) = slot
             && self.ticks >= self.survival.life.shield_cooldown_until
@@ -1943,6 +2025,10 @@ impl Sim {
         {
             self.survival.life.blocking_since = Some(self.ticks);
             self.survival.life.blocking_slot = slot;
+        }
+        // The off hand's use ends here: what follows is the main hand's item.
+        if hand == 1 {
+            return Ok(vec![wire(State::Play, &S2c::BlockChangedAck { sequence })?]);
         }
         // An eye of ender is thrown toward the stronghold (`EnderEyeItem.use`, issue 19).
         if let Some(thrown) = self.use_eye() {
