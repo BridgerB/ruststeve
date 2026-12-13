@@ -1,3 +1,5 @@
+# fix(plan): cast first on the lean route, keeping the logs (Nether 5/8 vs 1/8)
+
 Part of #167. On the lean route, once the kit is whole, the bot no longer does the second stocking (meat hunt, bow, waited night): it stocks only the stock row's wood until it holds 4 logs, then goes straight down to the descent and the cast. The switch is data: `config/route.toml` `[switch] cast_first = true`.
 
 What changed:
@@ -23,5 +25,5 @@ CI: run <RUN>, green on the head <HEAD> (request <REQ>).
 
 Not verified / caveats:
 - One world, one snapshot (typecraft): eight bots from one start.
-- 4 of the 5 that entered died in the Nether (fire 48,660; wither skeletons 45,580 and 80,520; piglin 52,860): after entry, fx-nether's and fx-combat's walls. No meat or Nether provisions are stocked by design; they ate to 20 before entry.
+- 4 of the 5 that entered died in the Nether (fire 48,660; wither skeletons 45,580 and 80,520; piglin 52,860): after entry: fx-nether's and fx-combat's walls, not this change's. No meat or Nether provisions are stocked by design; they ate to 20 before entry.
 - Only the lean route changes; `lean = false` is untouched.
