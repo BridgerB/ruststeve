@@ -1388,3 +1388,11 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - Run 49142185058 on 8b7f1fd (the bot's own commit): 187-idle-gear (rs-l00-b08 of 49109580408) still PASSES (71,680). Not a commit gap.
 - Real ledger 48,000-50,500: stairs up from (295,48,-390) fail NoPath, then 49,460 cut 6 stairs to (289,53,-390); 49,540 into gravel at (288,55..57,-390): escape-wall x4 (in_wall 20 -> 11, each "dig (288,55,-390)", gravel 10 -> 14). From 49,740 "Boxed at (288,56,-390): falling block over" all four sides at y 57 and 58; relocate 4..6 of 6 all Boxed; idle to the cap.
 - Cause class: falling gravel (in_wall + Boxed), the same gap as wip-case-inwall's gravel model. Main has no falling blocks, so the sim never buries the bot. Next look: run 187-idle-gear on wip-case-inwall (a 4th cut for the common gap). probe-8b7f1fd deleted.
+
+## wip-case-inwall de675e0d judged, probe 891 = run 49143025547 (Dec 13, 11:03 AM)
+- sim tests all green (ice: ice_broken_over_ground_becomes_water, ice_broken_over_air_leaves_air); workspace clippy -D warnings green.
+- Flips unchanged: 168-arrow-jungle died 34,180; 186-escape-noprogress no-progress 49,840; 342-stairs-lane7 no-progress 28,240 (probes 892 re-cut 186, 893 bisect).
+- Re-judge, k of n each (exact = stops as its bot did):
+  - #167 b13 (167-cap-rs-l05-b13): Stopped 71,960 no-progress, task idle; the bot capped at 72,000 in stairs. Not exact: 0 of 1. b00: Stopped 72,000 stage-by, task stairs: matches.
+  - #405 405-drown-escape (rs-l00-b00 of 49109580408): PASSES 35,720 (real drowned 29,720). 405-drown-nether (rs-l04-b02 of 49084961329): PASSES 37,820. 0 of 2. The ice rule did not move either (same ticks as before); in -escape the sim digs up column -24 through ice with air under it (the bot's own shaft), which stays air in the game too; the real bot dug column -25 into cobblestone. The split is the route, before any ice.
+- k of n stays 6 of 152.
