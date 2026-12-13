@@ -1,1 +1,1 @@
-#0 walk: held for Bridger (split +1.7-5.4 runner-min/run; early-stop budget choices in STATE 3:00 AM); nothing queued
+#0 walk: held for Bridger (split +1.7-5.4 runner-min/run; early-stop budget choices in STATE 2:46 AM); nothing queued
