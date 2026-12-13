@@ -1,1 +1,1 @@
-#167: CI 784 for 167-cap-rs-l04-b00; in_wall damage on wip-case-inwall (probes 786-788) for the b13 cut
+#167: CI 784 (b00 case); gravel fall + in_wall model on wip-case-inwall 6336e849, probe 791 (suite + b13)
