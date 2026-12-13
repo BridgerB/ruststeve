@@ -1238,3 +1238,10 @@ Probe 740 asked (1 runner): tests + clippy and the 176-bed-night case again. REA
 ## HANDOFF (Dec 13 1:03 AM Denver, cloud): CI 723 green: READY issue-case-day
 CI 723 = run 49083396726 on issue-case-day 6c332a5e (the branch head): success. READY written: 2026-12-13 issue-case-day 6c332a5e05138ee0218aa40122e8aba57c10d512 49083396726 agents/repro-case/pr-case-day.md Part of #176. pr-case-day.md's CI line filled.
 After its merge: 176-drown-lift re-cut on main (day = 1) with status "passes" and the comment (director 12:20 AM), on my next case branch (the bed one).
+
+## HANDOFF (Dec 13 1:07 AM Denver, cloud): probe 740 read: the bed laid and used, then the wall escape (the 8:20 PM symptom)
+Probe 740 = run 49084088921 (wip-bed-wake 104e5b7e): beds 8 passed, clippy -p sim -p bot exit 0. Case 176-bed-night: 36,409 bed: place BrownBed at (-85, 15, 439), 36,410 placed (foot, head (-85, 15, 438)), 36,410 use at (-85, 15, 438); NO "bed: asleep" note; 36,411 escape-wall (trapped in wall; cut idle), stalled 1,200 ticks at a time; the body at (-84.5, 15.5625, 438.5) at 37,200 and 38,400 (on the bed's top, 0.5625; the sim's own pos for a sleeper is head + 0.6875 and is not sent to the client); Passed 48,500.
+parity gap: #176 176-bed-night diverges at tick 36,411: after the bed's use the case's plan takes escape-wall (trapped in wall) instead of the sleep the real bot noted at 36,440 (asleep, 1 of 9, up, stairs #348). Open: whether the sim's sleep answer (pose 2, sleeping pos, "sleep.players_sleeping 1 9") reached the world before the escape's check, and where the recording's body was after its use.
+wip-bed-wake 3e988c1b: SHOW_WIDTH cherry-picked (93098d81).
+Probe 743 asked (1 runner): parity --show (SHOW_WIDTH 700) at 36,409..36,445: body, controls, chat, the player's pos/pose/sleeping in both. READ FOR: the sim's pose/sleeping after the use against the recording's, and the body the escape judged.
+Board: req 680 still queued (not mine).
