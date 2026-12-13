@@ -359,7 +359,7 @@ fn parity(
         }
         if std::env::args().any(|a| a == "--show") {
             for (name, s, r) in &diffs {
-                let (a, b) = around_first_difference(s, r, 160);
+                let (a, b) = around_first_difference(s, r, show_width());
                 println!("  {name}: sim ..{a}..\n  {name}: recording ..{b}..");
             }
         }
@@ -430,7 +430,7 @@ fn bisect(
         plans.len()
     );
     for (name, a, b) in &plans {
-        let (a, b) = around_first_difference(a, b, 160);
+        let (a, b) = around_first_difference(a, b, show_width());
         println!("  plan {name}: run ..{a}..\n  plan {name}: recording ..{b}..");
     }
     println!("the run's own step: {}", choice(plan, sim, table));
@@ -837,4 +837,12 @@ mod tests {
             );
         }
     }
+}
+
+/// How much of a differing field `--show` prints round its first difference (wip: `SHOW_WIDTH`).
+fn show_width() -> usize {
+    std::env::var("SHOW_WIDTH")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(160)
 }
