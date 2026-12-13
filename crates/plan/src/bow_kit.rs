@@ -710,6 +710,21 @@ pub fn web_tool(w: &World) -> bool {
 
 const BOW_HERE_OVER: &str = "the bow on the way over";
 
+// >>> end night (issue 70, docs/problems/end-bow.md wall 9)
+/// Blocks off the night round's column its points stand: the ledger's sight of a mob (it
+/// "appeared at 32"), and over the 24 a hostile spawns from a player (`NaturalSpawner`), so
+/// each leg brings new spawn ground in sight (race 49148335739: one column held 10,000 ticks of
+/// night, no spider within 32, the first one at 47,680 after dawn).
+pub const NIGHT_RING: f64 = 32.0;
+/// Points a lap of the round: east, south, west, north.
+pub const NIGHT_RING_POINTS: usize = 4;
+/// Blocks on the plane from a round's point that end its leg: an eighth of `NIGHT_RING`, so most
+/// of each leg is walked (the kit's look points take 12, for points far apart).
+pub const NIGHT_POINT_REACH: f64 = 4.0;
+/// Walks begun on one leg before it is passed over (a point with no route: water, a cliff).
+pub const NIGHT_LEG_WALKS: u32 = 3;
+// <<< end night
+
 impl Plan {
     /// `[bow_kit]`, read once.
     fn bow_kit_rules(&mut self, tick: u64) -> BowKitRules {
@@ -1818,8 +1833,9 @@ impl Plan {
     /// never-fought kind within the flee radius). Race 47431591210's eight bots sat every night
     /// of the phase out in a hut, met about 8 spiders each and hunted 2 in all: 1 bow in 6
     /// kits, with arrows held in 5. With the guards met: out of the hut by a wall cell, string
-    /// lying picked up, a seen spider hunted, else ground held under the sky so a spider that
-    /// sees the bot comes to it. `None` with a guard failed: the caller's hut stands, and a bot
+    /// lying picked up, a seen spider hunted, else a round walked about the ground where none
+    /// was first seen (`NIGHT_RING`): race 49148335739 held one plains column 10,000 ticks of
+    /// night and no spider came within 32, so ground held is no hunt. `None` with a guard failed: the caller's hut stands, and a bot
     /// that had left it gets a new one (at most `[bow_kit] huts` a night).
     pub fn end_kit_night_string(&mut self, w: &World, tick: u64) -> Option<Task> {
         let rules = self.table.as_ref()?.survival.clone();
@@ -1830,6 +1846,9 @@ impl Plan {
             self.end_portal.night_huts = 0;
             self.end_portal.night_out = false;
             self.end_portal.night_holding = false;
+            self.end_portal.night_home = None;
+            self.end_portal.night_leg = 0;
+            self.end_portal.night_leg_walks = 0;
         }
         if let Some(guard) = night_guard(w, &rules) {
             if self.end_portal.hut_night == Some(day)
@@ -1880,18 +1899,79 @@ impl Plan {
             );
             return Some(t);
         }
+        self.end_kit_night_round(w, tick)
+    }
+
+    /// No spider seen by night: a lap of `NIGHT_RING_POINTS` points `NIGHT_RING` off the
+    /// column where none was first seen (east, south, west, north), walked by the overland's
+    /// legs, round again till dawn or a spider. Each leg is noted once; a leg is over at
+    /// `NIGHT_POINT_REACH`, on arrival, or after `NIGHT_LEG_WALKS` walks begun on it.
+    fn end_kit_night_round(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let home = *self
+            .end_portal
+            .night_home
+            .get_or_insert([body.pos[0].floor() as i32, body.pos[2].floor() as i32]);
         if !self.end_portal.night_holding {
             self.end_portal.night_holding = true;
             self.note(
                 tick,
-                "end kit: holding ground for the night's spiders".to_owned(),
+                "end kit: night round for spiders".to_owned(),
                 format!(
-                    "the guards met; day time {:?}; {}",
+                    "the guards met, none seen; {NIGHT_RING_POINTS} points {NIGHT_RING:.0} off ({}, {}); day time {:?}; {}",
+                    home[0],
+                    home[1],
                     w.day_time(),
                     line_short(w)
                 ),
             );
         }
+        let k = self.end_portal.night_leg as usize % NIGHT_RING_POINTS;
+        let (dx, dz) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][k];
+        let p = [
+            f64::from(home[0]) + 0.5 + dx * NIGHT_RING,
+            f64::from(home[1]) + 0.5 + dz * NIGHT_RING,
+        ];
+        let dd = (p[0] - body.pos[0]).hypot(p[1] - body.pos[2]);
+        if dd <= NIGHT_POINT_REACH
+            || self.overland.arrived
+            || self.end_portal.night_leg_walks >= NIGHT_LEG_WALKS
+        {
+            self.end_portal.night_leg += 1;
+            self.end_portal.night_leg_walks = 0;
+            self.overland.arrived = false;
+            self.overland.fix = None;
+            self.retry_at = tick + crate::RETRY_TICKS;
+            return Some(Task::Idle);
+        }
+        if self
+            .overland
+            .fix
+            .is_none_or(|(q, _)| (q[0] - p[0]).hypot(q[1] - p[1]) > NIGHT_POINT_REACH)
+        {
+            self.overland.retarget((p, 0.0), true);
+            self.end_portal.night_leg_walks += 1;
+            self.note(
+                tick,
+                format!(
+                    "end kit: night round, leg {} toward ({:.0}, {:.0})",
+                    self.end_portal.night_leg + 1,
+                    p[0],
+                    p[1]
+                ),
+                format!(
+                    "{dd:.0} off; walk {} of the leg",
+                    self.end_portal.night_leg_walks
+                ),
+            );
+        }
+        self.end_portal.wood_legs = true;
+        let t = self.overland_task(w, tick);
+        self.end_portal.wood_legs = false;
+        if let Some(t) = t {
+            return Some(t);
+        }
+        self.overland.arrived = true;
         self.retry_at = tick + crate::RETRY_TICKS;
         Some(Task::Idle)
     }

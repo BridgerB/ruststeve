@@ -702,19 +702,61 @@ fn the_end_kits_night_hunts_a_seen_spider_for_string_with_the_guards_met() {
 }
 
 #[test]
-fn the_end_kits_night_holds_ground_with_no_spider_seen_noted_once_a_night() {
+fn the_end_kits_night_with_no_spider_seen_walks_a_round_noted_once_a_night() {
+    // Race 49148335739: ground held on one plains column 10,000 ticks of night, no spider came
+    // within 32. With none seen the night walks a round of points NIGHT_RING off.
     let w = night_world();
     let mut p = Plan::with_table(Aim::Race, table());
     for tick in [100, 140] {
         let t = p.end_kit_night_string(&w, tick);
-        assert!(matches!(t, Some(Task::Idle)), "{t:?} {:?}", told(&p));
+        assert!(t.is_some(), "{:?}", told(&p));
     }
-    let held = notes(&p)
+    let n = notes(&p);
+    let round = n
         .iter()
-        .filter(|x| *x == "end kit: holding ground for the night's spiders")
+        .filter(|x| *x == "end kit: night round for spiders")
         .count();
-    assert_eq!(held, 1, "{:?}", told(&p));
+    assert_eq!(round, 1, "{:?}", told(&p));
+    assert!(
+        n.iter()
+            .any(|x| x.starts_with("end kit: night round, leg 1 toward")),
+        "{:?}",
+        told(&p)
+    );
+    let home = p
+        .end_portal
+        .night_home
+        .unwrap_or_else(|| panic!("no round"));
+    let body = w.body.unwrap_or_else(|| panic!("no body"));
+    assert_eq!(
+        home,
+        [body.pos[0].floor() as i32, body.pos[2].floor() as i32]
+    );
     assert_eq!(p.end_portal.night_hunts, 0);
+}
+
+#[test]
+fn the_end_kits_night_round_goes_on_to_the_next_leg_at_its_point() {
+    let w = night_world();
+    let mut p = Plan::with_table(Aim::Race, table());
+    let _ = p.end_kit_night_string(&w, 100);
+    // Arrived at leg 1's point: leg 2, then a walk toward the south point.
+    p.overland.arrived = true;
+    let _ = p.end_kit_night_string(&w, 140);
+    assert_eq!(p.end_portal.night_leg, 1);
+    let _ = p.end_kit_night_string(&w, 180);
+    assert!(
+        notes(&p)
+            .iter()
+            .any(|x| x.starts_with("end kit: night round, leg 2 toward")),
+        "{:?}",
+        told(&p)
+    );
+    // A spider seen: hunted, the round left.
+    let mut w2 = w.clone();
+    add(&mut w2, 51, EntityKind::Spider, [10.5, 64.0, 0.5]);
+    let t = p.end_kit_night_string(&w2, 220);
+    assert!(matches!(t, Some(Task::Hunt(_))), "{t:?} {:?}", told(&p));
 }
 
 #[test]

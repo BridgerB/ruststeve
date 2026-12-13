@@ -317,6 +317,11 @@ pub struct EndPortalState {
     /// The hut left this night, and ground held with no spider seen (each noted once a night).
     pub night_out: bool,
     pub night_holding: bool,
+    /// The night's round with no spider seen: the column it is walked about (where the night's
+    /// hunt first found none), its leg (`NIGHT_RING_POINTS` a lap) and the walks begun on it.
+    pub night_home: Option<[i32; 2]>,
+    pub night_leg: u32,
+    pub night_leg_walks: u32,
     /// Night hunts begun over the kit.
     pub night_hunts: u32,
     // <<< end night
