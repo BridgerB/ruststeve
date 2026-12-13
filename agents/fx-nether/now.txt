@@ -1,1 +1,1 @@
-#219: deck rule on issue-219-post-eyes 85e44c06; probe 722 re-runs tests (719 red on a test bug); pair = 392 / after on the same b13 snapshot once green
+#219: deck rule green (722); pair = 392 (main, before) / 724 (issue-219-post-eyes 85e44c06, after), exact prewall rs-l04-b13 of 48481289227, 8x1 cap 15600
