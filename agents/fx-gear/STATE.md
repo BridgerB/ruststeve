@@ -426,3 +426,10 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 ## HANDOFF (Dec 13, probe 658 red on a borrow error; 659 asked)
 
 - 658 = run 49052896934: failure at compile only (E0502 in Plan::cut_water: the candidate filter borrowed self while the loop refused). Fixed in 10b2d431 (candidates collected first). Probe 659: the same command on that head (1 runner, 42 ahead). Next as in the previous HANDOFF.
+
+## HANDOFF (Dec 13, probe 659 green; after race 666 asked)
+
+- 659 = run 49053249740: success. clippy -p plan -p replay all targets clean; cargo test -p plan --no-fail-fast: 106 test binaries ok, 0 failed, among them `after_a_water_cut_the_water_beside_the_feet_is_scooped` and `with_no_water_cut_the_cave_water_is_not_sought`.
+- After arm, as the director's 6:25 PM words ("one 8x1 AFTER race against 5/8"): ref race-fxwet-after 9d24e8ec = dc5854f8 + d0b89b48 + 10b2d431 cherry-picked clean (scoop.rs and cast.rs equal on dc5854f8 and main; not compiled on that base). Request 666 (race.yml, proof, 9 jobs, 43 ahead): lanes=8 bots=1 seed=typecraft start=snapshot snapshot=race-48720736143/snapshot-iron_kit-48720736143-race-48720736143-lane-0.tar.zst exact=true cap=72000 minutes=90 goal=race revive=false. Before = 48998613657 (5/8, median 48,094).
+- Caveat to write with the result: dc5854f8 lacks main's lean-gate fix, so both arms lose about half their ticks re-making iron pickaxes; a pair on main would judge this cleaner.
+- When 666 reports: count "scoop the cut's water at" per bot (release evidence-lane-N ledgers; summary.md's notes table counts it too), water cuts ("escape-water (trapped in water; cut") per bot, kit-to-first-scoop ticks, Nether entries and their ticks, and for each entrant its food and logs at entry and alive and moving 6,000 ticks after. 0 firings = stop, write it down. Bar: above 5/8 and median under 47,940; worse = drop, write it in docs/problems/nether-entry-descent.md on issue-fx-gear-wetcut. Pass = that text + brain note (portal or scoop design note, pin bumped), merge origin/main, cargo fmt, ONE full CI, READY line (Part of #312).

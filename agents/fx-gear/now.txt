@@ -1,1 +1,1 @@
-Nether entry phase C (#312): stairs cut into water after the kit (bank stairs while a water bucket is owed); why probe 646
+Nether entry phase C (#312): stairs cut into water: scoop the cut water (issue-fx-gear-wetcut); after race 666
