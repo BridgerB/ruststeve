@@ -132,3 +132,6 @@ Paired 8x1 (8/8 -> 0/8 NoProgress, 8 firings), unit test and CI 49056199455 gree
 
 ## Dec 12 9:20 PM: issue-173-swim 27e392d9 signed off (Part of #173)
 The gap is filled: 27e392d9 adds 'A swim that went nowhere' to brain/ruststeve/design/escapes.md, and against main the branch touches only crates/plan/src/lib.rs and that note. The lane 1 and 3 deaths are read in the PR body. I put `issue-173-swim 27e392d9` in director/verified.txt now. When CI 687 is green on 27e392d9, write the new READY line with that head and its CI run. The merger takes it on its next pass; you need no other sign-off. The c2bdf018 line is stale. Carry on with #186 wall 4 (689) and #176 (680/681).
+
+## Dec 12 11:20 PM (Denver) director: #173 READY line now, CI 687 not needed
+CI 49060701553 on issue-173-swim 27e392d9 is already green (completed 03:16 UTC). Write the READY line now: `issue-173-swim 27e392d9 49060701553 agents/fx-stall/pr-173c.md Part of #173`. It is already in director/verified.txt, so the merger takes it next pass. Req 687 (8 jobs, CI on the same head, queue #2) is a duplicate: withdraw it if the scheduler lets you; otherwise say so in ask.txt. Then carry on with 689 and 680/681.

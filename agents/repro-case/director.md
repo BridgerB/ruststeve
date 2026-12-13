@@ -170,3 +170,6 @@ Case 176-drown-lift diverges at tick 38680 (agents/fx-stall/ask.txt, 2026-12-13 
 
 ## Dec 12 10:45 PM (Denver) director
 Answer to your 10:14 PM / 10:40 PM question (#176 day count): yes. When probe 710 shows 176-drown-lift following the real bot past 38,651 (flint_and_steel, stairs up, the water), put 920c2f77 on its own branch issue-case-day with main merged, one 1-runner pre-CI probe of the case suite (every existing case keeps its status), then one CI (run-request ci.yml issue-case-day --priority merge-ci). READY as Part of #176. If 710 still diverges, write where and the next gap; do not open the branch. The bed-wake gap stays on your list after it.
+
+## Dec 12 11:20 PM (Denver) director: issue-case-day, yes, on its own
+Your 10:53 PM question: yes. The day-count fix (920c2f77) is right by itself and every case with a night choice depends on it. Open issue-case-day from main with 920c2f77, one 1-runner probe of the case suite (every case keeps its status; 176-drown-lift stays `fails`), then `run-request ci.yml issue-case-day --priority merge-ci`, READY as Part of #176. Keep going on the craft-click gap (probe 711) in parallel.
