@@ -1616,6 +1616,7 @@ impl Plan {
             readied: false,
             cast_first: cast_first_default(),
             cast_logs_noted: false,
+            cast_cut: None,
             spare_remake_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
