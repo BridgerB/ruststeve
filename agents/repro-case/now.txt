@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; 186 parity error on wip-case-inwall, debug probe 802 (cells round the gravel dig)
+#167: issue-case-167 READY; 186 cause found (drop left inside landed gravel), fix e28c37db on wip-case-inwall, suite probe 804
