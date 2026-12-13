@@ -2861,6 +2861,116 @@ fn no_meal_begins_in_the_air() {
     assert!(p.dragon_holds_meal(&air));
 }
 
+// >>> recover meal (issue 70)
+/// The goal table, as the race reads it.
+fn race_plan() -> Plan {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/goals.toml"
+    ))
+    .unwrap_or_default();
+    let goals: plan::make::Goals =
+        toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+    let table = Arc::new(plan::make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}")));
+    Plan::with_table(Aim::Race, table)
+}
+
+#[test]
+fn a_recovery_with_no_health_gained_eats_with_the_holding_dragon_past_the_ring() {
+    // Race 49049507920 lane 5: every crystal gone, then 20,000 ticks at 13.7 health and food 17
+    // (no natural regeneration) with cooked porkchops held, 17 from the fountain; the meal
+    // waited for the holding dragon 40 off, and it was 7 to 36 off.
+    let feet = [3.5, 64.0, 17.5];
+    let mut w = end_at(feet);
+    w.player.health = Some(3.0);
+    w.player.food = Some(17);
+    w.inventory
+        .slots
+        .insert(36, (data::ItemKind::CookedPorkchop, 10));
+    // Holding, 25 off on the plane: past the ring, inside MEAL_CLEAR.
+    with_dragon(&mut w, [3.5, 80.0, -7.5], 0, 0.0);
+    let mut p = race_plan();
+    assert!(p.dragon_holds_meal(&w), "the always row's meal waits");
+    assert!(!p.stall_meal_held(&w));
+    // Recovery begins; the dragon within RECOVER_DRAGON keeps the old meal off.
+    assert!(p.recover_step(&w, 0).is_some());
+    assert!(p.dragon.recovering);
+    assert!(matches!(p.task, plan::Task::Idle), "{:?}", p.task.name());
+    // The health comes back to 13.7 by a meal and stops there at food 17.
+    w.player.health = Some(13.7);
+    assert!(p.recover_step(&w, 100).is_some());
+    assert!(
+        p.recover_step(&w, 100 + dragon::RECOVER_STALL_TICKS - 1)
+            .is_some(),
+        "not stalled yet"
+    );
+    assert!(matches!(p.task, plan::Task::Idle));
+    assert_eq!(
+        p.recover_step(&w, 100 + dragon::RECOVER_STALL_TICKS),
+        None,
+        "the meal's row steps it"
+    );
+    assert!(matches!(p.task, plan::Task::Eat(_)), "{:?}", p.task.name());
+    assert!(p.dragon.recover_stall_meal);
+    assert_eq!(p.dragon.recover_stall_meals, 1);
+    assert!(
+        p.events_since(0)
+            .iter()
+            .any(|e| e.what == "recover: eat to heal, no health gained in 600 ticks"),
+        "{:?}",
+        p.events_since(0)
+            .iter()
+            .map(|e| &e.what)
+            .collect::<Vec<_>>()
+    );
+    // The meal runs under its own guard: not cut by the 40, cut once the dragon is in the ring.
+    let running = Some(plan::make::Always::Eat);
+    assert_eq!(p.meal_cut(&w, 700, running), running);
+    let mut near = w.clone();
+    with_dragon(&mut near, [3.5, 80.0, 7.5], 0, 0.0);
+    assert!(p.stall_meal_held(&near), "10 off: inside the ring");
+    assert_eq!(p.meal_cut(&near, 701, running), None);
+    assert!(!matches!(p.task, plan::Task::Eat(_)));
+}
+
+#[test]
+fn no_stalled_meal_in_a_strafe_in_a_cloud_or_fed() {
+    let base = || {
+        let mut w = end_at([3.5, 64.0, 17.5]);
+        w.player.health = Some(13.7);
+        w.player.food = Some(17);
+        w.inventory
+            .slots
+            .insert(36, (data::ItemKind::CookedPorkchop, 10));
+        w
+    };
+    let stalled = |w: &World| {
+        let mut p = race_plan();
+        p.dragon.recovering = true;
+        p.dragon.recover_best = Some((13.7, 0));
+        let _ = p.recover_step(w, dragon::RECOVER_STALL_TICKS + 10);
+        p
+    };
+    // A strafe 30 off: held (the strafe fires at a bot in sight).
+    let mut w = base();
+    with_dragon(&mut w, [3.5, 80.0, -12.5], 1, 0.0);
+    let p = stalled(&w);
+    assert_eq!(p.dragon.recover_stall_meals, 0);
+    // A cloud on the feet: held.
+    let mut w = base();
+    cloud(&mut w, 60, [3.5, 64.0, 17.5], 3.0);
+    assert!(race_plan().stall_meal_held(&w));
+    // Fed (food 18 heals by itself): no meal.
+    let mut w = base();
+    w.player.food = Some(18);
+    let p = stalled(&w);
+    assert_eq!(p.dragon.recover_stall_meals, 0);
+    // No dragon seen, food 17: the meal.
+    let p = stalled(&base());
+    assert_eq!(p.dragon.recover_stall_meals, 1);
+}
+// <<< recover meal
+
 #[test]
 fn a_recovery_that_cannot_heal_is_given_up_after_its_cap() {
     // Wall 60: race 46103123144 lanes 12 and 13 sat 24,000 ticks in recovery at 6.4 health, food
