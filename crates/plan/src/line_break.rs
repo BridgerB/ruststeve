@@ -381,6 +381,24 @@ impl crate::Plan {
             // None near: the hold ends by itself.
             (None, None) => return None,
             (None, Some(threat)) => {
+                // No pickaxe: the tunnel is dug by hand, a block in seconds, with the shooter outside
+                // the pocket (cases/168-arrow-stairs on main b363550c merged: the stairs sat at step 0
+                // for 560 ticks, the skeleton 1.9 off, then stepped out on its side and the bot died at
+                // 3 health). The pocket is kept: the sealed hold has no longest, and it ends when no
+                // shooter is near.
+                if !crate::holds_pickaxe(w) {
+                    self.line_away_over = true;
+                    self.note(
+                        tick,
+                        "line not broken: no tunnel away, no pickaxe".to_owned(),
+                        format!(
+                            "a tunnel by hand is too slow beside a shooter; the pocket is kept (health \
+                             {:?}, food {:?})",
+                            w.player.health, w.player.food
+                        ),
+                    );
+                    return None;
+                }
                 let t = away_target(feet, threat);
                 self.line_away = Some(t);
                 // The pocket and where the shooter stands are refused ground for the targets

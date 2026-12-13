@@ -256,3 +256,40 @@ fn the_pocket_is_closed_in_the_hold_and_the_way_out_is_away_from_the_shooter() {
         (0, 1)
     );
 }
+
+/// cases/168-arrow-stairs (main b363550c merged): sealed with no pickaxe, the tunnel away was dug
+/// by hand, sat at step 0 for 560 ticks beside the skeleton and opened on its side. With no
+/// pickaxe held the pocket is kept: no tunnel, said once.
+#[test]
+fn sealed_with_no_pickaxe_the_pocket_is_kept_and_no_tunnel_begins() {
+    let table = goal_table();
+    let mut w = shot_in_a_tunnel();
+    w.inventory.slots.insert(36, (ItemKind::Cobblestone, 16));
+    assert!(!plan::holds_pickaxe(&w));
+    let mut p = Plan::with_table(Aim::IronKit, Arc::clone(&table));
+    let _ = p.step(&w);
+    p.task = Task::Idle;
+    let _ = p.step(&w);
+    for y in [20, 21] {
+        w.step(&Event::Packet(S2c::BlockUpdate {
+            pos: (1, y, 0),
+            state: state(BlockKind::Cobblestone),
+        }));
+    }
+    w.ticks += 40;
+    let _ = p.step(&w);
+    assert!(p.line_closed, "the pocket is closed");
+    // Past the wait before a tunnel away, the skeleton still near.
+    w.ticks += 240;
+    let _ = p.step(&w);
+    w.ticks += 20;
+    let _ = p.step(&w);
+    let names: Vec<_> = p.events.iter().map(|e| &e.what).collect();
+    assert_eq!(
+        said(&p, "line not broken: no tunnel away, no pickaxe"),
+        1,
+        "{names:?}"
+    );
+    assert_eq!(said(&p, "line broken: tunnel away"), 0, "{names:?}");
+    assert!(!matches!(p.task, Task::Stairs(_)), "{:?}", p.task.name());
+}
