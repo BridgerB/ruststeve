@@ -5,8 +5,8 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-12
-verifiedAgainst: ruststeve@34e50985 clojurecraft@be85a92
+lastUpdated: 2026-12-13
+verifiedAgainst: ruststeve@06499742 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
@@ -44,6 +44,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - **A wall to the dry side** (fx-gear, `docs/problems/ready-escape.md` wall 2): stuck with nothing in the way it may dig, the escape digs the cardinal wall toward the bank (the larger step first) when it is one cell thick with open space past it at the feet's height, head cell then feet's, never one holding water back and never with water or lava past it (`escape::wall_door`, noted "escape: wall door dug at …", counted as "wall doors"). On the shore gear snapshot a pocket under a lake at (-57, 35, 390) refused its banks in a dry cave one stone block west for 13,000 to 22,700 ticks: the only wall `in_the_way` tried was the diagonal's, with the lake on top (`a_wall_one_block_thick_with_air_behind_is_dug_through`).
 - **A nook under the feet** (fx-gear, `docs/problems/ready-escape.md` wall 3): toward a bank whose cell is under the feet's and within `LOW_BANK_REACH` 2.5 on the plane, jump is let go and sneak held so the body sinks, and the drop left counts as progress (`escape::sinks_to`, noted once "escape: sink to the bank under the feet", counted as "sink ticks"). Race 47856978684 lane 0 bot 2 floated 2.2 from a two-high nook a cell down with dirt over its top cell, jump held, and refused it in turn for 5,440 ticks (`a_near_bank_a_cell_down_is_sunk_to`).
 - **A burrow out of a flooded pocket** (fx-stall, issue 186, `docs/problems/ready-escape.md` wall 4): after `BURROW_AFTER` (5) searches with no bank or notch from one feet cell and two seal blocks held, `burrow_dir` gives a cardinal direction whose next two cells, two high, are rock or dry air with a full floor, a full roof that does not fall, and no fluid beside, over or past them; `Escape::burrow_step` digs them (from the floor when the eyes are out), walks the body into the far cell and shuts the door cell behind it with two held blocks, so the water left drains and dry land holds. Notes "escape: burrow begun from", "escape: burrow shut at", "escape: burrow given up from", and "escape: no burrow from" when the fifth search finds no such direction (a pool in an iceberg, a shaft whose roofs are the sea floor's gravel: open); at most `MAX_BURROWS` (2) an escape, `BURROW_TICKS` (2,400) each.
+- **A burrow a level down** (wall 4, `burrow_floor`, `BURROW_SINK` 2): with no direction from the feet, the burrow may start at the lowest water cell down the feet's own column (at most 2 under them, on a full floor). The body sinks there first and digs from the floor with no jump. It begins only with 240 air (`BURROW_DOWN_AIR`) and is given up under 60 (`BURROW_AIR_FLOOR`). Noted "escape: burrow sunk to". Race 49019209745 lane 5: every roof at the feet's height was the sea floor's gravel, while a cell down the rock to the north qualified.
 - **Lava**: the nearest standable cell within 6 (dy −1 to +2), at once; jump is held in lava.
 - **Fire**: the nearest standable cell within 2 (a fire cell is never standable).
 - An escape dig collects nothing, and a block water flows into counts as gone ([[digging]]).
