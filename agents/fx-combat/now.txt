@@ -1,1 +1,1 @@
-#168 creeper retreat under arrows: issue-168-creeper cf28c9f5 (fix + unit test), probe #806 of plan tests queued; then the rs-l05-b02 pair; line break NOT READY
+#168 creeper retreat under arrows: issue-168-creeper 285c868a (plan tests green 49117350613, wall 9 written), pair #812 before (main b363550c) / #813 after queued; line break NOT READY
