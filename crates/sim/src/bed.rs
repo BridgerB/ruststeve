@@ -66,6 +66,11 @@ pub struct Sleep {
     pub dawn_wakes: u32,
     /// The sleeps the client ended itself (STOP_SLEEPING).
     pub left: u32,
+    /// `SleepStatus.sleepersNeeded`: max(1, ceil(the level's active players x 100 / 100)).
+    /// The model holds one player; a case sets the recording's server count (a race lane's
+    /// server holds every bot of the race, #176: "1 of 9 asleep"), the others awake. 0 reads
+    /// as 1.
+    pub needed: i32,
 }
 
 /// Any colour's bed block.
@@ -215,8 +220,9 @@ impl Sim {
                 ],
             },
         )?);
-        // `announceSleepStatus` on a dedicated server with the model's one player: enough asleep.
-        out.push(overlay("sleep.skipping_night")?);
+        // `announceSleepStatus` bc 29-144 on a dedicated server (javap probe 49080446082): the
+        // model's one sleeper against the level's need.
+        out.push(self.sleep_status(1)?);
         Ok(out)
     }
 
@@ -243,7 +249,7 @@ impl Sim {
         if self.sleep.asleep.is_none() {
             return Ok(out);
         }
-        if self.sleep.counter >= DEEP_SLEEP {
+        if self.sleep.counter >= DEEP_SLEEP && 1 >= self.sleepers_needed() {
             // `ServerClockManager.moveToTimeMarker` -> `ClockTimeMarker.resolveTimeToMoveTo`:
             // the marker at 0 of a 24,000 period (timeline day.json), so the clock goes on to
             // the next multiple of 24,000, a whole day on from one exactly on it
@@ -261,6 +267,8 @@ impl Sim {
         if !(DARK_FROM..=DARK_UNTIL).contains(&self.day_time.rem_euclid(DAY)) {
             self.sleep.dawn_wakes += 1;
             out.extend(self.wake()?);
+            // `Player.stopSleepInBed(false, true)`: the level's list updated and the count told.
+            out.push(self.sleep_status(0)?);
         }
         Ok(out)
     }
@@ -274,7 +282,25 @@ impl Sim {
             return Ok(Vec::new());
         }
         self.sleep.left += 1;
-        self.wake()
+        let mut out = self.wake()?;
+        // `stopSleepInBed(false, true)`: the level's list updated and the count told.
+        out.push(self.sleep_status(0)?);
+        Ok(out)
+    }
+
+    fn sleepers_needed(&self) -> i32 {
+        self.sleep.needed.max(1)
+    }
+
+    /// `announceSleepStatus` bc 46-104: "sleep.skipping_night" when enough are asleep, else
+    /// "sleep.players_sleeping <asleep> <needed>", to every player as an overlay.
+    fn sleep_status(&self, asleep: i32) -> Result<Wire, EncodeError> {
+        let needed = self.sleepers_needed();
+        if asleep >= needed {
+            overlay("sleep.skipping_night")
+        } else {
+            overlay(&format!("sleep.players_sleeping {asleep} {needed}"))
+        }
     }
 
     fn wake(&mut self) -> Result<Vec<Wire>, EncodeError> {

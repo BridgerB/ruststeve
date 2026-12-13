@@ -234,3 +234,29 @@ fn stop_sleeping_from_the_client_stands_the_sleeper_up() {
     assert_eq!(sim.day_time, 14_010);
     assert!(sim.violations.is_empty(), "{:?}", sim.violations);
 }
+
+/// #176: on a server whose level needs 9 sleepers (a race's bots), one asleep is told "1 of 9",
+/// the night does not pass however long it sleeps, and its STOP_SLEEPING tells "0 of 9".
+#[test]
+fn with_nine_needed_the_night_does_not_pass_and_the_count_is_told() {
+    let mut sim = joined(14_000, None);
+    sim.sleep.needed = 9;
+    let out = use_head(&mut sim);
+    assert!(asleep(&out));
+    assert!(said(&out).contains(&("sleep.players_sleeping 1 9".to_owned(), true)));
+    for _ in 0..200 {
+        assert!(!woken(&tick(&mut sim)));
+    }
+    assert_eq!(sim.sleep.skips, 0);
+    assert_eq!(sim.day_time, 14_200);
+    let out = send(
+        &mut sim,
+        C2s::PlayerCommand {
+            entity: 1,
+            action: protocol::PlayerCommandAction::StopSleeping,
+            data: 0,
+        },
+    );
+    assert!(woken(&out));
+    assert!(said(&out).contains(&("sleep.players_sleeping 0 9".to_owned(), true)));
+}
