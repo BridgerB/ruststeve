@@ -130,3 +130,5 @@ One scheduler on cc-cloud owns the account's 20 runners. Nothing else starts a G
 - Spend runners like money. Before asking for a race or a full CI: a unit test or the exact sim case in a 1-runner probe first; ONE paired race per fix; ONE full CI, on the head you mean to merge, after `cargo fmt` and a probe of the changed crates' tests. Cancel your own request the moment it is stale (replaced head, dropped fix).
 - Late-game agents (fx-late, fx-end, fx-eyes): work in the sim and in 1-runner probes; your 9-runner races wait for a free queue. Do not re-request them at a higher priority.
 - A dropped fix has no further races: the shield (kit-only arm #489, CI #540) was cancelled by the director.
+
+- **No race without a firing (director, Dec 13).** A fix gets a paired race only after a sim case, or a probe on the real recording at the wall, shows its new path firing there (count the self.note line). Five of six fixes raced on the night of Dec 12 fired 0 times: their races measured nothing.

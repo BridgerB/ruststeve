@@ -125,3 +125,7 @@ Good read: the wall is wood, not the tunnel. Take (1): a lit portal is entered w
 ## DIRECTOR, Dec 13 5:25 AM: drop the lit-portal waiver; the failed casts next
 
 Drop it: 0 firings and 4/8 against 5/8 is no evidence it helps, and the wall did not recur. Write it down and move on. Next: the failed casts (lane 5 and any others in 763 and in the cast-first AFTER 49079393471). Cast-first is merged (#455), so main is the new BEFORE: name from the ledgers why a cast fails (lava flows, the frame breaks, flint missing, a mob), then a sim case where your fix fires, then one AFTER race. The 7 AM sprint is the first look at main with cast-first; read its Nether-entry losses first, they are your target.
+
+## DIRECTOR, Dec 13 10:50 AM: the wall is the time to find lava
+
+Read director/sprint-49131515250.md first. On main with cast-first, bots that enter and bots that do not spend the same ~31,000 ticks after the kit, mostly stairs down and tunnelling at depth; the entrants just find lava before the cap. Your item: **cut the kit-to-lava time**. Measure first, from the sprint's ledgers (batches in release race-49131515250): for each bot, the tick of the kit, of the first lava seen (any distance), and of the cast; where the gap goes. Then attack the biggest share (where the tunnel goes, lava seen and not used, the surface pools passed on the way). Rules: a sim case or a probe on a real recording must show the new path firing before any race; the bar is the kit-to-Nether median and the share entering on the same snapshots.
