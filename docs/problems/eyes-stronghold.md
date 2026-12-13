@@ -177,3 +177,14 @@ The closed-loop test with iron bars over the corridor's whole inside 9 past the 
 After (probe 49007057109, before the standing-cell fix): "bars opened at (4, 18, 16)" at 2,221 and "(4, 19, 16)" at 2,277, no wall broken, no spiral leg, "portal room found" at 2,383.
 
 Not fixed: with no corridor floor and no grate left, the bricks "in reach" that the wall's breaks take can be the corridor's own floor.
+
+## fx-eyes, 2026-12-13: the real world (race 47824376629's recordings, cut into cases)
+
+The rule "no race without a firing" (Dec 13): cases cut by `replay case` from lanes 1, 4 and 5 just before each bot reached the fix, run on this branch's planner in the lockstep sim on the real columns, the eyes' fix given (the recordings are from before plan checkpoints). `crates/bot/tests/stronghold_real.rs` (`STRONGHOLD_CASES`, `STRONGHOLD_BOX`).
+
+- On the PR's head (probe 49143444722): "stone bricks seen ... on the way down" in 3 of 3 lanes, corridor walks in 2; no room.
+- The real start stairs (probe 49145152794, the blocks): a brick ring x 1650 to 1654, z -14 to -10, top y 28, its inside steps down to y 19 and its foot through an oak door at (1652, 19..20, -15) into a room x 1647 to 1656, z -24 to -16, y 17 to 23.
+- Lane 5's stairs ran down along the well's west wall (x 1650, 2 off the middle: the old `column_dir` counted 2 off as in the column) and came to rest on that room's ceiling at (1650, 24, -20); the way down ended there, the corridor walk went to the well's wall top and the breaks dug down through the wall.
+- Fixed on the follow-up: the way down ends only where 6 cells the walker reaches stand on seen brick floor (`brick_floor_cells`, `INSIDE_CELLS`): a ceiling does not end it. Not enough alone (probe 49147699593: the same story).
+- Tried and dropped (probe 49150207240): a tunnel to the well's middle at the feet's height once among its bricks: 3 tunnels a lane ended east of the well, and the rule broke three unit tests and the synthetic test. Reverted.
+- Now: `column_leg` heads and sizes each leg to go down through the well's inside (simulated over 2,401 starts within 24: every start passes it, then at least once in every 4 heights).
