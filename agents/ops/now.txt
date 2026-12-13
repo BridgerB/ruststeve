@@ -1,1 +1,1 @@
-#0 walk: issue-ops-walk-early 679da928 (landing runs end at their aim), CI #721; test-balance measured: O1 build 9-10 min warm, not under 12
+#0 walk: issue-ops-walk-early 679da928 red on CPU budget only (idle post-goal ticks hid planner cost); measures 2-3x faster; waiting director's call (ask.txt)

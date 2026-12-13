@@ -32,8 +32,28 @@ Branch issue-ops-walk-early, head 679da928, off main 2726e27c. CI request #721 (
 - Stalls: post-goal ticks are no longer looked at. They added no stall before (longest stall 201 with them in).
 - Planner CPU mean and p99: now over the ticks before the aim only, so the tick count drops and mean/p99 may move; the budget is mean 500 µs, p99 5,000 µs against 113-135 and 57-85 today.
 
-## After
+## After: CI 49083225471 on 679da928 (RED: the CPU budget, nothing else)
 
-(to fill from CI #721: each walk step's seconds, the three measures' lines against the table above, every other job's minutes)
+It compiled; lint, test (2 jobs), cases, worlds green. Both walk halves fail on one line: the planner CPU budget.
 
-Unverified: everything above until #721 runs; the code has not been compiled anywhere.
+| step | before (49073972097) | after (49083225471) |
+|---|---|---|
+| walk measure | 1:53 | 0:55 |
+| kit measure | 3:24 | 1:16 |
+| stone measure | 6:32 (8:48 on 49068311443) | 2:41 |
+| release build | 1:26 / 3:25 | 3:31 / 4:29 |
+| walk-wood job / stone job | 7.1 / 10.3 | 6.1 / 7.6 |
+
+Outcomes identical, every line of all three reports compared with 49073972097's except the CPU line: walk 199/200 (qualifying 202, raw 212/220, failures {"NoPath": 12, "NoProgress": 17}, not reached landing 285), kit 199/200 (qualifying 213, raw 222/225, same failure map, landing 299), stone 199/200 (same failure map, landing 186, MangroveRoots); stalls 0, longest 201 in all three.
+
+The budget (mean 500 µs, p99 5,000 µs, config/race.toml):
+
+| measure | before: mean / p99 / ticks | after: mean / p99 / ticks | planner CPU total before / after |
+|---|---|---|---|
+| walk | 58 / 136 / 691,360 | 565 / 385 / 99,627 | 40 s / 56 s |
+| kit | 78 / 106 / 1,387,360 | 1,056 / 8,065 / 138,224 | 108 s / 146 s |
+| stone | 113 / 57 / 2,779,360 | 1,428 / 103,553 / 254,378 | 314 s / 363 s |
+
+The planner's total CPU is about the same (a little higher: other runners, and four threads now kept busy). What changed is the ticks it is divided by: 86% (walk), 90% (kit) and 91% (stone) of the ticks counted before were after the aim was met, nearly free, and they held the mean and the p99 under budget. Over the ticks that walk to the aim, the planner is over budget on main today, in all three measures. The early stop did not make the planner slower; it stopped hiding this.
+
+Not done, and not mine to choose (asked in ask.txt): raise the budget, count the CPU some other way, or give the planner's cost to its owner. I did not change the budget or the measure to make it green.
