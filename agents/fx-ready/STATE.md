@@ -760,3 +760,8 @@ AFTER req 707 = run 49079393471 (291b7108): Nether 5/8 (39,220; 40,660; 40,880; 
 vs BEFORE req 706 (main 9d36cb05): 1/8 at 52,420. KEEP. Wall 3's judged table on issue-167-cast-first 2be0d176 (docs only over 291b7108).
 NEXT: probe req 745 (plan suite + world + all cases, switch on). FAILED tests -> cast_first=false where they test the second stocking; changed cases (168-arrow-skeleton) -> flip with a reason. Then brain note (route-switch / planner), ONE CI (merge-ci) on the head, pr-167-cast-first.md (Part of #167; caveats: Nether deaths, no Nether provisions by design, BEFORE on this base 1/8 vs 5/8 on dc5854f8), READY on green.
 #187: after issue-187-idle-retry merges, read the next main CI's cases time for 187-idle.
+
+## HANDOFF (fx-ready, push turn 49: director 1:25 AM: land it tonight, CI at sprint)
+issue-167-cast-first head af8b956a = 291b7108 + wall 3 table (2be0d176) + brain route-switch.md cast_first section (pin 291b7108). PR body agents/fx-ready/pr-167-cast-first.md (placeholders <RUN> <HEAD> <REQ>).
+BEFORE drop 5/8 (dc5854f8, race 48998613657) -> 1/8 (9d36cb05): #350 issue-342-weak-pick climb_margin = 36: main l02/l04 "tool reserve: climb out for wood" at ~21,700 at (60,14,-163), 178/173 uses vs need 186 (150 w/o margin) -> climbed before the descent (l04 wolf death, l02 ledger ends 30,540). dc5854f8: 2/8 climbs, both deep after 49,000. Rest unattributed (spread).
+NEXT on probe 745: fix FAILED tests / flip changed cases with reasons, then `run-request ci.yml issue-167-cast-first --priority sprint` on the head, READY on green (Part of #167).

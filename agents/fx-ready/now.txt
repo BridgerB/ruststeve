@@ -1,1 +1,1 @@
-#167 (b) cast first keeping the logs: pair 5/8 vs 1/8 KEPT; probe 745 (plan suite + cases, switch on) before its one CI
+#167 cast first: probe 745 then one CI (sprint), READY as Part of #167; PR body drafted
