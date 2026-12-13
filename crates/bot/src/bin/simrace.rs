@@ -305,9 +305,8 @@ fn landings(a: &Args, file: &str) -> Result<bool, String> {
     let play = bot::landings::Play { aim, table, kit };
     let list = results::parity::Landings::read(file)?;
     let n = list.landing.len();
-    // Each thread takes the next landing not yet taken: runs differ in length (a wet landing
-    // ends at once, the rest tick to the cap at different costs), and a fixed i % threads split
-    // left threads idle while one finished its share.
+    // Each thread takes the next landing not yet taken: runs end at their aim now, so their
+    // lengths differ by thousands of ticks and a fixed split would leave threads idle.
     let next = std::sync::atomic::AtomicUsize::new(0);
     let runs: Vec<bot::landings::LandingRun> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..a.threads)

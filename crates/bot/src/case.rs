@@ -1289,6 +1289,7 @@ pub fn run_observed(
                 }
                 out
             },
+            done: || false,
         },
         |w, t| {
             ticks = t;
