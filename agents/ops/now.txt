@@ -1,1 +1,1 @@
-#0 walk early-stop READY (4cc0fe21, CI 49098997691: walk jobs 12.3/10.9 -> 7.8/5.0 min); next CI limit test (1) ~14 min
+#0 test job time: issue-ops-test-split (plan / rest by package), CI #772
