@@ -1,1 +1,1 @@
-stronghold + End entry: PR head 0bfa6b5b CI green, race 448 queued; follow-up fx-eyes-search-2 3f7f7691: stairs legs through the well's inside, probe 926 on the three real cases
+stronghold + End entry: PR head 0bfa6b5b CI green, race 448 queued; follow-up fx-eyes-search-2 dcafeff7: column_leg regressed real cases (endless legs), turn fix, probe 935
