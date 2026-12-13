@@ -1,1 +1,1 @@
-#186: stairs-fluid fix green (probe 808), AFTER race req 814 (issue-186-stairs-water b5b758b2). #176: BEFORE 680 (main) is the reproduction.
+#176: no drowning on main (680: 0/8); all lanes boxed at their night shelter (-65,33,416) instead. issue-176-drown not READY. #186: AFTER 814 (stairs fluid) queued.
