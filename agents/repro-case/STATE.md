@@ -1428,3 +1428,9 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - New: 342-stairs-lane7 died 24,280 (was no-progress 28,240; main passes 38,980); 343-idle-boxed-falling died 32,700 (passed before; expected passes). Both are skeleton fights at 1-4 health. Probe 925 (throwaway wip-dbg-push2) lists their pushes and runs both with no push.
 - Re-judge: b13 Stopped 71,960 no-progress idle (bot: cap in stairs), 0 of 1. 405-drown-escape passes 35,720 and 405-drown-nether passes 37,820, 0 of 2. 187-idle-gear passes 71,560 (bot boxed under gravel and idled): 0 of 1, the gravel model does not bury it there.
 - k of n stays 6 of 152.
+
+## probe 925 = run 49151954399 (Dec 13, 12:37 PM)
+- Pushes left after the ceiling clip: lane7 12, 343 14. Most are fresh drops (age 6-11) falling at about -0.2 that end inside the block beside: floor_under read only the centre's column. A few are old drops (age 323) under a block set on them: those pushes are the game's too.
+- No push: 343-idle-boxed-falling passes 36,900; 342-stairs-lane7 still dies 24,280. So lane7's death comes from the ceiling clip itself (correct physics), a skeleton fight at 1-4 health that any item timing tips. Its real bot stopped no-progress in stairs at 32,980; the case passes on main only through a later fix.
+- c3dbddba: floor_under over the box's footprint (test a_drop_over_a_steps_edge_lands_on_the_step). Probe 933 judges it. wip-dbg-push2 deleted.
+- If lane7 still dies: it is a chaos-sensitive case (low-health fight), not a physics gap; will ask.
