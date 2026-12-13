@@ -1,1 +1,1 @@
-#186: the wall-4 escape routes are dropped (0 live firings x2); next the climb, whose stairs keep cutting into the frozen sea (lane 0 of 49114926312). #176: BEFORE 680 (main) is the reproduction.
+#186: the climb fix, refusing a stairs target whose stair cell stays water (issue-186-stairs-water addc3ba5), test probe 808. #176: BEFORE 680 (main) is the reproduction.
