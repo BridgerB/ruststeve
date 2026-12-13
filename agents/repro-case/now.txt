@@ -1,1 +1,1 @@
-#176: issue-case-bed be321e88 READY (CI 49097513181 green); watching req 680 for a drown to cut.
+#167: probe 779 runs hal's two cap cuts (rs-l05-b13, rs-l04-b00) as stage_by cases on main
