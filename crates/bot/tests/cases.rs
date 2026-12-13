@@ -10,7 +10,7 @@
 //!   bot gets past a case still marked failing).
 //!
 //! `CASE=<name>` runs one case and prints its ledger. `CASE_SHARD=<k>/<n>` runs shard k of n (CI runs
-//! two in parallel; k counts from 0). The shards are balanced by each case's seconds in
+//! two in parallel; k counts from 0). The split comes from each case's CPU seconds in
 //! `cases/costs.toml` (see [`shards`]); a shard's cases run side by side, a thread each.
 
 use std::collections::BTreeMap;
@@ -34,38 +34,119 @@ fn shard() -> (usize, usize) {
     (k, n)
 }
 
-/// Each case's seconds in a CI cases job (`cases/costs.toml`, `<name> = <seconds>`).
-fn costs() -> BTreeMap<String, u64> {
+/// Each case's CPU seconds (`cases/costs.toml`, `<name> = <seconds>`).
+fn costs() -> BTreeMap<String, f64> {
     let text = std::fs::read_to_string(root().join("costs.toml")).unwrap_or_default();
     toml::from_str(&text).expect("cases/costs.toml is <name> = <seconds>")
 }
 
-/// The shard of each case in `dirs` (same order), for `n` shards. A shard's run takes as long
-/// as its cases' summed CPU on a 4-core runner allows (Dec 13: the index-modulo split put
-/// 1,546 case-seconds on one shard and 690 on the other, 272 s against 120 s of wall), so the
-/// cases go out longest first, each to the shard with the fewest seconds so far (ties: the lower
-/// shard; equal costs: the name). A case missing from the costs counts the median, until its
-/// seconds from a CI run are written there. Every case gets exactly one shard.
-fn shards(dirs: &[PathBuf], costs: &BTreeMap<String, u64>, n: usize) -> Vec<usize> {
-    let name = |d: &PathBuf| d.file_name().unwrap().to_string_lossy().into_owned();
-    let mut known: Vec<u64> = costs.values().copied().collect();
-    known.sort_unstable();
-    let median = known.get(known.len() / 2).copied().unwrap_or(1);
-    let cost = |d: &PathBuf| costs.get(&name(d)).copied().unwrap_or(median);
-    let mut order: Vec<usize> = (0..dirs.len()).collect();
-    order.sort_by(|&a, &b| {
-        cost(&dirs[b])
-            .cmp(&cost(&dirs[a]))
-            .then(dirs[a].cmp(&dirs[b]))
-    });
-    let mut load = vec![0u64; n];
-    let mut out = vec![0; dirs.len()];
-    for i in order {
-        let k = (0..n).min_by_key(|&k| (load[k], k)).unwrap();
-        out[i] = k;
-        load[k] += cost(&dirs[i]);
+/// The CI runner's cores (ubuntu-24.04: 4). A constant, not this machine's count: every shard
+/// computes the split on its own runner and they must agree, or a case runs twice or never.
+const CORES: f64 = 4.0;
+
+/// A shard's run in seconds: its cases start together, a thread each, and share `CORES` evenly
+/// (a thread never gets more than one core), so the run ends when the last case's CPU is spent.
+fn wall(cpu: &[f64]) -> f64 {
+    let mut c = cpu.to_vec();
+    c.sort_by(f64::total_cmp);
+    let (mut t, mut done) = (0.0, 0.0);
+    for (i, &x) in c.iter().enumerate() {
+        let running = (c.len() - i) as f64;
+        t += (x - done) / (CORES / running).min(1.0);
+        done = x;
     }
-    out
+    t
+}
+
+/// Shard `k`'s predicted run, `s` giving each case's shard (`usize::MAX`: none yet).
+fn shard_wall(cpu: &[f64], s: &[usize], k: usize) -> f64 {
+    let mine: Vec<f64> = cpu
+        .iter()
+        .zip(s)
+        .filter(|&(_, &x)| x == k)
+        .map(|(c, _)| *c)
+        .collect();
+    wall(&mine)
+}
+
+/// A split's score, lower is better: the slowest shard's run, then the sum of the runs' squares.
+/// The second breaks the tie of two equally slow shards, where every single move or swap makes
+/// one of them slower (Dec 13: stuck at 202 s a shard against 178 s with it).
+fn score(cpu: &[f64], s: &[usize], n: usize) -> (f64, f64) {
+    let w: Vec<f64> = (0..n).map(|k| shard_wall(cpu, s, k)).collect();
+    (
+        w.iter().copied().fold(0.0, f64::max),
+        w.iter().map(|x| x * x).sum(),
+    )
+}
+
+/// The shard of each case in `dirs` (same order), for `n` shards, so that the slowest shard's
+/// predicted run (`wall`) is short. Dec 13: balancing the cases' summed seconds still left
+/// 395-nether-entry-b13 (177 CPU seconds, a fifth of all) running alone at the tail of a shard
+/// as full as the other (probe 49141122111: 232 s against 166 s); its shard must hold less.
+/// The cases go out longest first, each to the shard whose run grows least; then single moves
+/// and pairwise swaps are taken while they improve the `score`. Ties keep the earlier
+/// choice, so every runner computes the same split. A case missing from the costs counts the
+/// median until its CPU seconds are written there. Every case gets exactly one shard.
+fn shards(dirs: &[PathBuf], costs: &BTreeMap<String, f64>, n: usize) -> Vec<usize> {
+    let name = |d: &PathBuf| d.file_name().unwrap().to_string_lossy().into_owned();
+    let mut known: Vec<f64> = costs.values().copied().collect();
+    known.sort_by(f64::total_cmp);
+    let median = known.get(known.len() / 2).copied().unwrap_or(1.0);
+    let cpu: Vec<f64> = dirs
+        .iter()
+        .map(|d| costs.get(&name(d)).copied().unwrap_or(median))
+        .collect();
+    let mut order: Vec<usize> = (0..dirs.len()).collect();
+    order.sort_by(|&a, &b| cpu[b].total_cmp(&cpu[a]).then(dirs[a].cmp(&dirs[b])));
+    let mut s = vec![usize::MAX; dirs.len()];
+    for i in order {
+        let mut best = (f64::INFINITY, 0);
+        for k in 0..n {
+            let mut t = s.clone();
+            t[i] = k;
+            let w = shard_wall(&cpu, &t, k);
+            if w < best.0 {
+                best = (w, k);
+            }
+        }
+        s[i] = best.1;
+    }
+    let mut now = score(&cpu, &s, n);
+    // Each pass either improves the score or ends; 100 passes is far past any seen (5 on Dec 13).
+    for _ in 0..100 {
+        let mut better = false;
+        let mut take = |t: Vec<usize>, s: &mut Vec<usize>| {
+            let w = score(&cpu, &t, n);
+            if w.0 < now.0 - 1e-9 || (w.0 <= now.0 + 1e-9 && w.1 < now.1 - 1e-9) {
+                *s = t;
+                now = w;
+                better = true;
+            }
+        };
+        for i in 0..s.len() {
+            for k in 0..n {
+                if k != s[i] {
+                    let mut t = s.clone();
+                    t[i] = k;
+                    take(t, &mut s);
+                }
+            }
+        }
+        for i in 0..s.len() {
+            for j in i + 1..s.len() {
+                if s[i] != s[j] {
+                    let mut t = s.clone();
+                    t.swap(i, j);
+                    take(t, &mut s);
+                }
+            }
+        }
+        if !better {
+            break;
+        }
+    }
+    s
 }
 
 fn goal_items() -> BTreeMap<String, i32> {
