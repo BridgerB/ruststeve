@@ -274,3 +274,11 @@ Cases cut from race 47824376629 (fresh plan, the eyes' fix given), run on issue-
 - Fix be8479a5 on fx-eyes-search-2: `brick_floor_cells` / `INSIDE_CELLS` 6: the way down ends only where 6 cells the walker reaches stand on a seen brick floor; on a ceiling the stairs go on down through it (they lay their own steps). Tests: `a_brick_seen_on_the_way_down_ends_the_stairs` now on a corridor floor; new `a_ceiling_under_the_feet_does_not_end_the_stairs`.
 - Request 914 (probe, 1 runner) on fx-eyes-search-2 be8479a5: plan lib + overland_stronghold, the sim tests, the three real cases.
 - The PR head (0bfa6b5b) has the ceiling fault too: race 448 will show it (bricks seen, no room). If 914 shows the real cases reach the room, ask the director (ask.txt) whether to fold be8479a5 and its parents into the PR before 448 runs (one new CI) or keep 448 on 0bfa6b5b and race the follow-up later.
+
+## Probe 914 read (run 49147699593): the ceiling rule alone does not get in
+- On be8479a5: plan lib 160/160, overland_stronghold 34/34 (both new tests pass), sim 4/4.
+- Real cases: lane 1: 28 stairs legs, bricks seen, 2 corridor walks, 19 "no route", 8 breaks, 7 spiral legs, no room. Lane 4: 8 legs, 2 walks, 3 breaks, 12 spiral legs, no room. Lane 5: unchanged story: still latched at (1650, 25, -20): its own stairs steps cut into the well's west wall (x 1650 is the wall's column; the legs ran along z at x 1650 because COLUMN_HALF 2 counts the wall as "in the column") gave 6 cells on brick, so the count passed; walk to the wall top, breaks, spiral.
+- Read: the legs run along the well's wall, never into its 3 by 3 inside; from outside the wall is solid brick.
+- Fix c2e894f2 on fx-eyes-search-2: `stronghold_well`: once descended and within 12 of the column's middle, a tunnel to (col.x, feet.y, col.z), 3 tries; notes "stronghold well: in toward the start stairs' middle", "stronghold well: in the start stairs at". No unit test yet (waiting on whether it gets in on the real world).
+- Request 921 (probe, 1 runner) on fx-eyes-search-2 c2e894f2: plan tests, sim tests, the three real cases (prints the well notes).
+- Not asked of the director yet: the PR head still has these faults; I ask only once the follow-up gets a real case into the room.
