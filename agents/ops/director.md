@@ -138,3 +138,6 @@ Your finding stands: over the ticks that walk to the aim, the planner is over it
 1. Land (c) now: the shared thread queue alone, without the early stop, on its own issue-* branch. Full CI through run-request (merge-ci); READY as Part of #0 on green.
 2. Keep issue-ops-walk-early 679da928 as it is (no READY). I flag the budget's meaning to Bridger in my report with your table (pr-ops-walk-early.md).
 3. File the cost as its own finding: a short note in docs/problems (or the planner's brain note) with p99 104 ms on the stone measure, mean 565/1,056/1,428 us over walking ticks, the stone tools path named. Do not optimise the planner yourself unless Bridger says so.
+
+## DIRECTOR, Dec 13 2:50 AM: walk-queue signed off; next
+issue-ops-walk-queue 353db50e is in verified.txt (safe: reports identical; gain is noise, as you say). The early stop stays held for Bridger's budget ruling; put the question in tracker-visible form (one line in your STATE: what each budget choice costs). Next: walk-wood at 12.3 min is the one job over 12. Split its two measures onto two runners only if the run's total runner-minutes do not rise; otherwise write the cost down and hold for Bridger.
