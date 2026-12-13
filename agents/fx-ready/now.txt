@@ -1,1 +1,1 @@
-187-idle slowness fix (idle choice waits its retry) on issue-187-idle-retry 9d7c9b60, probe 636: tests + cases timed
+187-idle slowness fix narrowed (a run of 20 idle choices waits) on issue-187-idle-retry daafdc49, probe 651 (plan suite + slow cases)
