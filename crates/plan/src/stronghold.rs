@@ -400,6 +400,41 @@ pub fn spiral_point(centre: Cell, n: u32, first: i32, step: i32) -> Cell {
 /// ruin's or a village's, never the search's.
 pub const BRICKS_UNDER_Y: i32 = 53;
 
+/// The way down ends among the bricks only where this many cells the walker reaches stand on a
+/// seen stone-brick floor (a corridor 3 wide and 2 long; ours). Probe 49145152794 (race
+/// 47824376629 lane 5's world): the stairs came down onto a room's ceiling at (1650, 24, -20),
+/// the brick under the feet, the room 7 under it; the search took the ceiling for a floor,
+/// walked to the start stairs' wall top and dug down through the wall.
+pub const INSIDE_CELLS: usize = 6;
+
+/// The cells the walker reaches from the feet (the corridor flood, `CORRIDOR_NODES` at most)
+/// that stand on a seen stone-brick floor, up to `max`. Pure.
+pub fn brick_floor_cells(w: &World, feet: Cell, max: usize) -> usize {
+    let mut cells = path::Cells::new(w);
+    let mut opened: std::collections::BTreeSet<Cell> = std::collections::BTreeSet::new();
+    let mut queue: std::collections::VecDeque<Cell> = std::collections::VecDeque::new();
+    opened.insert(feet);
+    queue.push_back(feet);
+    let mut n = 0;
+    while let Some(c) = queue.pop_front() {
+        if brick(crate::cast::seen(w, (c.0, c.1 - 1, c.2))) {
+            n += 1;
+            if n >= max {
+                return n;
+            }
+        }
+        if opened.len() >= CORRIDOR_NODES {
+            continue;
+        }
+        for s in path::neighbors(&mut cells, c) {
+            if opened.insert(s.node) {
+                queue.push_back(s.node);
+            }
+        }
+    }
+    n
+}
+
 /// Half of the start stairs' footprint (a well 5 by 5): within it on both axes the feet are in
 /// the well's own column.
 pub const COLUMN_HALF: i32 = 2;
@@ -1177,8 +1212,11 @@ impl Plan {
         // stairs' well. Race 47824376629's three bots in the search went down to y 30 beside the
         // fix, 3 over the well's bricks at y 27 (race 45689919380), and tunnelled 5 to 11 spiral
         // legs in rock for 20,000 ticks each with "0 stone bricks seen exposed" on every one.
+        // Among them, not on them: a brick seen from the stairs may be a room's ceiling under the
+        // feet, and the stairs go on down through it (they lay their own steps over the room).
         if !self.stronghold.descended
             && let Some(b) = bricks.iter().find(|b| b.1 <= BRICKS_UNDER_Y)
+            && brick_floor_cells(w, feet, INSIDE_CELLS) >= INSIDE_CELLS
         {
             self.stronghold.descended = true;
             self.stronghold.depth = Some(feet.1);

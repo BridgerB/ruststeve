@@ -484,34 +484,19 @@ fn the_way_down_heads_for_the_start_stairs_column() {
     assert!(!p.stronghold.descended, "{n:#?}");
 }
 
-/// A stone brick laid open on the way down ends the stairs there, over the search's depth: the
-/// wall is the next step, never another leg down past it (typecraft's well has bricks at y 27,
-/// and the old way down ended at y 30 with none seen).
+/// On the way down, standing among the bricks (a corridor's seen brick floor the walker reaches)
+/// ends the stairs there, over the search's depth: the corridors are the next step, never another
+/// leg down past them (typecraft's well has bricks at y 27, and the old way down ended at y 30
+/// with none seen).
 #[test]
 fn a_brick_seen_on_the_way_down_ends_the_stairs() {
-    let (w, mut p) = deep(
-        (0, 30, 0),
-        &[
-            ((4, 29, 1), BlockKind::StoneBricks),
-            ((5, 29, 1), BlockKind::Air),
-            // gen-xray: the face is seen only when its air joins the eye's (the gap of
-            // `a_brick_short_of_reach_is_stepped_to`).
-            ((1, 31, 0), BlockKind::Air),
-            ((2, 31, 0), BlockKind::Air),
-            ((3, 31, 0), BlockKind::Air),
-            ((4, 31, 0), BlockKind::Air),
-            ((5, 31, 0), BlockKind::Air),
-            ((5, 31, 1), BlockKind::Air),
-            ((5, 30, 1), BlockKind::Air),
-        ],
-    );
-    assert!(!p.stronghold.descended);
+    let (w, mut p) = corridor_down(&[]);
     let t = p.stronghold_task(&w, 1);
     let n = notes(&p);
     assert!(p.stronghold.descended, "{t:?} {n:#?}");
     assert!(
         n.iter()
-            .any(|n| n.starts_with("stronghold search: stone bricks seen at (4, 29, 1)")),
+            .any(|n| n.starts_with("stronghold search: stone bricks seen at")),
         "{n:#?}"
     );
     assert!(
@@ -519,6 +504,24 @@ fn a_brick_seen_on_the_way_down_ends_the_stairs() {
             .any(|n| n.starts_with("stronghold search stairs down")),
         "{n:#?}"
     );
+}
+
+/// A brick seen under the feet with rock round them is a room's ceiling, not a floor: the stairs go
+/// on down through it (probe 49145152794: race 47824376629 lane 5's stairs stood on a room's
+/// ceiling at (1650, 24, -20), the room 7 under it, and the search walked off along the ceiling).
+#[test]
+fn a_ceiling_under_the_feet_does_not_end_the_stairs() {
+    let (w, mut p) = deep(
+        (0, 30, 0),
+        &[
+            ((0, 29, 0), BlockKind::StoneBricks),
+            ((1, 29, 0), BlockKind::StoneBricks),
+        ],
+    );
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    assert!(!p.stronghold.descended, "{t:?} {n:#?}");
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {n:#?}");
 }
 
 /// Inside the stronghold with no frame seen, the corridor is walked a stretch at a time on its
@@ -565,6 +568,13 @@ fn a_corridor_is_walked_a_stretch_at_a_time() {
 fn no_corridor_walk_in_rock() {
     let (w, _) = deep((0, 30, 0), &[]);
     assert_eq!(stronghold::corridor_target(&w, (0, 30, 0), &[]), None);
+}
+
+/// The corridor of `corridor`, the way down not yet ended.
+fn corridor_down(more: &[(Cell, BlockKind)]) -> (World, Plan) {
+    let (w, mut p) = corridor(more);
+    p.stronghold.descended = false;
+    (w, p)
 }
 
 /// A corridor on a brick floor from x 1 to 13, with `more` laid in it.
