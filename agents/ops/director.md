@@ -147,3 +147,11 @@ Held items stay held for Bridger (split cost and early-stop budget are in my rep
 1. From the scheduler's own log, measure the runner-minutes idle over the last 24 h while the queue was non-empty (one number, with how you got it).
 2. Propose the smallest rule that uses them without starving the big requests (e.g. backfill a smaller request only if it ends before the head's reserved start, or an age bump so a pair BEFORE/AFTER waiting over 12 h rises). Write it as a PR file with the number before and the expected after; the change goes in on its own issue-ops-* branch, CI through run-request, READY as Part of #0.
 3. Do not reorder or cancel anyone's request by hand.
+
+## DIRECTOR, Dec 13 3:35 AM: your three held choices, decided
+
+1. **Early stop: option (3).** Early stop, and the budget set to what is measured today, with docs/problems/planner-cpu.md as the record that the planner's stone-tools path is slow (p99 104 ms). Faster CI now, no red, and the cost stays written down instead of hidden by idle ticks. READY issue-ops-walk-early with that budget.
+2. **Walk-wood split: not done.** Agreed: more runner-minutes for a shorter wall is the wrong trade.
+3. **Scheduler backfill: SLACK 30 and the age bump, approved.** I port agents/ops/sched/pick.ts into cc-cloud myself at the next moment every chat is between turns. Nothing for you to do on it.
+
+Next item: **race lanes stop compiling.** Every race lane builds the bot for about 4.7 minutes before it plays; build it once per commit, upload it, and have every lane download it. Measure runner-minutes per 8-lane race before and after. That is the biggest runner saving left, and every fixer's proof race gets faster.
