@@ -226,10 +226,12 @@ impl Sim {
         Ok(out)
     }
 
-    /// A move from a sleeping player (`handleMovePlayer`): one more than a block from where the
-    /// server holds it is sent back there; the rest are not applied.
+    /// A move from a sleeping player (`handleMovePlayer` bc 275-378, javap probe 49091730555):
+    /// measured from the tick's first good place (`firstGoodX/Y/Z`, the body as the tick began:
+    /// the standing place in the use's own tick, the bed after it), one of more than a block is
+    /// sent back to where the server holds the sleeper; the rest are not applied.
     pub(crate) fn on_move_asleep(&mut self, to: [f64; 3]) -> Result<Vec<Wire>, EncodeError> {
-        let d2: f64 = (0..3).map(|i| (to[i] - self.pos[i]).powi(2)).sum();
+        let d2: f64 = (0..3).map(|i| (to[i] - self.first_good[i]).powi(2)).sum();
         if d2 > 1.0 {
             let back = self.pos;
             self.corrections += 1;

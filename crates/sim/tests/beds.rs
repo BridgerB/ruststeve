@@ -97,7 +97,9 @@ fn at_night_on_a_flat_field_the_bed_is_slept_in_and_the_player_held_at_it() {
     assert_eq!(sim.sleep.asleep, Some((0, 64, 2)));
     let head = sim.state_at(0, 64, 2).unwrap();
     assert_eq!(sim::survival::property(head, "occupied"), Some("true"));
-    // A move from where the player stood, two blocks off the bed, is sent back to it.
+    // A move from where the player stood, two blocks off the bed, a tick on (the tick's first
+    // good place is then the bed: `handleMovePlayer` measures from it), is sent back to it.
+    tick(&mut sim);
     let back = send(
         &mut sim,
         C2s::MovePlayerPosRot {
