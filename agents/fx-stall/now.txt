@@ -1,1 +1,1 @@
-#186 no progress in escape: branch merged with main + no-burrow note; probe 607 (tests, case, grids at the BEFORE stall cells) before the one AFTER race
+#186 verdict: Part of only. Exact sim case flips (Stopped 49920 -> Passed 33080, 2 burrow firings); live pair 49019209745 vs 49036479786: stall 2/8 -> 1/8 but 0 live firings (not attributable), 1 drown death unrelated; CI 642 on 97794476 then READY Part of #186
