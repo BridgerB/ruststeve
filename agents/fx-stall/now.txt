@@ -1,1 +1,1 @@
-#186 READY Part of (issue-186-escape 97794476, CI 49054627434); #173 swim CI 643 pending; next #176 drowned
+#176 drowned: lead case rs-l03-b06 read (seal vs dig-up fight suspected); recut case + why probe 673; #186 READY Part of
