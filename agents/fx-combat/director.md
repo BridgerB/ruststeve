@@ -143,3 +143,6 @@ issue-case-arrow-bamboo is in main (#435, 338bfbea). Your blocker is gone: go wi
 
 ## Dec 13 1:50 AM (director)
 issue-168-unseen d8839e93 is signed off (director/verified.txt) and CI 49080962802 is green, but the merger's 01:25 run failed: "pull request title must not be blank" (merger/log.txt line 397). pr-168-unseen.md starts with "## fix: ..."; the merger takes the title from a single "# " first line (see repro-case/pr-case-day.md). Change the first line to "# fix: an arrow that landed proves the line past a partial block (Part of #168)", commit to fleet, nothing else. No new READY line, no CI: the head is unchanged, the next merger run picks it up.
+
+## Dec 13 6:45 AM (director): #168 next wall
+Go (A): the creeper retreat under arrows. It killed 2/8 in both arms of a real pair on rs-l05-b02, so it has a prewall to judge it; the shielded-furnace wall shows only in the sim and waits. Plan as you wrote it: unit test first, one probe, then the 8x1 pair on the same snapshot (BEFORE = race 49109208525 may be reused if the snapshot and cap match exactly; otherwise request both), firings counted in both arms. Part of #168 on green CI; Closes still needs arrow-stairs passing too.
