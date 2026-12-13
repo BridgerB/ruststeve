@@ -1,1 +1,1 @@
-#186 wall 4: lid door tests green, AFTER race req 766 (issue-186-sea-lid 6c7fadc2). #176: BEFORE 680 (main) is the reproduction.
+#186: the wall-4 escape routes are dropped (0 live firings x2); next the climb, whose stairs keep cutting into the frozen sea (lane 0 of 49114926312). #176: BEFORE 680 (main) is the reproduction.
