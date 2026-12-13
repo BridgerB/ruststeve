@@ -264,7 +264,9 @@ fn an_eye_in_stone_takes_in_wall_once_in_ten_ticks() {
         }
     }
     assert_eq!(hurts, 3, "ticks 1, 11 and 21");
-    assert!((sim.health - 17.0).abs() < 1e-6, "{}", sim.health);
+    // Full saturation heals between the hits: read the damage dealt, not the health.
+    let dealt = sim.survival.life.hurt_by.get("in_wall").copied();
+    assert_eq!(dealt, Some(3.0), "{}", sim.health);
 }
 
 /// The wall is the eye's: blocks beside the eye's box (0.48 wide) hurt nothing.
