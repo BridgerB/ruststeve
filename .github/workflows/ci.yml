@@ -127,11 +127,19 @@ jobs:
     # five cases on a loaded fleet; CI 48744905801 and 48763712722 hit 50 and were cancelled), so 80.
     # Dec 12: three nextest partitions side by side (the one job took 34 minutes on a loaded fleet,
     # CI 48931689971: 2,065 s for 2,093 tests, about 100 s of it the build), so 40 each.
-    timeout-minutes: 40
+    # Dec 12 evening: at opt-level 1 (debug assertions and overflow checks kept, the dev defaults)
+    # the whole suite ran in 378 s on ONE runner, all 2,126 passing (probe 49055521579), against
+    # 537 + 461 + 822 s unoptimized on three (CI 49039781096: partition 2 at 16.3 minutes, holding
+    # both long heading sims at 431 and 305 s; at opt-level 1 they take 76 and 62). So two partitions,
+    # opt-level 1, 20 minutes; the bot's `worlds` binary is left to the worlds job (it runs the
+    # same test in release with 1,000 worlds).
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_TEST_OPT_LEVEL: 1
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - run: rustup show
@@ -148,7 +156,7 @@ jobs:
       # ~41 minutes on a loaded fleet and hit this job's timeout).
       # --no-fail-fast (Dec 12): a red main stopped every branch's run at main's own first failure, before the
       # branch's tests (CI 48944096625 ran 468 of 779 in partition 1; agents then asked for probes to see theirs).
-      - run: cargo nextest run --workspace --locked --no-tests=pass --no-fail-fast -E 'not (package(bot) and binary(cases))' --partition count:${{ matrix.part }}/3
+      - run: cargo nextest run --workspace --locked --no-tests=pass --no-fail-fast -E 'not (package(bot) and (binary(cases) or binary(worlds)))' --partition count:${{ matrix.part }}/2
 
   # Done-condition 2 of issue 08: the bot walks 1,000 generated worlds against the server model
   # (crates/bot/tests/worlds.rs), in release: a debug build is too slow for 1,000.
@@ -160,7 +168,7 @@ jobs:
   # In release, like worlds and walk: unoptimized, the sim ran 15 to 60 ms a tick and the two shards
   # took 28 and 33 minutes on 14 cases (main CI 49029956116); in release shard 1 ran in 184 s after a
   # 348 s build, every case with the same outcome at the same tick (probe 49033737408). So 30.
-  # The run is at most 8 jobs at once (lint, 3 test, 2 cases, worlds, then the 2 walk halves in
+  # The run is at most 7 jobs at once (lint, 2 test, 2 cases, worlds, then the 2 walk halves in
   # lint's place): a 13-job run could not start while a race held 8 runners and blocked the queue.
   cases:
     needs: changes
@@ -215,7 +223,8 @@ jobs:
     needs: [changes, lint]
     if: ${{ !cancelled() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 30: the halves take 10 to 13 minutes (CI 49029956116, 49039781096).
+    timeout-minutes: 30
     # Dec 12: two halves side by side (one job took 23 minutes, CI 48931689971: build 346 s, the
     # measures 169 s, 315 s and 527 s; simrace already uses every core, so they cannot share a runner).
     strategy:
