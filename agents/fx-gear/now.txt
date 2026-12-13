@@ -1,1 +1,1 @@
-Nether entry (#312): lit portal entered with what is held (issue-fx-gear-litportal 360236f7); sim cases fire; AFTER race 763 vs 49079393471
+Nether entry (#312): lit-portal waiver fired 0 in race 763 (4/8 vs 5/8; wall did not recur); asked land-or-drop and l5 failed casts next
