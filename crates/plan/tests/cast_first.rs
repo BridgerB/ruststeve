@@ -148,12 +148,90 @@ fn the_switch_is_the_files_and_the_plans_default() {
     assert_eq!(race_plan().cast_first, on);
 }
 
-/// The logs `world::stage::READY_LOGS` the stocking keeps (wall 3), held.
+/// The logs `world::stage::READY_LOGS` the stocking keeps (wall 3), held, with the nether kit's
+/// wood (wall 4) held as a table and the sticks of the three spare pickaxes `kit_world` lacks.
 fn with_logs(mut w: World) -> World {
     w.inventory
         .slots
         .insert(14, (ItemKind::OakLog, world::stage::READY_LOGS as i32));
+    w.inventory.slots.insert(15, (ItemKind::CraftingTable, 1));
+    w.inventory.slots.insert(16, (ItemKind::Stick, 6));
     w
+}
+
+/// Wall 4: the logs the nether kit (4 stone pickaxes and a table, config/goals.toml) still wants
+/// from the pack. Two planks make four sticks; a log is four planks.
+#[test]
+fn the_nether_kits_logs_are_counted_from_the_pack() {
+    let counts =
+        |items: &[(ItemKind, i32)]| -> plan::make::Counts { items.iter().copied().collect() };
+    // Nothing held: 8 sticks (4 planks) and a table (4 planks): 2 logs.
+    assert_eq!(plan::nether_kit_logs(&counts(&[]), 0, 4, true), 2);
+    // Logs held are not netted: they are what the count is for.
+    assert_eq!(
+        plan::nether_kit_logs(&counts(&[(ItemKind::OakLog, 9)]), 0, 4, true),
+        2
+    );
+    // One pickaxe held, no table: 6 sticks (4 planks) and the table: 2 logs.
+    assert_eq!(plan::nether_kit_logs(&counts(&[]), 1, 4, true), 2);
+    // Two held and a table: 4 sticks, 2 planks: 1 log.
+    assert_eq!(
+        plan::nether_kit_logs(&counts(&[(ItemKind::CraftingTable, 1)]), 2, 4, true),
+        1
+    );
+    // The sticks and table held cover it: none.
+    let made = counts(&[(ItemKind::CraftingTable, 1), (ItemKind::Stick, 6)]);
+    assert_eq!(plan::nether_kit_logs(&made, 1, 4, true), 0);
+    // Planks held cover it: none.
+    assert_eq!(
+        plan::nether_kit_logs(&counts(&[(ItemKind::OakPlanks, 8)]), 0, 4, true),
+        0
+    );
+    // Four held, a table held: none.
+    assert_eq!(
+        plan::nether_kit_logs(&counts(&[(ItemKind::CraftingTable, 1)]), 4, 4, true),
+        0
+    );
+    // More held than the kit wants: none.
+    assert_eq!(plan::nether_kit_logs(&counts(&[]), 6, 4, false), 0);
+}
+
+/// Wall 4: the kit whole with the stage's logs held but none of the nether kit's wood: the stock
+/// row's wood first, the kit's 2 logs counted in the note; not readied.
+#[test]
+fn the_nether_kits_wood_comes_before_the_descent() {
+    let mut w = kit_world(1_000);
+    w.inventory
+        .slots
+        .insert(14, (ItemKind::OakLog, world::stage::READY_LOGS as i32));
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    let want = world::stage::READY_LOGS + 2;
+    assert_eq!(
+        has(
+            &all,
+            &format!(": cast first: logs before the descent (4 of {want} logs held at ")
+        ),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(has(&all, "(2 for the nether kit's spares)"), 1, "{all:#?}");
+    assert!(!p.readied);
+    // With the kit's 2 logs held too: the descent.
+    let mut w = kit_world(1_000);
+    w.inventory
+        .slots
+        .insert(14, (ItemKind::OakLog, want as i32));
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, "logs, 2 of them for the nether kit's spares,"),
+        1,
+        "{all:#?}"
+    );
+    assert!(p.readied);
 }
 
 /// Wall 3: the kit whole with no logs held: the stock row's wood first (noted once), not readied,

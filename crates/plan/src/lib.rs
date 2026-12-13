@@ -6367,6 +6367,27 @@ impl Plan {
     /// then food while animals are found), and once its kit is made (the gear, both buckets, flint
     /// and steel), when it first climbs back under the open sky. Each phase has a clock, so a
     /// treeless or empty place costs minutes, never the run. `Stage::Ready` reads the result.
+    /// fx-ready (#167, lean-gate.md wall 4): the logs the nether kit (the goal row `nether-kit`:
+    /// its stone pickaxes and table) still wants from the pack, counted against the stone
+    /// pickaxes held with `spare_uses` left and the wood held (`nether_kit_logs`).
+    fn cast_kit_logs(&self, w: &World, counts: &make::Counts, rules: &make::SurvivalRules) -> i32 {
+        let Some(row) = self.table.as_ref().and_then(|t| t.until("nether-kit")) else {
+            return 0;
+        };
+        let of = |key: &str| {
+            row.provides
+                .iter()
+                .find(|(n, _)| n.key == key)
+                .map_or(0, |(_, n)| *n)
+        };
+        nether_kit_logs(
+            counts,
+            fresh_pickaxes(w, rules.spare_uses),
+            of("item:stone_pickaxe"),
+            of("item:crafting_table") > 0,
+        )
+    }
+
     fn clean_flow(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) -> Flow {
         if rules.stock_logs <= 0 || self.readied {
             return Flow::On;
@@ -6393,8 +6414,13 @@ impl Plan {
             // wood. So the stocking's logs are kept: the stock row until `READY_LOGS` are held,
             // and with dusk near the wood gather shelters until dawn first (7 of 8 of race
             // 49079393471 did, in its 5 of 8).
+            // Wall 4: the nether kit's wood counts into the logs. In race 49079393471 two bots lit
+            // a portal at y -54 with the logs spent and climbed out for the kit's planks and
+            // sticks ("tool reserve: climb out for wood"), never to come back; so the logs the
+            // kit's spare pickaxes and table still want from the pack are carried down too.
             if self.cast_first && w.lean_route() {
-                let want = world::stage::READY_LOGS as i32;
+                let kit_logs = self.cast_kit_logs(w, &counts, rules);
+                let want = world::stage::READY_LOGS as i32 + kit_logs;
                 if logs < want {
                     if !self.cast_logs_noted {
                         self.cast_logs_noted = true;
@@ -6402,7 +6428,7 @@ impl Plan {
                             tick,
                             "cast first: logs before the descent".to_owned(),
                             format!(
-                                "{logs} of {want} logs held at {:?}: the stock row's wood first, no meat or bow",
+                                "{logs} of {want} logs held at {:?} ({kit_logs} for the nether kit's spares): the stock row's wood first, no meat or bow",
                                 w.body.map(|b| path::feet_cell(b.pos))
                             ),
                         );
@@ -6414,7 +6440,7 @@ impl Plan {
                     tick,
                     "cast first: no second stocking".to_owned(),
                     format!(
-                        "the cast's kit is whole at {:?} ({logs} logs, {food} food points, {pieces} pieces of meat held, under the open sky {}): straight to the descent and the cast",
+                        "the cast's kit is whole at {:?} ({logs} logs, {kit_logs} of them for the nether kit's spares, {food} food points, {pieces} pieces of meat held, under the open sky {}): straight to the descent and the cast",
                         w.body.map(|b| path::feet_cell(b.pos)),
                         world::stage::open_sky(w)
                     ),
@@ -10505,6 +10531,30 @@ const LANDINGS_KEPT: usize = 8;
 pub fn wood_makes(sticks: i32, planks: i32, logs: i32) -> bool {
     let planks = planks + 4 * logs;
     planks >= 4 && sticks + 4 * ((planks - 4) / 2) >= 2
+}
+
+/// fx-ready (#167, lean-gate.md wall 4): the logs to carry for the nether kit: `pickaxes` stone
+/// pickaxes (`fresh` of them held already, two sticks each) and, with `table`, a crafting table
+/// (four planks) when none is held, less the sticks and planks held. Two planks make four sticks;
+/// a log is four planks. The logs held are not netted here: they are what the count is for.
+pub fn nether_kit_logs(held: &make::Counts, fresh: i32, pickaxes: i32, table: bool) -> i32 {
+    let tag = |t: &str| -> i32 {
+        data::generated::tags::item_tag(t).map_or(0, |items| {
+            items
+                .iter()
+                .map(|k| held.get(k).copied().unwrap_or(0))
+                .sum()
+        })
+    };
+    let get = |k: data::ItemKind| held.get(&k).copied().unwrap_or(0);
+    let sticks = (2 * (pickaxes - fresh).max(0) - get(data::ItemKind::Stick)).max(0);
+    let table_planks = if table && get(data::ItemKind::CraftingTable) == 0 {
+        4
+    } else {
+        0
+    };
+    let planks = (table_planks + 2 * ((sticks + 3) / 4) - tag("planks")).max(0);
+    (planks + 3) / 4
 }
 
 /// Whether held wood (two sticks' worth) and stone (three) make a stone pickaxe, with a table
