@@ -1,1 +1,1 @@
-the dragon: main kills it 2/8 from the bow island snapshot (race 346); fixing the recovery stall that held lane 5 (issue-70-recover-meal c9c43792, probe 667); seen End and night hunt wait on their races
+the dragon: main kills it 2/8 from the bow island snapshot (race 346); recovery-stall fix issue-70-recover-meal 4ad645c3 tests green, clippy re-probe 671; seen End and night hunt wait on their races
