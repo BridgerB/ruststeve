@@ -1,4 +1,4 @@
-DRAFT, not READY: waits for CI #662 (ci.yml on issue-168-unseen c410f6aa, main 338bfbea merged). Then the READY line, Part of #168.
+DRAFT, not READY: waits for CI #702 (ci.yml on issue-168-unseen d8839e93). Then the READY line, Part of #168 unless the director says Closes.
 
 ## fix: an arrow that landed proves the line past a partial block (Part of #168)
 
@@ -14,7 +14,8 @@ Change: `under_fire` already needs a bow shooter's hit within 200 ticks; with th
 - after (probe 49022281539, the fix with the case's branch merged in a scratch branch): "Passed, alive and moving 6000 ticks past the stop" at 85,240. "under fire past a thin block" 4 times by tick 70,291 (the read was cut at 70,940), each followed by "defend Skeleton 19861 (under fire)", a retreat, "in cover" and a fire hold ended "healed" after 28 to 112 ticks.
 - plan tests: probe 49023302998 on 78028bb6, all green, the new dripstone test among them; brain-check 0.
 - on the real head (probe 49052891237, issue-168-unseen e99ecc70 = main 338bfbea merged, with main's arrow model): Passed at 75,400, alive and moving 6000 ticks past the stop; "under fire past a thin block" 16 times, 16 defends under fire, 13 fire holds, each ended "healed". The case's status is set to "passes" on this branch (c1f8269e).
-- CI: TO FILL (request #662 on c410f6aa).
+- cases/168-arrow-bamboo (rs-l05-b02 of sprint 48983295016, stop 42,440; still stops on main b71b9f7e, CI 49063595856) gets past on this branch: CI 49064948630 on c410f6aa went red only because it now passes, so its status is set to "passes" (d8839e93). Probe 49068474216: Passed at 48,440; "under fire past a thin block" 6 times (5 in the first 80 ticks), 7 defends under fire, 2 fire holds. Health went 16, 12, 7, 3, and the bot then explored and cut stairs at 3 health for 20,000 ticks without healing: it lives, but on a thin margin, and a bot that walks on at 3 health is its own wall.
+- CI: TO FILL (request #702 on d8839e93).
 
 ### Not shown
 
