@@ -643,3 +643,18 @@ WAITING: 372 (AFTER, issue-218-provision dd438a88). Compare: food points at "sto
 - In flight: 648, 649, 392, 487.
 - 648 = run 49060006421 FAILED at preflight before any lane: "cap 36000 needs minutes >= 50 (got 45)" (race.yml: need = cap/20/60 + 20). 649 has the same inputs and will fail the same way in seconds: ignore it. Re-requested with minutes=55: **684** BEFORE (main) / **685** AFTER (issue-218-provision, builds the head at start = 3a020505; do not push to the branch before it starts). Everything else as above. Rule for me: minutes >= cap/1200 + 20.
 - In flight: 684, 685, 649 (will fail at preflight), 392, 487.
+
+## Wall 36 pair, BEFORE read (request 684, run 49062069187, main b71b9f7e, cold snapshot-nether 48949287956 lane 0, 8x1 cap 36000)
+| lane | ending | tick | health/food at end | task |
+|---|---|---|---|---|
+| 0 | piglin arrow | 3,600 | 0 / 11 | defend (shield) |
+| 1 | piglin arrow | 12,120 | 0.7 / 11 | defend (shield) |
+| 2 | piglin arrow | 1,240 | 1.3 / 11 | stairs (no fortress in view) |
+| 3 | piglin melee | 1,060 | 1.6 / 11 | defend |
+| 4 | piglin arrow | 680 | 0 / 11 | defend |
+| 5 | piglin melee | 6,020 | 3.9 / 11 | defend |
+| 6 | piglin brute | 14,120 | 0.7 / 10 | stairs |
+| 7 | cap | 36,000 | 9.0 / 11 | stairs (no fortress in view) |
+- 7/8 dead to piglins, fortress 0/8, spawner 0/8, all hold 0 food points from start to end. The snapshot's state (lane 4 senses): tick 40 the bot stands IN its nether portal (13,38,5) at a bastion (polished blackstone bricks), hp 9.0, food 12, a piglin at 1; hp 6.8 by tick 240.
+- READ the after arm with this in mind: hp 9.0 > danger 8, so the stock run's trigger fires at once and the bot steps back through the portal it stands in: any drop in piglin deaths is partly LEAVING the bastion, not food. Judge food on the return (points held at "back in the Nether"), the trip's ticks, deaths on the overworld side, and fortress reached; say plainly in the PR that this snapshot confounds the escape with the food. A bot that drops under 8.0 before tick 40 does not run (as designed).
+- Waiting: 685 (AFTER). 649 failed at preflight as expected (ignore).
