@@ -107,6 +107,12 @@ pub struct Start {
     /// The overworld's time of day, when the bot knew it.
     #[serde(default)]
     pub day_time: Option<i64>,
+    /// The overworld clock's day count (its total ticks over 24,000), when the bot knew it: the
+    /// plan keys a night's choices by it (`World::day_count`: a bed given up "tonight"), and a
+    /// sim clock started at the time of day alone counts day 0 (#176: the bed given up on day 1
+    /// at 36,440 was taken again in the case). `None` in older cases.
+    #[serde(default)]
+    pub day: Option<i64>,
     /// Saturation and air as the bot knew them (the planner reads both: the sprint budget, the
     /// water escape); `None` in a case cut before they were kept, or when the server never said.
     #[serde(default)]
@@ -425,6 +431,7 @@ pub fn cut(header: &record::Header, records: &[Record], c: &Cut) -> Result<Case,
         held: w.held,
         stage: w.stage_reached.map(|s| s.name().to_owned()),
         day_time: w.day_time(),
+        day: w.day_count(),
         saturation: w.player.saturation,
         air: w.player.air,
         dig: open_dig(&records[..next]),
@@ -1071,7 +1078,8 @@ pub fn run_observed(
         sim.survival.life.exhaustion = e;
     }
     if let Some(t) = m.start.day_time {
-        sim.day_time = t;
+        // The clock's total ticks: the day count kept, the time of day as cut.
+        sim.day_time = m.start.day.unwrap_or(0) * world::time::DAY_TICKS + t;
     }
     // The items on the ground the bot knew, under their ids: it walks into them and picks them
     // up. A block's drop waits 10 ticks (`ItemEntity.setDefaultPickUpDelay`), less its age.
