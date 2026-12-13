@@ -1,1 +1,1 @@
-#168: READY written for issue-case-arrow-timing 1551081e (CI 49065119811, probe 693 on main b71b9f7e as expected); now #176 176-drown-lift parity gap at 38,680
+#168: READY written for issue-case-arrow-timing 1551081e; #176 176-drown-lift: plan re-takes the bed at 38,651 and the sim never wakes a sleeper; probe 700 asked (--decide on the recording's world)
