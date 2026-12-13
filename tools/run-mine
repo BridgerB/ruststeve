@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# run-mine: your own scheduler requests (the one who asked is $CC_CHAT).
+#   run-mine                      list your queued requests: place, id, prio, jobs, note
+#   run-mine cancel <id>          drop your queued request <id> (stale head, dropped fix, re-asked)
+#   run-mine level <id> <pair>    give your queued request <id> the prio of your request <pair>
+#                                 (queued or finished today), so a pair's BEFORE/AFTER stand level
+# Only your own requests: the scheduler itself does not check who asks, this script does.
+# Lower prio number = earlier. Raising a request above its pair is the director's (FLEET-RULES).
+set -euo pipefail
+me="${CC_CHAT:?CC_CHAT not set}"
+api="$CC_CLOUD_URL/runs"
+auth=(-H "authorization: Bearer $CC_CLOUD_KEY")
+board() { curl -fsS "${auth[@]}" "$api"; }
+mine() { # $1 board json, $2 id -> the request if it is in the queue and mine
+  jq -c --argjson id "$2" --arg me "$me" '.queue[] | select(.id == $id and .who == $me)' <<<"$1"
+}
+show() { # $1 board json
+  jq -r --arg me "$me" '[.queue[] | select(.who == $me)] |
+    if length == 0 then "no queued requests for \($me)" else
+    (.[] | "  #\(.position)  req \(.id)  prio \(.prio)  \(.jobs) jobs  \(.workflow) on \(.ref)  \(.note)") end' <<<"$1"
+}
+
+case "${1:-list}" in
+  list) show "$(board)" ;;
+  cancel)
+    id="${2:?usage: run-mine cancel <id>}"
+    b=$(board)
+    [ -n "$(mine "$b" "$id")" ] || { echo "run-mine: req $id is not a queued request of $me (run-board to look)" >&2; exit 1; }
+    curl -fsS -X DELETE "${auth[@]}" "$api/$id"; echo
+    show "$(board)"
+    ;;
+  level)
+    id="${2:?usage: run-mine level <id> <pair-id>}"; pair="${3:?usage: run-mine level <id> <pair-id>}"
+    b=$(board)
+    [ -n "$(mine "$b" "$id")" ] || { echo "run-mine: req $id is not a queued request of $me (run-board to look)" >&2; exit 1; }
+    p=$(jq -r --argjson id "$pair" --arg me "$me" '[(.queue[], .done_today[]) | select(.id == $id and .who == $me) | .prio][0] // empty' <<<"$b")
+    [ -n "$p" ] || { echo "run-mine: req $pair is not yours, or not queued or finished today (no prio to match)" >&2; exit 1; }
+    curl -fsS -X PATCH "${auth[@]}" -H 'content-type: application/json' --data "{\"prio\":$p}" "$api/$id"; echo
+    show "$(board)"
+    ;;
+  *) sed -n '2,8p' "$0" >&2; exit 2 ;;
+esac

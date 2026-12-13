@@ -1,1 +1,1 @@
-status.sh from the merger: wired, waiting for two merger runs (:25/:45) to write status.txt with no ops turn
+#0 queue pairs: run-mine (cancel/level own requests) done; next the 3 slow cases

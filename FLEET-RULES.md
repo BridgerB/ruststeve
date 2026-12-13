@@ -108,6 +108,7 @@ The fleet runs on cc-cloud (Cloudflare). Each agent is a cc-cloud chat: every me
 One scheduler on cc-cloud owns the account's 20 runners. Nothing else starts a GitHub Actions run.
 - **Ask, never start.** `run-request <workflow> <ref> [--priority P] [--note TEXT] [key=value ...]` queues a run and prints your request id and place in line. Never `gh workflow run`, never `gh run rerun`. Pushing an `issue-*` branch no longer starts CI: ask for it with `run-request ci.yml <branch> --priority merge-ci`.
 - **Priorities**, highest first: `merge-ci` (CI that gates a merge), `pages`, `proof` (a fix's before/after arms), `verify` (reproduction races), `relay`, `other`, `wide`. Use the honest one.
+- **Your own requests:** `/workspace/fleet/tools/run-mine` lists yours with their prio; `run-mine cancel <id>` drops one (stale head, dropped fix); `run-mine level <id> <pair-id>` gives a queued request the prio of its pair (queued or finished today), so a pair stands level without a duplicate request. It acts only on requests you asked for.
 - **Where you stand:** `run-board` shows the runners in use (who holds what) and the queue in order. Look before asking for many lanes.
 - **Waiting:** end your turn after asking. When your run finishes you get a `[runners] request #N finished ... run <id>: <result>` message, which starts your next turn. No `wake-after` needed for scheduled runs.
 - The scheduler starts a request only while it fits under 18 running jobs, in strict priority order; a big request waits until there is room for all its lanes.
