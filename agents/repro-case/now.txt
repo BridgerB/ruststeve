@@ -1,1 +1,1 @@
-#405 case: needs the falling-gravel model; probe 847 runs it on wip-case-inwall; #176 waits on race 49109580408; 186-shelter READY
+#405 case passes even on the gravel model; parts at 29,000 (sim wants logs, real goes up to the surface); probe 850 real ledger 28,700-30,050
