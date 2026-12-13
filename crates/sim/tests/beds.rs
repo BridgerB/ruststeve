@@ -209,3 +209,28 @@ fn the_dawn_wakes_a_sleeper_the_skip_has_not_reached() {
     assert_eq!(sim.sleep.skips, 0);
     assert_eq!(sim.day_time, 23_478);
 }
+
+/// #176: the client's STOP_SLEEPING wakes a sleeper at once (`handlePlayerCommand`:
+/// `stopSleepInBed(false, true)`), the clock not moved; the model used to keep it asleep.
+#[test]
+fn stop_sleeping_from_the_client_stands_the_sleeper_up() {
+    let mut sim = joined(14_000, None);
+    assert!(asleep(&use_head(&mut sim)));
+    for _ in 0..10 {
+        tick(&mut sim);
+    }
+    let out = send(
+        &mut sim,
+        C2s::PlayerCommand {
+            entity: 1,
+            action: protocol::PlayerCommandAction::StopSleeping,
+            data: 0,
+        },
+    );
+    assert!(woken(&out));
+    assert_eq!(sim.sleep.asleep, None);
+    assert_eq!(sim.sleep.left, 1);
+    assert_eq!(sim.sleep.counter, 100);
+    assert_eq!(sim.day_time, 14_010);
+    assert!(sim.violations.is_empty(), "{:?}", sim.violations);
+}

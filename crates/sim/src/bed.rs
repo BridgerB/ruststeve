@@ -64,6 +64,8 @@ pub struct Sleep {
     /// The nights skipped and the wakes by the bed rule, counted (a path that fires is counted).
     pub skips: u32,
     pub dawn_wakes: u32,
+    /// The sleeps the client ended itself (STOP_SLEEPING).
+    pub left: u32,
 }
 
 /// Any colour's bed block.
@@ -266,6 +268,15 @@ impl Sim {
     /// `ServerPlayer.stopSleepInBed` bc 0-67 with `LivingEntity.stopSleeping`: the wake-up
     /// animate to the player, the bed no longer occupied, the player stood up beside it facing
     /// it, the pose standing and the sleeping pos cleared, and the place sent as a teleport.
+    /// The client's STOP_SLEEPING (`handlePlayerCommand` bc 102-132): a sleeper woken, counted.
+    pub(crate) fn on_stop_sleeping(&mut self) -> Result<Vec<Wire>, EncodeError> {
+        if self.sleep.asleep.is_none() {
+            return Ok(Vec::new());
+        }
+        self.sleep.left += 1;
+        self.wake()
+    }
+
     fn wake(&mut self) -> Result<Vec<Wire>, EncodeError> {
         let Some(head) = self.sleep.asleep.take() else {
             return Ok(Vec::new());

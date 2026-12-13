@@ -341,8 +341,8 @@ impl Sim {
                 Ok(Vec::new())
             }
             // The sprint (issue 56): `handlePlayerCommand` sets the flag from START and STOP
-            // and checks nothing. The other actions (sleep, riding, the inventory, elytra) are
-            // not modelled and stay violations.
+            // and checks nothing. STOP_SLEEPING wakes a sleeper (#176, below). The other
+            // actions (riding, the inventory, elytra) are not modelled and stay violations.
             (
                 Phase::Play,
                 C2s::PlayerCommand {
@@ -363,6 +363,16 @@ impl Sim {
                 self.on_sprint_command(false);
                 Ok(Vec::new())
             }
+            // `handlePlayerCommand` bc 102-132 (javap probe 49082365739): STOP_SLEEPING from a
+            // sleeper is `stopSleepInBed(false, true)` (the wake, the counter left at 100) and
+            // the position awaited from the client; from one awake, nothing (#176).
+            (
+                Phase::Play,
+                C2s::PlayerCommand {
+                    action: protocol::PlayerCommandAction::StopSleeping,
+                    ..
+                },
+            ) => self.on_stop_sleeping(),
             (
                 Phase::Play,
                 C2s::PlayerAction {
