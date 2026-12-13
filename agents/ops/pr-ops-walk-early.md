@@ -61,3 +61,24 @@ Not done, and not mine to choose (asked in ask.txt): raise the budget, count the
 ## Dec 13: option 3 (director 3:35 AM)
 
 Head 4cc0fe21 = 679da928 + main 0f6d352f merged (bb920c98) + `[budget]` mean 2,000 µs, p99 150,000 µs: the measured worst (stone 1,428 / 103,553 on CI 49083225471) with about 40% room, since the same work measured 20% slower on one runner than the next. planner.md and docs/problems/planner-cpu.md record the cost. FUNCTIONAL.md's "p99 under 5 ms" aim is left as is (Bridger's): today's working p99 is two 50 ms ticks. CI #761.
+
+## After, option 3: CI 49098997691 on 4cc0fe21 (green, 10:34-10:50 AM UTC, 15 min)
+
+Before = main's CI 49094542128 on 0f6d352f (the base this head merged).
+
+| step / job | main 0f6d352f | 4cc0fe21 |
+|---|---|---|
+| walk measure | 2:41 | 1:12 |
+| kit measure | 4:52 | 1:37 |
+| stone measure | 7:03 | 1:43 |
+| release build (walk-wood / stone) | 4:19 / 3:19 | 4:34 / 2:56 |
+| walk (walk-wood) job | 12.3 | 7.8 |
+| walk (stone) job | 10.9 | 5.0 |
+
+About 10 runner-minutes less per CI run; walk-wood is no longer the job over 12 (the slowest job is now test (1), 14.2, 13.9 on main).
+
+Outcomes: every line of the three reports is identical to main's 0f6d352f run except the CPU line: walk 199/200 (qualifying 202, raw 212/220, {"NoPath": 12, "NoProgress": 17}, landing 285), kit 199/200 (qualifying 213, raw 222/225, {"Boxed": 2, "DropUnreachable": 24, "DropWalkFailed": 34, "NoPath": 180, "NoProgress": 6, "StepFailed": 27, "Uncollected": 19, "Unopened": 2}, landing 299), stone 199/200 (same qualifying/raw, its 10-key failure map identical, landing 186 MangroveRoots); stalls 0, longest 201. (My earlier "same failure map" for kit and stone meant the same as main's, not as walk's.)
+
+CPU against the new budget (mean 2,000 µs, p99 150,000 µs): walk 696 / 503, kit 1,312 / 10,359, stone 877 / 61,677 µs over 99,627 / 138,224 / 254,378 ticks: PASS. Against 49083225471 the same work measured +23% (walk, kit) and -39% (stone mean): runner spread, which is why the budget has room above one run's numbers.
+
+Merges clean with main edde7f89.
