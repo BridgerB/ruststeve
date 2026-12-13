@@ -1072,6 +1072,9 @@ pub struct Plan {
     /// planner is asked for that row.
     #[serde(default)]
     pub kit_done: bool,
+    /// Times a lit portal's kit step was a trip and was waived (fx-gear, `kit_from_pack`).
+    #[serde(default)]
+    pub kit_waived: u32,
     #[serde(skip)]
     kit_row: bool,
     /// Tasks begun for the kit: past `KIT_TASKS` it is given up.
@@ -1577,6 +1580,7 @@ impl Plan {
             lean_noted: false,
             lean_kept_noted: false,
             kit_done: false,
+            kit_waived: 0,
             kit_row: false,
             kit_tasks: 0,
             kit_tick: None,
@@ -4916,6 +4920,28 @@ impl Plan {
             self.kit_row = true;
             let t = self.decide(w, origin, tick);
             self.kit_row = false;
+            // fx-gear (#312, docs/problems/nether-entry-descent.md wall 3): at a lit portal the
+            // kit is made from the pack, never fetched. Cast-first's AFTER race 49079393471: l0
+            // and l3 lit portals at y -54 (39,120 and 41,680), the kit's next step was a climb
+            // for wood, and neither came back (l3: 20,960 ticks of stairs toward a log). With a
+            // stone pickaxe of `spare_uses` or more held, a kit step that is a trip is waived
+            // and the portal entered with what is held.
+            if !kit_from_pack(&t)
+                && let Some(spare) = self.table.as_ref().map(|t| t.survival.spare_uses)
+                && fresh_pickaxes(w, spare) >= 1
+            {
+                self.kit_done = true;
+                self.kit_waived += 1;
+                self.note(
+                    tick,
+                    "nether kit waived at a lit portal".to_owned(),
+                    format!(
+                        "its next step is a trip ({}); {} stone pickaxes with {spare} uses or more held",
+                        t.name(),
+                        fresh_pickaxes(w, spare)
+                    ),
+                );
+            }
             // A bound on the kit (wall 21: its crafts failed until the planner was stuck), counted
             // once a tick (potions.md wall 10: the portal task is asked many times a tick, and
             // race 47237006650's three Nether entrants spent all 16 in the tick the kit began).
@@ -10026,6 +10052,17 @@ fn press_recipe(w: &World, rules: &make::SurvivalRules) -> Option<&'static data:
 }
 
 /// Stone pickaxes held with at least `spare_uses` uses left (one on the cursor counts).
+/// Whether a nether-kit step is made from the pack where the bot stands (a craft, a table put
+/// down or taken up, idle while a click lands), not a trip (stairs, a walk, an explore, a dig for
+/// a log): fx-gear, the lit portal's kit (nether-entry-descent.md wall 3).
+pub fn kit_from_pack(t: &Task) -> bool {
+    match t {
+        Task::Idle | Task::Craft(_) | Task::Place(_) => true,
+        Task::Dig(d) => d.drop == Some(data::ItemKind::CraftingTable),
+        _ => false,
+    }
+}
+
 pub fn fresh_pickaxes(w: &World, spare_uses: i32) -> i32 {
     let slots = w
         .inventory
