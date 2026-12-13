@@ -572,6 +572,53 @@ fn gravel_waits_two_ticks_then_falls_as_a_body() {
     assert!(sim.falling.bodies.is_empty());
 }
 
+/// `ItemEntity.tick` and `Entity.moveTowardsClosestSpace`: a drop resting in a dug cell that
+/// the gravel over it falls back into is pushed out through the nearest open side (south here,
+/// the others walled) rather than left in the block (case 186's flint dig on the falling model).
+#[test]
+fn a_drop_under_landing_gravel_is_pushed_out_the_open_side() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (41, 42), (6, 6), BlockKind::Gravel)
+        .fill((6, 6), (41, 41), (5, 5), BlockKind::Stone)
+        .fill((5, 5), (41, 41), (6, 6), BlockKind::Stone)
+        .fill((7, 7), (41, 41), (6, 6), BlockKind::Stone)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    sim.setblock((6, 41, 6), state(BlockKind::Air)).unwrap();
+    sim.survival.items.insert(
+        9_999,
+        sim::survival::ItemEntity {
+            stack: (data::ItemKind::Flint, 1),
+            pos: [6.4, 41.0, 6.3],
+            velocity: [0.0, 0.0, 0.0],
+            on_ground: true,
+            pickup_delay: 0,
+            age: 0,
+        },
+    );
+    for _ in 0..30 {
+        tick(&mut sim);
+    }
+    assert_eq!(
+        kind(&sim, 6, 41, 6),
+        Some(BlockKind::Gravel),
+        "the gravel fell back"
+    );
+    let it = sim.survival.items.get(&9_999).copied().unwrap();
+    // Out of the gravel's cell on the south: the box's north face past z 7.
+    assert!(
+        it.pos[2] - 0.125 >= 7.0,
+        "out on the south side: {:?}",
+        it.pos
+    );
+    assert!(
+        (6.0..7.0).contains(&it.pos[0]),
+        "not west or east: {:?}",
+        it.pos
+    );
+}
+
 /// A tick that answers the server's keep-alives, for runs past 600 ticks.
 fn tick_alive(sim: &mut Sim) {
     for p in tick(sim) {

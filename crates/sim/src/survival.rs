@@ -42,6 +42,11 @@ const ITEM_GRAVITY: f64 = 0.04;
 const ITEM_DRAG: f64 = 0.98;
 /// Friction under an item on the ground: the block's (0.6 for all but ice and slime) times 0.98.
 const GROUND_FRICTION: f64 = 0.6 * 0.98;
+/// `Entity.moveTowardsClosestSpace` (javap probe 49107127743): the push's speed,
+/// `nextFloat() * 0.2 + 0.1`, and the scale on the motion it keeps (0.75).
+const PUSH_SPEED_SPREAD: f32 = 0.2;
+const PUSH_SPEED_MIN: f32 = 0.1;
+const PUSH_KEEP: f64 = 0.75;
 /// An item entity despawns after 6000 ticks (five minutes).
 const ITEM_LIFETIME: u32 = 6000;
 /// How often the server tells the client where an item is (EntityType.ITEM's update interval).
@@ -938,6 +943,49 @@ impl Sim {
         })
     }
 
+    /// `Entity.moveTowardsClosestSpace` from an item's centre: of north, south, west, east and
+    /// up (in that order, the first nearest kept), the side whose neighbour is not a full
+    /// collision cube and whose face is nearest; up when none is open. The motion on that
+    /// axis becomes the push, the rest is kept at 0.75.
+    fn push_to_closest_space(&mut self, pos: [f64; 3], v: [f64; 3]) -> [f64; 3] {
+        let c = [pos[0], pos[1] + ITEM_SIZE / 2.0, pos[2]];
+        let cell = c.map(|a| a.floor() as i32);
+        let d = [0, 1, 2].map(|i| c[i] - f64::from(cell[i]));
+        // (axis, step) for NORTH, SOUTH, WEST, EAST, UP.
+        let dirs: [(usize, i32); 5] = [(2, -1), (2, 1), (0, -1), (0, 1), (1, 1)];
+        let mut best = (1, 1);
+        let mut best_dist = f64::MAX;
+        for (axis, step) in dirs {
+            let mut n = cell;
+            n[axis] += step;
+            if self.full_cube(n[0], n[1], n[2]) {
+                continue;
+            }
+            let dist = if step > 0 { 1.0 - d[axis] } else { d[axis] };
+            if dist < best_dist {
+                best_dist = dist;
+                best = (axis, step);
+            }
+        }
+        let speed =
+            f64::from(self.survival.next_double() as f32 * PUSH_SPEED_SPREAD + PUSH_SPEED_MIN);
+        let mut out = v.map(|a| a * PUSH_KEEP);
+        out[best.0] = f64::from(best.1) * speed;
+        out
+    }
+
+    /// `BlockState.isCollisionShapeFullBlock`: a full cube of collision (a cell the model does
+    /// not hold counts as one, so nothing is pushed into the unknown).
+    fn full_cube(&self, x: i32, y: i32, z: i32) -> bool {
+        use data::types::Collision;
+        self.state_at(x, y, z).is_none_or(|s| {
+            matches!(
+                data::block_of_state(s).and_then(data::generated::shapes::collision),
+                Some(Collision::Full)
+            )
+        })
+    }
+
     /// `ItemEntity.tick` for each item: gravity, the move (straight down onto what is under it;
     /// sideways the drift is small and not collided), drag and friction; the delay and the age.
     /// Then `Player.aiStep`'s touch: an item with no delay left inside the grown box is picked
@@ -956,7 +1004,22 @@ impl Sim {
                 gone.push(id);
                 continue;
             }
-            if !it.on_ground {
+            // `ItemEntity.tick`: a box that does not fit where it is (a block landed or was set
+            // on it; #167's falling gravel on a dug drop) has no physics this tick and is
+            // pushed toward the nearest open side, after the gravity (case 186: the flint
+            // dig's drop under the gravel that fell into its cell went out into the open
+            // column beside it and down, as the real drop did, where the model left it in
+            // the block).
+            if self.item_blocked(it.pos[0], it.pos[1], it.pos[2]) {
+                it.velocity[1] -= ITEM_GRAVITY;
+                it.velocity = self.push_to_closest_space(it.pos, it.velocity);
+                it.pos = [
+                    it.pos[0] + it.velocity[0],
+                    it.pos[1] + it.velocity[1],
+                    it.pos[2] + it.velocity[2],
+                ];
+                it.on_ground = false;
+            } else if !it.on_ground {
                 it.velocity[1] -= ITEM_GRAVITY;
                 // Sideways, a move into a block is stopped on that axis (Entity.collide, per
                 // axis): a drop beside a trunk stays in the dug log's column rather than sinking
