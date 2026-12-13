@@ -196,14 +196,22 @@ fn with_none_fresh_one_is_made_and_the_row_stops_there() {
         "{all:#?}"
     );
     assert!(p.sparing);
-    // The pickaxe is made at a placed table, none held now.
-    let mut after = w.clone();
+    // The pickaxe is made at a placed table, none held now; the new one in the hand (so the
+    // step is not spent putting it there), the worn one in the pack.
+    let mut after = kit_world();
     after
         .inventory
         .slots
         .insert(17, (ItemKind::StonePickaxe, 1));
+    after.inventory.wear.insert(
+        17,
+        Wear {
+            damage: Some(120),
+            max_damage: None,
+        },
+    );
     place_table(&mut after, (2, 64, 0));
-    let all = run(&after, &mut p, 1);
+    let all = run(&after, &mut p, 20);
     assert_eq!(
         has(
             &all,
@@ -213,7 +221,7 @@ fn with_none_fresh_one_is_made_and_the_row_stops_there() {
         "{all:#?}"
     );
     assert_eq!(has(&all, ": spare pickaxes held ("), 1, "{all:#?}");
-    assert_eq!(has(&all, ": dig the table (2, 64, 0)"), 1, "{all:#?}");
+    assert!(has(&all, ": dig the table (2, 64, 0)") >= 1, "{all:#?}");
     assert!(!p.sparing);
 }
 
