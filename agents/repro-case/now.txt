@@ -1,1 +1,1 @@
-#405 no replaying case (asked: finish falling-block model or park); starting #187; 186-shelter READY
+#187: probe 873 runs rs-l00-b08 of 49109580408 (idle at gear, 72,620) as 187-idle-gear on main; #405 decision asked; 186-shelter READY
