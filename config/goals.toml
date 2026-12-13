@@ -1244,6 +1244,11 @@ weak_uses = 100
 # fx-stall (#342): uses added to the climb's cost before a digging task is held back: two six-step
 # legs of stairs burn about 36 (3 a rise), so the hold comes a leg before the uses run short.
 climb_margin = 36
+# fx-ready (#167, docs/problems/lean-gate.md wall 6): on cast first's descent the climb reserve
+# holds only under a cast's digs, not a climb back to climb_to (the bot does not come back up).
+# A stone pickaxe's uses (131): a cast digs up to 131 times (spare_pickaxes above);
+# race 49131515250's cast-first bots held 149 to 383 uses at y -54 against the climb's 390.
+cast_digs = 131
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid

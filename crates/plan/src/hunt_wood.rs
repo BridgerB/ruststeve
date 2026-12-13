@@ -73,7 +73,7 @@ fn eye_to(body: &physics::Body, c: Cell) -> f64 {
 
 impl Plan {
     /// The hunt's wood step, if one is due (module doc).
-    pub(crate) fn hunt_wood(&mut self, w: &World, tick: u64) -> Option<Task> {
+    pub fn hunt_wood(&mut self, w: &World, tick: u64) -> Option<Task> {
         let overworld = w
             .dimension
             .as_ref()
@@ -105,6 +105,36 @@ impl Plan {
         }
         let body = w.body?;
         let feet = path::feet_cell(body.pos);
+        // fx-ready (#167, docs/problems/lean-gate.md wall 6): on cast first's descent, under rock,
+        // no walk or stairs back up to wood: the logs were carried down, and the trees the hunt
+        // saw are up where the descent began (race 49131515250: "stairs up toward the log" 20 to
+        // 120 blocks over the feet). The descent goes on with what is held.
+        if self.cast_descent(w) && !world::stage::open_sky(w) {
+            if gathering {
+                self.reserve.hunt_wood = false;
+            }
+            self.reserve.descent_wood_kept += 1;
+            let retry = self
+                .table
+                .as_ref()
+                .map_or(2400, |t| t.tool_reserve.retry_ticks);
+            if self
+                .reserve
+                .descent_wood_said
+                .is_none_or(|t| tick >= t + retry)
+            {
+                self.reserve.descent_wood_said = Some(tick);
+                self.note(
+                    tick,
+                    "cast first: no wood trip from below".to_owned(),
+                    format!(
+                        "{digs} digs held and makeable, {HUNT_DIGS} wanted, at {feet:?} under rock: the descent goes on; {} held so far",
+                        self.reserve.descent_wood_kept
+                    ),
+                );
+            }
+            return None;
+        }
         let plane = |c: Cell| (c.0 - feet.0).abs() + (c.2 - feet.2).abs();
         let wood = crate::fortress_search::wood_sticks(w);
         let why =
