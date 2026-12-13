@@ -1,8 +1,3 @@
-2026-12-11 20:05 issue-ops-shard: CONFLICTS with main; the agent must merge main
-2026-12-11 20:05 issue-ops-devstart-supply: behind main after update, checks: skipping 
-2026-12-11 20:05 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
-2026-12-11 20:05 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
-2026-12-11 20:05 issue-case-armour: behind main after update, checks: skipping 
 2026-12-11 20:05 issue-case-stageby: behind main after update, checks: skipping 
 2026-12-11 20:05 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
 2026-12-11 20:05 issue-case-radius: behind main after update, checks: skipping 
@@ -398,3 +393,8 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-13 11:05 issue-219-post-eyes: opened PR #467
 2026-12-13 11:05 issue-219-post-eyes: MERGED PR #467 (green on 1d6dca7c)
 {"id":903,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 11:06 main: CI requested from the scheduler
+2026-12-13 13:23 issue-167-remake: opened PR #473
+2026-12-13 13:23 issue-167-remake: MERGED PR #473 (green on 35c6b6d8)
+2026-12-13 13:23 issue-ops-slow-cases: opened PR #474
+2026-12-13 13:23 issue-ops-slow-cases: MERGED PR #474 (green on 04bd8965)
+{"id":938,"position":3,"jobs":8,"jobs_ahead":18,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 13:24 main: CI requested from the scheduler
