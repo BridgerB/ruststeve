@@ -1,1 +1,1 @@
-187-idle slowness fix narrowed (a run of 20 idle choices waits) on issue-187-idle-retry daafdc49, probe 651 (plan suite + slow cases)
+187-idle slowness: 1,481 s -> 265 s, plan suite clean, CI 679 queued (issue-187-idle-retry); cast first dropped
