@@ -1,1 +1,1 @@
-#167 gravel model: probe 830 (suite) pending; then director 8:50: fresh #176 drowning case + prewall, 680 shelter box #186 case (5 of 152)
+director 8:50: part 2 probe 835 (186-shelter-box cut); part 1 blocked (no live #176 drowning on main >= 338bfbea), asked; gravel model parked
