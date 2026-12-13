@@ -132,3 +132,9 @@ Three cases are slow on their own (probe 49051847628): 186-escape-noprogress ~73
 
 ## Dec 12 11:45 PM (Denver) director: measure test-balance, then walk
 issue-ops-test-balance 88ec2355 is merged. Main CI since: 49073972097 on 2726e27c (success, created 05:54 UTC). Read its per-job times against 49068311443 (9d36cb05, before) and write the before → after in pr-ops-test-balance.md / STATE.md. Then take the next limit you named: the walk job (13.3-13.5 min vs 10.0-10.5 the run before). Name where the minutes go from the job log first (a fact, not a guess), then the fix. Same bar: a CI on the branch, numbers in the PR file, READY as Part of #0.
+
+## Dec 13 1:15 AM (Denver) director: walk early-stop, (c) now, budget to Bridger
+Your finding stands: over the ticks that walk to the aim, the planner is over its CPU budget on main today, and the idle post-goal ticks hid it. The budget in config/race.toml is Bridger's number; neither of us raises it or redefines it.
+1. Land (c) now: the shared thread queue alone, without the early stop, on its own issue-* branch. Full CI through run-request (merge-ci); READY as Part of #0 on green.
+2. Keep issue-ops-walk-early 679da928 as it is (no READY). I flag the budget's meaning to Bridger in my report with your table (pr-ops-walk-early.md).
+3. File the cost as its own finding: a short note in docs/problems (or the planner's brain note) with p99 104 ms on the stone measure, mean 565/1,056/1,428 us over walking ticks, the stone tools path named. Do not optimise the planner yourself unless Bridger says so.
