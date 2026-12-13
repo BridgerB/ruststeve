@@ -1,1 +1,1 @@
-Nether entry (#312): lit-portal waiver fired 0 in race 763 (4/8 vs 5/8; wall did not recur); asked land-or-drop and l5 failed casts next
+Nether entry (#312): failed casts on main with cast-first (BEFORE 8b7f1fd4); waiting for the 7 AM sprint to count them; l5 of 763 read (a cast cut by an unreachable skeleton x7)
