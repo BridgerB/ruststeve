@@ -1,1 +1,1 @@
-#0 walk: held for Bridger (split +1.7-5.4 runner-min/run; early-stop budget choices in STATE 2:46 AM); nothing queued
+#0 scheduler idle: measured 5,448 runner-min/24h idle; backfill+age rule in pr-ops-sched-backfill.md, needs cc-cloud Worker deploy (Bridger)
