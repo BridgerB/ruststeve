@@ -1,1 +1,1 @@
-#168: READY written for issue-case-arrow-bamboo de377be3; next the timing-fix branch once it is in main; gaps: rs-l07-b07 (shot ticks differ, arrows into the shaft wall), rs-l05-b04 (parts in its first 100 ticks; probe 644)
+#168: READY written for issue-case-arrow-bamboo de377be3; next the timing-fix branch once it is in main; rs-l05-b04 off the list (today's planner casts where the race's dug iron: not a sim gap); rs-l07-b07 next
