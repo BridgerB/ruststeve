@@ -1015,15 +1015,14 @@ impl Sim {
         let cells = |a: f64, b: f64| (a.floor() as i32)..=(b.floor() as i32);
         cells(p[0] - h, p[0] + h).any(|cx| {
             cells(p[2] - h, p[2] + h).any(|cz| {
-                // Only blocks the model holds: a cell of a column it lacks is no wall (the
-                // game ticks no item there; probe 823: drops the case knew far from the bot,
-                // in columns it never held, were pushed every tick).
-                cells(lo, hi).any(|cy| {
-                    self.state_at(cx, cy, cz).is_some()
-                        && self
-                            .solid(cx, cy, cz)
-                            .is_some_and(|top| lo < f64::from(cy) + top)
-                })
+                // Only full cubes the model holds. A cell of a column it lacks is no wall (the
+                // game ticks no item there; probe 823). A partial shape is known only by its
+                // top, not its sides: bamboo and azalea read as filling their cells, and the
+                // drops beside their stalks in case 168-arrow-jungle were pushed every tick
+                // (probe 827: an oak sapling in bamboo 1,808 times). A drop held in a partial
+                // block is not pushed.
+                cells(lo, hi)
+                    .any(|cy| self.state_at(cx, cy, cz).is_some() && self.full_cube(cx, cy, cz))
             })
         })
     }
