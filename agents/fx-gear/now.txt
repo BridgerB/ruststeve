@@ -1,1 +1,1 @@
-Nether entry (#312): kit-to-lava measured (climb for logs 5,700 median, 56 bots); fix = cast-first gate counts wood held (issue-fx-gear-castwood); probe 875 cuts real cases at the gate
+Nether entry (#312): cast-wood gate; sim cases from 2 sprint bots committed; probe 884 runs them (fires or not), then one AFTER race
