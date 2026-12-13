@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel model on wip-case-inwall: probes 818 (real 186 ledger, ItemEntity jar) and 819 (pushes in 168-arrow-jungle)
+#167: issue-case-167 READY; gravel model on wip-case-inwall, probe 822 (recorded drops launch 0.2; suite); 819 pending (jungle pushes)
