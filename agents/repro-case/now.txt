@@ -1,1 +1,1 @@
-#167: issue-case-167 READY; gravel model on wip-case-inwall, probe 822 (recorded drops launch 0.2; suite); 819 pending (jungle pushes)
+#167: issue-case-167 READY; gravel model on wip-case-inwall (ed4ae5f6): probes 823 (pushes), 824 (suite); 822 superseded
