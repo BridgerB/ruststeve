@@ -4600,6 +4600,11 @@ impl Plan {
         }
         self.refused_areas.push((target, until));
         self.water_cuts.push(target);
+        self.note(
+            tick,
+            "water cut: area refused".to_owned(),
+            format!("{target:?} and every target within {AREA_RADIUS} of it, for {WATER_CUT_MEMORY_TICKS} ticks"),
+        );
     }
 
     fn refuse(&mut self, c: Cell, tick: u64) {
