@@ -410,3 +410,7 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 - Tool: issue-fx-gear-wetcut 8fe5725f (from main 88de4de1): `why --blocks` now prints "water in the box: N sources, M flowing" and "memory keeps K water sources within 24 of the box". Probe request 650 (1 runner, proof, 42 jobs ahead when asked) runs clippy -p replay and that why at l02-b02 13120/13250 and l04-b06 12210/12350, radius 8.
 - Reading 650: many sources in the box and memory keeps 0 = sources seen but not kept (pool full, or not re-observed when the cut opened them): fix in world/memory keeping. Sources in the box and kept = scoop refuses them (stand unreachable): fix the scoop's stand from inside the water. Flowing only = no scoopable water there: the fix is to not cut bank stairs through that water again (dry heading or the next pool).
 - /workspace/scratch was wiped mid-turn; scripts cuts/where/scoopwait.ts are gone (simple to rewrite: per-bot ledger end lines after the case's "iron_kit" stage tick).
+
+## HANDOFF (Dec 13, probe 650 red on a compile error; 652 asked)
+
+- 650 = run 49051841059: failure, compile only: `memory` was a dev-dependency of replay, so the why binary could not use it. Fixed in fc312e55 (memory moved to [dependencies]); probe 652 is the same command on that head (1 runner, 42 jobs ahead). Readings of 652 as in the previous HANDOFF.
