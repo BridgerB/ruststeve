@@ -448,6 +448,8 @@ const PERCH_PLACE_EVERY: u64 = 3;
 const STALK_LOOK_EVERY: u64 = 5;
 /// Walks begun to one enderman with no perch taken before it is skipped.
 const STALK_TRIES: u32 = 4;
+/// Cells (on the plane) round the feet searched for a perch spot when the feet's own is refused.
+const PERCH_NEAR: i32 = 3;
 /// A pearl on the ground within this of the feet is walked to (the active hunt's collect).
 const STALK_COLLECT: f64 = 16.0;
 /// A pearl within this of the feet on the plane is stepped to, with no walk.
@@ -460,27 +462,42 @@ const STALK_STEP: f64 = 4.0;
 /// standing on a block beside the pillar would. A side with a full floor is the way down (a
 /// step off, a fall of `h`), and no drop or lava within 1.
 pub fn perch_spot(w: &World, f: [i32; 3], h: i32) -> bool {
+    perch_refusal(w, f, h).is_none()
+}
+
+/// Why `perch_spot` refuses the floor cell `f`, or none when it is fit (named in the active
+/// hunt's notes: probe 866, Dec 13, found the stalk at the wall with no perch and no reason).
+pub fn perch_refusal(w: &World, f: [i32; 3], h: i32) -> Option<&'static str> {
     let col = |c: [i32; 3]| {
         w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
             .and_then(data::generated::shapes::collision)
     };
     let open = |c: [i32; 3]| col(c) == Some(data::types::Collision::Empty);
     let full = |c: [i32; 3]| col(c) == Some(data::types::Collision::Full);
-    if !full([f[0], f[1] - 1, f[2]]) || !(0..=h + 2).all(|y| open([f[0], f[1] + y, f[2]])) {
-        return false;
+    if !full([f[0], f[1] - 1, f[2]]) {
+        return Some("no full floor");
+    }
+    if !(0..=h + 2).all(|y| open([f[0], f[1] + y, f[2]])) {
+        return Some("the column over the feet shut");
     }
     for dx in -1..=1 {
         for dz in -1..=1 {
             if (dx != 0 || dz != 0) && !(0..=h + 1).all(|y| open([f[0] + dx, f[1] + y, f[2] + dz]))
             {
-                return false;
+                return Some("a cell round the pillar shut");
             }
         }
     }
-    [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    if ![[1, 0], [-1, 0], [0, 1], [0, -1]]
         .iter()
         .any(|d| full([f[0] + d[0], f[1] - 1, f[2] + d[1]]))
-        && !ledge(w, (f[0], f[1], f[2]), 1)
+    {
+        return Some("no side with a floor to step down to");
+    }
+    if ledge(w, (f[0], f[1], f[2]), 1) {
+        return Some("a drop or lava within 1");
+    }
+    None
 }
 
 /// The fight in hand.
@@ -755,8 +772,23 @@ pub struct PearlState {
     pub stalk: Option<i32>,
     #[serde(default)]
     pub stalks: u32,
+    /// Unused since Dec 13 (`stalk_tries`): one slot reset each time the target changed, so two
+    /// unreachable endermen in turn were stalked for ever (probe 866, case 213c: 40271 30 times).
     #[serde(default)]
     pub stalk_last: Option<(i32, u32)>,
+    /// Walks begun to each enderman stalked (skipped at `STALK_TRIES`; cleared with its skip).
+    #[serde(default)]
+    pub stalk_tries: Vec<(i32, u32)>,
+    /// Why a perch was refused where the feet stood, counted by reason, and the last one.
+    #[serde(default)]
+    pub perch_refused: Vec<(String, u32)>,
+    #[serde(default)]
+    pub perch_why: Option<String>,
+    /// Walks begun to a perch spot near the feet, and the spot of the walk in hand.
+    #[serde(default)]
+    pub perch_walks: u32,
+    #[serde(default)]
+    pub perch_walk: Option<[i32; 3]>,
     /// Pearl items a collect's walk was begun to (one walk a pearl).
     #[serde(default)]
     pub pearl_walked: Vec<i32>,
@@ -2767,27 +2799,24 @@ impl Plan {
     /// provoke range that is not skipped. Noted and counted.
     fn perch_here(&mut self, w: &World, tick: u64, r: &PearlRules, feet: [i32; 3]) -> bool {
         let h = r.perch_height.max(1);
-        if burrow_filler(w) < h
-            || endermen::endermen(w)
-                .iter()
-                .any(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
+        let why = if burrow_filler(w) < h {
+            Some("filler short")
+        } else if endermen::endermen(w)
+            .iter()
+            .any(|s| s.dist <= ANGRY_PRESENT && creepy(w, s.id))
         {
-            return false;
-        }
-        let mut cells = path::Cells::new(w);
-        if !cells.standable((feet[0], feet[1], feet[2])) || !perch_spot(w, feet, h) {
-            return false;
-        }
-        let top = [feet[0], feet[1] + h, feet[2]];
-        let cand = {
-            let tries = &self.pearls.tries;
-            provoke_candidates(w, eye_in(top), r).into_iter().find(|s| {
-                !tries
-                    .iter()
-                    .any(|(i, _, until)| *i == s.id && tick < *until)
-            })
+            Some("an angry enderman present")
+        } else if !path::Cells::new(w).standable((feet[0], feet[1], feet[2])) {
+            Some("the feet not standable")
+        } else {
+            perch_refusal(w, feet, h)
         };
-        let Some(s) = cand else {
+        if let Some(why) = why {
+            self.perch_refuse(why);
+            return false;
+        }
+        let Some(s) = self.perch_target(w, tick, r, feet, h) else {
+            self.perch_refuse("no calm ticking enderman in line from the top");
             return false;
         };
         self.pearls.perch = Some(feet);
@@ -2797,7 +2826,8 @@ impl Plan {
         self.pearls.perch_leave = false;
         self.pearls.perches += 1;
         self.pearls.stalk = None;
-        self.pearls.stalk_last = None;
+        self.pearls.perch_walk = None;
+        self.pearls.stalk_tries.retain(|(i, _)| *i != s.id);
         self.note(
             tick,
             format!("perch at {feet:?}"),
@@ -2810,6 +2840,96 @@ impl Plan {
             ),
         );
         true
+    }
+
+    /// The calm ticking enderman, not skipped, in line from the eye on a perch `h` over `feet`.
+    fn perch_target(
+        &self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        feet: [i32; 3],
+        h: i32,
+    ) -> Option<Sighting> {
+        let tries = &self.pearls.tries;
+        provoke_candidates(w, eye_in([feet[0], feet[1] + h, feet[2]]), r)
+            .into_iter()
+            .find(|s| {
+                !tries
+                    .iter()
+                    .any(|(i, _, until)| *i == s.id && tick < *until)
+            })
+    }
+
+    /// A perch refused where the feet stand: counted by its reason, the last one kept.
+    fn perch_refuse(&mut self, why: &str) {
+        match self.pearls.perch_refused.iter_mut().find(|(k, _)| k == why) {
+            Some((_, n)) => *n += 1,
+            None => self.pearls.perch_refused.push((why.to_owned(), 1)),
+        }
+        self.pearls.perch_why = Some(why.to_owned());
+    }
+
+    /// The perch refusals so far, for a note: "reason n, reason n".
+    fn perch_refusals(&self) -> String {
+        if self.pearls.perch_refused.is_empty() {
+            return "none".to_owned();
+        }
+        self.pearls
+            .perch_refused
+            .iter()
+            .map(|(k, n)| format!("{k} {n}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// With no perch where the feet stand: a walk to the nearest fit spot within
+    /// `PERCH_NEAR` (on the plane, 1 up or down) whose top has a calm enderman in line. One walk
+    /// a spot; noted and counted.
+    fn perch_near(&mut self, w: &World, tick: u64, r: &PearlRules, feet: [i32; 3]) -> Option<Task> {
+        let h = r.perch_height.max(1);
+        if burrow_filler(w) < h || self.pearls.perch_walk.is_some() {
+            return None;
+        }
+        let mut cells = path::Cells::new(w);
+        let mut spots: Vec<(i32, [i32; 3])> = Vec::new();
+        for dx in -PERCH_NEAR..=PERCH_NEAR {
+            for dz in -PERCH_NEAR..=PERCH_NEAR {
+                for dy in -1..=1 {
+                    if dx == 0 && dz == 0 {
+                        continue;
+                    }
+                    let f = [feet[0] + dx, feet[1] + dy, feet[2] + dz];
+                    if cells.standable((f[0], f[1], f[2])) && perch_spot(w, f, h) {
+                        spots.push((dx * dx + dz * dz + dy * dy, f));
+                    }
+                }
+            }
+        }
+        spots.sort_unstable();
+        let (f, s) = spots
+            .into_iter()
+            .find_map(|(_, f)| self.perch_target(w, tick, r, f, h).map(|s| (f, s)))?;
+        let c = (f[0], f[1], f[2]);
+        let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+        if !walk.route_now(w, tick) {
+            return None;
+        }
+        self.pearls.perch_walk = Some(f);
+        self.pearls.perch_walks += 1;
+        self.walks += 1;
+        self.note(
+            tick,
+            format!("perch spot near: walk to {f:?}"),
+            format!(
+                "none where the feet stand ({}); enderman {} {:.1} off in line from its top; perch walk {} of the run",
+                self.pearls.perch_why.as_deref().unwrap_or("?"),
+                s.id,
+                s.dist,
+                self.pearls.perch_walks
+            ),
+        );
+        Some(Task::Explore(walk))
     }
 
     /// The perch in hand dropped, saying why.
@@ -3409,6 +3529,10 @@ impl Plan {
         if self.perch_here(w, tick, r, feet) {
             return Some(Task::Idle);
         }
+        if let Some(t) = self.perch_near(w, tick, r, feet) {
+            return Some(t);
+        }
+        self.pearls.perch_walk = None;
         let all = endermen::endermen(w);
         let target = {
             let tries = &self.pearls.tries;
@@ -3449,25 +3573,32 @@ impl Plan {
             }
             return self.explore_walk(w, tick, "no enderman known to stalk");
         };
-        let n = match self.pearls.stalk_last {
-            Some((id, n)) if id == s.id => n + 1,
-            Some(_) | None => 1,
+        let n = match self.pearls.stalk_tries.iter_mut().find(|(i, _)| *i == s.id) {
+            Some((_, n)) => {
+                *n += 1;
+                *n
+            }
+            None => {
+                self.pearls.stalk_tries.push((s.id, 1));
+                1
+            }
         };
-        self.pearls.stalk_last = Some((s.id, n));
         // Too near to walk nearer with still no line from a perch here, or walked to too often:
         // skipped a while.
         if n > STALK_TRIES || s.dist <= r.provoke_min + 3.0 {
             self.pearls
                 .tries
                 .push((s.id, 0, tick + r.provoke_skip_ticks));
-            self.pearls.stalk_last = None;
+            self.pearls.stalk_tries.retain(|(i, _)| *i != s.id);
             self.note(
                 tick,
                 format!("enderman {} skipped", s.id),
                 format!(
-                    "stalked {} times to {:.1} off with no perch in line; skipped {} ticks",
+                    "stalked {} times to {:.1} off with no perch in line (here: {}; refusals in the run: {}); skipped {} ticks",
                     n - 1,
                     s.dist,
+                    self.pearls.perch_why.as_deref().unwrap_or("none"),
+                    self.perch_refusals(),
                     r.provoke_skip_ticks
                 ),
             );
@@ -3487,7 +3618,7 @@ impl Plan {
                 self.pearls
                     .tries
                     .push((s.id, 0, tick + r.provoke_skip_ticks));
-                self.pearls.stalk_last = None;
+                self.pearls.stalk_tries.retain(|(i, _)| *i != s.id);
                 self.note(
                     tick,
                     format!("enderman {} skipped", s.id),

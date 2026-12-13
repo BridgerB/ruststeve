@@ -976,6 +976,60 @@ fn a_perch_spot_is_open_round_and_over_with_a_floor() {
     let mut w = floor_world(B);
     set(&mut w, [B[0], B[1] - 1, B[2]], BlockKind::Air);
     assert!(!pearls::perch_spot(&w, B, 3));
+    assert_eq!(pearls::perch_refusal(&w, B, 3), Some("no full floor"));
+}
+
+/// Each refusal of a perch spot has its own name (the notes count them: probe 866 found the
+/// stalk at the wall with no perch and no reason).
+#[test]
+fn a_refused_perch_spot_names_why() {
+    assert_eq!(pearls::perch_refusal(&floor_world(B), B, 3), None);
+    let mut w = floor_world(B);
+    set(&mut w, [B[0], B[1] + 5, B[2]], BlockKind::WarpedWartBlock);
+    assert_eq!(
+        pearls::perch_refusal(&w, B, 3),
+        Some("the column over the feet shut")
+    );
+    let mut w = floor_world(B);
+    set(&mut w, [B[0] - 1, B[1] + 2, B[2]], BlockKind::WarpedStem);
+    assert_eq!(
+        pearls::perch_refusal(&w, B, 3),
+        Some("a cell round the pillar shut")
+    );
+}
+
+/// fx-late (probe 866, case 213c): where the feet stand is no perch (a stem beside them), but a
+/// fit spot 2 off has a calm enderman in line from its top: a walk there, noted, and the
+/// refusal counted by its reason.
+#[test]
+fn with_the_feet_boxed_by_a_stem_a_perch_spot_near_is_walked_to() {
+    let mut w = floor_world(B);
+    set(&mut w, [B[0] - 1, B[1] + 1, B[2]], BlockKind::WarpedStem);
+    let at = Burrow::centre(B);
+    enderman(&mut w, 52, [at[0] + 20.0, at[1], at[2]], false);
+    let mut p = stalker(&mut w, 1);
+    w.ticks = 100;
+    w.session.server_ticks = 100;
+    p.step(&w);
+    p.take_acts();
+    let n = notes(&p);
+    assert!(p.pearls.perch.is_none(), "{n:?}");
+    let walk = n
+        .iter()
+        .find(|x| x.starts_with("perch spot near: walk to"))
+        .unwrap_or_else(|| panic!("{n:?}"));
+    let to = p.pearls.perch_walk.expect("the perch walk's spot");
+    assert!(pearls::perch_spot(&w, to, 3), "{walk}");
+    assert_ne!(to, B);
+    assert_eq!(p.pearls.perch_walks, 1);
+    assert!(
+        p.pearls
+            .perch_refused
+            .iter()
+            .any(|(k, c)| k == "a cell round the pillar shut" && *c >= 1),
+        "{:?}",
+        p.pearls.perch_refused
+    );
 }
 
 #[test]
