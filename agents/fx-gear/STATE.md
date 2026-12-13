@@ -414,3 +414,11 @@ Paused to free a slot for the reproducible-case build (repro-snap, repro-case). 
 ## HANDOFF (Dec 13, probe 650 red on a compile error; 652 asked)
 
 - 650 = run 49051841059: failure, compile only: `memory` was a dev-dependency of replay, so the why binary could not use it. Fixed in fc312e55 (memory moved to [dependencies]); probe 652 is the same command on that head (1 runner, 42 jobs ahead). Readings of 652 as in the previous HANDOFF.
+
+## HANDOFF (Dec 13, wall 2 cause named; fix d0b89b48 in probe 658)
+
+- Probe 652 = run 49052189227 (why with the source split): rs-l02-b02 at 13,120 and 13,260: 132 water sources in the box (radius 8, y 33..44), 0..3 flowing, memory keeps 0 within 24. rs-l04-b06 at 12,220 and 12,360: 506 sources, 0..5 flowing, memory keeps 0. The water beside the bots is source water.
+- Cause: `memory::SeenSource::check` keeps water only with air straight over it (issue 14b: "cave water under a ceiling is the aquifer trap"), so a flooded cave under rock is never on record; `Plan::scoop` finds no source within 24 and cuts stairs up to a far surface bank, through the same water, again and again.
+- Fix (issue-fx-gear-wetcut d0b89b48, from main 88de4de1): `Plan::cut_water` in `scoop`: with no remembered source within 24 and a water cut near the feet (`water_cuts`, WATER_CUT_NEAR), the sources seen within CUT_WATER_NEAR 7 of the feet (`cast::water_seen_near`, own_water's scan) are scooped; note "scoop the cut's water at" (the firing to count). The aquifer rule in memory stays. Tests: scoop_climb `after_a_water_cut_the_water_beside_the_feet_is_scooped`, `with_no_water_cut_the_cave_water_is_not_sought`. Also on the branch: why's source split (8fe5725f, fc312e55).
+- Probe 658 (1 runner): clippy -p plan -p replay all targets, cargo test -p plan --no-fail-fast. (657 cancelled: same, but its grep hid compile errors.)
+- Next when 658 is green: ONE 8x1 AFTER race against 5/8. Before arm needs main-based: race the same lean iron_kit typecraft snapshot (race-48720736143 lane 0, exact, cap 72000) on main 88de4de1 as BEFORE and on d0b89b48 as AFTER (the 5/8 of 48998613657 was on dc5854f8 without the lean-gate fix, so it is not this pair's before). Ask the director if a single after arm against 48998613657 is wanted instead. Count "scoop the cut's water" per bot; 0 = stop.
