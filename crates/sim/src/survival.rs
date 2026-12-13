@@ -1004,6 +1004,25 @@ impl Sim {
         out
     }
 
+    /// `ItemEntity.tick`'s `!noCollision(box.deflate(1.0E-7))`: the item's box, shrunk by 1e-7
+    /// on every side, overlaps a block's collision. A box that only touches a face (a drop that
+    /// came to rest against a wall, at x n + 0.125) does not (probe 819: without the shrink 1,901
+    /// pushes in case 168-arrow-jungle, most of drops at rest beside a block from the first tick).
+    fn item_stuck(&self, p: [f64; 3]) -> bool {
+        const DEFLATE: f64 = 1e-7;
+        let h = ITEM_SIZE / 2.0 - DEFLATE;
+        let (lo, hi) = (p[1] + DEFLATE, p[1] + ITEM_SIZE - DEFLATE);
+        let cells = |a: f64, b: f64| (a.floor() as i32)..=(b.floor() as i32);
+        cells(p[0] - h, p[0] + h).any(|cx| {
+            cells(p[2] - h, p[2] + h).any(|cz| {
+                cells(lo, hi).any(|cy| {
+                    self.solid(cx, cy, cz)
+                        .is_some_and(|top| lo < f64::from(cy) + top)
+                })
+            })
+        })
+    }
+
     /// `BlockState.isCollisionShapeFullBlock`: a full cube of collision (a cell the model does
     /// not hold counts as one, so nothing is pushed into the unknown).
     fn full_cube(&self, x: i32, y: i32, z: i32) -> bool {
@@ -1041,7 +1060,7 @@ impl Sim {
             // column beside it and down, as the real drop did, where the model left it in
             // the block).
             let before = it.velocity;
-            if self.item_blocked(it.pos[0], it.pos[1], it.pos[2]) {
+            if self.item_stuck(it.pos) {
                 it.velocity[1] -= ITEM_GRAVITY;
                 it.velocity = self.push_to_closest_space(it.pos, it.velocity, (id, it.age));
                 it.pos = [
