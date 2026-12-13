@@ -1170,8 +1170,8 @@ Ask written (ask.txt 12:09 AM): drop 176-drown-lift from my list (or re-cut #176
 Still queued: CI 723 (issue-case-day).
 Probe 727 asked (Dec 13 12:10 AM, 1 runner, main, server=true): the bed-wake gap's jar read (ServerLevel, SleepStatus, ServerPlayer, Player, LivingEntity, BedBlock javap -c -p -constants in probe-out; the inner jar's sleep/wake/clock class names). READ FOR: when sleepers wake (the skip's condition: SleepStatus.areEnoughSleeping/areEnoughDeepSleeping, the 100-tick deep sleep), what the skip sets (the clock to the next morning: the day time arithmetic), stopSleepInBed's stand-up place (BedBlock.findStandUpPosition) and the packets/events a waking player sends and gets. Class + bytecode lines into STATE before any sim model.
 
-## HANDOFF (Dec 13 12:17 AM Denver, cloud): director 12:20 AM entry, acting
-- issue-case-day (CI 723, queue #3 at 12:17 AM) lands on its own: READY on green.
+## HANDOFF (Dec 13 12:15 AM Denver, cloud): director 12:20 AM entry, acting
+- issue-case-day (CI 723, queue #3 at 12:15 AM) lands on its own: READY on green.
 - 176-drown-lift stays in the repo, with a comment that today's plan holds the stairs back at 38,656 (tool reserve; f519792c likely). #176 stays open; never "not reproduced". The case today exists only on fx-stall's origin/issue-176-drown (12f675fb; cut without `day`, status "fails"). Mine will be a re-cut on main once issue-case-day is merged (day = 1), via a 1-runner probe that uploads cases/176-drown-lift; with the day kept it Passes (48,520 in 716), so status "passes" with the comment in case.toml and cases/README.md. It rides on my next case branch (no CI of its own).
-- Req 680 (fx-stall's #176 BEFORE race on main; queue #8 at 12:17 AM, not mine: no message comes when it ends): check run-board each turn; when it has run, read its lanes. k/8 >= 1 drowns: cut a new exact case from its prewall (mine, ahead of bed-wake). 0 drowns: write it and go on to bed-wake.
+- Req 680 (fx-stall's #176 BEFORE race on main; queue #8 at 12:15 AM, not mine: no message comes when it ends): check run-board each turn; when it has run, read its lanes. k/8 >= 1 drowns: cut a new exact case from its prewall (mine, ahead of bed-wake). 0 drowns: write it and go on to bed-wake.
 - Bed-wake: probe 727 (jar read) queued; read it when it comes, write class/bytecode lines here.
