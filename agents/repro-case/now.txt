@@ -1,1 +1,1 @@
-#176 case parts by a planner change since the race (ask 12:09 AM); CI 723 issue-case-day queued; next: bed-wake gap.
+#176 drown-lift: planner change since race (ask 12:09 AM); CI 723 issue-case-day queued; bed-wake jar read probe 727 queued.
