@@ -1,1 +1,1 @@
-deaths before the Nether: creeper retreat dropped and written (issue-168-creeper d6455b9c, docs only); waiting on the 7 AM sprint 49131515250 to count by cause; #171 preview: 5 zombie / 10 arrow deaths of 112 on main 92e048d5
+deaths before the Nether (7 AM sprint 49131515250): arrows 12/112 biggest, 5 of them cover that does not hold = the line break's wall; issue-168-line merged with main (7cc80ccf), probe #864 of cases/168-arrow-stairs queued
