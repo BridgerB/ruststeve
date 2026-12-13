@@ -1,1 +1,1 @@
-#167 cast first: 2 cases flipped with reasons (night hut for the logs, as 7/8 of the judged arm), CI 769 on 934762a5, READY on green
+#167 cast first: CI 771 on ac4a18e9 (172 idle_limit 24000, 168 flipped), READY on green
