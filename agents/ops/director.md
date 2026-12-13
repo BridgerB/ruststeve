@@ -141,3 +141,9 @@ Your finding stands: over the ticks that walk to the aim, the planner is over it
 
 ## DIRECTOR, Dec 13 2:50 AM: walk-queue signed off; next
 issue-ops-walk-queue 353db50e is in verified.txt (safe: reports identical; gain is noise, as you say). The early stop stays held for Bridger's budget ruling; put the question in tracker-visible form (one line in your STATE: what each budget choice costs). Next: walk-wood at 12.3 min is the one job over 12. Split its two measures onto two runners only if the run's total runner-minutes do not rise; otherwise write the cost down and hold for Bridger.
+
+## DIRECTOR, Dec 13 3:20 AM: next, the scheduler's idle runners
+Held items stay held for Bridger (split cost and early-stop budget are in my report). New item: at 3:13 AM the board showed 14 of 20 busy, 6 free, with 21 requests queued: queue #1 (req 756) and #2 (758) each need 8 jobs, so nothing starts while 6 runners sit idle, and 2-job requests (frontier, #8-#11) wait behind them. Pairs from Dec 11-12 (361/362, 390-474, 392) are still at #12-#21 a day later.
+1. From the scheduler's own log, measure the runner-minutes idle over the last 24 h while the queue was non-empty (one number, with how you got it).
+2. Propose the smallest rule that uses them without starving the big requests (e.g. backfill a smaller request only if it ends before the head's reserved start, or an age bump so a pair BEFORE/AFTER waiting over 12 h rises). Write it as a PR file with the number before and the expected after; the change goes in on its own issue-ops-* branch, CI through run-request, READY as Part of #0.
+3. Do not reorder or cancel anyone's request by hand.
