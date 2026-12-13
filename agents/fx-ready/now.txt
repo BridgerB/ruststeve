@@ -1,1 +1,1 @@
-#167 wall 5 no remakes on the descent: issue-167-remake caf6687d, probe 840 (tests) then ONE AFTER arm
+#167 wall 5 no remakes on the descent: AFTER race 844 (race-fxready-remake-after 8d0e927a) + test probe 845
