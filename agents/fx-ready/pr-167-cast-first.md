@@ -1,11 +1,12 @@
 # fix(plan): cast first on the lean route, keeping the logs (Nether 5/8 vs 1/8)
 
-Part of #167. On the lean route, once the kit is whole, the bot no longer does the second stocking (meat hunt, bow, waited night): it stocks only the stock row's wood until it holds 4 logs, then goes straight down to the descent and the cast. The switch is data: `config/route.toml` `[switch] cast_first = true`.
+Part of #167. On the lean route, once the kit is whole, the bot no longer does the second stocking (meat hunt, bow): it stocks only the stock row's wood until it holds 4 logs, then goes straight down to the descent and the cast. With the logs short and dusk near, the wood gather shelters until dawn first: 7 of the 8 judged bots did (night huts of about 4,000 to 5,500 ticks), and the 5/8 includes that wait. The switch is data: `config/route.toml` `[switch] cast_first = true`.
 
 What changed:
 - `crates/world/src/stage.rs`: `ROUTE_CAST_FIRST`, read from `config/route.toml` at compile time (as `ROUTE_LEAN`).
 - `crates/plan/src/lib.rs` (`clean_flow`, the second stocking): with `Plan::cast_first` (default: the switch) and the lean route, fewer than `READY_LOGS` (4) logs held -> `Flow::Stock` (the stock row's wood), noted once "cast first: logs before the descent"; with the logs -> readied, noted "cast first: no second stocking", the bow kit closed, `Flow::On`.
 - Tests: `crates/plan/tests/cast_first.rs` (6). Tests that read the second stocking (`night.rs` `race_plan`, `bow_kit.rs` `the_clean_flow_runs_the_kit_on_a_ready_world`) set `cast_first = false`.
+- Cases (CI 49098991233 red on these two only, main green; ledgers in probe 49100804908): `168-arrow-jungle` fails -> passes (straight down at 33,011, 500 ticks before the recorded arrow death on the surface); `172-water-ladder` passes -> fails: at 37,844 it holds 3 of 4 logs with dusk near, shelters in a night hut at y 5 until dawn (38,000 to 42,600) and trips the case's own 4,800-tick idle limit (a race's is 24,000). Its water escape still holds (out of the water at 31,844). Reasons in each case.toml.
 - `docs/problems/lean-gate.md` walls 2 (the dropped first version) and 3 (this); brain `route-switch.md`.
 
 Evidence: one pair, the lean `iron_kit` snapshot of race 48720736143 lane 0 (typecraft, exact, 8 lanes x 1 bot, cap 72,000, revive off):

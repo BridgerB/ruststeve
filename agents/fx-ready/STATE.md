@@ -779,3 +779,8 @@ CI 758 = run 49098991233 on 2b92d4f4: lint, test, worlds, walk green; cases red 
 - 168-arrow-jungle (new on main, expected Fails) now Passes (alive and moving past the stop).
 187-idle in this CI (first with #439): 116 s (the director's #187 ask; main before #415 174 s, on #415 1,481 s).
 Probe req 768: CASE=172-water-ladder and 168-arrow-jungle ledgers -> probe-out/<case>.txt. THEN: if 172's stall is the cast-first wood walk at night -> fix (e.g. no logs-before-descent walk at night / under rock -> fall back to the old flow) or flip with reason (director's call if it is a regression); 168-arrow-jungle -> flip to passes with the reason. Then ONE CI again.
+
+## HANDOFF (fx-ready, push turn 52: probe 768 read, cases flipped, CI 769)
+Probe 768 (run 49100804908): both cases fire cast first. 172-water-ladder: 37,844 "logs before the descent" (3 of 4, y 5, day time 18,712) -> night hut at y 5, idle 38,000-42,600 -> case idle_limit 4,800 trips at 42,800. 168-arrow-jungle: "no second stocking" at 33,011, straight down, passes at 39,520.
+KEY: the AFTER arm (race 49079393471) did the same night wait 7/8 (0 logs at the kit, dusk near, hut ~4-5.5k ticks, logs at dawn): the 5/8 includes it. So no code change (going on after dusk = wall 2's 0 logs). Flipped both cases with reasons; corrected "no waited night" wording (lib.rs comment + note reason, route.toml, lean-gate.md, route-switch.md). Head 934762a5. CI req 769 (merge-ci, first).
+ON GREEN: fill <RUN> <HEAD> <REQ> in pr-167-cast-first.md, READY line, ask line.
