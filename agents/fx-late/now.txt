@@ -1,1 +1,1 @@
-12 ender pearls: active hunt 60f83dd5, CI green 49044400502; READY waits on the 8x1 pair (req 434 fix, req 474 main), queued behind the road
+12 ender pearls: active hunt 60f83dd5 CI green; probe req 866 (real-recording cases 213/213b/213c, active hunt on vs off) must show the perch firing before the 8x1 pair (434/474) counts
