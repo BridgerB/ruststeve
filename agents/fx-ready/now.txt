@@ -1,1 +1,1 @@
-#167 wall 7 DROPPED (2/8 vs 5/8; fired 5, none entered: no wood after the cast); awaiting director
+#167 wall 8 carry cast_logs 6: issue-167-kit-wood 26fa722e, probe 979 (tests + case)
