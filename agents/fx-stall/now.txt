@@ -1,1 +1,1 @@
-#186 shelter: the climb reserve swallowed every boxed dig-down (8/8 lanes); fix issue-186-dig-down 4d52b831, firing probe 963 queued
+#186 shelter: dig-down fix fires in the sim at the wall (5x, bot reaches open sky); AFTER race 967 queued vs BEFORE 881
