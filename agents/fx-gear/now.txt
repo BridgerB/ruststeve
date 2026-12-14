@@ -1,1 +1,1 @@
-Nether entry (#312): l5 casts: cause named (cast stuck at its water scoop op 204/275: its one stand unreachable, water over it); probe 962 why at the stand
+Nether entry (#312): l5 casts: cause = cast left for a bank at its own water scoop; fix 0406087c; probe 965 sim gate
