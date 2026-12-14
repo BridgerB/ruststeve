@@ -16,3 +16,4 @@
 2026-12-13 issue-case-bed be321e889c4ef20c3ce90168d9ca4f1dcd886f71 49097513181 agents/repro-case/pr-case-bed.md Part of #176
 2026-12-13 issue-case-167 97e4de50de84ded894cf6ff7c653c379127b219b 49108254551 agents/repro-case/pr-case-167.md Part of #167
 2026-12-13 issue-case-186-shelter 55d7652e2dafceaa38b2fb2c12f2ce3928c298a9 49132153527 agents/repro-case/pr-case-186-shelter.md Part of #186
+2026-12-14 issue-case-gravel 46d72057560868ab7192cba7c94bbc4291eda318 49191092474 agents/repro-case/pr-case-gravel.md Part of #167

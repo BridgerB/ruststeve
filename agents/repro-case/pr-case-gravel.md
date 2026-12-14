@@ -29,7 +29,7 @@ Evidence: probe 964 (run 49184166710) on 46d72057, which is main fe95e3de plus t
 - 168-arrow-jungle passes at 39,520 and 343-idle-boxed-falling passes at 52,680. Earlier versions of the model broke both, and this one fixes them.
 - 186-escape-noprogress stops at 50,500, matching its bot.
 
-CI: run CI_RUN (request 969) on 46d72057: RESULT.
+CI: run 49191092474 (request 969) on 46d72057: green.
 
 Re-judged on the model, each a cut not in the repo (`fails` asserted only in the probe):
 - **#167 b13** (167-cap-rs-l05-b13, race 49023496239): stops at 71,960 for no progress, idle. The bot hit the cap at 72,000 in stairs. Not exact: 0 of 1.
