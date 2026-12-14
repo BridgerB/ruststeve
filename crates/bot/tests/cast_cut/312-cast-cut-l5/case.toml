@@ -1,0 +1,758 @@
+format_version = 1
+name = "312-cast-cut-l5"
+at = 43200
+event_index = 269541
+world_ticks = 43177
+tick_seed = 6202017844768734871
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l05-b00.rsr"
+run = "49101723529"
+bot = "rs-l05-b00"
+commit = "360236f77c2ebbeea6e731bce903ea3611ba73da"
+seed = 9601976620995603538
+
+[start]
+dimension = "minecraft:overworld"
+pos = [67.7, -46.0, -141.493299724866]
+yaw = 0.0
+pitch = 0.0
+health = 20.0
+food = 20
+held = 8
+stage = "iron_kit"
+day_time = 19670
+day = 1
+saturation = 7.8
+exhaustion = 1.1799992
+
+[start.dig]
+pos = [68, -46, -142]
+age = 1
+
+[[start.inventory]]
+slot = 9
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 10
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 11
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 12
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 13
+item = "ladder"
+count = 4
+
+[[start.inventory]]
+slot = 14
+item = "chest"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "chicken"
+count = 1
+
+[[start.inventory]]
+slot = 16
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 17
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 18
+item = "coal"
+count = 5
+
+[[start.inventory]]
+slot = 19
+item = "furnace"
+count = 16
+
+[[start.inventory]]
+slot = 20
+item = "oak_log"
+count = 1
+
+[[start.inventory]]
+slot = 21
+item = "oak_planks"
+count = 2
+
+[[start.inventory]]
+slot = 22
+item = "mutton"
+count = 2
+
+[[start.inventory]]
+slot = 23
+item = "cobblestone"
+count = 59
+
+[[start.inventory]]
+slot = 24
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 25
+item = "gravel"
+count = 2
+
+[[start.inventory]]
+slot = 26
+item = "flint"
+count = 1
+
+[[start.inventory]]
+slot = 27
+item = "dandelion"
+count = 1
+
+[[start.inventory]]
+slot = 28
+item = "granite"
+count = 58
+
+[[start.inventory]]
+slot = 29
+item = "leaf_litter"
+count = 8
+
+[[start.inventory]]
+slot = 30
+item = "rotten_flesh"
+count = 1
+
+[[start.inventory]]
+slot = 31
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 32
+item = "cobbled_deepslate"
+count = 36
+
+[[start.inventory]]
+slot = 33
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 34
+item = "stone_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 35
+item = "dirt"
+count = 11
+
+[[start.inventory]]
+slot = 36
+item = "tuff"
+count = 19
+
+[[start.inventory]]
+slot = 37
+item = "wooden_pickaxe"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "cooked_porkchop"
+count = 4
+
+[[start.inventory]]
+slot = 39
+item = "leather"
+count = 2
+
+[[start.inventory]]
+slot = 40
+item = "brown_wool"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "cooked_mutton"
+count = 4
+
+[[start.inventory]]
+slot = 42
+item = "pink_wool"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "white_wool"
+count = 2
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "chicken"
+pos = [33.844836762586944, 70.0, -175.13458565088212]
+
+[[start.entities]]
+kind = "wolf"
+pos = [35.72163038958573, 70.0, -175.70888997150473]
+
+[[start.entities]]
+kind = "chest_minecart"
+pos = [-7.5, -33.9375, -202.5]
+
+[[start.entities]]
+kind = "wolf"
+pos = [38.15902048724929, 68.0, -156.0393131481482]
+
+[[start.entities]]
+kind = "wolf"
+pos = [46.501691953585926, 70.0, -171.4156089848413]
+
+[[start.entities]]
+kind = "chicken"
+pos = [28.03319194313933, 68.0, -173.3834931091181]
+
+[[start.entities]]
+kind = "chicken"
+pos = [51.16591595607595, 70.0, -177.76643138718978]
+
+[[start.entities]]
+kind = "chicken"
+pos = [53.246651426189246, 70.0, -180.17965616068128]
+
+[[start.entities]]
+kind = "wolf"
+pos = [37.65264573118009, 68.0, -155.30305277085512]
+
+[[start.entities]]
+kind = "horse"
+pos = [43.17642484730537, 71.0, -99.31574116929497]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-3.4621639390031813, 49.0, -152.16318139794114]
+
+[[start.entities]]
+kind = "creeper"
+pos = [7.5, 18.0, -135.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [10.5, 18.0, -133.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [136.48228389863849, 21.0, -80.11662204599175]
+
+[[start.entities]]
+kind = "zombie"
+pos = [15.5, 25.0, -142.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [11.5, 42.0, -147.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [-5.5, 19.0, -146.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [103.5, 35.0, -73.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [76.19750366114785, 21.0, -74.86720168143212]
+
+[[start.entities]]
+kind = "bat"
+pos = [49.41313717129573, 23.566221583086573, -76.74098688868803]
+
+[[start.entities]]
+kind = "zombie"
+pos = [134.5, 26.0, -72.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [87.09986729276143, 22.0, -62.947844352188724]
+
+[[start.entities]]
+kind = "creeper"
+pos = [103.64672590440469, 22.0, -58.504308799596465]
+
+[[start.entities]]
+kind = "chest_minecart"
+pos = [55.5, -37.5, -255.5]
+
+[[start.entities]]
+kind = "chest_minecart"
+pos = [59.5, -38.5, -250.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [118.52184563029692, 19.0, -77.7249722245877]
+
+[[start.entities]]
+kind = "bat"
+pos = [97.14500095674268, 3.28795971489069, -207.86547855243438]
+
+[[start.entities]]
+kind = "bat"
+pos = [2.5, -5.0, -126.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [6.5, -5.0, -122.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [1.5, -5.0, -127.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [152.5, -15.0, -80.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [146.5, 27.0, -95.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [131.94549366797668, 19.0, -80.07522060834347]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [133.80420689603065, 20.0, -80.0439802939999]
+
+[[start.entities]]
+kind = "creeper"
+pos = [69.5, 11.0, -230.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [71.5, 11.0, -231.5]
+
+[[start.entities]]
+kind = "spider"
+pos = [59.5, 35.0, -234.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [8.5, 10.0, -78.5]
+
+[[start.entities]]
+kind = "spider"
+pos = [97.5, -30.0, -69.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [144.5, 35.0, -160.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [41.5, 10.0, -54.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [40.5, 10.0, -55.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [37.5, 10.0, -53.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [70.5, 21.0, -77.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [61.5, 21.0, -77.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [50.4326171875, 23.861328125, -80.079833984375]
+
+[[start.entities]]
+kind = "bat"
+pos = [56.5, 21.0, -78.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [61.5, 30.0, -45.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [148.5, -5.0, -67.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [139.5, -12.0, -69.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [139.5, -12.0, -68.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [65.5, -33.0, -51.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [69.5, -33.0, -48.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [42.5, -9.0, -43.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-1.5, -8.0, -72.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [-3.5, -8.0, -72.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [121.5, -33.0, -56.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [53.5, 23.0, -53.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [73.5, -29.0, -76.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [77.5, -29.0, -77.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [63.5, -30.0, -78.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [64.5, -30.0, -75.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [85.5, 17.0, -225.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [136.5, -38.0, -137.5]
+
+[[start.entities]]
+kind = "item"
+pos = [38.914479081752695, 68.0, -156.6643738470663]
+
+[[start.entities]]
+kind = "creeper"
+pos = [52.5, -12.0, -43.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [10.5, -22.0, -191.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [14.5, 43.0, -203.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [143.5, 32.0, -76.5]
+
+[[start.entities]]
+kind = "spider"
+pos = [143.5, 32.0, -74.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [103.5, 27.0, -53.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [64.5, 28.0, -238.5]
+
+[[start.entities]]
+kind = "item"
+pos = [72.68701864456685, 5.0, -131.4996783084925]
+
+[[start.entities]]
+kind = "item"
+pos = [72.875, 4.0, -132.875]
+
+[[start.entities]]
+kind = "item"
+pos = [72.80594472640796, 3.0, -133.49036471542203]
+
+[[start.entities]]
+kind = "item"
+pos = [72.875, 1.0, -135.875]
+
+[[start.entities]]
+kind = "item"
+pos = [73.1389594627837, -1.0, -136.12877776833852]
+
+[[start.entities]]
+kind = "item"
+pos = [74.875, -2.0, -136.875]
+
+[[start.entities]]
+kind = "item"
+pos = [75.875, -3.0, -136.8323512025988]
+
+[[start.entities]]
+kind = "item"
+pos = [76.875, -4.0, -136.50425126315008]
+
+[[start.entities]]
+kind = "item"
+pos = [78.52538228909803, -6.0, -136.125]
+
+[[start.entities]]
+kind = "item"
+pos = [78.47833079547385, -11.0, -131.125]
+
+[[start.entities]]
+kind = "creeper"
+pos = [26.5, 7.0, -55.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [26.5, 7.0, -56.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [72.5, -29.0, -74.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [69.37195542403181, -52.75, -149.2366687390054]
+
+[[start.entities]]
+kind = "creeper"
+pos = [108.5, 31.0, -48.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [164.5, 22.0, -167.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [169.5, 22.0, -161.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [171.5, 22.0, -156.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [168.5, 22.0, -170.5]
+
+[[start.entities]]
+kind = "bat"
+pos = [51.38427734375, 23.814208984375, -79.908203125]
+
+[[start.entities]]
+kind = "bat"
+pos = [52.775146484375, 23.614990234375, -80.4990234375]
+
+[[start.entities]]
+kind = "bat"
+pos = [32.472633487743465, 23.988096583086573, -79.93497328514644]
+
+[[start.entities]]
+kind = "bat"
+pos = [51.091796875, 22.23046875, -79.908203125]
+
+[[start.entities]]
+kind = "item"
+pos = [28.364898586326586, 68.0, -173.65384988557258]
+
+[[start.entities]]
+kind = "item"
+pos = [73.78654383967748, -26.0, -138.125]
+
+[[start.entities]]
+kind = "item"
+pos = [73.875, -26.0, -137.46879321283717]
+
+[[start.entities]]
+kind = "item"
+pos = [73.125, -27.0, -136.125]
+
+[[start.entities]]
+kind = "zombie"
+pos = [135.5, -3.0, -141.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [139.5, -3.0, -133.5]
+
+[[start.entities]]
+kind = "item"
+pos = [72.13076986917791, -32.0, -133.96301352372612]
+
+[[start.entities]]
+kind = "item"
+pos = [73.13984494042947, -28.0, -135.5068876598862]
+
+[[start.entities]]
+kind = "item"
+pos = [72.875, -32.0, -134.76545973508527]
+
+[[start.entities]]
+kind = "item"
+pos = [70.19785787477765, -31.0, -135.125]
+
+[[start.entities]]
+kind = "creeper"
+pos = [97.5, 29.0, -52.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [144.5, -18.0, -85.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [16.5, -44.0, -120.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [14.5, -44.0, -118.5]
+
+[[start.entities]]
+kind = "item"
+pos = [34.528878360855465, 70.0, -174.81458182562136]
+
+[[start.entities]]
+kind = "enderman"
+pos = [134.5, 15.0, -96.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [142.5, 15.0, -106.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [12.5, 2.0, -140.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [7.5, 2.0, -140.5]
+
+[[start.entities]]
+kind = "zombie"
+pos = [6.5, 2.0, -143.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [11.5, 2.0, -140.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [135.5, 23.0, -177.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [137.5, 23.0, -175.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [134.5, 23.0, -176.5]
+
+[[start.entities]]
+kind = "glow_squid"
+pos = [135.5, 23.0, -174.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [53.63508534131688, -10.0, -182.66954643057505]
+
+[[start.entities]]
+kind = "creeper"
+pos = [93.5, -17.0, -256.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [134.5, 15.0, -101.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [9.5, -20.0, -215.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [109.5, 21.0, -65.5]
+
+[[start.entities]]
+kind = "item"
+pos = [53.16441946567618, 70.0, -180.6157867305928]
+
+[[start.entities]]
+kind = "item"
+pos = [65.4283463416587, -44.0, -141.125]
+
+[[start.entities]]
+kind = "item"
+pos = [66.875, -45.0, -141.6407401206463]
+
+[[start.entities]]
+kind = "item"
+pos = [66.36692358633636, -45.0, -141.125]
+
+[[start.entities]]
+kind = "item"
+pos = [66.57743314558932, -45.0, -141.875]
+
+[[start.entities]]
+kind = "item"
+pos = [67.125, -46.0, -141.875]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [30.5, -21.0, -258.5]
+
+[[start.entities]]
+kind = "creeper"
+pos = [23.5, -35.0, -76.5]
+
+[[start.entities]]
+kind = "item"
+pos = [68.52569561735228, -44.4302859561791, -141.6258033892406]
+
+[expect]
+issue = 312
+signature = "iron_kit|cap|cast"
+stop_tick = 47700
+idle_limit = 4000
+pass_ticks = 6000
+status = "fails"

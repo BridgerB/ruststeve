@@ -1,7 +1,7 @@
 //! fx-gear (#312, docs/problems/nether-entry-descent.md wall 5): race 49101723529's l5 cast 8 times
 //! at (68, -54, -136) from 43,720 and lit none; a skeleton behind a wall cut each try by a defend
 //! after 600 ticks, and three ends read "- (-)". The case here is cut from its recording just
-//! before the first try (43,700; `replay case`) and run in the lockstep sim from the recorded
+//! before the first try (43,200, the recorded plan nearest 43,700; `replay case`, probe 49181791299) and run in the lockstep sim from the recorded
 //! plan: every cast's end line says where the cast stood (`cast::Cast::cut_text`).
 //! It lives out of `cases/`: its `[expect]` is the race's, not this wall's.
 
