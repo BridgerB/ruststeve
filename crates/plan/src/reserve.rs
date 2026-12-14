@@ -31,6 +31,9 @@ pub struct ReserveRules {
     /// the pickaxes are short, not after (lane 7: held at y -10 with 197 uses for a 222-use
     /// climb, dry at y 22 on the way up; a six-step leg burns about 18 uses).
     pub climb_margin: i32,
+    /// fx-ready (#167, docs/problems/lean-gate.md wall 6): on cast first's descent the climb
+    /// reserve holds only under the digs a cast takes, not a climb back to `climb_to`.
+    pub cast_digs: i32,
 }
 
 impl Default for ReserveRules {
@@ -42,6 +45,7 @@ impl Default for ReserveRules {
             climb_digs: 3,
             weak_uses: 100,
             climb_margin: 36,
+            cast_digs: 131,
         }
     }
 }
@@ -90,6 +94,16 @@ pub struct ReserveState {
     /// fx-stall (#342): rounds begun to replace a worn wooden pickaxe (`Plan::weak_pick`).
     #[serde(default)]
     pub weak_rounds: u32,
+    /// fx-ready (#167, wall 6): when "cast first: no climb out for wood" / "cast first: no wood
+    /// trip from below" were last said (once a `retry_ticks` each), and the times they held.
+    #[serde(default)]
+    pub descent_climb_said: Option<u64>,
+    #[serde(default)]
+    pub descent_climbs_kept: u32,
+    #[serde(default)]
+    pub descent_wood_said: Option<u64>,
+    #[serde(default)]
+    pub descent_wood_kept: u32,
 }
 
 /// Whether a chosen task digs (the tasks a pickaxe speeds).
@@ -397,6 +411,20 @@ impl Plan {
         makeable
     }
 
+    /// fx-ready (#167, docs/problems/lean-gate.md wall 6): the race is on cast first's descent:
+    /// the cast's kit whole and the second stocking skipped (`readied` with cast first on the lean
+    /// route), in the overworld, no portal lit yet.
+    pub fn cast_descent(&self, w: &World) -> bool {
+        self.aim == crate::Aim::Race
+            && self.readied
+            && self.cast_first
+            && w.lean_route()
+            && self.portal.is_none()
+            && w.dimension
+                .as_ref()
+                .is_some_and(|d| d.name == "minecraft:overworld")
+    }
+
     /// The climb reserve (fx-ready, #167; docs/problems/ready-wood.md wall 3). In the overworld
     /// under rock with no pickaxe makeable, a digging task is held once the pickaxes' uses left
     /// are fewer than the climb up to `climb_to` costs (`climb_digs` a rise): the wood choice
@@ -446,6 +474,29 @@ impl Plan {
             let need = rules.climb_digs * (rules.climb_to - feet.1).max(0) + rules.climb_margin;
             if !overworld || sky || !digs(chosen) || uses >= need || self.pickaxe_in_reach(w, tick)
             {
+                return None;
+            }
+            // fx-ready (#167, docs/problems/lean-gate.md wall 6): on cast first's descent the bot
+            // is not coming back up: it casts where it finds lava and goes in. While the uses
+            // held cover a cast's digs the climb for wood is not begun.
+            if self.cast_descent(w) && uses >= rules.cast_digs {
+                self.reserve.descent_climbs_kept += 1;
+                if self
+                    .reserve
+                    .descent_climb_said
+                    .is_none_or(|t| tick >= t + rules.retry_ticks)
+                {
+                    self.reserve.descent_climb_said = Some(tick);
+                    self.note(
+                        tick,
+                        "cast first: no climb out for wood".to_owned(),
+                        format!(
+                            "{uses} pickaxe uses left at {feet:?}, {need} to climb to y {}, a cast's {}: \
+                             the descent goes on; {} held so far",
+                            rules.climb_to, rules.cast_digs, self.reserve.descent_climbs_kept
+                        ),
+                    );
+                }
                 return None;
             }
             self.reserve.climbing = true;

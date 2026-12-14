@@ -55,12 +55,18 @@ fn state_ids_run_0_to_29872() {
     assert_eq!(STATE_COUNT, 29873);
     assert_eq!(block_of_state(0), Some(BlockKind::Air));
     assert_eq!(block_of_state(STATE_COUNT), None);
+    assert_eq!(block_of_state(u32::MAX), None);
+    // Every state, not only each block's ends: block_of_state is a table built at compile time.
+    let mut seen = 0;
     for (i, b) in BLOCKS.iter().enumerate() {
         let kind = BlockKind::from_id(u32::try_from(i).unwrap());
-        assert_eq!(block_of_state(b.first_state), Some(kind), "{}", b.name);
-        assert_eq!(block_of_state(b.last_state), Some(kind), "{}", b.name);
+        for s in b.first_state..=b.last_state {
+            assert_eq!(block_of_state(s), Some(kind), "{} state {s}", b.name);
+            seen += 1;
+        }
         assert_eq!(kind.name(), Some(b.name));
     }
+    assert_eq!(seen, STATE_COUNT);
 }
 
 #[test]
