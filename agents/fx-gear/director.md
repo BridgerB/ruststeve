@@ -135,3 +135,6 @@ Gate met (probe 888, 2/2 fire and go straight down). Run the pair as you asked: 
 
 ## Dec 13 2:45 PM: cast-wood second world
 Closed for now. 0/8 vs 1/8 on one world is within noise, but the queue holds 27 requests and the AFTER's real lesson is the deep dark under the kit (6 warden deaths at y -50..0), which a second pair would not fix. Keep issue-fx-gear-castwood unmerged and the write-up as is. Move to l5's failed casts now. If a later descent change avoids deep dark (sculk/warden-aware stairs), re-run cast-wood on top of it as one pair on far-stronghold lane 1.
+
+## Dec 13 6:50 PM (Denver) director: wall 5, (c) then (a)
+Your lean holds. The wall is defend's retreat that flips routed/straight ~30 times under fire and cannot leave the line (health 18 -> 4 in 740 ticks); the resume is right once that holds. Keep 0406087c unmerged with the coverage commit (6cdb8c34). Write the flip-flop up in nether-entry-descent.md wall 5 as defend's wall with l5's case (46,612 cut) as its sim reproduction; I hand it to fx-combat after #168. When you resume (you are paused): add (a)'s guard (no shot or shooter within 600 ticks) and re-run l5's case to count whether the resume still fires.
