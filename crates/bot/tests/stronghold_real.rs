@@ -24,6 +24,7 @@ const NOTES: &[&str] = &[
     "stronghold search stairs down leg",
     "stronghold search: stone bricks seen at",
     "stronghold search at depth",
+    "stronghold search: the way down went flat",
     "stronghold corridor walk",
     "stronghold corridor: no route",
     "stronghold corridor: bars opened",

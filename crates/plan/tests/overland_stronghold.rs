@@ -484,6 +484,36 @@ fn the_way_down_heads_for_the_start_stairs_column() {
     assert!(!p.stronghold.descended, "{n:#?}");
 }
 
+/// The way down's legs gone flat end it: lane 1 of race 47824376629 (probe 49180599983) began
+/// 600 legs from three cells at y 34 to 41. The spiral runs at the lowest a leg began from.
+#[test]
+fn a_way_down_that_went_flat_ends_at_its_lowest() {
+    let (w, mut p) = deep((10, 40, 0), &[]);
+    p.stronghold.leg_low = Some(34);
+    p.stronghold.legs_flat = plan::stronghold::FLAT_LEGS - 1;
+    let t = p.stronghold_task(&w, 1);
+    let n = notes(&p);
+    assert!(p.stronghold.descended, "{t:?} {n:#?}");
+    assert_eq!(p.stronghold.depth, Some(34), "{n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.starts_with("stronghold search: the way down went flat at y 34")),
+        "{n:#?}"
+    );
+    assert!(
+        !n.iter()
+            .any(|n| n.starts_with("stronghold search stairs down")),
+        "{n:#?}"
+    );
+    // One leg short of it, the stairs go on.
+    let (w, mut p) = deep((10, 40, 0), &[]);
+    p.stronghold.leg_low = Some(34);
+    p.stronghold.legs_flat = plan::stronghold::FLAT_LEGS - 2;
+    let t = p.stronghold_task(&w, 1);
+    assert!(matches!(t, Some(Task::Stairs(_))), "{t:?} {:#?}", notes(&p));
+    assert!(!p.stronghold.descended, "{:#?}", notes(&p));
+}
+
 /// On the way down, standing among the bricks (a corridor's seen brick floor the walker reaches)
 /// ends the stairs there, over the search's depth: the corridors are the next step, never another
 /// leg down past them (typecraft's well has bricks at y 27, and the old way down ended at y 30

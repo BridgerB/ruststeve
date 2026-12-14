@@ -135,6 +135,10 @@ pub struct StrongholdState {
     /// Stairs legs begun, and the feet cell the last began from with legs begun from it since.
     pub legs: u32,
     pub leg_from: Option<(Cell, u32)>,
+    /// The way down's progress (`way_down_step`): the lowest a search stairs leg began from,
+    /// and the legs since that began no lower.
+    pub leg_low: Option<i32>,
+    pub legs_flat: u32,
     /// Turns of the descent's heading after legs that went nowhere.
     pub turns: u32,
     /// The search's spiral legs begun (no frame seen).
@@ -406,6 +410,23 @@ pub const BRICKS_UNDER_Y: i32 = 53;
 /// the brick under the feet, the room 7 under it; the search took the ceiling for a floor,
 /// walked to the start stairs' wall top and dug down through the wall.
 pub const INSIDE_CELLS: usize = 6;
+
+/// The way down's progress invariant: this many stairs legs in a row that begin no lower than the
+/// lowest a leg began from end the way down there (the spiral then runs at that height). Probe
+/// 49180599983 (race 47824376629's worlds): lane 1 began 600 legs from three cells at y 34 to 41
+/// with no pickaxe use spent, lane 5 1,042 while the tool reserve's stairs up took turns with
+/// them; a leg of `STAIR_LEG` down that went down begins the next 6 lower, so 6 in a row is
+/// the way down gone flat, never one slow leg.
+pub const FLAT_LEGS: u32 = 6;
+
+/// The way down's count after a leg begins with the feet at `y`: the lowest height a leg began
+/// from and the legs since that began no lower. Pure.
+pub fn way_down_step(low: Option<i32>, flat: u32, y: i32) -> (Option<i32>, u32) {
+    match low {
+        Some(l) if y >= l => (Some(l), flat + 1),
+        Some(_) | None => (Some(y), 0),
+    }
+}
 
 /// The cells the walker reaches from the feet (the corridor flood, `CORRIDOR_NODES` at most)
 /// that stand on a seen stone-brick floor, up to `max`. Pure.
@@ -1250,6 +1271,27 @@ impl Plan {
             if let Some(t) = self.search_tools(w, rules, feet, tick) {
                 return Some(t);
             }
+            let (low, flat) =
+                way_down_step(self.stronghold.leg_low, self.stronghold.legs_flat, feet.1);
+            self.stronghold.leg_low = low;
+            self.stronghold.legs_flat = flat;
+            if flat >= FLAT_LEGS {
+                let y = low.unwrap_or(feet.1);
+                self.stronghold.descended = true;
+                self.stronghold.depth = Some(y);
+                self.note(
+                    tick,
+                    format!("stronghold search: the way down went flat at y {y}"),
+                    format!(
+                        "{flat} stairs legs in a row began no lower than y {y} ({} legs); the \
+                         spiral at that height from here; {}",
+                        self.stronghold.legs,
+                        self.stronghold_state(w)
+                    ),
+                );
+            }
+        }
+        if !self.stronghold.descended {
             // Down through the start stairs' column, back and forth across it (`column_dir`): a
             // quarter turn a leg went round the column and never through it.
             let again = match self.stronghold.leg_from {
@@ -2071,6 +2113,21 @@ mod tests {
         assert!(!way_mark(&mut way, (200, 70, 0)));
         assert!(way_mark(&mut way, (4, 55, 0)));
         assert_eq!(way, vec![(0, 64, 0), (4, 60, 0), (4, 55, 0)]);
+    }
+
+    /// The way down's count: a leg lower than the lowest starts it again, one no lower adds one.
+    #[test]
+    fn the_way_down_counts_legs_that_began_no_lower() {
+        let mut s = (None, 0);
+        for y in [60, 54, 48] {
+            s = way_down_step(s.0, s.1, y);
+            assert_eq!(s, (Some(y), 0));
+        }
+        for (y, n) in [(48, 1), (55, 2), (50, 3)] {
+            s = way_down_step(s.0, s.1, y);
+            assert_eq!(s, (Some(48), n));
+        }
+        assert_eq!(way_down_step(s.0, s.1, 47), (Some(47), 0));
     }
 
     /// A leg that went nowhere turns a quarter each time it begins again from the same cell.
