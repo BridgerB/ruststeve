@@ -1,1 +1,1 @@
-issue-case-gravel READY 6:31 PM (CI 49191092474). Next: lane7 first divergence (b). 6 of 152.
+lane7 (b) done (redig over its own drop; model right). issue-case-gravel READY. Next #187. 6 of 152.
