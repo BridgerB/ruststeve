@@ -1,1 +1,1 @@
-#168 line break: BEFORE #970 (rs-l04-b03 prewall) queued; second judge fx-gear's l5 case: probe #976 on scratch wip-168-line-l5; NOT READY
+#168 line break: second judge met in the sim (fx-gear's l5 case passes at 53,700 with the line break, dies 47,700 without); BEFORE #970 on the rs-l04-b03 prewall queued; NOT READY
