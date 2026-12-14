@@ -507,8 +507,8 @@ fn digging_a_lakes_bank_lets_the_lava_out() {
     assert_eq!(sim.health, 20.0);
 }
 
-/// `FallingBlock`: gravel over a cell that comes free falls into it, and the gravel on it
-/// follows.
+/// `FallingBlock`: gravel over a cell that comes free falls into it, a block at a time, and the
+/// gravel on it follows.
 #[test]
 fn gravel_falls_into_a_cell_that_comes_free() {
     let mut stage = Stage::new(1, 40, 60);
@@ -517,6 +517,10 @@ fn gravel_falls_into_a_cell_that_comes_free() {
         .spawn((0, 41, 0));
     let (mut sim, _) = joined(stage.build().unwrap());
     sim.setblock((6, 40, 6), state(BlockKind::Air)).unwrap();
+    // 2 ticks to the first fall, about 6 to land, the second 2 behind it.
+    for _ in 0..25 {
+        tick(&mut sim);
+    }
     let column: Vec<Option<BlockKind>> = (39..=42).map(|y| kind(&sim, 6, y, 6)).collect();
     assert_eq!(
         column,
@@ -526,6 +530,88 @@ fn gravel_falls_into_a_cell_that_comes_free() {
             Some(BlockKind::Gravel),
             Some(BlockKind::Air)
         ]
+    );
+}
+
+/// `FallingBlock.getDelayAfterPlace` and `FallingBlockEntity`: the freed cell stays air for 2
+/// ticks, the gravel leaves its cell on the third and lands a few ticks on; a cell dug under a
+/// column is filled again by the block above it, one at a time (#167's head cell).
+#[test]
+fn gravel_waits_two_ticks_then_falls_as_a_body() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (41, 44), (6, 6), BlockKind::Gravel)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    sim.setblock((6, 41, 6), state(BlockKind::Air)).unwrap();
+    tick(&mut sim);
+    assert_eq!(kind(&sim, 6, 42, 6), Some(BlockKind::Gravel), "still held");
+    tick(&mut sim);
+    assert_eq!(
+        kind(&sim, 6, 42, 6),
+        Some(BlockKind::Air),
+        "left on the 2nd tick"
+    );
+    assert_eq!(sim.falling.bodies.len(), 1);
+    for _ in 0..30 {
+        tick(&mut sim);
+    }
+    let column: Vec<Option<BlockKind>> = (40..=45).map(|y| kind(&sim, 6, y, 6)).collect();
+    assert_eq!(
+        column,
+        [
+            Some(BlockKind::Netherrack),
+            Some(BlockKind::Gravel),
+            Some(BlockKind::Gravel),
+            Some(BlockKind::Gravel),
+            Some(BlockKind::Air),
+            Some(BlockKind::Air)
+        ]
+    );
+    assert_eq!((sim.falling.fell, sim.falling.landed), (3, 3));
+    assert!(sim.falling.bodies.is_empty());
+}
+
+/// `ItemEntity.tick` and `Entity.moveTowardsClosestSpace`: a drop resting in a dug cell that
+/// the gravel over it falls back into is pushed out through the nearest open side (south here,
+/// the others walled) rather than left in the block (case 186's flint dig on the falling model).
+#[test]
+fn a_drop_under_landing_gravel_is_pushed_out_the_open_side() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (41, 42), (6, 6), BlockKind::Gravel)
+        .fill((6, 6), (41, 41), (5, 5), BlockKind::Stone)
+        .fill((5, 5), (41, 41), (6, 6), BlockKind::Stone)
+        .fill((7, 7), (41, 41), (6, 6), BlockKind::Stone)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    sim.setblock((6, 41, 6), state(BlockKind::Air)).unwrap();
+    sim.survival.items.insert(
+        9_999,
+        sim::survival::ItemEntity {
+            stack: (data::ItemKind::Flint, 1),
+            pos: [6.4, 41.0, 6.3],
+            velocity: [0.0, 0.0, 0.0],
+            on_ground: true,
+            pickup_delay: 0,
+            age: 0,
+        },
+    );
+    for _ in 0..30 {
+        tick(&mut sim);
+    }
+    assert_eq!(
+        kind(&sim, 6, 41, 6),
+        Some(BlockKind::Gravel),
+        "the gravel fell back"
+    );
+    let it = sim.survival.items.get(&9_999).copied().unwrap();
+    // Out of the gravel's cell by the south: the box's north face past z 7 (on the floor,
+    // where it sinks a little while pushed, it may drift on along it, as the game's does).
+    assert!(
+        it.pos[2] - 0.125 >= 7.0,
+        "out on the south side: {:?}",
+        it.pos
     );
 }
 
@@ -1035,4 +1121,68 @@ fn armour_cuts_a_fire_blocks_burn() {
     tick(&mut sim);
     assert_eq!(sim.health, 19.5);
     assert_eq!(sim.survival.life.hurt_by.get("in_fire"), Some(&0.5));
+}
+
+/// `Entity.move`: a drop launched up under a block stops at its underside and falls back,
+/// rather than rising into it and being pushed out the top (probe 913: case
+/// 342-stairs-lane7's stair drops went up through 30 blocks of rock).
+#[test]
+fn a_drop_launched_under_a_ceiling_stays_under_it() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (42, 42), (6, 6), BlockKind::Stone)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    sim.survival.items.insert(
+        9_998,
+        sim::survival::ItemEntity {
+            stack: (data::ItemKind::Cobblestone, 1),
+            pos: [6.5, 41.5, 6.5],
+            velocity: [0.0, 0.2, 0.0],
+            on_ground: false,
+            pickup_delay: 0,
+            age: 0,
+        },
+    );
+    let mut top = 0.0f64;
+    for _ in 0..40 {
+        tick(&mut sim);
+        if let Some(it) = sim.survival.items.get(&9_998) {
+            top = top.max(it.pos[1]);
+        }
+    }
+    let it = sim.survival.items.get(&9_998).copied().unwrap();
+    assert!(
+        top <= 42.0 - 0.25 + 1e-9,
+        "rose into the stone: top y {top}"
+    );
+    assert_eq!(it.pos[1], 41.0, "back on the floor: {:?}", it.pos);
+}
+
+/// `Entity.collide` takes the whole box: a drop falling over the edge of a step lands on the
+/// step's top, not past it on the floor beside (probe 925).
+#[test]
+fn a_drop_over_a_steps_edge_lands_on_the_step() {
+    let mut stage = Stage::new(1, 40, 60);
+    stage
+        .fill((6, 6), (41, 41), (6, 6), BlockKind::Stone)
+        .spawn((0, 41, 0));
+    let (mut sim, _) = joined(stage.build().unwrap());
+    // The centre over the floor at x 5.9, the box's east edge (6.025) over the step.
+    sim.survival.items.insert(
+        9_997,
+        sim::survival::ItemEntity {
+            stack: (data::ItemKind::Cobblestone, 1),
+            pos: [5.9, 43.0, 6.5],
+            velocity: [0.0, 0.0, 0.0],
+            on_ground: false,
+            pickup_delay: 0,
+            age: 0,
+        },
+    );
+    for _ in 0..30 {
+        tick(&mut sim);
+    }
+    let it = sim.survival.items.get(&9_997).copied().unwrap();
+    assert_eq!(it.pos[1], 42.0, "on the step: {:?}", it.pos);
 }

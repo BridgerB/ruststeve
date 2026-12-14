@@ -114,6 +114,45 @@ const FIRE_BLOCK_TICKS: i32 = 160;
 const ON_POS_BELOW: f64 = 0.2;
 /// What a magma block does to feet on it (`MagmaBlock.stepOn`'s 1.0).
 const MAGMA_DAMAGE: f32 = 1.0;
+/// What a wall does to an eye in it (`LivingEntity.baseTick` bc 112: `fconst_1`).
+const IN_WALL_DAMAGE: f32 = 1.0;
+/// The eye's box in `Entity.isInWall`: the body's width times 0.8 (bc 16), 1e-6 high (bc 27).
+const IN_WALL_WIDTH: f64 = 0.8;
+const IN_WALL_HEIGHT: f64 = 1.0e-6;
+/// `BlockBehaviour.Properties.isSuffocating`'s default: `blocksMotion` and a full-block
+/// collision shape. `Blocks.<clinit>` (26.1.2 jar, probe 49107875433) sets `never` (the
+/// lambda #8, the one `pistonProperties` also gives `isRedstoneConductor`) for glass, tinted
+/// glass, mangrove roots, moving piston, the copper grates (`COPPER_GRATE` and its copies),
+/// every leaves block (`leavesProperties`; cherry and pale oak leaves set it themselves) and
+/// every stained glass (`registerStainedGlass`); `always` (#118) for farmland, soul sand,
+/// dirt path and mud, whose shapes are less than a block. A closed shulker box and a piston
+/// not extended keep the default through their own predicates.
+const NEVER_SUFFOCATES: &[BlockKind] = &[
+    BlockKind::Glass,
+    BlockKind::TintedGlass,
+    BlockKind::MangroveRoots,
+    BlockKind::MovingPiston,
+];
+const NEVER_SUFFOCATES_NAMED: &[&str] = &["_leaves", "_stained_glass", "copper_grate"];
+const ALWAYS_SUFFOCATES: &[BlockKind] = &[
+    BlockKind::Farmland,
+    BlockKind::SoulSand,
+    BlockKind::DirtPath,
+    BlockKind::Mud,
+];
+
+/// Whether a block suffocates an eye in its collision shape.
+fn suffocates(kind: BlockKind, shape: Option<data::types::Collision>) -> bool {
+    let name = kind.name().unwrap_or("");
+    if NEVER_SUFFOCATES.contains(&kind) || NEVER_SUFFOCATES_NAMED.iter().any(|s| name.ends_with(s))
+    {
+        return false;
+    }
+    if ALWAYS_SUFFOCATES.contains(&kind) {
+        return true;
+    }
+    matches!(shape, Some(data::types::Collision::Full))
+}
 /// Invulnerability after a hit, and the half in which only a larger hit lands.
 pub(crate) const INVULNERABLE_TICKS: u32 = 20;
 pub(crate) const INVULNERABLE_HALF: u32 = 10;
@@ -1769,6 +1808,52 @@ impl Sim {
         })
     }
 
+    /// `LivingEntity.isInWall`: not asleep, and `Entity.isInWall`: a box 0.8 of the body's
+    /// width wide and 1e-6 high round the eye (`AABB.ofSize(getEyePosition(), w, 1e-6, w)`)
+    /// meets the collision shape of a block that is not air and suffocates
+    /// (`lambda$isInWall$0`: `isSuffocating`, then `Shapes.joinIsNotEmpty(.., AND)`).
+    pub(crate) fn in_wall(&self) -> bool {
+        if self.sleep.asleep.is_some() {
+            return false;
+        }
+        let eye_height = if self.survival.life.sneaking {
+            crate::enderman::PLAYER_EYE_CROUCHING
+        } else {
+            physics::EYE_HEIGHT
+        };
+        let half = physics::HALF_WIDTH * 2.0 * IN_WALL_WIDTH / 2.0;
+        let (ex, ey, ez) = (self.pos[0], self.pos[1] + eye_height, self.pos[2]);
+        let lo = [ex - half, ey - IN_WALL_HEIGHT / 2.0, ez - half];
+        let hi = [ex + half, ey + IN_WALL_HEIGHT / 2.0, ez + half];
+        let cells = |a: f64, b: f64| (a.floor() as i32)..=(b.floor() as i32);
+        cells(lo[0], hi[0]).any(|x| {
+            cells(lo[1], hi[1]).any(|y| {
+                cells(lo[2], hi[2]).any(|z| {
+                    let Some(state) = self.state_at(x, y, z) else {
+                        return false;
+                    };
+                    let Some(kind) = data::block_of_state(state) else {
+                        return false;
+                    };
+                    let shape = data::generated::shapes::collision(kind);
+                    let top = match shape {
+                        Some(data::types::Collision::Full) => 1.0,
+                        Some(data::types::Collision::Partial { top }) => top,
+                        Some(data::types::Collision::Empty) | None => return false,
+                    };
+                    // The shape met: strictly inside the cell's x and z (a box touching
+                    // the face is not in it), and under the shape's top.
+                    let inside =
+                        |lo: f64, hi: f64, c: i32| hi > f64::from(c) && lo < f64::from(c + 1);
+                    suffocates(kind, shape)
+                        && inside(lo[0], hi[0], x)
+                        && inside(lo[2], hi[2], z)
+                        && lo[1] < f64::from(y) + top
+                })
+            })
+        })
+    }
+
     /// Damage the player as `hurtServer` does: invulnerability first, then the hit, its
     /// exhaustion, and the packets.
     pub(crate) fn hurt_player(
@@ -1819,6 +1904,13 @@ impl Sim {
                 life.exhaust(0.005 * (amp as f32 + 1.0));
                 life.hunger = (t > 1).then_some((t - 1, amp));
             }
+        }
+        // In a wall (`LivingEntity.baseTick` bc 96-116, before the air): 1 of `in_wall`
+        // every tick the eye's box is in a suffocating block; `hurtServer`'s invulnerability
+        // makes that one hit in ten (#167: gravel fell on rs-l05-b13 in its stair cut and the
+        // real bot lost 10 health in 640 ticks; the model's bot lost none).
+        if self.in_wall() {
+            out.extend(self.hurt_player(IN_WALL_DAMAGE, "in_wall", "death.attack.inWall")?);
         }
         // Air.
         let eye = [self.pos[0], self.pos[1] + physics::EYE_HEIGHT, self.pos[2]];

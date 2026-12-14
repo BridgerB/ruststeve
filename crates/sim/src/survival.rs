@@ -42,6 +42,27 @@ const ITEM_GRAVITY: f64 = 0.04;
 const ITEM_DRAG: f64 = 0.98;
 /// Friction under an item on the ground: the block's (0.6 for all but ice and slime) times 0.98.
 const GROUND_FRICTION: f64 = 0.6 * 0.98;
+/// `Entity.moveTowardsClosestSpace` (javap probe 49107127743): the push's speed,
+/// `nextFloat() * 0.2 + 0.1`, and the scale on the motion it keeps (0.75).
+const PUSH_SPEED_SPREAD: f32 = 0.2;
+const PUSH_SPEED_MIN: f32 = 0.1;
+const PUSH_KEEP: f64 = 0.75;
+/// A double in [0, 1), an entity's own draw at a tick: splitmix64 of its id and age.
+fn entity_random((id, age): (i32, u32)) -> f64 {
+    let mut z = (u64::from(id as u32) << 32 | u64::from(age)).wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^= z >> 31;
+    (z >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// `ItemEntity.tick`: a tick whose motion changed by more than this (squared, 0.01: 0.1 a
+/// tick) marks `hasImpulse`, and `ServerEntity.sendChanges` sends the item's place and
+/// motion that tick rather than at its 20-tick update (case 186's real drop: sent as the
+/// gravel's push moved it, again as it fell, again where it landed).
+const IMPULSE_SQR: f64 = 0.01;
+/// `new ItemEntity(level, x, y, z, stack)`: the motion up a dropped item starts with.
+const ITEM_LAUNCH: f64 = 0.2;
 /// An item entity despawns after 6000 ticks (five minutes).
 const ITEM_LIFETIME: u32 = 6000;
 /// How often the server tells the client where an item is (EntityType.ITEM's update interval).
@@ -165,6 +186,8 @@ pub struct Survival {
     pub broken: u64,
     pub picked: u64,
     pub clicks: u64,
+    /// Ice broken that melted into water (`IceBlock.playerDestroy`), the ice rule's count.
+    pub ice_melted: u64,
     /// A crafting table's menu, when one is open (issue 11a), and the last container id given.
     pub table: Option<Table>,
     pub(crate) container_counter: i32,
@@ -199,6 +222,7 @@ impl Survival {
             broken: 0,
             picked: 0,
             clicks: 0,
+            ice_melted: 0,
             table: None,
             container_counter: 0,
             furnaces: std::collections::BTreeMap::new(),
@@ -699,6 +723,22 @@ impl Sim {
                 out.extend(self.pop_resource(pos, (item, 1))?);
             }
         }
+        // `IceBlock.playerDestroy` (javap probe 49138351813), after the drops: ice broken
+        // without silk touch (the bot never holds it) melts into water (`meltsInto`, a source)
+        // when the block under it `blocksMotion` or is a liquid, unless the dimension has
+        // `WATER_EVAPORATES` (the Nether alone, as its fast lava); else the cell stays air. The
+        // model left air: a bot digging up through ice over water got a breathing hole the
+        // game would have filled (#405's drownings are water escapes).
+        if k == BlockKind::Ice && !self.world.fast_lava() {
+            let below = self.state_at(pos.0, pos.1 - 1, pos.2);
+            if below.is_some_and(|s| {
+                crate::fluid::blocks_motion(s) || crate::fluid::fluid_of(s).is_some()
+            }) {
+                let water = BlockKind::Water.info().map_or(0, |i| i.default_state);
+                out.extend(self.set_and_update(pos, water)?);
+                self.survival.ice_melted += 1;
+            }
+        }
         Ok(Some(out))
     }
 
@@ -749,7 +789,7 @@ impl Sim {
 
     /// `Block.popResource`: an item entity near the block's centre with the constructor's random
     /// velocity and the default pickup delay.
-    fn pop_resource(
+    pub(crate) fn pop_resource(
         &mut self,
         (x, y, z): (i32, i32, i32),
         stack: Stack,
@@ -761,11 +801,23 @@ impl Sim {
         let vx = s.next_double() * 0.2 - 0.1;
         let vz = s.next_double() * 0.2 - 0.1;
         let (pos, vel) = match s.recorded_drops.iter().position(|d| d.0 == [x, y, z]) {
-            Some(i) => s
-                .recorded_drops
-                .remove(i)
-                .map_or(([px, py, pz], [vx, 0.2, vz]), |d| (d.1, d.2)),
-            None => ([px, py, pz], [vx, 0.2, vz]),
+            // A drop cut before the cut took the spawn packet's motion stored none (all zero):
+            // the constructor's launch is 0.2 up always (javap probe 49123129110); its sideways
+            // draw is not known, so none (case 186: at rest the flint drop sat in the dug cell
+            // when the gravel above came down on it, where the real one was still in the air).
+            Some(i) => {
+                s.recorded_drops
+                    .remove(i)
+                    .map_or(([px, py, pz], [vx, ITEM_LAUNCH, vz]), |d| {
+                        let v = if d.2 == [0.0; 3] {
+                            [0.0, ITEM_LAUNCH, 0.0]
+                        } else {
+                            d.2
+                        };
+                        (d.1, v)
+                    })
+            }
+            None => ([px, py, pz], [vx, ITEM_LAUNCH, vz]),
         };
         self.spawn_item(stack, pos, vel, PICKUP_DELAY)
     }
@@ -913,14 +965,46 @@ impl Sim {
         Ok(Vec::new())
     }
 
-    /// Where an item resting at (x, z) stops falling: the top of what collides under `y`.
+    /// Where an item at (x, z) stops falling: the highest top of what collides under `y` in
+    /// any column its box's footprint (0.25 square, shrunk 1e-7 a side as `item_stuck`)
+    /// stands over (`Entity.collide` takes the whole box). The centre's column alone let a
+    /// drop over the edge of a step fall past the step's top into it, where the push took
+    /// it (probe 925: most of the pushes left in cases 342-stairs-lane7 and
+    /// 343-idle-boxed-falling, fresh drops falling at -0.2 into the block beside).
     fn floor_under(&self, x: f64, y: f64, z: f64) -> Option<f64> {
-        let (cx, cz) = (x.floor() as i32, z.floor() as i32);
+        const SHRINK: f64 = 1e-7;
+        let h = ITEM_SIZE / 2.0 - SHRINK;
+        let cells = |lo: f64, hi: f64| (lo.floor() as i32)..=(hi.floor() as i32);
         let top = y.floor() as i32;
-        (top - 64..=top).rev().find_map(|cy| {
-            let h = self.solid(cx, cy, cz)?;
-            let surface = f64::from(cy) + h;
-            (surface <= y + 1e-9).then_some(surface)
+        let column = |cx: i32, cz: i32| {
+            (top - 64..=top).rev().find_map(|cy| {
+                let h = self.solid(cx, cy, cz)?;
+                let surface = f64::from(cy) + h;
+                (surface <= y + 1e-9).then_some(surface)
+            })
+        };
+        cells(x - h, x + h)
+            .flat_map(|cx| cells(z - h, z + h).map(move |cz| (cx, cz)))
+            .filter_map(|(cx, cz)| column(cx, cz))
+            .max_by(f64::total_cmp)
+    }
+
+    /// The underside of the lowest block an item's box, rising from its top at `from` to `to`,
+    /// would run into in the cells over its footprint; `None` when the way is open. The
+    /// footprint is shrunk by 1e-7 a side so a drop resting against a wall does not read the
+    /// wall's cells as over it (as `item_stuck`).
+    fn ceiling_over(&self, x: f64, from: f64, to: f64, z: f64) -> Option<f64> {
+        const SHRINK: f64 = 1e-7;
+        let h = ITEM_SIZE / 2.0 - SHRINK;
+        let cells = |lo: f64, hi: f64| (lo.floor() as i32)..=(hi.floor() as i32);
+        // The first cell over the box's top (a top at a cell's face starts in the next one).
+        let lo = (from + SHRINK).floor() as i32;
+        let hi = to.floor() as i32;
+        (lo..=hi).find_map(|cy| {
+            let hit = cells(x - h, x + h)
+                .any(|cx| cells(z - h, z + h).any(|cz| self.solid(cx, cy, cz).is_some()));
+            let bottom = f64::from(cy);
+            (hit && bottom < to && bottom >= from - SHRINK).then_some(bottom)
         })
     }
 
@@ -935,6 +1019,74 @@ impl Sim {
                         .is_some_and(|top| y + 1e-3 < f64::from(cy) + top)
                 })
             })
+        })
+    }
+
+    /// `Entity.moveTowardsClosestSpace` from an item's centre: of north, south, west, east and
+    /// up (in that order, the first nearest kept), the side whose neighbour is not a full
+    /// collision cube and whose face is nearest; up when none is open. The motion on that
+    /// axis becomes the push, the rest is kept at 0.75.
+    fn push_to_closest_space(&self, pos: [f64; 3], v: [f64; 3], who: (i32, u32)) -> [f64; 3] {
+        let c = [pos[0], pos[1] + ITEM_SIZE / 2.0, pos[2]];
+        let cell = c.map(|a| a.floor() as i32);
+        let d = [0, 1, 2].map(|i| c[i] - f64::from(cell[i]));
+        // (axis, step) for NORTH, SOUTH, WEST, EAST, UP.
+        let dirs: [(usize, i32); 5] = [(2, -1), (2, 1), (0, -1), (0, 1), (1, 1)];
+        let mut best = (1, 1);
+        let mut best_dist = f64::MAX;
+        for (axis, step) in dirs {
+            let mut n = cell;
+            n[axis] += step;
+            if self.full_cube(n[0], n[1], n[2]) {
+                continue;
+            }
+            let dist = if step > 0 { 1.0 - d[axis] } else { d[axis] };
+            if dist < best_dist {
+                best_dist = dist;
+                best = (axis, step);
+            }
+        }
+        // The entity's own random (`Entity.random`), not the model's shared stream: a push
+        // draws nothing the other draws (mob drops, arrows' spread) would then see shifted.
+        let r = entity_random(who);
+        let speed = f64::from(r as f32 * PUSH_SPEED_SPREAD + PUSH_SPEED_MIN);
+        let mut out = v.map(|a| a * PUSH_KEEP);
+        out[best.0] = f64::from(best.1) * speed;
+        out
+    }
+
+    /// `ItemEntity.tick`'s `!noCollision(box.deflate(1.0E-7))`: the item's box, shrunk by 1e-7
+    /// on every side, overlaps a block's collision. A box that only touches a face (a drop that
+    /// came to rest against a wall, at x n + 0.125) does not (probe 819: without the shrink 1,901
+    /// pushes in case 168-arrow-jungle, most of drops at rest beside a block from the first tick).
+    fn item_stuck(&self, p: [f64; 3]) -> bool {
+        const DEFLATE: f64 = 1e-7;
+        let h = ITEM_SIZE / 2.0 - DEFLATE;
+        let (lo, hi) = (p[1] + DEFLATE, p[1] + ITEM_SIZE - DEFLATE);
+        let cells = |a: f64, b: f64| (a.floor() as i32)..=(b.floor() as i32);
+        cells(p[0] - h, p[0] + h).any(|cx| {
+            cells(p[2] - h, p[2] + h).any(|cz| {
+                // Only full cubes the model holds. A cell of a column it lacks is no wall (the
+                // game ticks no item there; probe 823). A partial shape is known only by its
+                // top, not its sides: bamboo and azalea read as filling their cells, and the
+                // drops beside their stalks in case 168-arrow-jungle were pushed every tick
+                // (probe 827: an oak sapling in bamboo 1,808 times). A drop held in a partial
+                // block is not pushed.
+                cells(lo, hi)
+                    .any(|cy| self.state_at(cx, cy, cz).is_some() && self.full_cube(cx, cy, cz))
+            })
+        })
+    }
+
+    /// `BlockState.isCollisionShapeFullBlock`: a full cube of collision (a cell the model does
+    /// not hold counts as one, so nothing is pushed into the unknown).
+    fn full_cube(&self, x: i32, y: i32, z: i32) -> bool {
+        use data::types::Collision;
+        self.state_at(x, y, z).is_none_or(|s| {
+            matches!(
+                data::block_of_state(s).and_then(data::generated::shapes::collision),
+                Some(Collision::Full)
+            )
         })
     }
 
@@ -956,7 +1108,23 @@ impl Sim {
                 gone.push(id);
                 continue;
             }
-            if !it.on_ground {
+            // `ItemEntity.tick`: a box that does not fit where it is (a block landed or was set
+            // on it; #167's falling gravel on a dug drop) has no physics this tick and is
+            // pushed toward the nearest open side, after the gravity (case 186: the flint
+            // dig's drop under the gravel that fell into its cell went out into the open
+            // column beside it and down, as the real drop did, where the model left it in
+            // the block).
+            let before = it.velocity;
+            if self.item_stuck(it.pos) {
+                it.velocity[1] -= ITEM_GRAVITY;
+                it.velocity = self.push_to_closest_space(it.pos, it.velocity, (id, it.age));
+                it.pos = [
+                    it.pos[0] + it.velocity[0],
+                    it.pos[1] + it.velocity[1],
+                    it.pos[2] + it.velocity[2],
+                ];
+                it.on_ground = false;
+            } else if !it.on_ground {
                 it.velocity[1] -= ITEM_GRAVITY;
                 // Sideways, a move into a block is stopped on that axis (Entity.collide, per
                 // axis): a drop beside a trunk stays in the dug log's column rather than sinking
@@ -971,7 +1139,19 @@ impl Sim {
                     z = it.pos[2];
                     it.velocity[2] = 0.0;
                 }
-                let next = [x, it.pos[1] + it.velocity[1], z];
+                let mut next = [x, it.pos[1] + it.velocity[1], z];
+                // Upward, a move into a block's underside stops there and the rise ends
+                // (`Entity.move`: the collided y, then `updateEntityMovementAfterFallOn` zeroes
+                // y on any vertical collision). Without it a drop launched 0.2 up in a 2-high
+                // stair cut went into the rock over it, and the push carried it out the top:
+                // probe 913, case 342-stairs-lane7, 3,393 pushes, a cobblestone from y 33 to 65.
+                if it.velocity[1] > 0.0
+                    && let Some(c) =
+                        self.ceiling_over(x, it.pos[1] + ITEM_SIZE, next[1] + ITEM_SIZE, z)
+                {
+                    next[1] = c - ITEM_SIZE;
+                    it.velocity[1] = 0.0;
+                }
                 let floor = self.floor_under(next[0], it.pos[1].max(next[1]), next[2]);
                 match floor {
                     Some(f) if next[1] <= f => {
@@ -993,7 +1173,20 @@ impl Sim {
                 it.velocity[2] * f,
             ];
             self.survival.items.insert(id, it);
-            if it.age.is_multiple_of(ITEM_UPDATE_EVERY) {
+            let impulse = (0..3)
+                .map(|i| (it.velocity[i] - before[i]).powi(2))
+                .sum::<f64>()
+                > IMPULSE_SQR;
+            if impulse {
+                out.push(wire(
+                    State::Play,
+                    &S2c::SetEntityMotion {
+                        id,
+                        velocity: it.velocity,
+                    },
+                )?);
+            }
+            if impulse || it.age.is_multiple_of(ITEM_UPDATE_EVERY) {
                 out.push(wire(
                     State::Play,
                     &S2c::EntityPositionSync {
@@ -2166,4 +2359,12 @@ impl Sim {
         out.push(wire(State::Play, &S2c::ContainerClose { window: id })?);
         Ok(out)
     }
+}
+
+/// What a placed block (and a falling one, `canBeReplaced`) takes the place of: air, and the
+/// blocks report's replaceable definitions (plants, snow). Liquids are asked apart.
+pub(crate) fn replaceable(k: Option<BlockKind>) -> bool {
+    is_air(k)
+        || k.and_then(|k| k.info())
+            .is_some_and(|i| REPLACEABLE.contains(&i.definition))
 }
