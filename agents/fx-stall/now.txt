@@ -1,1 +1,1 @@
-#186: the shelter box reproduces on main (881: 8/8 boxed at (-65,33,416), 260 Boxed, 19 relocations); AFTER 882 and place-rule probe 950 queued.
+#186: shelter AFTER 882 = BEFORE (no effect); stairs-water dropped; lead: main's 'boxed: dig down' fires 8x but never digs. Probe next. Place-rule probe 950 queued.
