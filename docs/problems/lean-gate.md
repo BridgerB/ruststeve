@@ -202,3 +202,16 @@ Done in world terms: a bot that makes its kit whole under ground goes down from 
 Fix (crates/plan/src/lib.rs `clean_flow`, hunt_wood.rs): with cast first on, fewer than `READY_LOGS` logs and the feet under rock, the descent begins where the bot stands when `hunt_dig_budget` (the pickaxes' uses held and a stone pickaxe's for each the sticks and stone make, a table's wood kept back when none is held) is at least `descent_need`: 3 a stair to the lava sea's feet height (`SEA_FEET`, -54), a cast's `cast_digs` (131) and the margin `climb_margin` (36). At y 14 that is 371; the six bots held 2 stone pickaxes and the makings of 4 or 5 more. Note "cast first: the descent's digs held under rock". Under the open sky, or short of the digs, the log step stands. The two gates do not overlap: fx-gear's asks the wood's worth anywhere, this one the digs under rock; a bot that passes either goes down.
 
 Tests: crates/plan/tests/cast_under.rs. Case: 167-cast-under, rs-l01-b00 of race 49154108809 cut at the gate (22,200), judged by the `nether` stage by 62,000 (probe 942).
+
+### Wall 7 judged: dropped
+
+Pair on the iron_kit lane-0 snapshot (8x1, cap 72,000, revive off): BEFORE main fe95e3de (walls 5 and 6), run 49185059214: Nether 5/8 (41,440; 43,280; 43,340; 45,220; 49,600), median 43,340, fortress 4/8. AFTER 4a56bf6e (wall 7), run 49185938889: Nether 2/8 (l07 at 72,160, after the log step at the surface), fortress 0/8.
+
+The case (167-cast-under, probe 49180616020) showed the firing and a portal lit 13,200 ticks sooner, and the gate fired in the race in 5 of 8 (l00 y 22, l01 y 20, l03 y 14, l04 y 21, l05 y 23; 643 to 975 digs held against 371 to 398 needed). None of the 5 entered the Nether:
+
+- l00 lit its portal at 41,600, then at 41,800 "tool reserve: climb out for wood" (295 uses, 390 to climb, no pickaxe makeable, 1 stick) and stood idle at the lit portal to no-progress: the nether kit's 4 stone pickaxes and the reserve want wood it no longer had.
+- l01 reached the lava sea at 123 uses with 1 stick: climb out for wood at 42,620, never cast.
+- l04 fired at 18,320, broke a stone pickaxe in its cast and the cast failed at the lava pour (26,820); at 124 uses and no wood it climbed out (32,820), wore out every pickaxe on the stairs up (no pickaxe from 50,020) and ended at the cap under the log.
+- l03 died in lava in its cast (30,580); l05 died of a fall defending against a skeleton at y 23 (25,760), both before any wood mattered.
+
+The cause: the digs budget counted the way down and one cast, but the logs the log step fetched are also the wood for everything after the cast: the nether kit's spare pickaxes and table, a failed cast's retry, and the climb reserve. Spending the sticks on pickaxes for the descent leaves a bot at y -54 with one stick, and the reserve then sends it up 108 blocks, which costs more than the 4,000 ticks the BEFORE's climb from y 14 to 27 did. Not kept; no READY. A lever that could still pay: let a bot that has lit its portal enter it without the nether kit's wood (fx-gear's lit-portal entry), which would have taken l00 through at 41,600.
