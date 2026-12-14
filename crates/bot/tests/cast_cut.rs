@@ -31,6 +31,9 @@ fn run_case(name: &str) -> Vec<String> {
             || l.contains("defend Skeleton")
             || l.contains("no way to")
             || l.contains("sight dig held")
+            || l.contains("own water")
+            || l.contains("toward the bank")
+            || l.contains("portal lit")
     };
     for l in ran.ledger.iter().filter(keep) {
         println!("{name}: {l}");
@@ -53,4 +56,17 @@ fn l5_every_cast_end_says_where_it_stood() {
             "a cast end without its state: {e}"
         );
     }
+}
+
+/// Wall 5's fix: cut at op 204 (the scoop of its own water) the cast is resumed with the empty
+/// bucket, not left for a bank 80 blocks up.
+#[test]
+fn l5_resumes_the_cast_for_its_own_water() {
+    let ledger = run_case("312-cast-cut-l5");
+    assert!(
+        ledger
+            .iter()
+            .any(|l| l.contains("cast resumed for its own water")),
+        "the own-water resume did not fire"
+    );
 }

@@ -2314,6 +2314,17 @@ pub fn station(w: &World, landing: Cell, src: Cell) -> bool {
 }
 
 /// Whether the plan's light op holds: a portal block in the frame.
+/// fx-gear (#312, docs/problems/nether-entry-descent.md wall 5): the cell of the cast's own water
+/// when the site's next op, read from the world as a resumed cast reads it, is the scoop that
+/// takes it back. Race 49101723529's l5 was cut at that op with its water poured in the room, and
+/// the portal's kit, short of a water bucket, sent it 80 blocks up to a bank.
+pub fn own_water_next(w: &World, site: &Site) -> Option<Cell> {
+    let plan = crate::build::with_held_obsidian(frame_plan(site.frame, false, site.h), site.frame);
+    next_op(w, &plan)
+        .filter(|op| op.kind == OpKind::Scoop)
+        .and_then(|op| op.pos)
+}
+
 pub fn lit(w: &World, site: &Site) -> bool {
     holds(
         w,

@@ -7451,6 +7451,25 @@ impl Plan {
                 }
                 return self.cast_task(w, tick);
             }
+            // fx-gear (#312, nether-entry-descent.md wall 5): a kept site whose next op scoops the
+            // cast's own water back is resumed with the empty bucket held, not left for a bank
+            // (race 49101723529's l5: 7,400 ticks of stairs up to a bank at y 26, then no walk
+            // back down to the stand, and the site given up at op 204 of 275).
+            if let Some(site) = self.site
+                && craft::count(w, data::ItemKind::Bucket) >= 1
+                && craft::count(w, data::ItemKind::FlintAndSteel) >= 1
+                && let Some(water) = cast::own_water_next(w, &site)
+            {
+                self.note(
+                    tick,
+                    "cast resumed for its own water".to_owned(),
+                    format!(
+                        "the site at {:?}'s next op scoops its water at {water:?}; an empty bucket held, no water bucket fetched",
+                        site.frame.origin
+                    ),
+                );
+                return self.cast_task(w, tick);
+            }
         }
         match choice {
             make::Choice::Done => {
