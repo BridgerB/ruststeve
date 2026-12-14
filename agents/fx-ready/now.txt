@@ -1,1 +1,1 @@
-#167 wall 7: case shows fix (lit 36,320 vs 49,520); pair queued BEFORE 960 (main fe95e3de) / AFTER 961 (4a56bf6e)
+#167 wall 7: BEFORE 960 read (Nether 5/8, median 43,340; 4 gates under rock cost ~4,000 ticks each); AFTER 961 queued
