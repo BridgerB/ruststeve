@@ -1,1 +1,1 @@
-#168 line break: rs-l03-b06 pair #909 (before, main 4f7e3f87) / #910 (after, a773f294 code) queued; stairs case written no death, held (Part of #168); creeper retreat dropped
+#168 line break: before arm #909 on the rs-l03-b06 prewall had 0 arrows (0/8 dead): after #910 cancelled; NOT READY; asked the director for a judge (default: a cover-loop prewall from sprint 49131515250, before arm first)
