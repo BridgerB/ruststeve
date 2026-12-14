@@ -295,10 +295,24 @@ Cases cut from race 47824376629 (fresh plan, the eyes' fix given), run on issue-
 - Cause of the endless legs: the retry turn `for _ in 1..again.min(4)` stops at 3 quarter turns, so every start from one cell after the fourth goes the third start's way. Fixed dcafeff7: `(again - 1) % 4` turns, unit test for the fifth and sixth start. The real test got STRONGHOLD_WINDOW="from,to" (every ledger line in that tick range) for the climb.
 - Request 935 (probe, 1 runner) on dcafeff7: lanes 1, 4, 5 real cases, window 36,650..37,720. If column_leg still does worse than be8479a5 on the real cases, revert 3f7f7691 (keep the turn fix if it applies) and write it down.
 
-## HANDOFF (Dec 13 11:58 AM)
+## Probe 935 read (run 49180599983): the turn fix changed nothing; column_leg DROPPED
+- Same counts as probe 926 (lane 1 607 legs no brick; lane 4 13 legs, 1 brick note, 4 walks, 5 breaks, 3 spiral legs; lane 5 1,042 legs no brick): the legs begin from a new cell each time, so `again` never counted up.
+- Lane 1: legs go round three cells, (1646, 34, -12) -> (1640, 41, -12) -> (1640, 40, -12), all (1, 0) 6 long, pickaxe uses 290 throughout (nothing dug).
+- Lane 5 (window 36,650..37,720): at (1649, 28, -12) "tool reserve: climb out for wood (137 pickaxe uses left, 144 to climb to y 64; no pickaxe makeable)" then "stairs up toward the log at (1649, 78, 14)" took turns with the search's legs: that is the climb from y 28 to 34 to 40.
+- Reverted 3f7f7691 + dcafeff7 (eae935e1; kept the real test's STRONGHOLD_WINDOW); the drop is written in docs/problems/eyes-stronghold.md.
+- New (aff90a5c): the way down's progress invariant: FLAT_LEGS 6 legs in a row that begin no lower than the lowest end the way down at that lowest (descended, depth = it; spiral there). Note "stronghold search: the way down went flat at y". Tests: lib way_down_step, overland_stronghold a_way_down_that_went_flat_ends_at_its_lowest. Brain note bumped (pin eae935e1).
+- Request 959 (probe, 1 runner, queue #6 at 5:03 PM) on aff90a5c: clippy, plan tests, sim test, real cases 1/4/5 (probe-out/clippy.txt, plan.txt, sim.txt, real.txt).
+- Open: the tool reserve's climb-out-for-wood fights the search (lane 5); lane 1 starves (no eating rule in the search).
+
+## Earlier HANDOFF (Dec 13 11:58 AM)
 - PR head issue-fx-eyes-search @ 0bfa6b5b, CI green (49047685028); its path fires on the real world (probe 896: bricks 3/3, corridor walks 2/3, room 0/3). Race pair 361/448 queued (not re-requested). READY after 361/448 are read.
 - Follow-up fx-eyes-search-2 @ 48d62a1f: floor bricks, doors, wood points, spiral depth fix, ceiling rule, the real-world test (STRONGHOLD_CASES, STRONGHOLD_BOX). Green in probe 914 (plan, sim). Real cases: no room yet.
 - The probe command that cuts and runs the three real cases is in this file's probe 896/914 sections (lane artifacts of 47824376629, `*.ledger.txt`, absolute paths).
 - 12:17 PM: fx-eyes-search-2 @ 3f7f7691: `column_leg` replaces `column_dir` (and COLUMN_HALF): heading AND length (a short leg by presetting `Stairs::stairs` to STAIR_DEPTH - len) so the legs go down through the well's 3 by 3 inside. Simulated in TypeScript (/workspace/scratch/ts, not kept): old rule half 2: 934 of 2,401 starts never inside the 3 by 3; new rule: 0 never, first within 47 heights, then every <= 4. Unit tests rewritten (lib: every start, gap <= 4; overland_stronghold: leg 1 is (0, 1), 4 long). docs/problems/eyes-stronghold.md has the real-world section; brain note names column_leg.
 - Request 926 (probe, 1 runner) on 3f7f7691: plan tests, sim tests, clippy, the three real cases.
 - 12:41 PM: probe 926 read (section above): column_leg worse on the real cases; turn fix dcafeff7; request 935 on it.
+
+## HANDOFF (Dec 13 5:03 PM)
+- PR head issue-fx-eyes-search @ 0bfa6b5b, CI green (49047685028), its path fires on the real world (probe 896). Races 361 (#15), 362 (#16), 448 (#19) still queued at 5:03 PM, not re-requested. READY after 361/448 are read and 448's head checked (0bfa6b5b).
+- Follow-up fx-eyes-search-2 @ aff90a5c: be8479a5's behaviour (ceiling rule) + the way-down invariant; probe 959 pending. Ask the director about folding only once a real case reaches the room.
+- The real-case probe command: request 959's (cuts lanes 1, 4, 5 of 47824376629 at the fix minus 200, absolute paths, `*.ledger.txt`).
