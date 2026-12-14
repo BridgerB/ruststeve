@@ -35,7 +35,19 @@ fn run_case(name: &str) -> Vec<String> {
             || l.contains("toward the bank")
             || l.contains("portal lit")
     };
-    for l in ran.ledger.iter().filter(keep) {
+    // Every line from the own-water op on (46,500 to 47,800), where the race's bot left for a
+    // bank; the rest by `keep`.
+    let tick = |l: &String| -> u64 {
+        l.split_whitespace()
+            .next()
+            .and_then(|t| t.parse().ok())
+            .unwrap_or(0)
+    };
+    for l in ran
+        .ledger
+        .iter()
+        .filter(|l| keep(l) || (46_500..=47_800).contains(&tick(l)))
+    {
         println!("{name}: {l}");
     }
     println!("{name}: {:?} after {} ticks", ran.outcome, ran.ticks);
