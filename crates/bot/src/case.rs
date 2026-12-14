@@ -21,7 +21,9 @@
 //! tick plus `pass_ticks` (or `idle_limit` and a second, when longer: the stall must have room to
 //! show) without dying or idling `idle_limit` ticks. A case not yet fixed is
 //! `status = "fails"` with its issue: the runner then asserts it still fails, so CI stays green
-//! and the case is flipped to `"passes"` in the PR that fixes it.
+//! and the case is flipped to `"passes"` in the PR that fixes it. A case the sim leaves
+//! before the stop for a named parity gap is `status = "diverges"`: printed, not asserted, and
+//! not that stop's replay.
 //!
 //! The sim counts only where the parity table covers the mechanic
 //! (brain/ruststeve/decisions/measurement-rules.md). A cut with mobs near asks for them
@@ -146,6 +148,11 @@ pub enum Status {
     Fails,
     /// Fixed: the runner asserts the bot gets past (a regression fails CI).
     Passes,
+    /// A known divergence: the sim leaves the bot's path before the stop (a parity gap named
+    /// in the case's comment), so the run is not that stop's replay. The runner prints the
+    /// outcome and asserts nothing; it does not count toward k of n (director, Dec 13: case
+    /// 342-stairs-lane7 under the falling-gravel model).
+    Diverges,
 }
 
 /// The stop the case is about, as the race saw it.

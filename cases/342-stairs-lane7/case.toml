@@ -197,4 +197,10 @@ pass_ticks = 6000
 # passes again (Dec 12, fx-ready): on main it stopped idle at 33,260, the lava hunt's stairs boxed
 # over a cave at (215, 42, -31) (docs/problems/ready-wood.md wall 6). With the climb out of a
 # drop pocket it passes at 40,780 (probe 48955704825 on beda65cf).
-status = "passes"
+# A known divergence (Dec 13, director 5:20 PM): under the falling-gravel model (wip-case-inwall)
+# the bot dies at 24,280, a skeleton fight at 1 to 4 health, where the real bot stopped
+# no-progress in stairs at 32,980: not that stop's replay, so not counted toward k of n. The
+# ceiling clip tips it, with the item push on or off (probes 925, 957); the ledgers part from
+# 15,720 in the flint hunt (gravel refilling the dug cells, "redig Gravel" Uncollected). The
+# first divergence is still to find.
+status = "diverges"
