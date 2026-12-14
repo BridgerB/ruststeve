@@ -199,8 +199,8 @@ pass_ticks = 6000
 # drop pocket it passes at 40,780 (probe 48955704825 on beda65cf).
 # A known divergence (Dec 13, director 5:20 PM): under the falling-gravel model (wip-case-inwall)
 # the bot dies at 24,280, a skeleton fight at 1 to 4 health, where the real bot stopped
-# no-progress in stairs at 32,980: not that stop's replay, so not counted toward k of n. The
-# ceiling clip tips it, with the item push on or off (probes 925, 957); the ledgers part from
-# 15,720 in the flint hunt (gravel refilling the dug cells, "redig Gravel" Uncollected). The
+# no-progress in stairs at 32,980: not that stop's replay, so not counted toward k of n. It
+# dies with the item push off (24,280, probe 925) and with the ceiling clip off (24,360, probe
+# 957), not on main (no falling gravel); from 15,720 the flint hunt goes wrong (gravel refilling the dug cells, "redig Gravel" Uncollected). The
 # first divergence is still to find.
 status = "diverges"
