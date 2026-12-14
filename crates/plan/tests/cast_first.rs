@@ -275,3 +275,118 @@ fn without_the_whole_kit_nothing_changes() {
     );
     assert!(!p.readied);
 }
+
+// fx-gear (#312, docs/problems/nether-entry-descent.md wall 5): a cast cut at the scoop of its own
+// water. The world is the kit's with the water bucket poured (an empty bucket held) and a site kept
+// whose ops up to its first scoop hold, each op's `done` written into the blocks in plan order.
+
+fn put(w: &mut World, c: (i32, i32, i32), k: BlockKind) {
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: c,
+        state: state(k),
+    }));
+}
+
+fn make_hold(w: &mut World, d: &plan::build::Done) {
+    use plan::build::Done;
+    match d {
+        Done::Solid(c) | Done::Firm(c) => put(w, *c, BlockKind::Stone),
+        Done::NotSolid(c) | Done::NoWaterSource(c) => put(w, *c, BlockKind::Air),
+        Done::Block(c, k) => put(w, *c, *k),
+        Done::LavaSource(c) => put(w, *c, BlockKind::Lava),
+        Done::Or(ds) => {
+            if let Some(first) = ds.first() {
+                make_hold(w, first);
+            }
+        }
+        Done::And(ds) => {
+            for d in ds {
+                make_hold(w, d);
+            }
+        }
+        Done::Dimension(_) | Done::NotHeld(_) => {}
+    }
+}
+
+/// The kit world, its water poured (bucket held, no water bucket), and a site at (3, 64, 4)
+/// facing north whose ops hold up to the first scoop, with the scoop's water put in.
+fn own_water_world() -> (World, plan::cast::Site) {
+    use plan::build::{Facing, Frame, OpKind, frame_plan, with_held_obsidian};
+    let mut w = with_logs(kit_world(1_000));
+    w.inventory.slots.remove(&38);
+    let frame = Frame {
+        origin: (3, 64, 4),
+        facing: Facing::North,
+    };
+    let site = plan::cast::Site {
+        frame,
+        lava: (6, 63, 4),
+        h: 0,
+    };
+    let ops = with_held_obsidian(frame_plan(frame, false, 0), frame);
+    for op in &ops {
+        if op.kind == OpKind::Scoop {
+            if let Some(c) = op.pos {
+                put(&mut w, c, BlockKind::Water);
+            }
+            break;
+        }
+        make_hold(&mut w, &op.done);
+    }
+    for _ in 0..64 {
+        w.look_round();
+    }
+    w.session.server_ticks = 5_000;
+    (w, site)
+}
+
+#[test]
+fn a_cast_cut_at_its_own_water_resumes_where_it_is_quiet() {
+    let (w, site) = own_water_world();
+    assert!(
+        plan::cast::own_water_next(&w, &site).is_some(),
+        "the built site's next op is not its own water's scoop"
+    );
+    let mut p = race_plan();
+    p.cast_first = true;
+    p.readied = true;
+    p.site = Some(site);
+    let all = run(&w, &mut p);
+    assert!(
+        has(&all, ": cast resumed for its own water (") >= 1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast resume for its own water held ("),
+        0,
+        "{all:#?}"
+    );
+}
+
+#[test]
+fn a_cast_cut_at_its_own_water_waits_with_a_skeleton_near() {
+    let (mut w, site) = own_water_world();
+    w.step(&Event::Packet(S2c::AddEntity {
+        id: 77,
+        uuid: [0; 16],
+        kind: data::EntityKind::Skeleton.id(),
+        x: 10.5,
+        y: 64.0,
+        z: 0.5,
+        velocity: [0.0; 3],
+    }));
+    let mut p = race_plan();
+    p.cast_first = true;
+    p.readied = true;
+    p.site = Some(site);
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast resumed for its own water ("),
+        0,
+        "{all:#?}"
+    );
+    assert!(
+        has(&all, ": cast resume for its own water held (") >= 1,
+        "{all:#?}"
+    );
+}

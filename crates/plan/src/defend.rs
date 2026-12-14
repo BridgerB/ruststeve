@@ -1040,6 +1040,35 @@ pub fn under_fire(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, 
         .map(|(d, id, k, _)| (id, k, d))
 }
 
+/// fx-gear (#312, docs/problems/nether-entry-descent.md wall 5): why the place is not quiet of
+/// bow shooters, `None` when it is: no arrow from one hit the bot within `window` ticks, and no
+/// live one is within `ranged_radius`, a line or not. The cast resumed for its own water waits
+/// on it (l5 of race 49101723529: resumed under a skeleton's fire, the bot was shot dead).
+pub fn shooter_noise(w: &World, rules: &SurvivalRules, window: u64) -> Option<String> {
+    let body = w.body?;
+    let now = w.session.server_ticks;
+    let bow = |k: EntityKind| BOW_SHOOTERS.contains(&k);
+    if let Some(h) = w
+        .hits
+        .iter()
+        .filter(|h| h.at_tick.saturating_add(window) >= now)
+        .find(|h| h.cause.is_some_and(bow))
+    {
+        return Some(format!(
+            "an arrow hit at {} ({} ticks ago)",
+            h.at_tick,
+            now.saturating_sub(h.at_tick)
+        ));
+    }
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && bow(e.kind))
+        .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
+        .filter(|(dist, ..)| *dist <= rules.ranged_radius)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .map(|(dist, id, k)| format!("{k:?} {id} {dist:.1} off"))
+}
+
 /// Whether the shooter `under_fire` named is one the plain check does not see: its line passes
 /// a partial block (#168, the shielded bot's wall). For the ledger's count.
 pub fn past_a_thin_block(w: &World, foe: i32) -> bool {

@@ -1034,6 +1034,9 @@ pub struct Plan {
     /// replaced it (`cast::Cast::cut_text`), put on its end line by `track`.
     #[serde(default)]
     pub cast_cut: Option<String>,
+    /// The own-water resume's hold (wall 5's guard) was noted since it last fired.
+    #[serde(default)]
+    pub own_water_held_noted: bool,
     /// fx-ready (#167, wall 5): "remake refused: stone pickaxe" was noted since the spare row
     /// last began.
     #[serde(default)]
@@ -1617,6 +1620,7 @@ impl Plan {
             cast_first: cast_first_default(),
             cast_logs_noted: false,
             cast_cut: None,
+            own_water_held_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
@@ -7455,11 +7459,35 @@ impl Plan {
             // cast's own water back is resumed with the empty bucket held, not left for a bank
             // (race 49101723529's l5: 7,400 ticks of stairs up to a bank at y 26, then no walk
             // back down to the stand, and the site given up at op 204 of 275).
+            // (a) (director, Dec 13 6:55 PM): only where no bow shooter shot or stands near within
+            // `OWN_WATER_QUIET`: resumed under the skeleton's fire, l5's case was shot dead.
+            let noise = self
+                .table
+                .as_ref()
+                .and_then(|t| defend::shooter_noise(w, &t.survival, OWN_WATER_QUIET));
             if let Some(site) = self.site
                 && craft::count(w, data::ItemKind::Bucket) >= 1
                 && craft::count(w, data::ItemKind::FlintAndSteel) >= 1
                 && let Some(water) = cast::own_water_next(w, &site)
+                && let Some(why) = noise
             {
+                if !self.own_water_held_noted {
+                    self.own_water_held_noted = true;
+                    self.note(
+                        tick,
+                        "cast resume for its own water held".to_owned(),
+                        format!(
+                            "the site at {:?}'s next op scoops its water at {water:?}; not quiet of bow shooters within {OWN_WATER_QUIET} ticks: {why}",
+                            site.frame.origin
+                        ),
+                    );
+                }
+            } else if let Some(site) = self.site
+                && craft::count(w, data::ItemKind::Bucket) >= 1
+                && craft::count(w, data::ItemKind::FlintAndSteel) >= 1
+                && let Some(water) = cast::own_water_next(w, &site)
+            {
+                self.own_water_held_noted = false;
                 self.note(
                     tick,
                     "cast resumed for its own water".to_owned(),
@@ -10950,6 +10978,10 @@ pub fn logs_held(w: &World) -> i32 {
 /// Tasks the Nether kit may begin before it is given up: four pickaxes, planks, a table and its
 /// placing are seven, so sixteen leaves each a retry.
 const KIT_TASKS: u32 = 16;
+/// fx-gear (#312, wall 5): ticks with no bow shooter's arrow and none near before a cast is
+/// resumed for its own water (director, Dec 13 6:55 PM: "no shot or shooter within 600 ticks";
+/// a skeleton draws every 20 to 40 ticks, so 600 is a quiet of many draws).
+const OWN_WATER_QUIET: u64 = 600;
 /// Tasks begun for a shield made in the Nether: a table and a furnace put down, the furnace and
 /// the planks crafted, a smelt, the shield and the table dug again are 8; half as many again for
 /// a task that fails once.
