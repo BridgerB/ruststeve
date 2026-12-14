@@ -1,1 +1,1 @@
-#168 line break: BEFORE #970 on the rs-l04-b03 prewall (cold, sprint 49131515250) queued; AFTER only if it shows arrow deaths; NOT READY
+#168 line break: BEFORE #970 (rs-l04-b03 prewall) queued; second judge fx-gear's l5 case: probe #976 on scratch wip-168-line-l5; NOT READY
