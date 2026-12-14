@@ -1,1 +1,1 @@
-#167 wall 8 carry cast_logs 6: issue-167-kit-wood 26fa722e, probe 979 (tests + case)
+#167 wall 8: case fires (6 logs, lit 46,390, at the portal with 10 planks); AFTER race 985 vs BEFORE 49185059214
