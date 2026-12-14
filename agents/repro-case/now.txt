@@ -1,1 +1,1 @@
-wip-case-inwall ready but for lane7 (decision asked 5:00 PM). 6 of 152.
+issue-case-gravel 46d72057 (squash of wip-case-inwall on main fe95e3de): probe 964 queued, then one CI and READY. Then lane7 (b). 6 of 152.
