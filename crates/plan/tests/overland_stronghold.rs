@@ -468,18 +468,17 @@ fn the_search_descends_once() {
 /// well, and saw no brick).
 #[test]
 fn the_way_down_heads_for_the_start_stairs_column() {
-    // The fix at (0, 0): the column is (4, 4). The feet 6 west of it and 4 north: the smaller
-    // offset first, 4 stairs south to the middle's row.
+    // The fix at (0, 0): the column is (4, 4). The feet 6 east of it and 4 north.
     let (w, mut p) = deep((10, 40, 0), &[]);
     let t = p.stronghold_task(&w, 1);
     let n = notes(&p);
     match t {
-        Some(Task::Stairs(st)) => assert_eq!(st.dir, (0, 1), "{n:#?}"),
+        Some(Task::Stairs(st)) => assert_eq!(st.dir, (-1, 0), "{n:#?}"),
         other => panic!("{other:?} {n:#?}"),
     }
     assert!(
         n.iter()
-            .any(|n| n.starts_with("stronghold search stairs down leg 1 on (0, 1), 4 long")),
+            .any(|n| n.starts_with("stronghold search stairs down leg 1 on (-1, 0)")),
         "{n:#?}"
     );
     assert!(!p.stronghold.descended, "{n:#?}");

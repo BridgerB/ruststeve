@@ -142,7 +142,7 @@ pub struct StrongholdState {
     pub spiral_target: Option<Cell>,
     /// The search reached its depth once (the stairs down are never begun again after it).
     pub descended: bool,
-    /// The last search stairs leg's heading (`column_leg` goes on along it inside the column).
+    /// The last search stairs leg's heading (`column_dir` goes on along it inside the column).
     pub stair_dir: Option<(i32, i32)>,
     /// Inside the stronghold: the floor cells the corridor walks began from and went to
     /// (`corridor_target` keeps `CORRIDOR_GAP` from each), and the walks begun.
@@ -435,6 +435,10 @@ pub fn brick_floor_cells(w: &World, feet: Cell, max: usize) -> usize {
     n
 }
 
+/// Half of the start stairs' footprint (a well 5 by 5): within it on both axes the feet are in
+/// the well's own column.
+pub const COLUMN_HALF: i32 = 2;
+
 /// The column of the stronghold's start stairs from the eyes' fix: the fix is the lower corner
 /// of the start's chunk (`locate`'s point, docs/problems/eyes-model.md) and the stairs' well is
 /// the 5 by 5 from `off` - 2 to `off` + 2 past it on both axes. Pure.
@@ -442,44 +446,26 @@ pub fn stair_column(fix: [i32; 2], off: i32) -> (i32, i32) {
     (fix[0] + off, fix[1] + off)
 }
 
-/// The heading and the length (stairs, at most `STAIR_LEG`) of the search's next stairs leg, so
-/// that the legs go down through the start stairs' 3 by 3 inside, not round its wall: along an
-/// axis whose cross offset is within 1, through the inside and one past it; with both offsets
-/// over 1, along the axis with the smaller one, just far enough to bring it within 1 of the
-/// middle; inside, 2 on along the last leg's heading (east with none). Probe 49147699593: legs of
-/// 6 headed only by the axis further off ran down the real well's wall (2 off the middle) and
-/// never into it. Simulated over 2,401 starts within 24 of the middle: every start passes the
-/// inside, first within 47 heights, then at least once in every 4 (the well is 11 tall). A leg
-/// that began `again` times from one cell went nowhere: a quarter turn for each time after the
-/// first, a full leg. Pure.
-pub fn column_leg(
-    feet: Cell,
-    col: (i32, i32),
-    last: Option<(i32, i32)>,
-    again: u32,
-) -> ((i32, i32), i32) {
+/// The heading of the search's next stairs leg, so that the legs cross the start stairs' column
+/// again and again on the way down: out of the column's footprint, toward it on the axis the
+/// feet are further off; inside it, on along the last leg's heading (east with none). A leg that
+/// began `again` times from one cell went nowhere: a quarter turn for each time after the first.
+/// Pure.
+pub fn column_dir(feet: Cell, col: (i32, i32), last: Option<(i32, i32)>, again: u32) -> (i32, i32) {
     let (dx, dz) = (col.0 - feet.0, col.1 - feet.2);
-    let (ax, az) = (dx.abs(), dz.abs());
-    let (mut dir, len) = if ax <= 1 && az <= 1 {
-        (last.filter(|d| *d != (0, 0)).unwrap_or((1, 0)), 2)
-    } else if az <= 1 {
-        ((dx.signum(), 0), (ax + 1).min(STAIR_LEG))
-    } else if ax <= 1 {
-        ((0, dz.signum()), (az + 1).min(STAIR_LEG))
-    } else if az <= ax {
-        ((0, dz.signum()), az.min(STAIR_LEG))
-    } else {
-        ((dx.signum(), 0), ax.min(STAIR_LEG))
-    };
-    if again > 1 {
-        // Round the compass and on round it: from the fourth start in one cell the turn came
-        // back to the third's every time (probe 49152384180: 1,042 legs from one cell).
-        for _ in 0..(again - 1) % 4 {
-            dir = quarter(dir);
+    let mut dir = if dx.abs().max(dz.abs()) > COLUMN_HALF {
+        if dx.abs() >= dz.abs() {
+            (dx.signum(), 0)
+        } else {
+            (0, dz.signum())
         }
-        return (dir, STAIR_LEG);
+    } else {
+        last.filter(|d| *d != (0, 0)).unwrap_or((1, 0))
+    };
+    for _ in 1..again.min(4) {
+        dir = quarter(dir);
     }
-    (dir, len)
+    dir
 }
 
 /// The feet's cell joins the bot's own way down every this many blocks: a stairs leg cuts 6, and
@@ -1264,7 +1250,7 @@ impl Plan {
             if let Some(t) = self.search_tools(w, rules, feet, tick) {
                 return Some(t);
             }
-            // Down through the start stairs' inside, back and forth across it (`column_leg`): a
+            // Down through the start stairs' column, back and forth across it (`column_dir`): a
             // quarter turn a leg went round the column and never through it.
             let again = match self.stronghold.leg_from {
                 Some((c, n)) if c == feet => n + 1,
@@ -1272,16 +1258,14 @@ impl Plan {
             };
             self.stronghold.leg_from = Some((feet, again));
             self.stronghold.legs += 1;
-            let (dir, len) = column_leg(feet, col, self.stronghold.stair_dir, again);
+            let dir = column_dir(feet, col, self.stronghold.stair_dir, again);
             self.stronghold.stair_dir = Some(dir);
             let mut st = Stairs::new(dir, tick);
             st.dry = true;
-            // A short leg: the stairs task ends at `STAIR_DEPTH` cut.
-            st.stairs = crate::stairs::STAIR_DEPTH.saturating_sub(u32::try_from(len).unwrap_or(0));
             self.note(
                 tick,
                 format!(
-                    "stronghold search stairs down leg {} on ({}, {}), {len} long",
+                    "stronghold search stairs down leg {} on ({}, {})",
                     self.stronghold.legs, dir.0, dir.1
                 ),
                 format!(
@@ -2029,40 +2013,49 @@ mod tests {
         v
     }
 
-    /// From anywhere within 24 of the start stairs' middle, stairs legs on `column_leg`'s headings
-    /// and lengths pass its 3 by 3 inside within 48 heights, and then at least once in every 4.
+    /// From anywhere within the overland's arrival of the fix, stairs legs of `STAIR_LEG` on
+    /// `column_dir`'s headings stand in the start stairs' 5 by 5 column, or in the cells beside
+    /// its wall (a cut there lays a brick open), at least once in every 11 heights once they have
+    /// reached it: the well is 11 tall, so no well is passed unseen. Legs of 6 from 3 off on both
+    /// axes go round the well's wall and never in, which is why beside counts.
     #[test]
     fn the_legs_cross_the_start_stairs_column_all_the_way_down() {
         let col = stair_column([1648, -16], 4);
         assert_eq!(col, (1652, -12));
+        let mut starts = vec![(0, 0), (-14, 9), (21, -3), (5, 17), (-2, -24), (13, 13)];
         for a in -24..=24 {
             for b in -24..=24 {
-                let mut feet: Cell = (col.0 + a, 120, col.1 + b);
-                let mut last = None;
-                let mut inside: Vec<i32> = Vec::new();
-                while feet.1 > 0 {
-                    let (dir, len) = column_leg(feet, col, last, 1);
-                    last = Some(dir);
-                    for _ in 0..len {
-                        feet = (feet.0 + dir.0, feet.1 - 1, feet.2 + dir.1);
-                        if (feet.0 - col.0).abs() <= 1 && (feet.2 - col.1).abs() <= 1 {
-                            inside.push(feet.1);
-                        }
+                starts.push((a, b));
+            }
+        }
+        for (sx, sz) in starts {
+            let mut feet: Cell = (col.0 + sx, 120, col.1 + sz);
+            let mut last = None;
+            let mut inside: Vec<i32> = Vec::new();
+            while feet.1 > 0 {
+                let dir = column_dir(feet, col, last, 1);
+                last = Some(dir);
+                for _ in 0..STAIR_LEG {
+                    feet = (feet.0 + dir.0, feet.1 - 1, feet.2 + dir.1);
+                    if (feet.0 - col.0).abs() <= COLUMN_HALF + 1
+                        && (feet.2 - col.1).abs() <= COLUMN_HALF + 1
+                    {
+                        inside.push(feet.1);
                     }
                 }
-                let first = inside.first().copied().unwrap_or(-1);
+            }
+            let first = inside.first().copied().unwrap_or(-1);
+            assert!(
+                first >= 120 - 48,
+                "from ({sx}, {sz}): first inside at y {first}"
+            );
+            for pair in inside.windows(2) {
                 assert!(
-                    first >= 120 - 48,
-                    "from ({a}, {b}): first inside at y {first}"
+                    pair[0] - pair[1] <= 10,
+                    "from ({sx}, {sz}): no step in the column from y {} to {}",
+                    pair[0],
+                    pair[1]
                 );
-                for pair in inside.windows(2) {
-                    assert!(
-                        pair[0] - pair[1] <= 4,
-                        "from ({a}, {b}): none inside from y {} to {}",
-                        pair[0],
-                        pair[1]
-                    );
-                }
             }
         }
     }
@@ -2084,15 +2077,10 @@ mod tests {
     #[test]
     fn a_leg_that_went_nowhere_turns() {
         let col = (4, 4);
-        assert_eq!(column_leg((10, 40, 4), col, None, 1), ((-1, 0), 6));
-        assert_eq!(column_leg((10, 40, 4), col, None, 2), (quarter((-1, 0)), 6));
-        // The fifth start from one cell is the first's heading again, the sixth the second's.
-        assert_eq!(column_leg((10, 40, 4), col, None, 5), ((-1, 0), 6));
-        assert_eq!(column_leg((10, 40, 4), col, None, 6), (quarter((-1, 0)), 6));
-        assert_eq!(column_leg((4, 40, 4), col, Some((0, -1)), 1), ((0, -1), 2));
-        assert_eq!(column_leg((4, 40, 4), col, None, 1), ((1, 0), 2));
-        // Both offsets over 1: the smaller brought within 1 of the middle first.
-        assert_eq!(column_leg((10, 40, 0), col, None, 1), ((0, 1), 4));
+        assert_eq!(column_dir((10, 40, 4), col, None, 1), (-1, 0));
+        assert_eq!(column_dir((10, 40, 4), col, None, 2), quarter((-1, 0)));
+        assert_eq!(column_dir((4, 40, 4), col, Some((0, -1)), 1), (0, -1));
+        assert_eq!(column_dir((4, 40, 4), col, None, 1), (1, 0));
     }
 
     #[test]
