@@ -1,1 +1,1 @@
-Nether entry (#312): wall 5 guard (a) added; probe 977 (quiet resumes, skeleton holds, l5 holds); then the pair on typecraft iron_kit
+Nether entry (#312): wall 5 guard: quiet resume fires on a hand-built site; probe 980 checks the hold and the l5 case
