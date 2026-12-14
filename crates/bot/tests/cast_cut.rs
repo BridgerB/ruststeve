@@ -70,15 +70,15 @@ fn l5_every_cast_end_says_where_it_stood() {
     }
 }
 
-/// Wall 5's fix: cut at op 204 (the scoop of its own water) the cast is resumed with the empty
-/// bucket, not left for a bank 80 blocks up.
+/// Wall 5's fix under its guard (director, Dec 13 6:55 PM, (a)): cut at op 204 (the scoop of its
+/// own water) under the skeleton's fire, the resume is held, noted; the counts of both notes are
+/// printed (the resume may still fire once the shooter has been quiet 600 ticks).
 #[test]
-fn l5_resumes_the_cast_for_its_own_water() {
+fn l5_holds_the_own_water_resume_under_fire() {
     let ledger = run_case("312-cast-cut-l5");
-    assert!(
-        ledger
-            .iter()
-            .any(|l| l.contains("cast resumed for its own water")),
-        "the own-water resume did not fire"
-    );
+    let count = |what: &str| ledger.iter().filter(|l| l.contains(what)).count();
+    let held = count("cast resume for its own water held");
+    let resumed = count("cast resumed for its own water");
+    println!("312-cast-cut-l5: own-water resume held {held}, resumed {resumed}");
+    assert!(held >= 1, "the own-water guard did not hold under fire");
 }
