@@ -197,6 +197,18 @@ pub const WATER_CUT_MEMORY_TICKS: u64 = 6000;
 /// cuts. A place with three is under the water.
 pub const WATER_CUT_PLACE_MAX: usize = 3;
 pub const WATER_CUT_PLACE_RADIUS: i32 = 8;
+
+/// Issue 186: the water cuts in `places` within `WATER_CUT_PLACE_RADIUS` of `feet` (on the
+/// plane and up or down).
+pub fn water_cuts_near(places: &[Cell], feet: Cell) -> usize {
+    places
+        .iter()
+        .filter(|c| {
+            (c.0 - feet.0).abs().max((c.2 - feet.2).abs()) <= WATER_CUT_PLACE_RADIUS
+                && (c.1 - feet.1).abs() <= WATER_CUT_PLACE_RADIUS
+        })
+        .count()
+}
 /// After this many failures a target is refused for good (`blocked-after`).
 pub const BLOCKED_AFTER: u32 = 3;
 /// An explore walks this far on its heading (`explore-distance`).
@@ -11156,16 +11168,4 @@ mod bank_tests {
             "no stairs up toward water above: {t:?}"
         );
     }
-}
-
-/// Issue 186: the water cuts in `places` within `WATER_CUT_PLACE_RADIUS` of `feet` (on the
-/// plane and up or down).
-pub fn water_cuts_near(places: &[Cell], feet: Cell) -> usize {
-    places
-        .iter()
-        .filter(|c| {
-            (c.0 - feet.0).abs().max((c.2 - feet.2).abs()) <= WATER_CUT_PLACE_RADIUS
-                && (c.1 - feet.1).abs() <= WATER_CUT_PLACE_RADIUS
-        })
-        .count()
 }
