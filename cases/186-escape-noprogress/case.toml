@@ -1,3 +1,13 @@
+# #186 (ready: no progress in escape-water): rs-l04-b09 of race 48815558272 lane 4 (commit
+# f812e6ba), cut at 24,000, stop 26,580. Re-cut on wip-case-inwall de675e0d (probe 902, run
+# 49145144542) so the drops carry the spawn packet's velocity. The first cut stored none: its
+# flint drop sat still in the dug cell (under the falling-gravel model, pushed up into the stone), and the
+# bot took a path the real one did not; on main it passed only through that artifact. With the
+# drop thrown as the server threw it (out south and down, as the real one), the bot digs stairs
+# into water at (-166, 37, -477) and stops 50,780 no-progress in escape-water (the real bot:
+# 50,580, docs/problems/ready-escape.md): the real
+# signature, so status "fails". The re-cut has no progress.rsw (the cutter writes it only
+# where the recording holds the watcher).
 format_version = 1
 name = "186-escape-noprogress"
 at = 24000
@@ -7,7 +17,6 @@ tick_seed = 16449121166359105858
 plan_recorded = true
 aim = "race"
 summon = true
-route = "current"
 
 [source]
 recording = "rs-l04-b09.rsr"
@@ -26,6 +35,7 @@ food = 15
 held = 0
 stage = "gear"
 day_time = 359
+day = 1
 saturation = 0.0
 air = 300
 exhaustion = 0.395
@@ -659,4 +669,4 @@ signature = "ready|no-progress|escape"
 stop_tick = 26580
 idle_limit = 24000
 pass_ticks = 6000
-status = "passes"
+status = "fails"

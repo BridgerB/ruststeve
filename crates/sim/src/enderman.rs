@@ -70,7 +70,7 @@ pub const META_STARED_AT: u8 = 18;
 /// `isBeingStaredBy`: `isLookingAtMe(player, 0.025, scaleByDistance true, …)`.
 const STARE_TOLERANCE: f64 = 0.025;
 /// The player's eye standing and crouching.
-const PLAYER_EYE_CROUCHING: f64 = 1.27;
+pub(crate) const PLAYER_EYE_CROUCHING: f64 = 1.27;
 /// `createAttributes`: follow range 64, attack 7, movement speed 0.3; `SPEED_MODIFIER_ATTACKING`
 /// adds 0.15 while it has a target.
 const FOLLOW_RANGE: f64 = 64.0;

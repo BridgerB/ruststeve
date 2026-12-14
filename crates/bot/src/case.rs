@@ -21,7 +21,9 @@
 //! tick plus `pass_ticks` (or `idle_limit` and a second, when longer: the stall must have room to
 //! show) without dying or idling `idle_limit` ticks. A case not yet fixed is
 //! `status = "fails"` with its issue: the runner then asserts it still fails, so CI stays green
-//! and the case is flipped to `"passes"` in the PR that fixes it.
+//! and the case is flipped to `"passes"` in the PR that fixes it. A case the sim leaves
+//! before the stop for a named parity gap is `status = "diverges"`: printed, not asserted, and
+//! not that stop's replay.
 //!
 //! The sim counts only where the parity table covers the mechanic
 //! (brain/ruststeve/decisions/measurement-rules.md). A cut with mobs near asks for them
@@ -146,6 +148,11 @@ pub enum Status {
     Fails,
     /// Fixed: the runner asserts the bot gets past (a regression fails CI).
     Passes,
+    /// A known divergence: the sim leaves the bot's path before the stop (a parity gap named
+    /// in the case's comment), so the run is not that stop's replay. The runner prints the
+    /// outcome and asserts nothing; it does not count toward k of n (director, Dec 13: case
+    /// 342-stairs-lane7 under the falling-gravel model).
+    Diverges,
 }
 
 /// The stop the case is about, as the race saw it.
@@ -813,7 +820,10 @@ fn later_changes(records: &[Record], mut folder: Folder, stop: u64) -> Result<Af
                         ent.pos[1].floor() as i32,
                         ent.pos[2].floor() as i32,
                     ];
-                    drops.push((cell, ent.pos, ent.velocity.unwrap_or([0.0; 3])));
+                    // The launch the spawn packet carried (an item's motion packets come later:
+                    // `velocity` is None at its first tick, and the cut stored the drop at rest).
+                    let v = ent.velocity.or(ent.spawn_velocity).unwrap_or([0.0; 3]);
+                    drops.push((cell, ent.pos, v));
                     continue;
                 }
                 if ent.dead

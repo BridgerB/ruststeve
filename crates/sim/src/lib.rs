@@ -180,6 +180,8 @@ pub struct Sim {
     pub boats: BTreeMap<i32, boat::ModelBoat>,
     /// The bed slept in and the respawn point (issue 79, `bed`).
     pub sleep: bed::Sleep,
+    /// Gravel and sand falling (#167, `falling`).
+    pub falling: falling::Falling,
 }
 
 fn wire(state: State, p: &S2c) -> Result<Wire, EncodeError> {
@@ -232,6 +234,7 @@ impl Sim {
             dragon: None,
             boats: BTreeMap::new(),
             sleep: bed::Sleep::default(),
+            falling: falling::Falling::default(),
         }
     }
 
@@ -886,9 +889,12 @@ impl Sim {
         // The game mode's tick, the item entities, then the player's touch and its menu's
         // changes (ServerPlayer.doTick's broadcastChanges).
         // The level's fluid ticks come before the players' (ServerLevel.tick).
+        // Block ticks before fluid ticks (`ServerLevel.tick`: blockTicks, then fluidTicks).
+        out.extend(self.tick_fall_starts()?);
         out.extend(self.tick_fluids()?);
         out.extend(self.tick_digging()?);
         out.extend(self.tick_items()?);
+        out.extend(self.tick_falling_bodies()?);
         out.extend(self.tick_eyes()?);
         out.extend(self.tick_boats()?);
         out.extend(self.tick_life()?);
@@ -992,6 +998,7 @@ pub mod chest;
 pub mod end;
 pub mod enderman;
 pub mod eye;
+pub mod falling;
 pub mod fluid;
 pub mod furnace;
 pub mod life;
