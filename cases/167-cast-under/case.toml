@@ -1,6 +1,6 @@
 # #167 (lean-gate.md wall 7): rs-l01-b00 of race 49154108809 (0231abe5, wall 6, cast first, from
 # the iron_kit snapshot, cap 72,000), cut at 22,200 (checkpoint 21,600). At 22,844 the recorded bot
-# had its kit whole at (109, 0, -175) under rock with 0 logs, 11 sticks, two stone pickaxes and 106
+# had its kit whole at (109, 0, -175) under rock with 0 logs, 11 sticks, a stone and a wooden pickaxe and 106
 # cobblestone, noted "cast first: logs before the descent" and spent to 50,360 climbing for logs
 # (26 "stairs up toward the log"). Probe 49180616020: on main's plan code the sim bot does the same
 # (59 "stairs up toward the log", "no second stocking" at the surface at 29,827) and lights its
