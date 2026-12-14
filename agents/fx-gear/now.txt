@@ -1,1 +1,1 @@
-Nether entry (#312): l5 failed casts: coverage first (cast state on cast ends); probe 953 (945 failed to compile, fixed)
+Nether entry (#312): l5 casts: cause named (cast stuck at its water scoop op 204/275: its one stand unreachable, water over it); probe 962 why at the stand
