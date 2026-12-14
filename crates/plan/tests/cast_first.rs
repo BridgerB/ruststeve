@@ -148,12 +148,21 @@ fn the_switch_is_the_files_and_the_plans_default() {
     assert_eq!(race_plan().cast_first, on);
 }
 
-/// The logs `world::stage::READY_LOGS` the stocking keeps (wall 3), held.
-fn with_logs(mut w: World) -> World {
-    w.inventory
-        .slots
-        .insert(14, (ItemKind::OakLog, world::stage::READY_LOGS as i32));
+/// Cast first's carry (config/goals.toml `cast_logs`, lean-gate.md wall 8; wall 3 kept
+/// `world::stage::READY_LOGS`), held.
+fn with_logs(w: World) -> World {
+    with_n_logs(w, cast_logs())
+}
+
+fn with_n_logs(mut w: World, n: i32) -> World {
+    w.inventory.slots.insert(14, (ItemKind::OakLog, n));
     w
+}
+
+fn cast_logs() -> i32 {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    goals.survival.cast_logs
 }
 
 /// Wall 3: the kit whole with no logs held: the stock row's wood first (noted once), not readied,
@@ -274,4 +283,60 @@ fn without_the_whole_kit_nothing_changes() {
         "{all:#?}"
     );
     assert!(!p.readied);
+}
+
+/// Wall 8 (lean-gate.md): the carry is the file's, and more than wall 3's `READY_LOGS`.
+#[test]
+fn the_carry_is_more_than_the_old_bar() {
+    assert!(
+        cast_logs() > world::stage::READY_LOGS as i32,
+        "{}",
+        cast_logs()
+    );
+}
+
+/// Wall 8: under the open sky, `READY_LOGS` held is short of the carry: the stock row's wood
+/// goes on (noted once as the descent's wood), no descent yet.
+#[test]
+fn under_the_sky_the_old_bar_is_short_of_the_carry() {
+    let w = with_n_logs(kit_world(1_000), world::stage::READY_LOGS as i32);
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: the descent's wood ("),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: no second stocking ("),
+        0,
+        "{all:#?}"
+    );
+    assert!(!p.readied);
+}
+
+/// Wall 8: under rock, `READY_LOGS` held is enough: the logs past them are taken at the surface
+/// only, never a climb for them.
+#[test]
+fn under_rock_the_old_bar_still_goes_down() {
+    let mut w = with_n_logs(kit_world(1_000), world::stage::READY_LOGS as i32);
+    w.step(&Event::Packet(S2c::BlockUpdate {
+        pos: (0, 66, 0),
+        state: state(BlockKind::Stone),
+    }));
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: no second stocking ("),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: the descent's wood ("),
+        0,
+        "{all:#?}"
+    );
+    assert!(p.readied);
 }

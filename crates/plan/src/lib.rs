@@ -1030,6 +1030,10 @@ pub struct Plan {
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
+    /// fx-ready (#167, lean-gate.md wall 8): "cast first: the descent's wood" was noted (the
+    /// logs past `READY_LOGS` that `cast_logs` keeps the bot for).
+    #[serde(default)]
+    pub cast_wood_noted: bool,
     /// fx-ready (#167, wall 5): "remake refused: stone pickaxe" was noted since the spare row
     /// last began.
     #[serde(default)]
@@ -1612,6 +1616,7 @@ impl Plan {
             readied: false,
             cast_first: cast_first_default(),
             cast_logs_noted: false,
+            cast_wood_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
             lean_kept_noted: false,
@@ -6399,8 +6404,30 @@ impl Plan {
             // and with dusk near the wood gather shelters until dawn first (7 of 8 of race
             // 49079393471 did, in its 5 of 8).
             if self.cast_first && w.lean_route() {
-                let want = world::stage::READY_LOGS as i32;
+                // Wall 8: the logs carried are the descent's and the cast's whole wood (the
+                // table, the ladder row, the pickaxes and the nether kit's), `cast_logs` of them
+                // (config/goals.toml, counted from main's entrants); 0 keeps `READY_LOGS`. Taken
+                // at the surface only: a bot under rock with `READY_LOGS` held goes down as
+                // before, never up for the logs past them.
+                let old_bar = world::stage::READY_LOGS as i32;
+                let surface_only = logs >= old_bar && !world::stage::open_sky(w);
+                let want = if rules.cast_logs > 0 && !surface_only {
+                    rules.cast_logs
+                } else {
+                    old_bar
+                };
                 if logs < want {
+                    if logs >= old_bar && !self.cast_wood_noted {
+                        self.cast_wood_noted = true;
+                        self.note(
+                            tick,
+                            "cast first: the descent's wood".to_owned(),
+                            format!(
+                                "{logs} of {want} logs held at {:?} ({old_bar} was the bar): the stock row's wood on, for the table, ladders, pickaxes and nether kit below",
+                                w.body.map(|b| path::feet_cell(b.pos))
+                            ),
+                        );
+                    }
                     if !self.cast_logs_noted {
                         self.cast_logs_noted = true;
                         self.note(

@@ -458,6 +458,15 @@ travel_reserve_digs = 131
 # then animals for up to three times it in all (6,000 ticks is five game minutes; a treeless or
 # empty place costs minutes, never the run).
 stock_logs = 12
+# Logs cast first carries from the surface into the descent and the cast (fx-ready, #167,
+# docs/problems/lean-gate.md wall 8; was world::stage::READY_LOGS, 4). Counted from main's entrants
+# (race 49185059214, walls 5 and 6): the wood from the descent's start to the Nether was 16 to 30
+# sticks' worth (a table 8, the ladder row's two crafts 14, a stone pickaxe 2 each, the nether
+# kit's at the portal) against 31 to 35 carried, and the bot that ran dry spent 30 on a 20,000-tick
+# lava hunt and climbed; the most any entrant of three races spent was 34 (49154108809 l05). 6
+# logs are 48 sticks' worth: that 34 and 14 more (7 stone pickaxes) for a long lava hunt or the
+# Nether's first leg. Taken under the open sky only.
+cast_logs = 6
 provision_ticks = 6000
 # Pieces of meat held before the race goes down from the surface, the bot resumed from a ready
 # snapshot too (docs/problems/overworld-leg.md wall 4): hunted for one provision_ticks, then every

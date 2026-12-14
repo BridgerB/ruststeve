@@ -299,6 +299,10 @@ pub struct Survival {
     /// Logs the race holds before it first goes underground, and again before the cast.
     #[serde(default)]
     pub stock_logs: i32,
+    /// Logs cast first carries from the surface into its descent and cast (fx-ready, #167,
+    /// docs/problems/lean-gate.md wall 8). 0: `world::stage::READY_LOGS`.
+    #[serde(default)]
+    pub cast_logs: i32,
     /// Ticks the race looks for animals on the surface to fill the food reserve, each time.
     #[serde(default)]
     pub provision_ticks: u64,
@@ -584,6 +588,7 @@ impl Default for Survival {
             travel_reserve_digs: travel_reserve_digs(),
             junk: Vec::new(),
             stock_logs: 0,
+            cast_logs: 0,
             provision_ticks: 0,
             portal_food: 0,
             meat_stock: 0,
@@ -695,6 +700,8 @@ pub struct SurvivalRules {
     /// Kinds dropped when the main inventory is nearly full, each with how many to keep.
     pub junk: Vec<(data::ItemKind, i32)>,
     pub stock_logs: i32,
+    /// Logs cast first carries into the descent (0: `world::stage::READY_LOGS`).
+    pub cast_logs: i32,
     pub provision_ticks: u64,
     pub portal_food: i32,
     pub meat_stock: i32,
@@ -1017,6 +1024,7 @@ impl Table {
                 travel_reserve_digs: g.survival.travel_reserve_digs,
                 junk,
                 stock_logs: g.survival.stock_logs,
+                cast_logs: g.survival.cast_logs,
                 provision_ticks: g.survival.provision_ticks,
                 portal_food: g.survival.portal_food,
                 meat_stock: g.survival.meat_stock,

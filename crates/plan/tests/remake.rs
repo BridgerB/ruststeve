@@ -81,7 +81,8 @@ fn kit_world() -> World {
         (39, ItemKind::Bucket, 1),
         (40, ItemKind::FlintAndSteel, 1),
         (41, ItemKind::IronPickaxe, 1),
-        (14, ItemKind::OakLog, world::stage::READY_LOGS as i32),
+        // Cast first's carry (config/goals.toml `cast_logs`, lean-gate.md wall 8).
+        (14, ItemKind::OakLog, table().survival.cast_logs),
         (15, ItemKind::Stick, 8),
         (16, ItemKind::Cobblestone, 32),
     ] {
