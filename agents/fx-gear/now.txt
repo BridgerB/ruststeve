@@ -1,1 +1,1 @@
-Nether entry (#312): wall 5 fix fires in the l5 case but the sim bot then dies in a retreat under fire; asked the director (guard, race, retreat wall, or drop)
+Nether entry (#312): wall 5 guard (a) added; probe 977 (quiet resumes, skeleton holds, l5 holds); then the pair on typecraft iron_kit
