@@ -1434,3 +1434,9 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - No push: 343-idle-boxed-falling passes 36,900; 342-stairs-lane7 still dies 24,280. So lane7's death comes from the ceiling clip itself (correct physics), a skeleton fight at 1-4 health that any item timing tips. Its real bot stopped no-progress in stairs at 32,980; the case passes on main only through a later fix.
 - c3dbddba: floor_under over the box's footprint (test a_drop_over_a_steps_edge_lands_on_the_step). Probe 933 judges it. wip-dbg-push2 deleted.
 - If lane7 still dies: it is a chaos-sensitive case (low-health fight), not a physics gap; will ask.
+
+## probe 933 = run 49180592814 on c3dbddba (Dec 13, 5:00 PM)
+- sim 16 suites ok, clippy ok. 343-idle-boxed-falling passes 52,680 again; 168-arrow-jungle passes 39,520; 186 (re-cut) exact 50,500 vs real 50,580.
+- Only regression left: 342-stairs-lane7 died 24,280 (skeleton 942, health 4 at 24,000, 1 at 24,220). Not the push (dies with it off, probe 925); the ceiling clip tips it. Its real bot did not die: stone_pickaxe|no-progress|stairs at 32,980.
+- Re-judge unchanged: b13 0/1 (71,960 no-progress idle vs cap in stairs), #405 0/2 (pass 35,720 / 37,820), 187-idle-gear 0/1 (passes 71,560). k of n 6 of 152.
+- Throwaways dropped (b8 commit on wip-case-inwall): dbg186 test, dbgitems bin.

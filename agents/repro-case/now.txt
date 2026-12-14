@@ -1,1 +1,1 @@
-wip-case-inwall c3dbddba: footprint landing (probe 925: most pushes left were drops landing past a step's edge); probe 933 judges. 6 of 152.
+wip-case-inwall ready but for lane7 (decision asked 5:00 PM). 6 of 152.
