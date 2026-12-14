@@ -190,3 +190,23 @@ The same snapshot and inputs as wall 5 (lean `iron_kit` of race 48720736143 lane
 Firings: "cast first: no wood trip from below" in 6 of 7 cast-first bots (1 to 4 notes each, once a retry), "cast first: no climb out for wood" in 2 (l02, l04; 1 to 3 holds each). l03 died to a creeper at 18,580, before cast first. Of the 7 that lit, 2 did not enter: l04 lit at 48,160 and turned to the nether kit's wood 220 ticks later (the lit-portal case: the descent rule ends once a portal is lit; fx-gear's castwood item), l06 lit at 76,400 and was at the cap in its stash before the Nether. The median is later than the before's because three more bots enter, two of them late (l01 74,260 after a 28,000-tick log step, below).
 
 Left for the next wall: every "stairs up toward the log" before a lit portal in this arm (l01 26, l02 11, l04 20 starts) is cast first's own "logs before the descent": the kit was made whole under ground (y 0, 15, 14) with 0 logs, and the stock row climbed for its 4 (rs-l05-b10 of the sprint did the same). The run (race 49154108809) ended "cancelled" only by its insight job; every lane and the release published.
+
+## Wall 8 (built, not raced): no climb for wood after the kit, the carry counted
+
+Director, Dec 13 6:55 PM: the bots at depth with no wood (wall 7's l00, l01, l04; the 11 "stairs up toward the log" endings of sprint 49131515250) are one wall. Count the wood a descent and a cast actually use, carry that much and a margin from the surface.
+
+The count (/workspace/scripts/descent-wood.ts, sticks' worth: a log 8, a plank 2, a stick 1), from cast first's "no second stocking" to the Nether, three races on the iron_kit lane-0 snapshot:
+
+| race | ref | carried at the descent | spent to the Nether, entrants | ran dry (min 1 or 2, then climbed) |
+|---|---|---|---|---|
+| 49185059214 | main fe95e3de (walls 5, 6) | 29 to 35 | 26, 28, 16, 30, 26 | l01 (30 spent: a 20,000-tick dry lava hunt at y -54, 7 pickaxes) |
+| 49146005840 | wall 5 | 31 to 41 | 20, 22, 0, 14, 18, 20 | l02 (2 tables at one tick, lit with 5 and looped) |
+| 49154108809 | wall 6, no wall 5 | 31 to 45 | 24, 28, 28, 34, 24 | l04 (2 tables, lit with 1), l06 (lit with 6 at 76,400) |
+
+Where it goes on main (49185059214, from the descent's start): a crafting table (8) once, the ladder row (72b) twice (14, about 2 logs, at the start of the descent: l00 31,260), 8 or 9 stone pickaxes in all (2 each), of which 3 or 4 at the lit portal for the nether kit. Entrants reached the portal with 3 to 15 left and the Nether's first leg made 1 to 3 more pickaxes from it. The margin was 1 to 5 sticks' worth: any long hunt ran dry, and then the only way to wood is up.
+
+Fix: `cast_logs` (config/goals.toml [survival], 6; 0 keeps `READY_LOGS`) is cast first's log bar. 48 sticks' worth: the most any entrant spent (34) and 14 more (7 stone pickaxes) for a long hunt or the Nether's first leg. Taken under the open sky only: a bot whose kit is whole under rock with `READY_LOGS` held goes down as before (no new climb for the logs past them); one under rock with fewer climbs as before and gathers to `cast_logs` at the top. Note "cast first: the descent's wood" when the new bar holds a bot that the old one would have let go. Tests: crates/plan/tests/cast_first.rs (`the_carry_is_more_than_the_old_bar`, `under_the_sky_the_old_bar_is_short_of_the_carry`, `under_rock_the_old_bar_still_goes_down`); remake.rs and cast_first.rs's descents hold the carry.
+
+Not in this wall (the next, judged against this one): a fallback at depth when the wood runs short anyway (wood seen below: a mineshaft's planks and fences; the ladder row's sticks kept for pickaxes while the descent is short).
+
+Case: 167-kit-wood, rs-l01-b00 of race 49185059214 cut at 32,700 before its descent (probe 979).
