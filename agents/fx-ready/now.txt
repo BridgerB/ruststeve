@@ -1,1 +1,1 @@
-#167 wall 7 cast first under rock: issue-167-cast-under 2210c9c6, probe 942 (tests + case)
+#167 wall 7: case shows fix (lit 36,320 vs 49,520); pair queued BEFORE 960 (main fe95e3de) / AFTER 961 (4a56bf6e)
