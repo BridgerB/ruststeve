@@ -1,1 +1,1 @@
-#186: place rule fires in the sim (950) but no way out after it, no race; the shelter's 'boxed: dig down' that never digs is the lead (probe 958).
+#186 shelter: the climb reserve swallowed every boxed dig-down (8/8 lanes); fix issue-186-dig-down 4d52b831, firing probe 963 queued
