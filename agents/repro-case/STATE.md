@@ -1440,3 +1440,8 @@ HANDOFF 2026-12-13 (Denver): probe 855: the ice lead is WRONG for the drowning. 
 - Only regression left: 342-stairs-lane7 died 24,280 (skeleton 942, health 4 at 24,000, 1 at 24,220). Not the push (dies with it off, probe 925); the ceiling clip tips it. Its real bot did not die: stone_pickaxe|no-progress|stairs at 32,980.
 - Re-judge unchanged: b13 0/1 (71,960 no-progress idle vs cap in stairs), #405 0/2 (pass 35,720 / 37,820), 187-idle-gear 0/1 (passes 71,560). k of n 6 of 152.
 - Throwaways dropped (b8 commit on wip-case-inwall): dbg186 test, dbgitems bin.
+
+## lane7 ledgers both ways, probe 957 = run 49182197073 (Dec 14, 5:11 PM)
+- Ceiling clip off (footprint landing and push on): lane7 still dies, 24,360 (on: 24,280). So the ceiling clip is not the whole cause either; the two ledgers part at 17,140, inside the same gravel loop.
+- Both runs: from 15,720 digs at (155,44,-8) and (155,43,-8) end Uncollected (drop last seen (155.15, 44.0, -7.50), feet 1.5 off at (156.66, 44, -7.5): just out of pickup reach and never walked to), then "redig Gravel (its chance drop for portal)" loops with Dig(Uncollected)/DropUnreachable to 18,000+. Main has no falling gravel, so this loop does not exist there; later the bot meets skeleton 942 at 4 health and dies.
+- Reading: lane7's death follows the gravel model changing the flint hunt (gravel refilling the dug cells), then a low-health fight. Not one wrong rule found. The case runs today's bot from a cut of fc739ca0's run, so the real ledger cannot judge this stretch.
