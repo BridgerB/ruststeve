@@ -1,1 +1,1 @@
-Nether entry (#312): l5 casts: cause = cast left for a bank at its own water scoop; fix 0406087c; probe 965 sim gate
+Nether entry (#312): wall 5 fix fires in the l5 case but the sim bot dies to the skeleton after; probe 966 reads why before any race
