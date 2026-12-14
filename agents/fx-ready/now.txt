@@ -1,1 +1,1 @@
-#167 wall 7: BEFORE 960 read (Nether 5/8, median 43,340; 4 gates under rock cost ~4,000 ticks each); AFTER 961 queued
+#167 wall 7 DROPPED (2/8 vs 5/8; fired 5, none entered: no wood after the cast); awaiting director
