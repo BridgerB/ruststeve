@@ -1,1 +1,1 @@
-#186: shelter AFTER 882 = BEFORE (no effect); stairs-water dropped; lead: main's 'boxed: dig down' fires 8x but never digs. Probe next. Place-rule probe 950 queued.
+#186: shelter-box lead: main's 'boxed: dig down' fires 8x but never digs; diagnosis probe 958 (sim, main). Place-rule probe 950 queued.
