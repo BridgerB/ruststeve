@@ -846,6 +846,12 @@ pub struct Plan {
     pub boxed_row: u32,
     #[serde(default)]
     pub boxed_shaft: u32,
+    /// #186: the tick a boxed dig-down was chosen on, so the climb reserve lets it through.
+    #[serde(default)]
+    pub boxed_dig_at: Option<u64>,
+    /// #186: boxed dig-downs the climb reserve let through (it swallowed them before).
+    #[serde(default)]
+    pub boxed_digs_kept: u32,
     /// Failed crafts and places since the last one done: the barter's craft guard counts these,
     /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
     /// `craft_fails_max` and 83 nuggets were never made into ingots).
@@ -1549,6 +1555,8 @@ impl Plan {
             failed_in_row: 0,
             boxed_row: 0,
             boxed_shaft: 0,
+            boxed_dig_at: None,
+            boxed_digs_kept: 0,
             crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
@@ -9391,6 +9399,7 @@ impl Plan {
         // One more Boxed stair re-arms it; a stair cut resets the stretch.
         self.boxed_row = BOXED_DIG_DOWN_AFTER - 1;
         let under = (x, y - 1, z);
+        self.boxed_dig_at = Some(tick);
         self.note(
             tick,
             "boxed: dig down".to_owned(),

@@ -676,3 +676,31 @@ fn stairs_boxed_over_a_drop_climb_out_once_a_cell() {
         }
     }
 }
+
+/// #186 (docs/problems/ready-escape.md wall 5): a ledge boxed on every heading digs down even
+/// while the climb reserve holds digs back. Race 49176659346's night shelter: the climb out took
+/// each of 8 dig-downs' place with the boxed stairs again, in all 8 lanes. Here (the pocket, 40
+/// uses, the climb reserve on): boxed four times, the cell under the feet is dug, not the stairs.
+#[test]
+fn a_boxed_dig_down_passes_the_climb_reserve() {
+    let w = pocket();
+    let mut p = planner();
+    let _ = p.step(&w);
+    assert!(p.reserve.climbing, "{:#?}", notes(&p));
+    p.task = plan::Task::Idle;
+    p.retry_at = 0;
+    p.boxed_row = 4;
+    let _ = p.step(&w);
+    let all = notes(&p);
+    assert!(
+        all.iter().any(|n| n.contains("boxed: dig down")),
+        "{all:#?}"
+    );
+    assert!(
+        all.iter()
+            .any(|n| n.contains("tool reserve: boxed dig down kept")),
+        "{all:#?}"
+    );
+    assert_eq!(p.task.name(), "dig", "{all:#?}");
+    assert_eq!(p.boxed_digs_kept, 1);
+}

@@ -449,6 +449,23 @@ impl Plan {
         let feet = crate::path::feet_cell(body.pos);
         let sky = world::stage::open_sky(w);
         let uses = pick_uses(w);
+        // #186 (docs/problems/ready-escape.md wall 5): a boxed dig-down is the one way on from a
+        // ledge boxed on every heading; the climb's own choice there is the boxed stairs again.
+        // Race 49176659346 (seed shore, the night shelter at (-65, 33, 416)): the climb out began
+        // at 48460 with 128 uses for 129, then took each of the 8 dig-downs' place with "stairs up
+        // toward the log ... Boxed" in all 8 lanes, and the feet never left y 33.
+        if self.boxed_dig_at == Some(tick) && matches!(chosen, Task::Dig(_)) {
+            self.boxed_digs_kept += 1;
+            self.note(
+                tick,
+                "tool reserve: boxed dig down kept".to_owned(),
+                format!(
+                    "at {feet:?} with {uses} uses, climbing {}: the climb's stairs are boxed here; {} kept",
+                    self.reserve.climbing, self.boxed_digs_kept
+                ),
+            );
+            return None;
+        }
         if self.reserve.climbing {
             let makeable = self.pickaxe_in_reach(w, tick);
             if !overworld || sky || makeable {
