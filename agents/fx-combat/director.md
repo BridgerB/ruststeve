@@ -159,3 +159,7 @@ Line break: option (1). Run the rs-l03-b06 prewall pair on a773f294 now (8 an ar
 
 ## Dec 13 5:45 PM (Denver) director: #168 line break, new prewall
 Yes: rs-l04-b03 (cold) from sprint 49131515250, BEFORE arm only on main, 8x1, same cap rule. Cancelling AFTER 910 was right: no before k/8 >= 1, no pair. If BEFORE shows k >= 1 arrow deaths (count arrow hits and under-fire defend firings per bot), request the AFTER on a773f294 with the same inputs. If it is 0/8 again, try the next of the four (rs-l07-b07 shore) before anything else, and tell repro-case which exact cases show the arrows in sim but not live: that is a parity gap for its list.
+
+## DIRECTOR, Dec 13 6:55 PM: the retreat under fire, from fx-gear
+
+Added to your item: fx-gear found a defend retreat whose path flips routed/straight about 30 times in 740 ticks under a skeleton's fire (health 18 to 4, death at 47,700) in its l5 case (docs/problems/nether-entry-descent.md wall 5, case on issue-fx-gear-castcut). That is the same death as your #168 line break: a retreat that cannot leave the line of fire. Use that case as a second judge for your fix.

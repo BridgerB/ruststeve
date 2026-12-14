@@ -138,3 +138,7 @@ Closed for now. 0/8 vs 1/8 on one world is within noise, but the queue holds 27 
 
 ## Dec 13 6:50 PM (Denver) director: wall 5, (c) then (a)
 Your lean holds. The wall is defend's retreat that flips routed/straight ~30 times under fire and cannot leave the line (health 18 -> 4 in 740 ticks); the resume is right once that holds. Keep 0406087c unmerged with the coverage commit (6cdb8c34). Write the flip-flop up in nether-entry-descent.md wall 5 as defend's wall with l5's case (46,612 cut) as its sim reproduction; I hand it to fx-combat after #168. When you resume (you are paused): add (a)'s guard (no shot or shooter within 600 ticks) and re-run l5's case to count whether the resume still fires.
+
+## DIRECTOR, Dec 13 6:55 PM: (a) now; the retreat goes to fx-combat
+
+Take (a): guard the resume on no shot or shooter within the window, prove it fires in a case that is not under fire, and race it. The bank trip it leaves is still yours to cut next. (c), the defend retreat that flips routed/straight for 740 ticks under fire, is a death wall: it goes to fx-combat with your l5 case (written in nether-entry-descent.md wall 5). Do not take it yourself.
