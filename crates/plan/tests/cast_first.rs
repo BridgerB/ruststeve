@@ -309,7 +309,8 @@ fn make_hold(w: &mut World, d: &plan::build::Done) {
 }
 
 /// The kit world, its water poured (bucket held, no water bucket), and a site at (3, 64, 4)
-/// facing north whose ops hold up to the first scoop, with the scoop's water put in.
+/// facing north whose ops hold up to the first scoop, with the scoop's water put in. The tests'
+/// `run` steps 20 ticks with `w.ticks` 0 to 19; the server's clock is set to 5,000.
 fn own_water_world() -> (World, plan::cast::Site) {
     use plan::build::{Facing, Frame, OpKind, frame_plan, with_held_obsidian};
     let mut w = with_logs(kit_world(1_000));
@@ -364,17 +365,16 @@ fn a_cast_cut_at_its_own_water_resumes_where_it_is_quiet() {
 }
 
 #[test]
-fn a_cast_cut_at_its_own_water_waits_with_a_skeleton_near() {
+fn a_cast_cut_at_its_own_water_waits_after_an_arrow() {
+    // An arrow 200 ticks ago and its shooter out of sight: defend has no line to answer (its
+    // `under_fire` wants a live shooter seen), and the resume still waits out the quiet.
     let (mut w, site) = own_water_world();
-    w.step(&Event::Packet(S2c::AddEntity {
-        id: 77,
-        uuid: [0; 16],
-        kind: data::EntityKind::Skeleton.id(),
-        x: 10.5,
-        y: 64.0,
-        z: 0.5,
-        velocity: [0.0; 3],
-    }));
+    w.hits.push(world::Hit {
+        at_tick: 4_800,
+        damage_type: "arrow".to_owned(),
+        cause: Some(data::EntityKind::Skeleton),
+        direct: None,
+    });
     let mut p = race_plan();
     p.cast_first = true;
     p.readied = true;
