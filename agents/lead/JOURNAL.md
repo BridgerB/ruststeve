@@ -28,3 +28,4 @@
 - Dec 18: CI 50283318176 green on site-replay-rs-l00-b12 3fc220db; PR still waits for Bridger's go.
 - Dec 18 4:30 AM (Denver, from TZ date; earlier stamps today ran ~40 min ahead): director's go plus a standing go for every PR. Opened PR #485 (site-replay-rs-l00-b12, 3fc220db, CI 50283318176), signed off in ready.txt and director/verified.txt.
 - Dec 18 4:32 AM: req 1017, the off arm at 2 lanes a world on 8c6942f0, the even pair of 1012 (director).
+- Dec 18 4:38 AM: race 1007 (50273666540, d6efdcef, switch off, 6 worlds): iron_kit 61/84, nether 23/84. With the clean switch-off split: 45 none-near reports in 16 bots, refused > 0 in 0, spent > 0 in 42 (the other 3 had no landing). Spent is the whole cause with the switch off. Off arm so far: 993 + 996 + 1007 = 50/168 (29.8%).
