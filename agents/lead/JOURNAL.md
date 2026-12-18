@@ -27,3 +27,4 @@
 - Dec 18: CI 50281346567 green on 8c6942f0 (unseen depth).
 - Dec 18: CI 50283318176 green on site-replay-rs-l00-b12 3fc220db; PR still waits for Bridger's go.
 - Dec 18 4:30 AM (Denver, from TZ date; earlier stamps today ran ~40 min ahead): director's go plus a standing go for every PR. Opened PR #485 (site-replay-rs-l00-b12, 3fc220db, CI 50283318176), signed off in ready.txt and director/verified.txt.
+- Dec 18 4:32 AM: req 1017, the off arm at 2 lanes a world on 8c6942f0, the even pair of 1012 (director).
