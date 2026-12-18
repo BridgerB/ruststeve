@@ -15,3 +15,4 @@
 - Dec 18: CI 50266823558 green on d6efdcef (Look compiles, unit tests pass).
 - Dec 18: 11 runners free; doubled the comparison: req 1006 (Look on) and 1007 (off, d6efdcef) on the same 6 worlds.
 - Dec 18: race 997 (50258313810, Seen-only switch on, 4 wide worlds): nether 14/56 vs 18/56 off (996); `cast-site seen` fired in 1 bot, `descend` in 31. Seen alone over 6 worlds: 26/84 on vs 27/84 off, fired in 2 bots: flat, as counted. Not raced further.
+- Dec 18 3:05 AM: manager: cap lifted, fill to 16+; req 1008, a 3rd Look-on lane per world. Sprint 50241337631 on its last lane: recount at 288,000 and publish its biggest failure's replay when it lands.
