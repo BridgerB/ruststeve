@@ -1,1 +1,1 @@
-#167 wall 8 KEEP (Nether 7/8 vs 5/8, spawner 2 vs 0); CI 989 on issue-167-kit-wood 3b40bab7, READY on green
+#167 wall 8 READY (issue-167-kit-wood 3b40bab7, CI 50243210595); next: wood fallback at depth, awaiting director

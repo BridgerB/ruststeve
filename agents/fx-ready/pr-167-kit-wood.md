@@ -17,7 +17,7 @@ Part of #167 (lean-gate.md wall 8).
 | before | main fe95e3de, race 49185059214 | 5 of 8 | 43,340 | 4 of 8 | 0 of 8 | 3 to 15 | 1 bot |
 | after | 0293a20c (main 6443bd36 + this), race 49199614969 | 7 of 8 | 49,920 | 5 of 8 | 2 of 8 | 12 to 33 | 0 |
 
-Firings: "cast first: the descent's wood" in 7 of 7 cast-first bots (l06 died before the kit). CI: <RUN> green on <HEAD>.
+Firings: "cast first: the descent's wood" in 7 of 7 cast-first bots (l06 died before the kit). CI: 50243210595 green on 3b40bab7 (lint, tests, cases incl. 167-kit-wood, worlds, walk).
 
 ## Not verified / caveats
 - One arm of 8 on one world; the BEFORE is reused (main's only change since fe95e3de is the sim's, #481).
