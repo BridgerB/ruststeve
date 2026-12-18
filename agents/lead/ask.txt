@@ -1,0 +1,1 @@
+Dec 18 1:59 PM lead: LOOP 3.6 says I publish each sprint's biggest-failure replay, but site/ is now the manager's. For the 9 AM sprint 50340631747 the pick is the blaze-fight stall (rs-l02-b00, lane 2, no progress in 'defend: retreat path: straight, Blaze'). Do you publish it, or do I keep doing site-replay-* PRs (data files under site/static/replay-data only)?
