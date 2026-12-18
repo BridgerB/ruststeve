@@ -39,6 +39,7 @@ In flight:
 - Before arm (switch off): 993 + 996 done (27/84), 1007 done (23/84; off total 50/168), req 1017 (8c6942f0, 2 lanes a world, the even pair of 1012). Judge 1012 against 1017 first (same commit, same lanes), the earlier off lanes as extra.
 - Look arm: 1002 + 1006 = 53/168 vs off 27/84: flat; dropped (JOURNAL).
 - Sprint 50241337631 done (JOURNAL Dec 18 4:30 AM). Its replay: branch site-replay-rs-l00-b12 (3fc220db), CI green 50283318176, PR body agents/lead/pr-site-replay-rs-l00-b12.md; PR #485 open, signed off (ready.txt, verified.txt); the merger lands it.
+- Next wall cases (queued, verify): exact replays on main of the sprint's boxed-stair loop bots: 1019 rs-l00-b12, 1020 rs-l01-b12, 1021 rs-l02-b12, 1022 rs-l04-b00 (cap 30,000). Read: reproduces k/4, the Boxed count, the refusal reasons.
 - Never merge `lead-cast-site-on`, `lead-cast-look-on`, `lead-cast-deep-on` (switch-on copies; the unit test asserting off fails there).
 
 Next:
