@@ -5,7 +5,11 @@
 //!
 //! On a hand-built world: stone to y 63, air from y 64, chunks -4 to 4; lone lava sources in the
 //! stone's top layer at P (-48, 63, 0) and Q (48, 63, 0), R (3, 63, 58), and three decoys near
-//! the origin the site choice looks at first. No pool holds ten sources, so no site is taken.
+//! the origin the site choice looks at first. No pool holds ten sources, so no site is taken:
+//! the decoys lie more than `cast::POOL_RADIUS` apart, each a pool of one, short of a frame
+//! even with config/cast_site.toml's `unseen_sources` (side by side they read as one pool of
+//! three, and three seen with seven unseen is a frame), and every one within `cast::LAVA_RADIUS`
+//! of A, B, C and D, so none is ever a far target.
 
 use std::sync::Arc;
 
@@ -18,7 +22,7 @@ use world::{Event, World};
 const P: (i32, i32, i32) = (-48, 63, 0);
 const Q: (i32, i32, i32) = (48, 63, 0);
 const R: (i32, i32, i32) = (3, 63, 58);
-const DECOYS: [(i32, i32, i32); 3] = [(0, 63, 5), (1, 63, 5), (0, 63, 6)];
+const DECOYS: [(i32, i32, i32); 3] = [(0, 63, 5), (-15, 63, 20), (-15, 63, -20)];
 /// Feet cells: at A, Q is 45 off (inside 48) and P 51; at B the other way round (the flip). At C,
 /// R (50.0) is nearer than P (51.6). At D, P is 8 off and among the nearest three.
 const A: [f64; 3] = [3.5, 64.0, 0.5];

@@ -163,15 +163,26 @@ pub const POOL_RADIUS: f64 = 16.0;
 /// Whether the pool by `lava` holds fewer sources than the frame has cells left to cast
 /// (`spent?`): each cell spends one, and lava does not form again.
 pub fn spent(w: &World, lava: Cell, frame: Frame) -> bool {
+    spent_with(w, lava, frame, 0)
+}
+
+/// `spent`, with `unseen` sources the pool is taken to hold past those seen
+/// (`cast_site::pool_short`; config/cast_site.toml `unseen_sources`).
+pub fn spent_with(w: &World, lava: Cell, frame: Frame, unseen: usize) -> bool {
     let left = crate::build::FRAME_CELLS
         .iter()
         .filter(|c| kind(w, frame.at((c.0, c.1, 0))) != Some(BlockKind::Obsidian))
         .count();
-    let pool = lava_sources(w)
+    crate::cast_site::pool_short(pool_seen(w, lava), left, unseen)
+}
+
+/// The sources memory saw exposed within `POOL_RADIUS` of `lava`, among those within
+/// `LAVA_RADIUS` of the feet.
+pub fn pool_seen(w: &World, lava: Cell) -> usize {
+    lava_sources(w)
         .into_iter()
         .filter(|c| dist(centre(*c), centre(lava)) <= POOL_RADIUS)
-        .count();
-    pool < left
+        .count()
 }
 
 /// Sites that pass that are collected before the best is routed to.
@@ -1984,6 +1995,12 @@ pub struct SiteReport {
     pub sources: usize,
     pub landings: usize,
     pub refused_or_spent: usize,
+    /// Of `refused_or_spent`: frames within `GIVE_UP_RADIUS` of a given-up site, and frames
+    /// whose pool, as seen, holds fewer sources than the frame has cells left (`spent`).
+    pub refused: usize,
+    pub spent: usize,
+    /// The most sources seen in one pool among the sources looked at.
+    pub pool: usize,
     pub lava_behind: usize,
     pub footprint: usize,
     pub blocks: usize,
@@ -1998,7 +2015,7 @@ pub struct SiteReport {
 impl SiteReport {
     pub fn text(&self) -> String {
         format!(
-            "sources {} landings {} refused/spent {} behind {} footprint {} blocks {} station {} passed {} beside {} beside-passed {}",
+            "sources {} landings {} refused/spent {} behind {} footprint {} blocks {} station {} passed {} beside {} beside-passed {} refused {} spent {} pool {}",
             self.sources,
             self.landings,
             self.refused_or_spent,
@@ -2008,7 +2025,10 @@ impl SiteReport {
             self.no_station,
             self.passed,
             self.beside,
-            self.beside_passed
+            self.beside_passed,
+            self.refused,
+            self.spent,
+            self.pool
         )
     }
 }
@@ -2029,12 +2049,18 @@ pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, 
             .iter()
             .any(|g| dist(centre(*g), centre(c)) <= GIVE_UP_RADIUS)
     };
+    // Sources a pool is taken to hold past those seen, when the cast-site switch is on.
+    let unseen = crate::cast_site::CastSiteRules::compiled()
+        .ok()
+        .filter(|r| r.enabled)
+        .map_or(0, |r| r.unseen_sources);
     let mut cells = crate::path::Cells::new(w);
     // The standable landings first, nearest the feet first: a plan is built only for those, and
     // the search stops at `SITE_CANDIDATES` sites that pass (an open cave has thousands).
     let mut landings: Vec<(f64, Cell, Cell)> = Vec::new();
     for src in lava.iter().filter(|c| !refused(**c)).take(MAX_SOURCES) {
         report.sources += 1;
+        report.pool = report.pool.max(pool_seen(w, *src));
         for dy in -3..=3 {
             for dx in -LANDING_FAR..=LANDING_FAR {
                 for dz in -LANDING_FAR..=LANDING_FAR {
@@ -2069,8 +2095,14 @@ pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, 
                 origin: (landing.0 - l0.0, landing.1 - l0.1, landing.2 - l0.2),
                 facing,
             };
-            if refused(frame.origin) || spent(w, *src, frame) {
+            if refused(frame.origin) {
                 report.refused_or_spent += 1;
+                report.refused += 1;
+                continue;
+            }
+            if spent_with(w, *src, frame, unseen) {
+                report.refused_or_spent += 1;
+                report.spent += 1;
                 continue;
             }
             // The lava in front of the frame's plane, on the room's side: lava behind it is reached
@@ -2152,7 +2184,7 @@ pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, 
                     origin: (stand.0 - off.0, stand.1 - off.1, stand.2 - off.2),
                     facing,
                 };
-                if refused(frame.origin) || spent(w, src, frame) {
+                if refused(frame.origin) || spent_with(w, src, frame, unseen) {
                     continue;
                 }
                 let plan = frame_plan(frame, false, h);

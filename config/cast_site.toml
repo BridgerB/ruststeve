@@ -1,0 +1,48 @@
+# Where the portal is cast (plan::cast_site, agents/lead/STATE.md on the fleet branch): the
+# cast site as a pure choice over what memory has seen. Every option gets an estimate of ticks
+# to reach lava a whole frame can be cast from; the cheapest wins. The blind descent to the lava
+# sea is the last option, priced like the others, not a rule that runs first.
+
+# The switch: false keeps the old gates (cast_task: down by the own stairs whenever no pool of
+# ten lies within plan::DESCENT_WALK under the feet; the site choice's pool rule with no unseen
+# sources). On from the paired race of Dec 18: race 50283974023 (on, 6 worlds x 2 lanes x 14
+# bots) against 50244811648 + 50248660807 + 50273666540 (off, the same worlds): nether 60/168
+# against 50/168, fortress 15 against 8, iron_kit 135 against 127; bots passing lava near over
+# 10 against 39, bots casting 73 against 64, casts failed 17 against 8.
+enabled = true
+
+# Lava sources a pool must hold to be worth a trip: one a frame cell (build::FRAME_CELLS has
+# 10), lava does not form again (cast::spent).
+frame_sources = 10
+
+# Ticks a block of walk on the plane. config/strafe.toml straight_walk 4.317 blocks a second is
+# 4.63 ticks a block; routes bend round water, trees and cliffs, so half again (our estimate,
+# to be read back from the `cast-site` notes against the walks' ledger lines).
+walk_ticks_per_block = 7.0
+
+# Ticks a block of rise to lava over the feet: a walk up steps and slopes, twice the plane's
+# (our estimate; the hunt's stairs never rise, cast::HUNT_RISE, so only a walk reaches it).
+rise_ticks_per_block = 14.0
+
+# Ticks a block of descent by stairs: each step down cuts the step and its headroom, about three
+# blocks; stone with a stone pickaxe is 12 ticks a block and deepslate 23 (hardness x 30 /
+# speed 4, 1.5 and 3.0), plus the step's walk: about 60 (our estimate).
+stair_ticks_per_block = 60.0
+
+# The feet height the blind descent stops at (plan::SEA_FEET).
+sea_feet = -54
+
+# Ticks the blind descent spends at depth before it finds lava, past its stairs. Sprint
+# 49131515250 (director/sprint-49131515250.md): kit to lava took bots about 30,000 ticks of
+# stairs and tunnels; about 120 blocks of stairs at 60 is 7,200 of it, so about 20,000 of search.
+search_ticks = 20000
+
+# Lava sources a pool is taken to hold past those memory has seen, in the site choice's pool rule
+# (cast::spent_with; 0 is the old rule, cast::spent). Memory keeps a source only with an open face
+# (memory::SeenSource::check), so a lake's sources under its surface are never seen, and a
+# surface source scooped exposes the one under it. Race 50259824601 (the switch on, "look"):
+# 18 of 19 bots that passed over lava near did so for spent alone (refused 0), and the looks
+# that were to see more of the pool found the bot already 1.4 to 3.7 blocks from it: the pool
+# read short from beside it. 7 lets three seen sources cast a frame of ten (our estimate,
+# judged by the paired race; the report's "pool" column says what pools were seen).
+unseen_sources = 7

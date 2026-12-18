@@ -37,6 +37,7 @@ pub mod build;
 pub mod burrow;
 // <<< pearls
 pub mod cast;
+pub mod cast_site;
 pub mod cover;
 pub mod craft;
 pub mod defend;
@@ -8714,6 +8715,22 @@ impl Plan {
         } else {
             cast::site_choice_report(w, &self.given_up_sites)
         };
+        // Lava within `LAVA_RADIUS` and no site beside it: said whenever the report changes.
+        // Unsaid, a bot tunnelled on past lava it had refused and walked back to it 3,000 ticks
+        // later to cast there (sprint 49163899699 rs-l00-b05, the hunt's note at 53040).
+        if choice.is_none() && report.sources > 0 {
+            let what = format!("cast-site none near: {}", report.text());
+            if !self.events.iter().rev().take(64).any(|e| e.what == what) {
+                self.note(
+                    tick,
+                    what,
+                    format!(
+                        "lava seen within {} of the feet, every landing beside it passed over",
+                        cast::LAVA_RADIUS
+                    ),
+                );
+            }
+        }
         // A site whose landing no walk reaches yet: dig toward the landing (stairs when it is
         // below, a level tunnel else), three cuts without coming nearer refusing it, as the mine
         // task digs toward ore (docs/problems/portal.md wall 9).
@@ -8803,6 +8820,9 @@ impl Plan {
         if let Some(t) = self.hunt_wood(w, tick) {
             return t;
         }
+        // The cast site as a priced choice (config/cast_site.toml, switch off by default): a seen
+        // pool held as the hunt's target when cheaper than the blind descent.
+        let site_choice = self.cast_site_choice(w, tick);
         let mut hunted = self.hunt_target(w, tick);
         if let Some(body) = w.body
             && let Some(aim) = hunted
@@ -8889,7 +8909,11 @@ impl Plan {
                 }
                 Some(_) | None => (feet, 0),
             };
-            if overworld && feet.1 > SEA_FEET && pool.is_none_or(|p| feet.1 - p.1 > DESCENT_WALK) {
+            let descend = match site_choice {
+                Some(c) => c.site == cast_site::CastSite::Descend,
+                None => pool.is_none_or(|p| feet.1 - p.1 > DESCENT_WALK),
+            };
+            if overworld && feet.1 > SEA_FEET && descend {
                 self.own_from = Some((anchor, legs_here));
                 if legs_here == OWN_LEGS_STUCK && anchor != feet {
                     self.note(
@@ -9025,6 +9049,50 @@ impl Plan {
             return self.mine(w, &[], Some(far.1 + 2), tick);
         }
         self.mine(w, &[], Some(LAVA_DEPTH), tick)
+    }
+
+    /// The cast site chosen from what memory has seen (`cast_site::choose_cast_site`), when the
+    /// switch is on and the bot is in the overworld over the lava sea; else None, and the old
+    /// gate stands. A seen pool chosen is held as the hunt's target when none is held. Each
+    /// choice is a `cast-site` note.
+    fn cast_site_choice(&mut self, w: &World, tick: u64) -> Option<cast_site::CastChoice> {
+        let rules = cast_site::CastSiteRules::compiled().ok()?;
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        if !rules.enabled || !overworld {
+            return None;
+        }
+        let view = cast_site::view(w, &self.given_up_sites)?;
+        if view.feet.1 <= rules.sea_feet {
+            return None;
+        }
+        let choice = cast_site::choose_cast_site(&view, &rules);
+        if let cast_site::CastSite::Seen { at, .. } = choice.site
+            && self.lava_hold.is_none()
+        {
+            self.lava_hold = Some(cast::HuntHold {
+                target: at,
+                passed: None,
+            });
+        }
+        self.note(
+            tick,
+            choice.text(),
+            format!(
+                "from {:?}: {} lava sources seen past {}, {} in pools of {} or more",
+                view.feet,
+                view.lava.len(),
+                cast::LAVA_RADIUS,
+                view.lava
+                    .iter()
+                    .filter(|l| l.pool >= rules.frame_sources)
+                    .count(),
+                rules.frame_sources
+            ),
+        );
+        Some(choice)
     }
 
     // >>> lava hunt (issue 83)
