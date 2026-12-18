@@ -8822,15 +8822,7 @@ impl Plan {
         }
         // The cast site as a priced choice (config/cast_site.toml, switch off by default): a seen
         // pool held as the hunt's target when cheaper than the blind descent.
-        let site_choice = self.cast_site_choice(w, &report, tick);
-        if let Some(cast_site::CastChoice {
-            site: cast_site::CastSite::Look { at, .. },
-            ..
-        }) = site_choice
-            && let Some(t) = self.look_at_pool(w, at, tick)
-        {
-            return t;
-        }
+        let site_choice = self.cast_site_choice(w, tick);
         let mut hunted = self.hunt_target(w, tick);
         if let Some(body) = w.body
             && let Some(aim) = hunted
@@ -9063,12 +9055,7 @@ impl Plan {
     /// switch is on and the bot is in the overworld over the lava sea; else None, and the old
     /// gate stands. A seen pool chosen is held as the hunt's target when none is held. Each
     /// choice is a `cast-site` note.
-    fn cast_site_choice(
-        &mut self,
-        w: &World,
-        report: &cast::SiteReport,
-        tick: u64,
-    ) -> Option<cast_site::CastChoice> {
+    fn cast_site_choice(&mut self, w: &World, tick: u64) -> Option<cast_site::CastChoice> {
         let rules = cast_site::CastSiteRules::compiled().ok()?;
         let overworld = w
             .dimension
@@ -9077,7 +9064,10 @@ impl Plan {
         if !rules.enabled || !overworld {
             return None;
         }
-        let view = cast_site::view(w, &self.given_up_sites, report)?;
+        let view = cast_site::view(w, &self.given_up_sites)?;
+        if view.feet.1 <= rules.sea_feet {
+            return None;
+        }
         let choice = cast_site::choose_cast_site(&view, &rules);
         if let cast_site::CastSite::Seen { at, .. } = choice.site
             && self.lava_hold.is_none()
@@ -9091,12 +9081,10 @@ impl Plan {
             tick,
             choice.text(),
             format!(
-                "from {:?}: {} lava sources seen within {}, spent only {}; {} past it, {} in pools of {} or more",
+                "from {:?}: {} lava sources seen past {}, {} in pools of {} or more",
                 view.feet,
-                view.near.len(),
-                cast::LAVA_RADIUS,
-                view.spent_only,
                 view.lava.len(),
+                cast::LAVA_RADIUS,
                 view.lava
                     .iter()
                     .filter(|l| l.pool >= rules.frame_sources)
@@ -9105,77 +9093,6 @@ impl Plan {
             ),
         );
         Some(choice)
-    }
-
-    /// `cast_site::CastSite::Look`: toward lava near whose pool reads too small for a frame, to
-    /// see the rest of it. Within `look_near` of it, or `LAVA_AIM_STALLS` looks no nearer, the
-    /// lava is given up (no site within `cast::GIVE_UP_RADIUS` of it) and None returned: the
-    /// caller goes on as before. A walk where one routes, else stairs toward it.
-    fn look_at_pool(&mut self, w: &World, at: Cell, tick: u64) -> Option<Task> {
-        let rules = cast_site::CastSiteRules::compiled().ok()?;
-        let body = w.body?;
-        let feet = path::feet_cell(body.pos);
-        let d = f64::from((at.0 - feet.0).pow(2) + (at.1 - feet.1).pow(2) + (at.2 - feet.2).pow(2))
-            .sqrt();
-        if d <= rules.look_near {
-            self.give_up_hunt(
-                at,
-                format!("cast-site look: at {d:.1} from it the pool still reads under a frame"),
-                tick,
-            );
-            return None;
-        }
-        let (best, stalls) = landing_stalls(&mut self.lava_aims, at, d);
-        if stalls >= LAVA_AIM_STALLS {
-            self.give_up_hunt(
-                at,
-                format!("cast-site look: {stalls} looks came no nearer than {best:.1}"),
-                tick,
-            );
-            return None;
-        }
-        if !self.refused_now(at, tick) {
-            let mut walk = Walk::new(
-                at,
-                Goal::Near {
-                    pos: at,
-                    range: rules.look_near,
-                },
-                Arrive::Goal,
-                tick,
-            );
-            if walk.route_now(w, tick) {
-                self.refuse(at, tick);
-                self.walks += 1;
-                self.note(
-                    tick,
-                    format!("cast-site look: walk toward lava at {at:?}"),
-                    format!("{d:.1} from the feet {feet:?}, its pool read too small for a frame"),
-                );
-                return Some(Task::Explore(walk));
-            }
-        }
-        let (dx, dz) = (at.0 - feet.0, at.2 - feet.2);
-        let dir = if dx.abs() >= dz.abs() {
-            (dx.signum(), 0)
-        } else {
-            (0, dz.signum())
-        };
-        if dir == (0, 0) {
-            return None;
-        }
-        self.note(
-            tick,
-            format!("cast-site look: dig toward lava at {at:?}"),
-            format!("{d:.1} from the feet {feet:?}, no walk to it"),
-        );
-        Some(Task::Stairs(Box::new(if at.1 < feet.1 {
-            Stairs::new(dir, tick)
-        } else if at.1 > feet.1 + 1 {
-            Stairs::up(dir, tick)
-        } else {
-            Stairs::level(dir, tick)
-        })))
     }
 
     // >>> lava hunt (issue 83)
