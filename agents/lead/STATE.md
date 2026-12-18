@@ -29,20 +29,17 @@ Steps:
 - Deaths before the Nether were about a quarter of bots (skeleton arrows the biggest).
 - The old fleet's STATE files are in `agents/*/STATE.md`: fx-gear and fx-ready worked this wall (cast-first, the descent, remembered lava dropped twice). Read their dropped attempts before repeating one.
 
-## HANDOFF (Dec 18, 4:10 AM Denver)
+## HANDOFF (Dec 18, 5:45 AM Denver)
 
-The wall: getting into the Nether. Cause (races 993, 996, 1002; JOURNAL): lava within 48 is passed over because its pool, as seen, holds fewer than 10 sources (`cast::spent`), even with the bot beside it; memory counts only sources with an open face. 23 of 84 bots off-arm hit it; 8 never cast, 6 lost 8,000+ ticks.
+Item 1 (Nether entry, the cast site) is at its PR. Cause: lava within 48 passed over because the seen pool read under 10 sources (`cast::spent`); fix: `unseen_sources = 7` in the pool rule, plus the cast site as a pure priced choice. Race 1012 on vs three off races: nether 60/168 vs 50/168, fortress 15 vs 8, no step dropped.
 
 In flight:
-- Branch `lead-cast-site` at 8c6942f0: cast_site.rs (`choose_cast_site` Seen/Descend, `pool_short`), config/cast_site.toml (`enabled = false`, `unseen_sources = 7`), cast.rs (`spent_with`, `pool_seen`, SiteReport refused/spent/pool), lib.rs (`cast_site_choice`, `cast-site none near` note). Look removed. CI green (50281346567).
-- After arm: req 1012 on `lead-cast-deep-on` (a99d2eb7, switch on), 6 worlds x 2 lanes x 14 bots, cap 72,000.
-- Before arm (switch off): 993 + 996 done (27/84), 1007 done (23/84; off total 50/168), req 1017 (8c6942f0, 2 lanes a world, the even pair of 1012). Judge 1012 against 1017 first (same commit, same lanes), the earlier off lanes as extra.
-- Look arm: 1002 + 1006 = 53/168 vs off 27/84: flat; dropped (JOURNAL).
-- Sprint 50241337631 done (JOURNAL Dec 18 4:30 AM). Its replay: branch site-replay-rs-l00-b12 (3fc220db), CI green 50283318176, PR body agents/lead/pr-site-replay-rs-l00-b12.md; PR #485 open, signed off (ready.txt, verified.txt); the merger lands it.
-- Next wall cases (queued, verify): exact replays on main of the sprint's boxed-stair loop bots (seed= set; 1019 failed without it): 1025 rs-l00-b12, 1026 rs-l01-b12, 1027 rs-l02-b12, 1028 rs-l04-b00 (cap 30,000). Read: reproduces k/4, the Boxed count, the refusal reasons.
-- Never merge `lead-cast-site-on`, `lead-cast-look-on`, `lead-cast-deep-on` (switch-on copies; the unit test asserting off fails there).
+- PR #488, branch `lead-cast-site` at 35a7385e (enabled = true), clean on main 80dac26e. CI req 1030. When green: add `2026-12-18 lead-cast-site 35a7385e <run> agents/lead/pr-lead-cast-site.md Part of #488` to ready.txt and `lead-cast-site 35a7385e` to director/verified.txt. If main moves before the merge: merge main in, CI again, re-sign the new head.
+- Req 1017 (off, 8c6942f0, 2 lanes a world): when it lands, add its numbers to the PR body (gh pr edit 488 --body-file).
+- Next wall cases (verify, exact 1-bot replays on main from sprint 50241337631's prewall snapshots, cap 30,000): 1025 rs-l00-b12 (badlands, boxed by lava beside after a failed surface cast), 1026 rs-l01-b12 (cold), 1027 rs-l02-b12 (jungle), 1028 rs-l04-b00 (fresh-142675835252108006). Read: reproduces k/4, Boxed count, refusal reasons. An exact case needs seed= matching the snapshot's lane.
+- Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep-on (switch-on copies). lead-replay-view: the view binary for replays (probe-only).
 
 Next:
-1. CI 1011 green or fix.
-2. 1012 vs 993+996+1007: nether k/n, casts begun and their failures (NoRefill, cast failed), the `pool` column in none-near notes. Better and no drop: flip `enabled = true` on lead-cast-site (and fix the unit test asserting off), CI, PR body agents/lead/pr-lead-cast-site.md, open PR, ready.txt + director/verified.txt. Flat/worse: JOURNAL, drop.
-3. Sprint 50241337631 lands: recount the wall at 288,000; publish its biggest failure's replay.
+1. 1030 green -> sign off #488. After it merges: reset the session (LOOP 5), new item from the next sprint's count.
+2. The boxed-stair loop (sprint 50241337631's top signature, 12 bots "no progress in idle"; 4 in Boxed loops) is the likely next item: read 1025-1028.
+3. After each sprint: publish its biggest failure's replay (recipe: JOURNAL Dec 18 3:20 AM and 4:30 AM; /workspace/tools/tasks-json.ts).

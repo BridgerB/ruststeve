@@ -1,1 +1,1 @@
-Nether entry: lava near passed over as spent (seen pool < 10); unseen_sources 7 (8c6942f0), after arm 1012
+Nether entry: PR #488 (cast site + unseen pool depth, 60/168 vs 50/168), CI 1030; next: boxed-stair loop cases 1025-1028
