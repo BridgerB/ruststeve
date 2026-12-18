@@ -32,7 +32,7 @@ Steps:
 ## HANDOFF (Dec 18, 12:10 AM Denver)
 
 In flight:
-- Branch `lead-cast-site` at f8a8a311: `crates/plan/src/cast_site.rs` (pure `choose_cast_site`, 9 unit tests), `config/cast_site.toml` (`enabled = false`), wired in `cast_task` via `Planner::cast_site_choice` (`cast-site seen|descend <ticks>` notes); plus an always-on note `cast-site none near: <site report>` when lava lies within 48 and every landing is passed over. CI on 35fea8c4 green (50241596086); CI on f8a8a31: req 992. No PR yet.
+- Branch `lead-cast-site` at f8a8a311: `crates/plan/src/cast_site.rs` (pure `choose_cast_site`, 9 unit tests), `config/cast_site.toml` (`enabled = false`), wired in `cast_task` via `Planner::cast_site_choice` (`cast-site seen|descend <ticks>` notes); plus an always-on note `cast-site none near: <site report>` when lava lies within 48 and every landing is passed over. CI on 35fea8c4 green (50241596086); CI on f8a8a31 green (50244793197). No PR yet.
 - Counting race req 993 on lead-cast-site: seeds typecraft + cold, 1 lane each, 14 bots, spawn, cap 72,000, switch off. Read: how many bots write `cast-site none near`, how long from the first to their cast (or the cap), and which report column is non-zero (refused/spent, behind, footprint, blocks, station).
 - hal's sprint on main, run 50241337631 (cap 288,000): wake-after set. The first sprint measuring #455/#473/#475 together at the long cap. Re-read the wall from it (director/sprint-time.ts on its batches).
 
