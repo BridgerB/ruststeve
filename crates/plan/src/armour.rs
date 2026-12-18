@@ -121,7 +121,7 @@ mod tests {
             .unwrap()
             .iter()
             .find(|g| g["id"].as_str() == Some(ROW))
-            .expect("an armour-after-kit row");
+            .unwrap();
         assert_eq!(row["until"].as_str(), Some(ROW));
         let provides: Vec<&str> = row["provides"]
             .as_array()
