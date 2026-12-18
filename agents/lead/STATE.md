@@ -34,7 +34,7 @@ Steps:
 The wall: getting into the Nether. Cause (races 993, 996, 1002; JOURNAL): lava within 48 is passed over because its pool, as seen, holds fewer than 10 sources (`cast::spent`), even with the bot beside it; memory counts only sources with an open face. 23 of 84 bots off-arm hit it; 8 never cast, 6 lost 8,000+ ticks.
 
 In flight:
-- Branch `lead-cast-site` at 8c6942f0: cast_site.rs (`choose_cast_site` Seen/Descend, `pool_short`), config/cast_site.toml (`enabled = false`, `unseen_sources = 7`), cast.rs (`spent_with`, `pool_seen`, SiteReport refused/spent/pool), lib.rs (`cast_site_choice`, `cast-site none near` note). Look removed. CI req 1011.
+- Branch `lead-cast-site` at 8c6942f0: cast_site.rs (`choose_cast_site` Seen/Descend, `pool_short`), config/cast_site.toml (`enabled = false`, `unseen_sources = 7`), cast.rs (`spent_with`, `pool_seen`, SiteReport refused/spent/pool), lib.rs (`cast_site_choice`, `cast-site none near` note). Look removed. CI green (50281346567).
 - After arm: req 1012 on `lead-cast-deep-on` (a99d2eb7, switch on), 6 worlds x 2 lanes x 14 bots, cap 72,000.
 - Before arm (switch off): 993 + 996 done (27/84), req 1007 (second lane, d6efdcef, switch off) running.
 - Look arm: 1002 + 1006 = 53/168 vs off 27/84: flat; dropped (JOURNAL).
