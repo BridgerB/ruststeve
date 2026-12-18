@@ -194,9 +194,9 @@ mod tests {
     }
 
     #[test]
-    fn compiled_rules_parse_and_are_off() {
+    fn compiled_rules_parse_and_are_on() {
         let r = rules();
-        assert!(!r.enabled);
+        assert!(r.enabled);
         assert_eq!(r.frame_sources, crate::build::FRAME_CELLS.len());
         assert_eq!(r.sea_feet, crate::SEA_FEET);
     }

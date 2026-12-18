@@ -3,9 +3,13 @@
 # to reach lava a whole frame can be cast from; the cheapest wins. The blind descent to the lava
 # sea is the last option, priced like the others, not a rule that runs first.
 
-# The switch for the paired race: false keeps the old gate (cast_task: down by the own stairs
-# whenever no pool of ten lies within plan::DESCENT_WALK under the feet).
-enabled = false
+# The switch: false keeps the old gates (cast_task: down by the own stairs whenever no pool of
+# ten lies within plan::DESCENT_WALK under the feet; the site choice's pool rule with no unseen
+# sources). On from the paired race of Dec 18: race 50283974023 (on, 6 worlds x 2 lanes x 14
+# bots) against 50244811648 + 50248660807 + 50273666540 (off, the same worlds): nether 60/168
+# against 50/168, fortress 15 against 8, iron_kit 135 against 127; bots passing lava near over
+# 10 against 39, bots casting 73 against 64, casts failed 17 against 8.
+enabled = true
 
 # Lava sources a pool must hold to be worth a trip: one a frame cell (build::FRAME_CELLS has
 # 10), lava does not form again (cast::spent).
