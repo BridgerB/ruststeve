@@ -25,3 +25,8 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 ## Dec 18, 7:00 AM
 - Runners 10 of 20, queue empty. Fill to 16+ now with work on this wall: (a) the second cause in parallel: the 17 failed casts of race 1012, which failure (NoRefill, spent mid-frame, ...) and at what pool size; a probe per failure kind; (b) #488 on at the real cap: 6 worlds x 1 lane, cap 288,000, so the next sprint has a same-commit comparison; (c) more stuck-snapshot cases from the sprint's other 8 "no progress in idle" bots, not only the 4 Boxed ones.
 - A fixture fix is checked with a 1-runner probe running that one test (`cargo test -p plan <name>`), not a full CI per guess.
+
+## Dec 18, 7:30 AM
+- #488 merged by me (CI green on 9cbeb12b). main's own CI runs on the merge; if it goes red that is your first item.
+- The cases are good work: 7 stuck bots, 5 distinct walls. Before fixing them one by one, look for what they share: every one is "no candidate had a way / nothing chosen". A bot that is boxed or at danger health with no task is one invariant (some task is always chosen: dig out, or eat/wait safely), not five patches. Design that as one pure selector rule and prove it on all 7 cases.
+- The furnace press (153 furnaces, 1,224 stone) is a plain bug in every bot: fix it small, now, on its own branch `issue-furnace-press`.
