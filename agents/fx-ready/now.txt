@@ -1,1 +1,1 @@
-#167 wall 8: case fires (6 logs, lit 46,390, at the portal with 10 planks); AFTER race 985 vs BEFORE 49185059214
+#167 wall 8 KEEP (Nether 7/8 vs 5/8, spawner 2 vs 0); CI 989 on issue-167-kit-wood 3b40bab7, READY on green
