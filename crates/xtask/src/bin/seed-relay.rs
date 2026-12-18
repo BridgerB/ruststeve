@@ -244,6 +244,16 @@ struct Ask<'a> {
 
 /// The race's lanes: each seed still racing gets `lanes` lanes, numbered on through the seeds so
 /// every lane (and asset) name stays unique.
+/// Whether a start's place is the same on every seed (`any_world` in config/starts.toml), so it
+/// may be raced on a seed with no snapshot. A starts file that cannot be read says no.
+fn any_world(config: &Path, start: &str) -> bool {
+    std::fs::read_to_string(config.join("starts.toml"))
+        .ok()
+        .and_then(|t| results::config::Starts::parse(&t).ok())
+        .and_then(|s| s.find(start).map(|s| s.any_world))
+        .unwrap_or(false)
+}
+
 fn plan(ask: &Ask, config: &Path, from: Option<&Path>) -> Result<Vec<Lane>, String> {
     let race_seed = ask.names.first().map_or("", String::as_str);
     let seeds = select(ask.names, ask.seed)?;
@@ -287,7 +297,7 @@ fn plan(ask: &Ask, config: &Path, from: Option<&Path>) -> Result<Vec<Lane>, Stri
             _ => ask.start,
         };
         // Every other start is a place on the race seed's world (config/starts.toml).
-        if seed != race_seed && snap.is_none() && start != "spawn" {
+        if seed != race_seed && snap.is_none() && start != "spawn" && !any_world(config, start) {
             return Err(format!(
                 "seed {seed}: start {start} is a place on the {race_seed} world; \
                  another seed takes spawn or a snapshot"
@@ -668,6 +678,20 @@ mod tests {
         let mut a = ask(&n, "all", "spawn", "");
         a.lanes = 7;
         assert!(plan(&a, Path::new("config"), None).is_err());
+    }
+
+    #[test]
+    fn a_start_marked_any_world_is_taken_on_another_seed() {
+        let n = names();
+        let config = Path::new("../../config");
+        // The End's platform is built by the start's own setup on any seed.
+        let p = plan(&ask(&n, "ocean", "dev-end-arrival", ""), config, None).expect("plan");
+        assert_eq!(
+            (p[0].seed.as_str(), p[0].start.as_str()),
+            ("ocean", "dev-end-arrival")
+        );
+        // A place read from typecraft's world stays there.
+        assert!(plan(&ask(&n, "ocean", "dev-stronghold", ""), config, None).is_err());
     }
 
     #[test]

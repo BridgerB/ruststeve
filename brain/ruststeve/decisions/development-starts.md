@@ -5,8 +5,8 @@ type: decision
 tags: [decision, starts, snapshots, frontier, evidence, development]
 aliases: [development start, made-up start, dev start, kit start, checkpoint start for development, what counts as evidence]
 status: verified
-lastUpdated: 2026-11-27
-verifiedAgainst: ruststeve@a5a7aa4
+lastUpdated: 2026-12-18
+verifiedAgainst: ruststeve@b6f77bd7
 sourceRefs:
   - "ruststeve:config/starts.toml#name = \"nether\""
 related:
@@ -28,6 +28,7 @@ Bridger, 2026-11-23 night, after issue 16 spent twelve hours shipping one fix a 
 
 ## In practice
 - Development starts are named `dev-*` in `config/starts.toml` (issues 17 to 20: `dev-spawner`, `dev-fortress`, `dev-stronghold`, `dev-nether-fortress`, `dev-portal-room-armed`, `dev-end-arrival`, `dev-end-island`, `dev-end-no-crystals` and others).
+- **On a seed nobody measured** (the stage gym, 2026-12-18): a start marked `any_world = true` in `config/starts.toml` has a place that is the same on every seed (spawn, the Nether's origin, the End's platform and island: `nether`, `dev-end-arrival`, `dev-end-island`, `dev-end-no-crystals`, `dev-eyes-at-spawn`), so `seed-relay` lets it race on any seed with no snapshot (`-f seed=fresh-<n> -f start=dev-eyes-at-spawn`). A start at coordinates read from one world is not marked and stays on that world. `dev-eyes-at-spawn` is a made-up kit with 14 eyes at spawn, for the legs from the throws to the End that no real snapshot off typecraft reaches yet. Still development: never evidence, never the frontier.
 - Some are raced on top of the frontier snapshot (`race.yml -f snapshot=frontier`, e.g. `dev-nether-fortress`): the kit, wear and memory are a real bot's and only the place is made up. That is still a development run.
 
 ## How it sits beside one-bot-first

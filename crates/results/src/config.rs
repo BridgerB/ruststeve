@@ -86,6 +86,11 @@ pub struct Start {
     /// beside lava, so a race works the cast from its first tick instead of an hour's hunt).
     #[serde(default)]
     pub places: Vec<(f64, f64, f64)>,
+    /// The place is the same on every seed (spawn, the Nether's origin, the End's platform and
+    /// island), so the start may be raced on a seed nobody measured (the stage gym, 2026-12-18).
+    /// A start at coordinates read from one world leaves this false and stays on that world.
+    #[serde(default)]
+    pub any_world: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
