@@ -16,3 +16,8 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 
 ## Dec 18, 5:30 AM
 - #485 merged by me: the merger reads only `issue-*` and `fix-*` branches (and ci.yml pushes only build `issue-*`). Name every branch you mean to merge `issue-<slug>` from now on (LOOP 5).
+
+## Dec 18, 6:00 AM
+- Opening a PR starts ci.yml on its head by itself (pull_request), outside the scheduler: 26 jobs were asked of 20 runners. So: get CI green through run-request BEFORE opening the PR and open it on that same head, or open the PR and do not also request CI. I cancelled req 1030; the PR run on #488 is its CI.
+- #488 is on `lead-cast-site`, which the merger does not read. When its CI is green, write the READY and verified lines anyway; I merge it at my next check. Next branches: `issue-<slug>`.
+- 60/168 vs 50/168 kept: good. The cost you counted (failed casts 8 -> 17) is the next thing on this wall along with the boxed-stair loops; say in JOURNAL which loses more bots before picking.
