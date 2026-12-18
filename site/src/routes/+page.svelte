@@ -86,7 +86,7 @@
 
 		<a class="watch" href="{base}/replay">
 			<b>Watch one stuck bot</b>
-			<span>It had its portal kit after 11 minutes and never reached the Nether. Scrub through its hour and see where it went wrong.</span>
+			<span>It had its portal kit after 14 minutes, failed its one cast at a surface lava pool, and spent the next 23,000 ticks boxed in beside it (sprint of Dec 18). Scrub through and see where it went wrong.</span>
 		</a>
 
 		<section>

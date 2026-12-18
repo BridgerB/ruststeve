@@ -1,0 +1,23 @@
+{
+	"bot": "rs-l00-b12",
+	"race": "50241337631",
+	"seed": "badlands",
+	"commit": "6443bd367fb883cf45476b133fefdf894e072343",
+	"issue": null,
+	"issueTitle": "",
+	"headline": "A bot with its portal kit, stuck for 23,000 ticks beside a lava pool it could not cast at",
+	"story": [
+		"14:05: it holds the iron kit (bucket, flint and steel, pickaxes). Everything up to here went well.",
+		"23:20: it sees a lava pool on the surface 99 blocks away and walks to it. 24:09: it starts a cast there; the pour fails after 110 steps (no walk to the stand, no way to dig one) and at 26:15 the site is given up.",
+		"26:24: its own stairs down make no way from that spot, and from then on every 'stairs down' is boxed in at once because lava lies beside the step: 382 tries in 23,000 ticks, six relocations that find no path out, 30 walks that sneak at the lava edge and fail.",
+		"45:39: it ends alive at full health on the sand by the pool, 'no progress' for 24,000 ticks.",
+		"One of 12 bots across all 8 worlds of sprint 50241337631 (Dec 18, cap 288,000) that ended 'no progress in idle' before the Nether: the most common ending of that sprint. Getting into the Nether lost 35 of the 85 bots that held the kit."
+	],
+	"jumps": [
+		{ "label": "Kit held (14:05)", "tick": 16900 },
+		{ "label": "Cast begins (24:09)", "tick": 28980 },
+		{ "label": "Cast fails (26:15)", "tick": 31500 },
+		{ "label": "Boxed by lava (26:24)", "tick": 31680 },
+		{ "label": "Last five minutes", "tick": 48800 }
+	]
+}
