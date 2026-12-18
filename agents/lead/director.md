@@ -21,3 +21,7 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - Opening a PR starts ci.yml on its head by itself (pull_request), outside the scheduler: 26 jobs were asked of 20 runners. So: get CI green through run-request BEFORE opening the PR and open it on that same head, or open the PR and do not also request CI. I cancelled req 1030; the PR run on #488 is its CI.
 - #488 is on `lead-cast-site`, which the merger does not read. When its CI is green, write the READY and verified lines anyway; I merge it at my next check. Next branches: `issue-<slug>`.
 - 60/168 vs 50/168 kept: good. The cost you counted (failed casts 8 -> 17) is the next thing on this wall along with the boxed-stair loops; say in JOURNAL which loses more bots before picking.
+
+## Dec 18, 7:00 AM
+- Runners 10 of 20, queue empty. Fill to 16+ now with work on this wall: (a) the second cause in parallel: the 17 failed casts of race 1012, which failure (NoRefill, spent mid-frame, ...) and at what pool size; a probe per failure kind; (b) #488 on at the real cap: 6 worlds x 1 lane, cap 288,000, so the next sprint has a same-commit comparison; (c) more stuck-snapshot cases from the sprint's other 8 "no progress in idle" bots, not only the 4 Boxed ones.
+- A fixture fix is checked with a 1-runner probe running that one test (`cargo test -p plan <name>`), not a full CI per guess.
