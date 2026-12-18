@@ -29,6 +29,15 @@ Steps:
 - Deaths before the Nether were about a quarter of bots (skeleton arrows the biggest).
 - The old fleet's STATE files are in `agents/*/STATE.md`: fx-gear and fx-ready worked this wall (cast-first, the descent, remembered lava dropped twice). Read their dropped attempts before repeating one.
 
-## HANDOFF
+## HANDOFF (Dec 17, 11:40 PM Denver)
 
-Nothing in flight. Start: setup clones, read LOOP.md, FUNCTIONAL.md sections 2-6, 9, 13 and RICH-HICKEY.md once, then the first item, step 1. The first sprint of the cycle starts from hal's tracker.
+In flight:
+- Branch `lead-cast-site` at 35fea8c4: `crates/plan/src/cast_site.rs` (pure `choose_cast_site(&CastView, &CastSiteRules) -> CastChoice`, 9 unit tests), `config/cast_site.toml` (`enabled = false`, weights with sources), wired in `cast_task` via `Planner::cast_site_choice` (writes `cast-site seen|descend <ticks>` notes; a chosen pool is held in `lava_hold` and the own-stairs descent skipped). CI: run-request 988 (ci.yml, merge-ci). No PR opened yet.
+
+Finding (JOURNAL, counted on sprint 49163899699 ledgers in /workspace/scratch/b, gone next turn): seen far lava before the descent happened for about 3 of 67 descending bots. The chooser is right in shape but small in effect on its own. The time after the kit goes to `stairs: tunnel` at y -54 (20-25%) and own stairs (10-15%); the tunnel is a blind 1x2 line at ~100+ ticks a block, broken up by furnace pressing and pickaxe breaks.
+
+Next:
+1. CI 988 green: fix whatever it says (no local builds).
+2. Grow the chooser's descent option instead of racing the switch flat: price the search at depth by what it can see. Candidates, each a row in cast_site.toml: (a) a 1x2 tunnel vs a tunnel that opens side windows every N blocks (more cave faces seen per block cut); (b) descend through seen caves rather than "stairs in rock, no walk through caves" (cave air at depth is where lava lakes sit). Read `Planner::mine` and the `tunnel` reason path before choosing.
+3. Separately small: the furnace press loop (`craft: press stone into a furnace`) interrupts the tunnel every ~3,000 ticks; 72 furnaces held by one bot. Worth a count across all bots.
+4. Then a 1-runner probe on a snapshot of a tunnelling bot (case files of 49163899699: rs-l00-b05 tunnelled 41,000-54,000) with the switch on, then the paired race.
