@@ -5,7 +5,7 @@
 
 # The switch for the paired race: false keeps the old gate (cast_task: down by the own stairs
 # whenever no pool of ten lies within plan::DESCENT_WALK under the feet).
-enabled = false
+enabled = true
 
 # Lava sources a pool must hold to be worth a trip: one a frame cell (build::FRAME_CELLS has
 # 10), lava does not form again (cast::spent).
