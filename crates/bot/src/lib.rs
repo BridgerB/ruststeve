@@ -33,6 +33,10 @@ use world::{Event, Inventory, World};
 const STATUS_EVERY: Duration = Duration::from_secs(10);
 /// The loop's tick: the world gets the clock and a fresh seed this often (a game tick).
 const TICK_EVERY: Duration = Duration::from_millis(50);
+/// Server ticks a practice run plays on after reaching its `until` stage, so the lane's stage
+/// snapshot (a `save-all flush` and a copy) is taken with the bot still in the world. 10 s: a
+/// guess with room to spare, not a measured snapshot time.
+const UNTIL_LINGER_TICKS: u64 = 200;
 /// Behind the tick schedule by more than this (twenty ticks), the schedule starts again.
 const MAX_TICK_LAG: Duration = Duration::from_secs(1);
 /// Physics ticks a start settles before the inventory is taken as the start's and a script
@@ -80,6 +84,10 @@ pub struct Opts {
     /// Keep living after the aim is met, to the cap: the planner's always-rows (escapes,
     /// defence, food) run on (issue 12e's hour).
     pub hold_after_aim: bool,
+    /// A practice run's target (the stage gym): the run ends `Cap` once this stage has been
+    /// reached and held for `UNTIL_LINGER_TICKS`, so a one-leg race frees its runner when the
+    /// leg is passed. The shell's rule only: the planner still plays its whole aim.
+    pub until: Option<world::Stage>,
     /// Respawn after a death and play on, to the cap (the marathon; its server keeps inventory):
     /// the run's deaths are counted in the plan's notes instead of ending it.
     pub revive: bool,
@@ -600,6 +608,7 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
         case_path,
         model,
         hold_after_aim,
+        until,
         revive,
         memory,
         on_stage,
@@ -813,7 +822,17 @@ pub fn run(opts: Opts) -> Result<Outcome, String> {
     let mut roll_sent: u64 = 0; // prewall (repro-snap): the last rolling capture sent
     let mut snapshot_at_sent = false;
     let mut armed_sent = false;
+    let mut until_at: Option<u64> = None; // the server tick the practice target was reached
     let ending = 'run: loop {
+        if until_at.is_none()
+            && let (Some(target), Some(at)) = (until, run.world.stage_reached)
+            && at >= target
+        {
+            until_at = Some(run.world.session.server_ticks);
+        }
+        if until_at.is_some_and(|t| run.world.session.server_ticks >= t + UNTIL_LINGER_TICKS) {
+            break Ending::Cap;
+        }
         if run.world.stage_reached > stage_told {
             stage_told = run.world.stage_reached;
             if let (Some(tx), Some(stage)) = (on_stage.as_ref(), stage_told) {

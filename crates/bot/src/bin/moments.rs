@@ -1320,6 +1320,7 @@ fn real_waves(
                 case_path: String::new(),
                 model: None,
                 hold_after_aim: false,
+                until: None,
                 revive: false,
                 memory: None,
                 on_stage: None,

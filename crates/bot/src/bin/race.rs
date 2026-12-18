@@ -39,6 +39,8 @@ struct Args {
     wall_limit: Option<u64>,
     /// Keep each bot living after its aim is met, to the cap (issue 12e).
     hold_after_aim: bool,
+    /// End each bot once it has reached this stage (`--until`, the stage gym's practice races).
+    until: Option<world::Stage>,
     revive: bool,
     /// Take a snapshot once a bot has played this many server ticks (`--snapshot-at`).
     snapshot_at: Option<u64>,
@@ -71,6 +73,7 @@ fn args() -> Result<Args, String> {
         cap: None,
         wall_limit: None,
         hold_after_aim: false,
+        until: None,
         revive: false,
         snapshot_at: None,
         memory: None,
@@ -102,6 +105,10 @@ fn args() -> Result<Args, String> {
             "--cap" => a.cap = Some(num(&flag, &v)?),
             "--wall-limit" => a.wall_limit = Some(num(&flag, &v)?),
             "--hold-after-aim" => a.hold_after_aim = v == "true",
+            "--until" => {
+                a.until =
+                    Some(world::Stage::from_name(&v).ok_or(format!("--until: no stage {v}"))?);
+            }
             "--revive" => a.revive = v == "true",
             "--snapshot-at" => a.snapshot_at = Some(num(&flag, &v)?),
             "--memory" => a.memory = Some(PathBuf::from(v)),
@@ -665,6 +672,7 @@ fn race(a: &Args) -> Result<bool, String> {
             case_path: a.out.join(format!("{name}.case.rsc")).display().to_string(),
             model: None,
             hold_after_aim: a.hold_after_aim,
+            until: a.until,
             revive: a.revive,
             memory: memory.clone(),
             on_stage: Some(tx.clone()),
