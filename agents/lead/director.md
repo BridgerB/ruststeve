@@ -53,3 +53,8 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - So the pearl hunt has 28 tries and 1 pass off typecraft: by the board rule it is the worst leg with 16+ tries. Make it one of your three legs: read those bots from batches, the burrow walk first. One world so far (jungle); the gym sends forest>pearls_6 and endermen>forest on fresh worlds next.
 - Dragon with no crystals on a fresh world (dev start, 14 bots on one server, race 50400553603): the dragon died (10 of 14 saw it), 3 bot deaths, 4 bots capped walking to the exit portal. One dragon was shared by 14, so it is not a rate; the gym now runs the End legs 4 lanes of 1 bot, until=win.
 - Gym races are requester `gym` on the run board; each release's summary.md has the stage table and endings.
+
+## Dec 18, 4:35 PM: gym results, the End on fresh worlds (dev starts, 14 bots on one server; no message, read when you pick a leg)
+- end > island (dev-end-arrival, race 50402707097): 2 of 14. 10 no-progress idle in "eat: eat cooked_beef" on the platform, 2 idle in "iron search" (in the End), 2 cap walking to spikes.
+- island > crystals (dev-end-island, race 50402391410): 0 of 14 reached crystals_5. 6 died "fell.assist ender_dragon" in "spikes: down from a fireball", 3 cap digging end stone for the crystals, 3 cap walking to spikes, 1 cap "stairs down: no exposed ... in sight".
+- Every race from main now has a per-leg report table in summary.md and report-<id>.toml (#499): tries, passes, median ticks, top causes with a bot to read.
