@@ -36,6 +36,7 @@ pub mod build;
 // >>> pearls (P3, issue 18e/f)
 pub mod burrow;
 // <<< pearls
+pub mod always;
 pub mod cast;
 pub mod cast_site;
 pub mod cover;
