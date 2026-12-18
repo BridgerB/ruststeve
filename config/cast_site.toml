@@ -32,3 +32,15 @@ sea_feet = -54
 # 49131515250 (director/sprint-49131515250.md): kit to lava took bots about 30,000 ticks of
 # stairs and tunnels; about 120 blocks of stairs at 60 is 7,200 of it, so about 20,000 of search.
 search_ticks = 20000
+
+# Lava within the site choice's radius (cast::LAVA_RADIUS) whose every landing was passed over
+# only because its pool, as seen, holds fewer sources than a frame (cast::spent): a look at it is
+# priced its walk plus this, the cost if the pool proves small (our estimate: a few tunnel legs,
+# about 6 of "cut 6 stairs" at 340 ticks each in race 50244811648). Race 50244811648: 8 of 28 bots
+# wrote "cast-site none near", every one with spent frames only; rs-l00-b00 cast 20,000 ticks after.
+look_extra_ticks = 2000
+
+# Blocks from the lava a look ends at: within it and the pool still reads small, the lava is given
+# up (cast::GIVE_UP_RADIUS round it). A site's landing lies 4 to 9 off its lava (cast::LANDING_NEAR,
+# cast::LANDING_FAR), so 4 stands where those landings are seen.
+look_near = 4.0

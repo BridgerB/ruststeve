@@ -1984,6 +1984,10 @@ pub struct SiteReport {
     pub sources: usize,
     pub landings: usize,
     pub refused_or_spent: usize,
+    /// Of `refused_or_spent`: frames within `GIVE_UP_RADIUS` of a given-up site, and frames
+    /// whose pool, as seen, holds fewer sources than the frame has cells left (`spent`).
+    pub refused: usize,
+    pub spent: usize,
     pub lava_behind: usize,
     pub footprint: usize,
     pub blocks: usize,
@@ -1998,7 +2002,7 @@ pub struct SiteReport {
 impl SiteReport {
     pub fn text(&self) -> String {
         format!(
-            "sources {} landings {} refused/spent {} behind {} footprint {} blocks {} station {} passed {} beside {} beside-passed {}",
+            "sources {} landings {} refused/spent {} behind {} footprint {} blocks {} station {} passed {} beside {} beside-passed {} refused {} spent {}",
             self.sources,
             self.landings,
             self.refused_or_spent,
@@ -2008,7 +2012,9 @@ impl SiteReport {
             self.no_station,
             self.passed,
             self.beside,
-            self.beside_passed
+            self.beside_passed,
+            self.refused,
+            self.spent
         )
     }
 }
@@ -2069,8 +2075,14 @@ pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, 
                 origin: (landing.0 - l0.0, landing.1 - l0.1, landing.2 - l0.2),
                 facing,
             };
-            if refused(frame.origin) || spent(w, *src, frame) {
+            if refused(frame.origin) {
                 report.refused_or_spent += 1;
+                report.refused += 1;
+                continue;
+            }
+            if spent(w, *src, frame) {
+                report.refused_or_spent += 1;
+                report.spent += 1;
                 continue;
             }
             // The lava in front of the frame's plane, on the room's side: lava behind it is reached
