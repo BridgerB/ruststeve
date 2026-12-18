@@ -191,7 +191,7 @@ Firings: "cast first: no wood trip from below" in 6 of 7 cast-first bots (1 to 4
 
 Left for the next wall: every "stairs up toward the log" before a lit portal in this arm (l01 26, l02 11, l04 20 starts) is cast first's own "logs before the descent": the kit was made whole under ground (y 0, 15, 14) with 0 logs, and the stock row climbed for its 4 (rs-l05-b10 of the sprint did the same). The run (race 49154108809) ended "cancelled" only by its insight job; every lane and the release published.
 
-## Wall 8 (built, not raced): no climb for wood after the kit, the carry counted
+## Wall 8 (kept): no climb for wood after the kit, the carry counted
 
 Director, Dec 13 6:55 PM: the bots at depth with no wood (wall 7's l00, l01, l04; the 11 "stairs up toward the log" endings of sprint 49131515250) are one wall. Count the wood a descent and a cast actually use, carry that much and a margin from the surface.
 
@@ -210,3 +210,14 @@ Fix: `cast_logs` (config/goals.toml [survival], 6; 0 keeps `READY_LOGS`) is cast
 Not in this wall (the next, judged against this one): a fallback at depth when the wood runs short anyway (wood seen below: a mineshaft's planks and fences; the ladder row's sticks kept for pickaxes while the descent is short).
 
 Case: 167-kit-wood, rs-l01-b00 of race 49185059214 cut at 32,700 before its descent (probe 979).
+
+### Judged (one AFTER arm against main's BEFORE): kept
+
+Same snapshot and inputs (lean `iron_kit` of race 48720736143 lane 0, typecraft, exact, 8x1, cap 72,000, revive off). BEFORE is main fe95e3de (walls 5 and 6), race 49185059214; main's only change since (#481) is the sim's, so it stands for 6443bd36. AFTER is 0293a20c (6443bd36 + this), race 49199614969.
+
+| arm | Nether | median | fortress | spawner | wood at the descent | wood at the Nether | climbs for wood after the descent |
+|---|---|---|---|---|---|---|---|
+| before | 5 of 8 (41,440; 43,280; 43,340; 45,220; 49,600) | 43,340 | 4 of 8 | 0 of 8 | 29 to 35 | 3 to 15 | 1 bot (l01: 2 reserve climbs, then log stairs to the cap) |
+| after | 7 of 8 (38,960; 44,000; 47,620; 49,920; 54,560; 54,800; 73,900) | 49,920 | 5 of 8 | 2 of 8 | 47 to 51 | 12 to 33 | 0 |
+
+Firings: "cast first: the descent's wood" in 7 of 7 cast-first bots (l06 died to a skeleton's arrows at 25,780, before the kit). The extra 2 logs cost nothing seen in time: the descents began at 24,140 to 31,680 against 26,880 to 33,100. The two "tool reserve: climb out for wood" notes of the after arm (l00 at 27,540, l01 at 21,380) are before the kit was whole, not on the descent. The long hunt this wall was for came: l04 spent 45,220 ticks and 14 stone pickaxes from its descent to the Nether and stepped in with 12 sticks' worth left (the before arm's l01 ran dry on the same kind of hunt and climbed). The median is later because the two bots that now get in are the slow ones (54,560 and 73,900); the first five are 38,960 to 49,920.
