@@ -1,1 +1,1 @@
-11:00 AM 2b PR #490 (off); race 1096 2b on at sprint scale; deaths probe 1097; next: armour-after-kit row
+11:17 AM: armour-after-kit paired race 1105/1106 queued; 2b replays and race 1096 running; PR #490 waiting on CI
