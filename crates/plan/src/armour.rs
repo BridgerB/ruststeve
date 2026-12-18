@@ -1,7 +1,7 @@
 //! Armour after the kit (config/route.toml [switch] `armour_after_kit`, off by default; director
 //! Dec 18 11:00 AM). Lead's count of the 5 AM sprint 50291155715: 52 of 84 bots died and none of
 //! the 52 had made one piece of armour; 32 died defending. On the lean route the gate is an iron
-//! pickaxe and armour is never made. This row asks for the iron helmet, chestplate and leggings
+//! pickaxe and armour is never made. This row asks for a shield, the iron helmet, chestplate and leggings
 //! once the cast's kit is whole and before a portal is lit, bounded by a clock
 //! (config/armour.toml): past it the race casts bare, as before. A pure step decides it; the
 //! planner (`Plan::armour_wanted`) notes each start, the made set and the clock running out.
@@ -16,7 +16,8 @@ pub const ARMOUR_TOML: &str = include_str!("../../../config/armour.toml");
 pub const ROW: &str = "armour-after-kit";
 
 /// The pieces the row makes (config/goals.toml `armour-after-kit` provides).
-pub const PIECES: [data::ItemKind; 3] = [
+pub const PIECES: [data::ItemKind; 4] = [
+    data::ItemKind::Shield,
     data::ItemKind::IronHelmet,
     data::ItemKind::IronChestplate,
     data::ItemKind::IronLeggings,
@@ -107,7 +108,7 @@ mod tests {
             overworld: true,
             kit: true,
             at_portal: false,
-            missing: 3,
+            missing: 4,
         }
     }
 
@@ -132,6 +133,7 @@ mod tests {
         assert_eq!(
             provides,
             [
+                "item:shield",
                 "item:iron_helmet",
                 "item:iron_chestplate",
                 "item:iron_leggings"
@@ -192,11 +194,13 @@ mod tests {
     #[test]
     fn worn_or_held_pieces_count_as_made() {
         let mut w = World::new();
-        assert_eq!(missing(&w), 3);
+        assert_eq!(missing(&w), 4);
         w.inventory.slots.insert(5, (data::ItemKind::IronHelmet, 1));
         w.inventory
             .slots
             .insert(20, (data::ItemKind::IronLeggings, 1));
+        assert_eq!(missing(&w), 2);
+        w.inventory.slots.insert(45, (data::ItemKind::Shield, 1));
         assert_eq!(missing(&w), 1);
     }
 }
