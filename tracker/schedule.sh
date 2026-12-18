@@ -11,6 +11,8 @@
 # a cancel) is retried: at most 3 in 6 h, then an ALERT line.
 # minutes: the pre-flight wants cap/1200 + 20 (72000 -> 80, 288000 -> 260); hal's tracker passed 100 and 350.
 set -u
+# Dec 17: off. hal's tracker-loop.sh owns the 4-hour sprint (4 fixed + 4 fresh worlds); the wide race is paused.
+exit 0
 export PATH="/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 R=BridgerB/ruststeve
 export TZ=America/Denver
