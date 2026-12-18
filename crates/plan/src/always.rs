@@ -62,6 +62,10 @@ pub struct AlwaysView {
     /// A solid block beside the feet or head a pickaxe breaks (not a fluid's wall, not over a
     /// falling block): the cell to dig out through.
     pub dig_out: Option<Cell>,
+    /// The cell under the feet when a held pickaxe or the hand breaks it and a solid floor lies
+    /// under it (a drop of one): the way down off a peak with no walk. Switch-on replay 1079:
+    /// hp 1 on a peak at y 160, every explore and food walk NoPath, 24 forages to the cap.
+    pub dig_down: Option<Cell>,
     /// Rungs refused for a while (`rung_rest_ticks`) because they changed nothing.
     pub resting: Vec<Rung>,
 }
@@ -87,6 +91,8 @@ pub enum Rung {
     Shelter,
     /// Dig the solid cell beside the body to get out.
     DigOut(Cell),
+    /// Dig the cell under the feet: down one block onto a floor.
+    DigDown(Cell),
     /// Nothing holds: a bounded wait (the rung rest), noted.
     Wait,
 }
@@ -104,6 +110,7 @@ impl Rung {
             Rung::ForgetExplored => "forget explored",
             Rung::Shelter => "shelter",
             Rung::DigOut(_) => "dig out",
+            Rung::DigDown(_) => "dig down",
             Rung::Wait => "wait",
         }
     }
@@ -130,6 +137,7 @@ pub fn choose(v: &AlwaysView, r: &AlwaysRules) -> Rung {
         v.explored_ring.then_some(Rung::ForgetExplored),
         (v.night_unsheltered && digs).then_some(Rung::Shelter),
         v.dig_out.filter(|_| digs).map(Rung::DigOut),
+        v.dig_down.map(Rung::DigDown),
     ];
     ladder
         .into_iter()
@@ -215,6 +223,30 @@ pub fn dig_out_beside(w: &world::World, feet: Cell, tools: &[data::ItemKind]) ->
     })
 }
 
+/// The cell under the feet, when it breaks by hand or by one of `tools` in 200 ticks, holds no
+/// fluid, and a solid floor lies under it (one block down, never a fall), with no fluid beside it.
+#[must_use]
+pub fn dig_down_cell(w: &world::World, feet: Cell, tools: &[data::ItemKind]) -> Option<Cell> {
+    let under = (feet.0, feet.1 - 1, feet.2);
+    let floor = (feet.0, feet.1 - 2, feet.2);
+    let k = kind_at(w, under)?;
+    let f = kind_at(w, floor);
+    let breaks = std::iter::once(None)
+        .chain(tools.iter().map(|t| Some(*t)))
+        .any(|t| data::dig::break_ticks(k, t, false, true).is_some_and(|n| n <= 200));
+    let wet = SIDES4
+        .iter()
+        .any(|(dx, dz)| is_fluid(kind_at(w, (under.0 + dx, under.1, under.2 + dz))));
+    (breaks
+        && !is_open(Some(k))
+        && !is_fluid(Some(k))
+        && !is_open(f)
+        && !is_fluid(f)
+        && f.is_some()
+        && !wet)
+        .then_some(under)
+}
+
 /// Blocks a fluid cell is filled with, first held first (never one that falls).
 const FILLERS: [data::ItemKind; 4] = [
     data::ItemKind::Cobblestone,
@@ -278,6 +310,7 @@ impl crate::Plan {
                     | crate::food::night::Phase::Bare
             ),
             dig_out: dig_out_beside(w, feet, &tools),
+            dig_down: dig_down_cell(w, feet, &tools),
             resting,
         };
         let rung = choose(&view, &r);
@@ -291,7 +324,7 @@ impl crate::Plan {
                 self.explored.clear();
                 self.explore_walk(w, tick, "always: the explored ring forgotten")
             }
-            Rung::DigFalling(c) | Rung::DigOut(c) => {
+            Rung::DigFalling(c) | Rung::DigOut(c) | Rung::DigDown(c) => {
                 Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)))
             }
             Rung::SealFluid(c) => {
@@ -497,6 +530,7 @@ fn rung_of_kind(kind: &str) -> Option<Rung> {
         Rung::ForgetExplored,
         Rung::Shelter,
         Rung::DigOut(z),
+        Rung::DigDown(z),
         Rung::Wait,
     ]
     .into_iter()
@@ -608,6 +642,21 @@ mod tests {
             ..v
         };
         assert_eq!(choose(&v, &rules()), Rung::Wait);
+    }
+
+    #[test]
+    fn dig_down_comes_last_before_the_wait() {
+        // Replay 1079: hp 1 on a peak, no walk, no dig out: down one block at a time.
+        let v = AlwaysView {
+            dig_down: Some((55, 159, -148)),
+            ..fed()
+        };
+        assert_eq!(choose(&v, &rules()), Rung::DigDown((55, 159, -148)));
+        let v = AlwaysView {
+            dig_out: Some((56, 160, -148)),
+            ..v
+        };
+        assert_eq!(choose(&v, &rules()), Rung::DigOut((56, 160, -148)));
     }
 
     #[test]
