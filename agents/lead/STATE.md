@@ -49,6 +49,6 @@ Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep
 Next:
 1. Read 1055 / 1056 / 1037; finish item 2a.
 2. Item 2b on branch `issue-task-always`.
-3. After each sprint: publish its biggest failure's replay (recipe: JOURNAL Dec 18 3:20 AM and 4:30 AM; /workspace/tools/tasks-json.ts).
+3. Replay of 5 AM sprint published as PR #489 (rs-l00-b08; sign off when its CI is green). After each sprint: publish its biggest failure's replay (recipe: JOURNAL Dec 18 3:20 AM and 4:30 AM; /workspace/tools/tasks-json.ts).
 
 Item 2b, where it goes (read Dec 18 7:55 AM): the one choke point is `Plan` tick in crates/plan/src/lib.rs ~2850-2935: with `Task::Idle`, `tick < self.retry_at` returns default controls ("idle: waiting for retry"), else the aim's chooser runs, then the gates (recover, stash, cache, structures, reserve, boat); `chosen` still Idle notes "idle: nothing chosen" and waits (IDLE_RUN / RETRY_TICKS). The invariant goes right there: chosen Idle (aim not Hold, not finished) -> a pure `fallback::choose(view)` ladder, never Idle twice running past a bound. The 12 cases' starting cells, inventories and last refusals are in JOURNAL Dec 18 6:50-8:00 AM; why-probe 1059 asks case 1054's silent idle at 199400 (why + replan).
