@@ -1,0 +1,22 @@
+{
+	"bot": "rs-l00-b08",
+	"race": "50291155715",
+	"seed": "badlands",
+	"commit": "6443bd367fb883cf45476b133fefdf894e072343",
+	"issue": null,
+	"issueTitle": "",
+	"headline": "A bot that held its portal kit for 25,000 ticks and never got out of a cave to fill its water bucket",
+	"story": [
+		"40:12: its stone pickaxe and then its wooden one wear out cutting stairs toward a far water bank at (276, 146, 1); it goes without a pickaxe for 52,620 ticks of the run in all, and is under the hunger line in 73% of its rows.",
+		"76:50: it finally holds the iron kit, deep in a cave at y 10. The last piece missing is water: it climbs 'stairs up toward the bank' of a pool at (209, 63, 2).",
+		"78:38: at (205, 40, 8), standing on cobblestone, every stair is boxed in: no floor on any side. From here on it alternates stairs up toward the bank (641 tries, 667 boxed), walks that lay ladders (136) and relocations (59) that bring it back to the same block.",
+		"97:45: it ends alive at full health, 'no progress' for 24,000 ticks, 25,000 ticks after holding the kit.",
+		"The biggest signature of sprint 50291155715 (Dec 18 5 AM, 6 worlds, cap 288,000): 7 bots that held their kit ended 'no progress in idle' before the Nether. The fix being proven: a task is always chosen (dig out, seal, forget and re-plan)."
+	],
+	"jumps": [
+		{ "label": "Pickaxes wear out (40:12)", "tick": 48240 },
+		{ "label": "Kit held (76:50)", "tick": 92200 },
+		{ "label": "Boxed on its block (78:38)", "tick": 94360 },
+		{ "label": "Last five minutes", "tick": 111300 }
+	]
+}
