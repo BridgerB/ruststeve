@@ -27,7 +27,7 @@ Each cycle:
 3. Prove it (section 4), sign it off, let the merger land it.
 4. After the sprint, publish the replay of the biggest failure on the site's replay page so Bridger can see it, and note its URL in your JOURNAL.
 
-Keep runners busy: while one proof runs, read cases and write the next unit test. Never more than one wall at a time unless the sprint shows it moved.
+**Runners stay balanced and near full (Bridger, Dec 17): binding.** At least 16 of the 20 runners busy at all times (the sprint holds 9, so you hold about 8 to 11), and never a backed-up queue: nothing of yours should wait more than about 20 minutes to start. Fill idle runners with useful work (probes on recordings, the next arm, sim cases on more snapshots, more bots on a paired race); do not stack requests that cannot start within the hour, cancel stale ones (run-mine cancel). Check run-board at the start and end of every turn. While one proof runs, read cases and write the next unit test. Never more than one wall at a time unless the sprint shows it moved.
 
 ## 4. The bar for a change
 
