@@ -29,15 +29,16 @@ Steps:
 - Deaths before the Nether were about a quarter of bots (skeleton arrows the biggest).
 - The old fleet's STATE files are in `agents/*/STATE.md`: fx-gear and fx-ready worked this wall (cast-first, the descent, remembered lava dropped twice). Read their dropped attempts before repeating one.
 
-## HANDOFF (Dec 17, 11:40 PM Denver)
+## HANDOFF (Dec 18, 12:10 AM Denver)
 
 In flight:
-- Branch `lead-cast-site` at 35fea8c4: `crates/plan/src/cast_site.rs` (pure `choose_cast_site(&CastView, &CastSiteRules) -> CastChoice`, 9 unit tests), `config/cast_site.toml` (`enabled = false`, weights with sources), wired in `cast_task` via `Planner::cast_site_choice` (writes `cast-site seen|descend <ticks>` notes; a chosen pool is held in `lava_hold` and the own-stairs descent skipped). CI: run-request 988 (ci.yml, merge-ci). No PR opened yet.
+- Branch `lead-cast-site` at f8a8a311: `crates/plan/src/cast_site.rs` (pure `choose_cast_site`, 9 unit tests), `config/cast_site.toml` (`enabled = false`), wired in `cast_task` via `Planner::cast_site_choice` (`cast-site seen|descend <ticks>` notes); plus an always-on note `cast-site none near: <site report>` when lava lies within 48 and every landing is passed over. CI on 35fea8c4 green (50241596086); CI on f8a8a31: req 992. No PR yet.
+- Counting race req 993 on lead-cast-site: seeds typecraft + cold, 1 lane each, 14 bots, spawn, cap 72,000, switch off. Read: how many bots write `cast-site none near`, how long from the first to their cast (or the cap), and which report column is non-zero (refused/spent, behind, footprint, blocks, station).
+- hal's sprint on main, run 50241337631 (cap 288,000): wake-after set. The first sprint measuring #455/#473/#475 together at the long cap. Re-read the wall from it (director/sprint-time.ts on its batches).
 
-Finding (JOURNAL, counted on sprint 49163899699 ledgers in /workspace/scratch/b, gone next turn): seen far lava before the descent happened for about 3 of 67 descending bots. The chooser is right in shape but small in effect on its own. The time after the kit goes to `stairs: tunnel` at y -54 (20-25%) and own stairs (10-15%); the tunnel is a blind 1x2 line at ~100+ ticks a block, broken up by furnace pressing and pickaxe breaks.
+Findings so far (JOURNAL): seen far lava before the descent: ~3 of 67 descending bots, so the chooser switch alone will be flat. Post-kit time: tunnel at y -54 20-25%, own stairs 10-15%. Candidate cause 2: lava near but every site refused/spent (rs-l00-b05 tunnelled past it, walked back 3,000 ticks later and cast).
 
 Next:
-1. CI 988 green: fix whatever it says (no local builds).
-2. Grow the chooser's descent option instead of racing the switch flat: price the search at depth by what it can see. Candidates, each a row in cast_site.toml: (a) a 1x2 tunnel vs a tunnel that opens side windows every N blocks (more cave faces seen per block cut); (b) descend through seen caves rather than "stairs in rock, no walk through caves" (cave air at depth is where lava lakes sit). Read `Planner::mine` and the `tunnel` reason path before choosing.
-3. Separately small: the furnace press loop (`craft: press stone into a furnace`) interrupts the tunnel every ~3,000 ticks; 72 furnaces held by one bot. Worth a count across all bots.
-4. Then a 1-runner probe on a snapshot of a tunnelling bot (case files of 49163899699: rs-l00-b05 tunnelled 41,000-54,000) with the switch on, then the paired race.
+1. Race 993 back: if `none near` is common, read which column refuses and fix that rule (`spent` counts only sources already seen within 48 of the feet: a pool half-seen from a tunnel reads small).
+2. Sprint 50241337631 back: recount the wall at cap 288,000; publish its biggest failure's replay (LOOP 3.4).
+3. Then decide: race the cast_site switch, or grow its descent option (caves seen at depth via iron::cave_near with a lava band). The furnace press loop (72 furnaces in one bot) is a separate small item.

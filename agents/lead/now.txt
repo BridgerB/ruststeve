@@ -1,1 +1,1 @@
-Nether entry: choose_cast_site written (switch off, CI 988); evidence says the bigger cause is the blind 1x2 tunnel at y -54 (20-25% of post-kit time) and the furnace-press interruptions
+Nether entry: lava near refused (cast-site none-near count, race 993); chooser switch off, CI 992
