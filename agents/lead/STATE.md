@@ -46,6 +46,8 @@ Runs in flight: 1037 (#488 at cap 288,000), 1050-1054 (stuck cases), 1055 (press
 
 Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep-on. lead-replay-view: the view binary for replays (probe-only). The old lava-seal design (issue-lava-seal, pull home_seal's core at home.rs ~2843 into a pure fn) is now one rung of item 2b's ladder.
 
+Dec 18 11:20 AM (director 11:00): 2b shipped OFF as PR #490 (issue-task-always 30163ca0; READY line when its PR run is green; the manager merges). Race 1096 = 2b ON at sprint scale on the 9 AM sprint's 6 worlds (pair: sprint 50340631747). NEXT ITEM: deaths. Probe 1097 counts the 5 AM sprint's 52 deaths from final case files (stage, killer, first hit, doing, armour). Then the armour-after-kit route experiment as a data row behind a switch: design in JOURNAL Dec 18 ~11:20 AM (route.toml armour_after_kit, goals.toml row armour-after-kit, the cast-first flow ~lib.rs 6390 and the row match ~6936). Branch name: issue-armour-after-kit. Still open from 2b: redos 1088 (night), 1092/1093/1095 (peaks with dig down), 1084.
+
 Next:
 1. Read 1055 / 1056 / 1037; finish item 2a.
 2. Item 2b on branch `issue-task-always`.
