@@ -36,7 +36,7 @@ Item 1 (Nether entry, the cast site) is at its PR. Cause: lava within 48 passed 
 In flight:
 - PR #488, branch `lead-cast-site` at 3ab11d16 (enabled = true; lava_hunt decoys spread), clean on main 80dac26e. CI is the PR run 50304650079 (the first, 50298461193, failed that test) (wake-after set; never also request CI for a PR head). When green: add `2026-12-18 lead-cast-site 3ab11d16 <run> agents/lead/pr-lead-cast-site.md Part of #488` to ready.txt and `lead-cast-site 3ab11d16` to director/verified.txt. If main moves before the merge: merge main in, CI again, re-sign the new head.
 - Req 1017 (off, 8c6942f0, 2 lanes a world): when it lands, add its numbers to the PR body (gh pr edit 488 --body-file).
-- Next wall cases (verify, exact 1-bot replays on main from sprint 50241337631's prewall snapshots, cap 30,000): 1025 rs-l00-b12 (badlands, boxed by lava beside after a failed surface cast), 1026 rs-l01-b12 (cold), 1027 rs-l02-b12 (jungle), 1028 rs-l04-b00 (fresh-142675835252108006). Read: reproduces k/4, Boxed count, refusal reasons. An exact case needs seed= matching the snapshot's lane.
+- Next wall cases, exact 1-bot replays on main (sprint 50241337631): prewall (kit-time) 1025 rs-l00-b12 NOT reproduced (entered the Nether), 1026-1028 running; stuck snapshots (in the loop, cap 12,000): 1033 rs-l00-b12, 1034 rs-l01-b12, 1035 rs-l02-b12, 1036 rs-l04-b00. Read: reproduces k/4, Boxed count, refusal reasons. An exact case needs seed= matching the snapshot's lane.
 - Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep-on (switch-on copies). lead-replay-view: the view binary for replays (probe-only).
 
 Next:
