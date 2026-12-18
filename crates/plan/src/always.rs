@@ -294,15 +294,11 @@ impl crate::Plan {
             Rung::DigFalling(c) | Rung::DigOut(c) => {
                 Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)))
             }
-            Rung::SealFluid(c) => FILLERS
-                .iter()
-                .find(|k| crate::craft::count(w, **k) > 0)
-                .and_then(|k| {
-                    let b = data::BlockKind::from_name(k.name()?)?;
-                    Some(crate::Task::Place(crate::place::Place::into_cell(
-                        b, *k, c, tick,
-                    )))
-                }),
+            Rung::SealFluid(c) => {
+                // The click goes out as an act; the task stays Idle (as home_seal).
+                self.seal_fluid(w, c, tick);
+                None
+            }
             Rung::Shelter => {
                 // The night's own steps again, now with the tools held (`dig_with_tools`).
                 self.food_up.night.phase = crate::food::night::Phase::Day;
@@ -410,6 +406,82 @@ impl crate::Plan {
                 self.aim
             ),
         );
+    }
+}
+
+/// Blocks from the eye a seal's click reaches (vanilla's 4.5, as home.rs's SEAL_REACH).
+const SEAL_REACH: f64 = 4.5;
+
+/// The top of a fluid column from `c` (a fall is sealed from the top down) and a solid cell
+/// beside it with the face a click puts a block into it from: under it first, then the sides,
+/// then over it. None when the top is out of `SEAL_REACH` of `eye` or nothing solid touches it.
+#[must_use]
+pub fn seal_click(w: &world::World, c: Cell, eye: [f64; 3]) -> Option<(Cell, Cell, i8)> {
+    let mut top = c;
+    while is_fluid(kind_at(w, (top.0, top.1 + 1, top.2))) {
+        top = (top.0, top.1 + 1, top.2);
+    }
+    let d = (0..3)
+        .map(|i| (eye[i] - (f64::from([top.0, top.1, top.2][i]) + 0.5)).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    if d > SEAL_REACH {
+        return None;
+    }
+    let solid = |n: Cell| {
+        let k = kind_at(w, n);
+        k.is_some() && !is_open(k) && !is_fluid(k)
+    };
+    [
+        ((top.0, top.1 - 1, top.2), 1),
+        ((top.0 + 1, top.1, top.2), 4),
+        ((top.0 - 1, top.1, top.2), 5),
+        ((top.0, top.1, top.2 + 1), 2),
+        ((top.0, top.1, top.2 - 1), 3),
+        ((top.0, top.1 + 1, top.2), 0),
+    ]
+    .into_iter()
+    .find(|(n, _)| solid(*n))
+    .map(|(n, f)| (top, n, f))
+}
+
+impl crate::Plan {
+    /// The seal rung's click (home_seal's way, home.rs): a filler held, used on a solid block's
+    /// face beside the fluid cell's column top. Replay 1076: a `Place` into the water cell
+    /// failed at once each time (it places only into an empty cell, on a floor's top).
+    fn seal_fluid(&mut self, w: &world::World, c: Cell, tick: u64) {
+        let Some(body) = w.body else {
+            return;
+        };
+        let eye = [body.pos[0], body.pos[1] + 1.62, body.pos[2]];
+        let Some((target, click, face)) = seal_click(w, c, eye) else {
+            return;
+        };
+        let Some(item) = FILLERS
+            .iter()
+            .copied()
+            .find(|k| crate::craft::count(w, *k) > 0)
+        else {
+            return;
+        };
+        if w.window.is_some() || w.click.is_some() || !self.acts.is_empty() {
+            return;
+        }
+        match crate::hold::toward(w, item) {
+            crate::hold::Hold::Held => {
+                self.acts.push(world::Act::UseOn {
+                    pos: world::BlockPos::new(click.0, click.1, click.2),
+                    face,
+                });
+                self.note(
+                    tick,
+                    format!("always: fluid sealed at {target:?}"),
+                    format!("{item:?} on {click:?} face {face}"),
+                );
+            }
+            crate::hold::Hold::Act(act) => self.acts.push(act),
+            crate::hold::Hold::Wait | crate::hold::Hold::Missing => {}
+        }
     }
 }
 
