@@ -1,1 +1,1 @@
-Nether entry: lava near refused as spent -> CastSite::Look (d6efdcef); CI 1001, after arm 1002 vs 993+996
+Nether entry: lava near passed over as spent (seen pool < 10); unseen_sources 7 (8c6942f0), after arm 1012

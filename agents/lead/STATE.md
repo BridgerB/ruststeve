@@ -29,20 +29,19 @@ Steps:
 - Deaths before the Nether were about a quarter of bots (skeleton arrows the biggest).
 - The old fleet's STATE files are in `agents/*/STATE.md`: fx-gear and fx-ready worked this wall (cast-first, the descent, remembered lava dropped twice). Read their dropped attempts before repeating one.
 
-## HANDOFF (Dec 18, 1:20 AM Denver)
+## HANDOFF (Dec 18, 4:10 AM Denver)
 
-The wall: getting into the Nether. Confirmed cause (race 993, JOURNAL): lava within 48 whose pool reads under 10 sources (`cast::spent`) passes over every landing, and the bot tunnels away from it (8 of 28 bots; 3 never cast, 2 cast 16,000-20,000 ticks later).
+The wall: getting into the Nether. Cause (races 993, 996, 1002; JOURNAL): lava within 48 is passed over because its pool, as seen, holds fewer than 10 sources (`cast::spent`), even with the bot beside it; memory counts only sources with an open face. 23 of 84 bots off-arm hit it; 8 never cast, 6 lost 8,000+ ticks.
 
 In flight:
-- Branch `lead-cast-site` at d6efdcef: cast_site.rs (`choose_cast_site` with Seen / Look / Descend, `spent_only(report)`, unit tests), `config/cast_site.toml` (`enabled = false`, `look_extra_ticks`, `look_near`), cast.rs SiteReport `refused` + `spent` counters, `Planner::look_at_pool`. CI green on d6efdcef (50266823558).
-- Before arm (switch off, f8a8a31): 993 (50244811648, nether 9/28) + 996 (50248660807, nether 18/56): 27/84; none-near in 23 of 84, 8 never cast.
-- After arm, Look (switch on, `lead-cast-look-on` acbd0d1a): req 1002 (run 50259824601) + req 1006 (run 50269080824) + req 1008, all 6 worlds, 1 lane x 14 bots each, cap 72,000.
-- Second before lane: req 1007 on lead-cast-site d6efdcef (switch off), same 6 worlds. Judge 1002+1006 (168 bots) against 993+996+1007 (252).
-- Old after arm (switch on, no Look, `lead-cast-site-on` d859e0e4): 995 + 997 done: nether 26/84 vs 27/84 off, Seen fired in 2 bots: flat. Superseded.
-- hal's sprint on main 50241337631 (cap 288,000): wake-after set. Its replay: branch lead-replay-view (view binary on main, d193e076), build probe 50271989911 green (VIEW-BUILDS); recipe in JOURNAL Dec 18 3:20 AM.
-- Never merge `lead-cast-site-on` or `lead-cast-look-on`: switch-on copies whose unit test asserting off fails.
+- Branch `lead-cast-site` at 8c6942f0: cast_site.rs (`choose_cast_site` Seen/Descend, `pool_short`), config/cast_site.toml (`enabled = false`, `unseen_sources = 7`), cast.rs (`spent_with`, `pool_seen`, SiteReport refused/spent/pool), lib.rs (`cast_site_choice`, `cast-site none near` note). Look removed. CI req 1011.
+- After arm: req 1012 on `lead-cast-deep-on` (a99d2eb7, switch on), 6 worlds x 2 lanes x 14 bots, cap 72,000.
+- Before arm (switch off): 993 + 996 done (27/84), req 1007 (second lane, d6efdcef, switch off) running.
+- Look arm leftovers: 1006 running (Look on) — read only for Look give-ups; Look is dropped.
+- hal's sprint on main 50241337631 (cap 288,000): wake-after set. Replay renderer ready: branch lead-replay-view (d193e076), builds (probe 50271989911); recipe in JOURNAL Dec 18 3:20 AM.
+- Never merge `lead-cast-site-on`, `lead-cast-look-on`, `lead-cast-deep-on` (switch-on copies; the unit test asserting off fails there).
 
 Next:
-1. CI 1001: fix any compile/clippy/test failure (no local builds), re-request.
-2. 1002 vs 993 + 996: nether k/n per world, ticks kit to nether, count of `cast-site look` notes and of `lava at ... given up` with `cast-site look:` reasons (looks that found the pool small). Better on the target and no drop elsewhere: flip `enabled = true` on lead-cast-site, CI, write the PR body to agents/lead/pr-lead-cast-site.md, open the PR, ready.txt + director/verified.txt. Flat or worse: JOURNAL why, drop.
-3. Sprint 50241337631: recount the wall at cap 288,000; publish its biggest failure's replay (LOOP 3.4).
+1. CI 1011 green or fix.
+2. 1012 vs 993+996+1007: nether k/n, casts begun and their failures (NoRefill, cast failed), the `pool` column in none-near notes. Better and no drop: flip `enabled = true` on lead-cast-site (and fix the unit test asserting off), CI, PR body agents/lead/pr-lead-cast-site.md, open PR, ready.txt + director/verified.txt. Flat/worse: JOURNAL, drop.
+3. Sprint 50241337631 lands: recount the wall at 288,000; publish its biggest failure's replay.
