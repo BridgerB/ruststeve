@@ -249,8 +249,8 @@ fn run(args: &[String]) -> Result<(), String> {
             // triage --run <id> --lanes <lanes.toml> --assets <names.txt> --out <triage.toml>
             // <dirs>... (Phase B, results::triage): every bot short of the win by signature,
             // with the snapshot from before its wall; the table to stdout for the summary.
-            let (mut run, mut lanes, mut assets, mut out, mut dirs) =
-                (None, None, None, None, Vec::new());
+            let (mut run, mut lanes, mut assets, mut out, mut report, mut dirs) =
+                (None, None, None, None, None, Vec::new());
             let mut it = args.iter().skip(1);
             while let Some(a) = it.next() {
                 let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
@@ -259,6 +259,8 @@ fn run(args: &[String]) -> Result<(), String> {
                     "--lanes" => lanes = Some(val()?),
                     "--assets" => assets = Some(val()?),
                     "--out" => out = Some(val()?),
+                    // The race report beside it (results::report): each leg's tries and passes.
+                    "--report" => report = Some(val()?),
                     _ => dirs.push(a.clone()),
                 }
             }
@@ -292,6 +294,13 @@ fn run(args: &[String]) -> Result<(), String> {
             let text = toml::to_string(&t).map_err(|e| e.to_string())?;
             std::fs::write(&out, text).map_err(|e| format!("{out}: {e}"))?;
             print!("{}", results::triage::render(&t));
+            if let Some(path) = report {
+                let only: Vec<results::Batch> = with_dirs.iter().map(|(b, _)| b.clone()).collect();
+                let r = results::report::report(&only, &lanes, &t);
+                let text = toml::to_string(&r).map_err(|e| e.to_string())?;
+                std::fs::write(&path, text).map_err(|e| format!("{path}: {e}"))?;
+                print!("{}", results::report::render(&r));
+            }
             Ok(())
         }
         Some("seeds") => {

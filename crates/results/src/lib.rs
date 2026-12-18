@@ -17,6 +17,7 @@ pub mod observe;
 pub mod parity;
 pub mod parity_notes;
 pub mod region;
+pub mod report;
 pub mod seeds;
 pub mod snapshot;
 pub mod story;
