@@ -5,8 +5,8 @@ type: reference
 tags: [plan, route, gear, lean, switch, nether, iron]
 aliases: [route switch, lean route, ROUTE_LEAN, gear-lean, route.toml]
 status: verified
-lastUpdated: 2026-12-13
-verifiedAgainst: ruststeve@7b69a761
+lastUpdated: 2026-12-18
+verifiedAgainst: ruststeve@0293a20c
 sourceRefs:
   - "ruststeve:crates/world/src/stage.rs#pub const ROUTE_LEAN: bool"
   - "ruststeve:config/route.toml#[switch]"
@@ -42,6 +42,8 @@ The iron pickaxe is the digging tool (250 uses) and wears out long before the ca
 `[switch] cast_first` (`world::stage::ROUTE_CAST_FIRST`, the default of `Plan::cast_first`) drops the second stocking on the lean route: once the kit is whole, `clean_flow` stocks only the stock row's wood until `READY_LOGS` (4) logs are held (note "cast first: logs before the descent", once), then goes straight to the descent and the cast (note "cast first: no second stocking"): no meat hunt and no bow. With the logs short and dusk near, the wood gather shelters in a night hut until dawn first (7 of 8 bots of the judged after arm did). Judged on one pair from the lean `iron_kit` snapshot of race 48720736143 lane 0, 8x1, cap 72,000: Nether 1/8 (main 9d36cb05, race 49074648531) -> 5/8, median 40,880 (291b7108, race 49079393471); both notes 8/8. A first version that also skipped the logs went 0/8 against 5/8 and was dropped: the lean bot gets its logs at the second stocking, and without them it climbed out for wood mid-descent (docs/problems/lean-gate.md walls 2 and 3). Tests that read the second stocking set `cast_first = false`.
 
 On cast first's descent (the race aim, `readied`, the switch on, lean) nothing is remade from the carried wood (docs/problems/lean-gate.md wall 5; judged on one AFTER arm, race 49146005840: Nether 7 of 8, median 44,360, against 2 of 8, median 45,380, on race 49118135773): the needs planner's next step a new crafting table while one placed stands within `TABLE_AT_HAND` and none is held, that one is dug or walked back to (`Plan::table_remake_refused`, note "remake refused: crafting table, one at hand"); and the spare row keeps `DESCENT_SPARES` (1) stone pickaxe with spare uses, not `spare_pickaxes` (2) up to the nether kit's 4 (note "remake refused: stone pickaxe, one with spare uses held"). The nether-kit row makes its four and its table at the lit portal. Race 49118135773 (the BEFORE): 10 tables and 24 stone pickaxes crafted in 6 bots between "no second stocking" and a lit portal; the 3 that lit held 0 or 1 log there.
+
+The logs carried are `cast_logs` (config/goals.toml [survival], 6; 0 keeps `READY_LOGS`), the descent's and the cast's whole wood: a table, the ladder row's two crafts, the stone pickaxes and the nether kit's (docs/problems/lean-gate.md wall 8: main's entrants spent 16 to 30 sticks' worth of the 31 to 35 carried, and a long lava hunt ran dry and climbed). Taken under the open sky only: a bot whose kit is whole under rock with `READY_LOGS` held goes down as before. Note "cast first: the descent's wood" when the new bar holds a bot the old one let go. Judged on one AFTER arm, race 49199614969: Nether 7 of 8, median 49,920, fortress 5, spawner 2, no climb for wood after the descent, against main's 5 of 8, median 43,340, fortress 4, spawner 0, one bot climbing to the cap (race 49185059214); fired in 7 of 7.
 
 ## Where the lean bots are lost next
 They pile up at `nether|cap|stairs` (the stairs step before the portal), not at the gear step.
