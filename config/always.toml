@@ -29,3 +29,10 @@ rung_tries = 6
 # ticks resting every 6, still on the peak at the cap; a peak stands up to some 100 blocks over
 # the ground round it, and each dig is a floor checked under it.
 "dig down" = 64
+
+# Ticks after a rung fired in which it is chosen again ahead of the ladder and the planner while
+# its facts hold. A descent off a peak kept on: switch-on redo 1093 dug the cell under its feet 12
+# times and the planner's "stairs up toward the surface" laid a floor back into it each time
+# (y 128 to 127 in 4,700 ticks). 200: a dig and the next choice's few retries.
+[hold]
+"dig down" = 200

@@ -27,6 +27,10 @@ pub struct AlwaysRules {
     /// A rung's own firings before it rests, by its kind name, in place of `rung_tries`.
     #[serde(default)]
     pub tries: std::collections::BTreeMap<String, u32>,
+    /// Ticks after a rung of this kind fired in which it is chosen again ahead of the ladder and
+    /// the planner while its facts hold (a descent kept on, not undone by the next choice).
+    #[serde(default)]
+    pub hold: std::collections::BTreeMap<String, u64>,
 }
 
 impl AlwaysRules {
@@ -155,6 +159,9 @@ pub struct RungCount {
     pub kind: String,
     pub fired: u32,
     pub rest_until: u64,
+    /// The tick it last fired.
+    #[serde(default)]
+    pub last: u64,
 }
 
 const SIDES4: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -273,9 +280,21 @@ impl crate::Plan {
             return chosen;
         };
         let idle = matches!(chosen, crate::Task::Idle);
+        // A held rung (config/always.toml [hold]): fired within its hold and not resting.
+        let held: Vec<String> = self
+            .always_rungs
+            .iter()
+            .filter(|c| {
+                r.hold
+                    .get(&c.kind)
+                    .is_some_and(|h| c.fired > 0 && tick < c.last + h && tick >= c.rest_until)
+            })
+            .map(|c| c.kind.clone())
+            .collect();
         let due = r.enabled
             && ((idle && self.idle_run + 1 >= u64::from(r.idle_choices))
-                || self.failed_in_row >= r.failed_tasks);
+                || self.failed_in_row >= r.failed_tasks
+                || !held.is_empty());
         if !due {
             return chosen;
         }
@@ -316,7 +335,18 @@ impl crate::Plan {
             dig_down: dig_down_cell(w, feet, &tools),
             resting,
         };
-        let rung = choose(&view, &r);
+        // A held descent goes on while there is a cell under the feet to dig (redo 1093: the
+        // planner's stairs up laid a floor back into each cell dug down).
+        let rung = match view.dig_down {
+            Some(c) if held.iter().any(|k| k == Rung::DigDown(c).kind()) => Rung::DigDown(c),
+            _ => choose(&view, &r),
+        };
+        // Due by the hold alone: only the held rung itself takes the choice from the planner.
+        let normal_due = (idle && self.idle_run + 1 >= u64::from(r.idle_choices))
+            || self.failed_in_row >= r.failed_tasks;
+        if !normal_due && !matches!(rung, Rung::DigDown(_)) {
+            return chosen;
+        }
         if rung == Rung::Forget {
             self.forget_and_replan(tick, &r);
             return crate::Task::Idle;
@@ -373,6 +403,7 @@ impl crate::Plan {
                         c.fired = 0;
                     }
                     c.fired += 1;
+                    c.last = tick;
                     if c.fired >= tries {
                         c.rest_until = tick + rest;
                     }
@@ -381,6 +412,7 @@ impl crate::Plan {
                     kind: rung.kind().to_owned(),
                     fired: 1,
                     rest_until: 0,
+                    last: tick,
                 }),
             }
         }
@@ -425,6 +457,7 @@ impl crate::Plan {
                 kind: Rung::Forget.kind().to_owned(),
                 fired: 1,
                 rest_until: tick + r.rung_rest_ticks,
+                last: tick,
             }),
         }
         let fired = rungs
@@ -553,6 +586,7 @@ mod tests {
             failed_tasks: 6,
             rung_tries: 6,
             tries: std::collections::BTreeMap::new(),
+            hold: std::collections::BTreeMap::new(),
         })
     }
 
