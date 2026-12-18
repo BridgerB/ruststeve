@@ -22,3 +22,10 @@ failed_tasks = 6
 # Firings of one rung before it rests `rung_rest_ticks`: a gravel column re-dug as it falls
 # takes a few; six and the next rung down gets its turn.
 rung_tries = 6
+
+# A rung's own firings before it rests, by its kind name (in place of rung_tries).
+[tries]
+# Down off a peak one block a firing: switch-on redo 1092 dug 18 blocks (y 160 to 142) in 4,700
+# ticks resting every 6, still on the peak at the cap; a peak stands up to some 100 blocks over
+# the ground round it, and each dig is a floor checked under it.
+"dig down" = 64

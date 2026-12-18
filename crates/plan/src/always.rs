@@ -24,6 +24,9 @@ pub struct AlwaysRules {
     pub rung_rest_ticks: u64,
     pub failed_tasks: u32,
     pub rung_tries: u32,
+    /// A rung's own firings before it rests, by its kind name, in place of `rung_tries`.
+    #[serde(default)]
+    pub tries: std::collections::BTreeMap<String, u32>,
 }
 
 impl AlwaysRules {
@@ -363,7 +366,7 @@ impl crate::Plan {
         }
         if rung != Rung::Wait {
             let rest = r.rung_rest_ticks;
-            let tries = r.rung_tries;
+            let tries = r.tries.get(rung.kind()).copied().unwrap_or(r.rung_tries);
             match self.always_rungs.iter_mut().find(|c| c.kind == rung.kind()) {
                 Some(c) => {
                     if tick >= c.rest_until && c.fired >= tries {
@@ -549,6 +552,7 @@ mod tests {
             rung_rest_ticks: 1200,
             failed_tasks: 6,
             rung_tries: 6,
+            tries: std::collections::BTreeMap::new(),
         })
     }
 
