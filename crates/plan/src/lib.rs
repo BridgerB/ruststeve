@@ -8715,6 +8715,22 @@ impl Plan {
         } else {
             cast::site_choice_report(w, &self.given_up_sites)
         };
+        // Lava within `LAVA_RADIUS` and no site beside it: said whenever the report changes.
+        // Unsaid, a bot tunnelled on past lava it had refused and walked back to it 3,000 ticks
+        // later to cast there (sprint 49163899699 rs-l00-b05, the hunt's note at 53040).
+        if choice.is_none() && report.sources > 0 {
+            let what = format!("cast-site none near: {}", report.text());
+            if !self.events.iter().rev().take(64).any(|e| e.what == what) {
+                self.note(
+                    tick,
+                    what,
+                    format!(
+                        "lava seen within {} of the feet, every landing beside it passed over",
+                        cast::LAVA_RADIUS
+                    ),
+                );
+            }
+        }
         // A site whose landing no walk reaches yet: dig toward the landing (stairs when it is
         // below, a level tunnel else), three cuts without coming nearer refusing it, as the mine
         // task digs toward ore (docs/problems/portal.md wall 9).
