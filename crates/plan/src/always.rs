@@ -333,7 +333,8 @@ impl crate::Plan {
     /// `replan` makes it. Kept: the ledger not yet written, the acts not yet sent, the
     /// ladder's own counts (Forget rests `rung_rest_ticks` after each), and what stands in the
     /// world for later stages (the home chest and cache, structures seen, beds, a death's
-    /// drops). Noted "always: forget".
+    /// drops), and the ledger's counters (events, task numbers, the task in hand to close).
+    /// Noted "always: forget".
     pub(crate) fn forget_and_replan(&mut self, tick: u64, r: &AlwaysRules) {
         let mut fresh = crate::Plan::new(self.aim);
         fresh.table = self.table.clone();
@@ -345,6 +346,14 @@ impl crate::Plan {
         fresh.structures = self.structures.clone();
         fresh.recover = self.recover.clone();
         fresh.beds = self.beds.clone();
+        // The ledger's own counters carry on: the shell takes `events_since` its last count, and
+        // `track` closes the task in hand (`open`) as dropped this tick. A fresh count lost the
+        // notes after a forget (switch-on replay 1073: no "always: forget" in the ledger, task
+        // numbers from #7 again).
+        fresh.event_count = self.event_count;
+        fresh.task_serial = self.task_serial;
+        fresh.task_counts = std::mem::take(&mut self.task_counts);
+        fresh.open = self.open.take();
         let mut rungs = std::mem::take(&mut self.always_rungs);
         match rungs.iter_mut().find(|c| c.kind == Rung::Forget.kind()) {
             Some(c) => {
