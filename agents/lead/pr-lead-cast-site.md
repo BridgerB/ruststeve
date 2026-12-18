@@ -23,7 +23,9 @@ Getting into the Nether is the biggest loss in the funnel (sprint 50241337631, c
 | bots casting | 64 | 73 |
 | casts failed | 8 | 17 |
 
-No passing step dropped. The cost: more casts fail (small pools now admitted); more bots get in all the same.
+Against the same commit with the switch off, at the same 2 lanes a world (50294994851, 8c6942f0, 168 bots): iron_kit 140, nether 51 (36% of kit), fortress 10, spawner 1; bots passing lava near over 45; bots casting 76; casts failed 29 of 131 (22%). On: 17 of 114 (15%). So the extra failed casts against the earlier off races were not the switch: on the same commit fewer casts fail.
+
+No passing step dropped beyond noise: iron_kit 135 on against 140 on the same-commit off arm is before the switch can act (the cast follows the kit).
 
 ## Tried and dropped (agents/lead/JOURNAL.md on the fleet branch)
 
@@ -32,5 +34,5 @@ No passing step dropped. The cost: more casts fail (small pools now admitted); m
 
 ## Unverified
 
-- The same-commit off arm at 2 lanes a world (request 1017) is still running; its numbers will be added here.
+- At cap 72,000 only. The same head at the sprint's cap of 288,000 on the sprint's 6 worlds is running (request 1037) as the pair of sprint 50291155715 (main).
 - `unseen_sources = 7` is one value, not swept.
