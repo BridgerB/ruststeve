@@ -35,7 +35,7 @@ The wall: getting into the Nether. Confirmed cause (race 993, JOURNAL): lava wit
 
 In flight:
 - Branch `lead-cast-site` at d6efdcef: cast_site.rs (`choose_cast_site` with Seen / Look / Descend, `spent_only(report)`, unit tests), `config/cast_site.toml` (`enabled = false`, `look_extra_ticks`, `look_near`), cast.rs SiteReport `refused` + `spent` counters, `Planner::look_at_pool`. CI req 1001 (earlier heads green: 35fea8c4, f8a8a31).
-- Before arm (switch off, f8a8a31): race 993 done (50244811648, nether 9/28) + req 996 (badlands, jungle, pale-garden, far-fortress).
+- Before arm (switch off, f8a8a31): 993 (50244811648, nether 9/28) + 996 (50248660807, nether 18/56): 27/84; none-near in 23 of 84, 8 never cast.
 - After arm, Look (switch on, `lead-cast-look-on` acbd0d1a): req 1002, all 6 worlds, 1 lane x 14 bots, cap 72,000.
 - Old after arm (switch on, no Look, `lead-cast-site-on` d859e0e4): 995 done (nether 12/28, Seen fired in 1 bot, which did not enter: flat), 997 running. Superseded.
 - hal's sprint on main 50241337631 (cap 288,000): wake-after set.
