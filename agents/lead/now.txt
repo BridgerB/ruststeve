@@ -1,1 +1,1 @@
-8:01 AM item 2b always-a-task: pure ladder on issue-task-always, probe 1061; item 2a press race 1058 running
+9:45 AM item 2b: switch-on replays 1073-1084 of the 12 stuck snapshots; press race 1058 running
