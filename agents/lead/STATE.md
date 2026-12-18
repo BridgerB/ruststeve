@@ -34,12 +34,12 @@ Steps:
 Item 1 (Nether entry, the cast site) is at its PR. Cause: lava within 48 passed over because the seen pool read under 10 sources (`cast::spent`); fix: `unseen_sources = 7` in the pool rule, plus the cast site as a pure priced choice. Race 1012 on vs three off races: nether 60/168 vs 50/168, fortress 15 vs 8, no step dropped.
 
 In flight:
-- PR #488, branch `lead-cast-site` at 35a7385e (enabled = true), clean on main 80dac26e. CI is the PR run 50298461193 (wake-after set; never also request CI for a PR head). When green: add `2026-12-18 lead-cast-site 35a7385e <run> agents/lead/pr-lead-cast-site.md Part of #488` to ready.txt and `lead-cast-site 35a7385e` to director/verified.txt. If main moves before the merge: merge main in, CI again, re-sign the new head.
+- PR #488, branch `lead-cast-site` at 3ab11d16 (enabled = true; lava_hunt decoys spread), clean on main 80dac26e. CI is the PR run 50304650079 (the first, 50298461193, failed that test) (wake-after set; never also request CI for a PR head). When green: add `2026-12-18 lead-cast-site 3ab11d16 <run> agents/lead/pr-lead-cast-site.md Part of #488` to ready.txt and `lead-cast-site 3ab11d16` to director/verified.txt. If main moves before the merge: merge main in, CI again, re-sign the new head.
 - Req 1017 (off, 8c6942f0, 2 lanes a world): when it lands, add its numbers to the PR body (gh pr edit 488 --body-file).
 - Next wall cases (verify, exact 1-bot replays on main from sprint 50241337631's prewall snapshots, cap 30,000): 1025 rs-l00-b12 (badlands, boxed by lava beside after a failed surface cast), 1026 rs-l01-b12 (cold), 1027 rs-l02-b12 (jungle), 1028 rs-l04-b00 (fresh-142675835252108006). Read: reproduces k/4, Boxed count, refusal reasons. An exact case needs seed= matching the snapshot's lane.
 - Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep-on (switch-on copies). lead-replay-view: the view binary for replays (probe-only).
 
 Next:
-1. PR run 50298461193 green -> sign off #488 (the manager merges it). After it merges: reset the session (LOOP 5), new item from the next sprint's count.
+1. PR run 50304650079 green -> sign off #488 (the manager merges it). After it merges: reset the session (LOOP 5), new item from the next sprint's count.
 2. The boxed-stair loop (sprint 50241337631's top signature, 12 bots "no progress in idle"; 4 in Boxed loops) is the likely next item: read 1025-1028.
 3. After each sprint: publish its biggest failure's replay (recipe: JOURNAL Dec 18 3:20 AM and 4:30 AM; /workspace/tools/tasks-json.ts).
