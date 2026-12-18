@@ -37,7 +37,7 @@ In flight:
 - Branch `lead-cast-site` at 8c6942f0: cast_site.rs (`choose_cast_site` Seen/Descend, `pool_short`), config/cast_site.toml (`enabled = false`, `unseen_sources = 7`), cast.rs (`spent_with`, `pool_seen`, SiteReport refused/spent/pool), lib.rs (`cast_site_choice`, `cast-site none near` note). Look removed. CI req 1011.
 - After arm: req 1012 on `lead-cast-deep-on` (a99d2eb7, switch on), 6 worlds x 2 lanes x 14 bots, cap 72,000.
 - Before arm (switch off): 993 + 996 done (27/84), req 1007 (second lane, d6efdcef, switch off) running.
-- Look arm leftovers: 1006 running (Look on) — read only for Look give-ups; Look is dropped.
+- Look arm: 1002 + 1006 = 53/168 vs off 27/84: flat; dropped (JOURNAL).
 - Sprint 50241337631 done (JOURNAL Dec 18 4:30 AM). Its replay: rs-l00-b12, render probe req 1014 on lead-replay-view (d193e076); then a site PR adding site/static/replay-data/rs-l00-b12 (meta.json, tasks.json, view.json.gz.bin); recipe in JOURNAL Dec 18 3:20 AM and 4:30 AM.
 - Never merge `lead-cast-site-on`, `lead-cast-look-on`, `lead-cast-deep-on` (switch-on copies; the unit test asserting off fails there).
 
