@@ -1,1 +1,1 @@
-Nether entry: PR #488 (cast site + unseen pool depth, 60/168 vs 50/168), CI 1030; next: boxed-stair loop cases 1025-1028
+Nether entry: #488 awaiting PR CI 50308304952; next item designed: lava boxed at the feet (seal), case 1033 reproduces
