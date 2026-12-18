@@ -39,7 +39,7 @@ In flight:
 - After arm, Look (switch on, `lead-cast-look-on` acbd0d1a): req 1002 (run 50259824601) + req 1006 (run 50269080824) + req 1008, all 6 worlds, 1 lane x 14 bots each, cap 72,000.
 - Second before lane: req 1007 on lead-cast-site d6efdcef (switch off), same 6 worlds. Judge 1002+1006 (168 bots) against 993+996+1007 (252).
 - Old after arm (switch on, no Look, `lead-cast-site-on` d859e0e4): 995 + 997 done: nether 26/84 vs 27/84 off, Seen fired in 2 bots: flat. Superseded.
-- hal's sprint on main 50241337631 (cap 288,000): wake-after set.
+- hal's sprint on main 50241337631 (cap 288,000): wake-after set. Its replay: branch lead-replay-view (view binary on main, d193e076), build probe req 1009; recipe in JOURNAL Dec 18 3:20 AM.
 - Never merge `lead-cast-site-on` or `lead-cast-look-on`: switch-on copies whose unit test asserting off fails.
 
 Next:
