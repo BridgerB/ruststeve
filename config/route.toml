@@ -19,3 +19,11 @@ lean = true
 # the 194 kit holders ended in it; a bot that begins a cast gets in. Holds on the lean route
 # only. false: the second stocking as before.
 cast_first = true
+# Armour after the kit (director Dec 18 11:00 AM; lead JOURNAL Dec 18 deaths of the 5 AM sprint
+# 50291155715: 52 of 84 bots died, 0 of the 52 ever made one piece of armour; 32 died defending,
+# skeletons and zombies overworld, piglins and blazes in the Nether). On the lean route, once the
+# cast's kit is whole and before a portal is lit, the `armour-after-kit` goal row asks for an iron
+# helmet, chestplate and leggings (20 ingots); the shield row before the portal stays. Bounded by
+# [armour] clock_ticks in config/armour.toml: past it the race casts bare, as before.
+# false: the lean route as before (no armour).
+armour_after_kit = false

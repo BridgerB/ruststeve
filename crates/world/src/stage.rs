@@ -25,6 +25,11 @@ pub const ROUTE_LEAN: bool = contains(ROUTE_TOML.as_bytes(), b"\nlean = true");
 /// stocking between the kit and the cast.
 pub const ROUTE_CAST_FIRST: bool = contains(ROUTE_TOML.as_bytes(), b"\ncast_first = true");
 
+/// The armour-after-kit switch (config/route.toml [switch] `armour_after_kit`): on the lean route,
+/// iron armour made once the cast's kit is whole, before a portal is lit (plan::armour).
+pub const ROUTE_ARMOUR_AFTER_KIT: bool =
+    contains(ROUTE_TOML.as_bytes(), b"\narmour_after_kit = true");
+
 /// `needle` in `hay`, at compile time.
 const fn contains(hay: &[u8], needle: &[u8]) -> bool {
     let mut i = 0;

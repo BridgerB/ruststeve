@@ -289,6 +289,21 @@ provides = [["item:iron_pickaxe", 1]]
 holds = [["tag:pickaxes", 1]]
 wants = [["item:raw_iron", 8], ["item:coal", 6]]
 
+# Armour after the kit (config/route.toml [switch] armour_after_kit, off by default; lead JOURNAL
+# Dec 18: 0 of the 5 AM sprint's 52 dead bots ever made a piece of armour). On the lean route,
+# once the cast's kit is whole and before a portal is lit: the issue-16 gear row's armour without
+# its sword (a stone sword is made ahead, #171). Worn armour counts as held (window 0's slots 5
+# to 8); the put-on at lib.rs "put on the armour in slot" wears it. Bounded by config/armour.toml.
+[[goal]]
+id = "armour-after-kit"
+priority = 13
+until = "armour-after-kit"
+doc = "an iron helmet, chestplate and leggings, made after the cast's kit and before the portal"
+provides = [["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1]]
+holds = [["tag:pickaxes", 1]]
+# Helmet 5, chestplate 8, leggings 7 ingots, and coal to smelt them, taken whenever exposed near.
+wants = [["item:raw_iron", 20], ["item:coal", 5]]
+
 [[goal]]
 id = "portal"
 priority = 15
