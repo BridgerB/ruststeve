@@ -55,6 +55,10 @@ pub struct AlwaysView {
     pub explored_ring: bool,
     /// Night, and the night gate held the mining back with no shelter made.
     pub night_unsheltered: bool,
+    /// The night's shelter is being made or held (a hut, a shaft, a pocket, a bed): its idle is
+    /// a wait on purpose. Switch-on replay 1075: the ladder dug out of a hut being built and
+    /// dropped the bot 35 blocks into a cave.
+    pub night_hold: bool,
     /// A solid block beside the feet or head a pickaxe breaks (not a fluid's wall, not over a
     /// falling block): the cell to dig out through.
     pub dig_out: Option<Cell>,
@@ -110,6 +114,13 @@ impl Rung {
 pub fn choose(v: &AlwaysView, r: &AlwaysRules) -> Rung {
     let hungry = v.food < r.hungry_below;
     let digs = v.pickaxe_uses > 0;
+    if v.night_hold {
+        return if hungry && v.food_held {
+            Rung::Eat
+        } else {
+            Rung::Wait
+        };
+    }
     let ladder = [
         Some(Rung::Forget),
         (hungry && v.food_held).then_some(Rung::Eat),
@@ -188,9 +199,12 @@ pub fn dig_out_beside(w: &world::World, feet: Cell, tools: &[data::ItemKind]) ->
         if crate::stairs::falls(kind_at(w, over)) || is_fluid(kind_at(w, over)) {
             return None;
         }
+        let under_low = kind_at(w, (low.0, low.1 - 1, low.2));
+        let low_floored = !is_open(under_low) && !is_fluid(under_low);
         [high, low].into_iter().find(|c| {
             let k = kind_at(w, *c);
-            !is_open(k)
+            (*c == high || low_floored)
+                && !is_open(k)
                 && !is_fluid(k)
                 && k.is_some_and(|b| {
                     tools.iter().any(|t| {
@@ -257,6 +271,12 @@ impl crate::Plan {
             fluid_beside: fluid_beside(w, feet),
             explored_ring,
             night_unsheltered: matches!(self.food_up.night.phase, crate::food::night::Phase::Bare),
+            night_hold: !matches!(
+                self.food_up.night.phase,
+                crate::food::night::Phase::Day
+                    | crate::food::night::Phase::Out
+                    | crate::food::night::Phase::Bare
+            ),
             dig_out: dig_out_beside(w, feet, &tools),
             resting,
         };
@@ -290,19 +310,28 @@ impl crate::Plan {
             }
             Rung::Wait | Rung::Forget => None,
         };
-        self.note(
-            tick,
-            format!("always: {}", rung.kind()),
-            format!(
-                "{} ({:?}); food {}, {} pickaxe uses, idle run {}, failed in a row {}",
-                if task.is_some() { "a task" } else { "no task" },
-                rung,
-                view.food,
-                view.pickaxe_uses,
-                self.idle_run,
-                self.failed_in_row
-            ),
-        );
+        let wait_noted = rung == Rung::Wait
+            && self
+                .events
+                .iter()
+                .rev()
+                .find(|e| e.what == "always: wait")
+                .is_some_and(|e| tick < e.tick + crate::IDLE_NOTE_TICKS);
+        if !wait_noted {
+            self.note(
+                tick,
+                format!("always: {}", rung.kind()),
+                format!(
+                    "{} ({:?}); food {}, {} pickaxe uses, idle run {}, failed in a row {}",
+                    if task.is_some() { "a task" } else { "no task" },
+                    rung,
+                    view.food,
+                    view.pickaxe_uses,
+                    self.idle_run,
+                    self.failed_in_row
+                ),
+            );
+        }
         if rung != Rung::Wait {
             let rest = r.rung_rest_ticks;
             let tries = r.rung_tries;
@@ -507,6 +536,21 @@ mod tests {
             ..v
         };
         assert_eq!(choose(&v, &rules()), Rung::Wait);
+    }
+
+    #[test]
+    fn a_night_hold_only_eats_or_waits() {
+        // Replay 1075: a hut being built; the ladder must not dig out of it.
+        let v = AlwaysView {
+            night_hold: true,
+            resting: Vec::new(),
+            falling: Some((0, 2, 1)),
+            dig_out: Some((1, 0, 0)),
+            ..fed()
+        };
+        assert_eq!(choose(&v, &rules()), Rung::Wait);
+        let v = AlwaysView { food: 10, ..v };
+        assert_eq!(choose(&v, &rules()), Rung::Eat);
     }
 
     #[test]
