@@ -8543,7 +8543,7 @@ impl Plan {
                         tick,
                         "armour after kit: begun".to_owned(),
                         format!(
-                            "the cast's kit is whole at {:?}, {missing} of 3 iron pieces missing, {} raw iron and {} ingots held: the row before the cast, {} ticks at most",
+                            "the cast's kit is whole at {:?}, {missing} of 4 pieces (shield, helmet, chestplate, leggings) missing, {} raw iron and {} ingots held: the row before the cast, {} ticks at most",
                             w.body.map(|b| path::feet_cell(b.pos)),
                             craft::count(w, data::ItemKind::RawIron),
                             craft::count(w, data::ItemKind::IronIngot),
@@ -8559,7 +8559,7 @@ impl Plan {
                     tick,
                     "armour after kit: over".to_owned(),
                     format!(
-                        "the clock ran out ({} ticks since {:?}) with {missing} of 3 pieces missing: the cast without them",
+                        "the clock ran out ({} ticks since {:?}) with {missing} of 4 pieces missing: the cast without them",
                         rules.clock_ticks, self.armour_since
                     ),
                 );
@@ -8574,7 +8574,7 @@ impl Plan {
                         tick,
                         "armour after kit: made".to_owned(),
                         format!(
-                            "helmet, chestplate and leggings held or worn, {} ticks after the row began",
+                            "shield, helmet, chestplate and leggings held or worn, {} ticks after the row began",
                             tick.saturating_sub(since)
                         ),
                     );

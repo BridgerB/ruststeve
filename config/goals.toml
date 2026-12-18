@@ -298,11 +298,15 @@ wants = [["item:raw_iron", 8], ["item:coal", 6]]
 id = "armour-after-kit"
 priority = 13
 until = "armour-after-kit"
-doc = "an iron helmet, chestplate and leggings, made after the cast's kit and before the portal"
-provides = [["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1]]
+doc = "a shield and an iron helmet, chestplate and leggings, made after the cast's kit and before the portal"
+# The shield first (1 ingot, 6 planks): race 50310904416 (lead JOURNAL Dec 18): 26 of 41 Nether
+# bots began the shield row on arriving in the Nether and 1 made one (the furnace for its ingot
+# had no room in the portal, 13 of 23 at once); the 7 spawner bots fought with none.
+provides = [["item:shield", 1], ["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1]]
 holds = [["tag:pickaxes", 1]]
-# Helmet 5, chestplate 8, leggings 7 ingots, and coal to smelt them, taken whenever exposed near.
-wants = [["item:raw_iron", 20], ["item:coal", 5]]
+# Shield 1, helmet 5, chestplate 8, leggings 7 ingots, and coal to smelt them, taken whenever
+# exposed near.
+wants = [["item:raw_iron", 21], ["item:coal", 5]]
 
 [[goal]]
 id = "portal"
