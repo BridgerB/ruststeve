@@ -90,9 +90,9 @@ mean_count = 1.0
 # (hardness 1.25, no drop by hand); 40 is two seconds.
 dig_max_ticks = 40
 # Item 2b (lead, Dec 18): the dig-in counts the held pickaxes and shovels, not the hand alone
-# (case 1053: an iron pickaxe held, "Granite ... does not dig by hand", idle all night). Off until
-# the always-a-task race proves it.
-dig_with_tools = false
+# (case 1053: an iron pickaxe held, "Granite ... does not dig by hand", idle all night). On with
+# config/always.toml's switch since Dec 18 (the same races judged both).
+dig_with_tools = true
 # The shaft's depth under the feet: three, so a pocket two high opens beside its foot with the
 # ground's own blocks over it (a zombie is two high and cannot follow into a one-wide sealed
 # pocket).

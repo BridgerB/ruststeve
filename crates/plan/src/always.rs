@@ -640,9 +640,9 @@ mod tests {
     }
 
     #[test]
-    fn compiled_rules_parse_and_are_off() {
+    fn compiled_rules_parse_and_are_on() {
         let r = AlwaysRules::compiled().unwrap();
-        assert!(!r.enabled);
+        assert!(r.enabled);
         assert_eq!(r.hungry_below, 14);
     }
 

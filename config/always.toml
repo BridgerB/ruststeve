@@ -4,7 +4,12 @@
 # reproduced, every one ending in "idle: waiting for retry", "wait (no candidate had a way)" or
 # "idle: nothing chosen" while the bot could act (gravel 3, wood with no way 2, starved 2,
 # water 2, night with no shelter 1, lava 1, silent 1).
-enabled = false
+# On since Dec 18 (overworld only, `dimensions` below): 9 of the 11 stuck cases get past their
+# wall with it; from spawn (race 50356737363 against sprint 50340631747) iron kits 68 vs 61 and
+# Nether 44 vs 40; from iron_kit snapshots on two fresh worlds, overworld only (runs 50400253438,
+# 50400265327 against 50385057963, 50385070821) Nether 11 of 16 vs 7 of 16. false: the planner
+# idles and waits as before.
+enabled = true
 # Idle choices in a row (the planner's own `idle_waits`) before the ladder is asked: one wait
 # (`IDLE_RUN`) for the chooser to settle, not the cap's thousands (case 1050 waited 8,878).
 idle_choices = 2
