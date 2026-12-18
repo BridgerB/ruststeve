@@ -1,6 +1,4 @@
-# tracker status, 2026-12-18 02:25 Denver
-2026-12-10 21:04 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
-2026-12-10 21:10 held: ci first: 4 ci.yml runs queued
+# tracker status, 2026-12-18 02:45 Denver
 2026-12-10 21:10 canary: fresh seeds from spawn today: 36 bots, 3 worlds, best forest (1 bots, fresh-581639776401207150, race-48481289227); wins today: 0 (from spawn 0, on unseen worlds 0)
 2026-12-10 21:15 held: ci first: 3 ci.yml runs queued
 2026-12-10 21:15 frontier: shore now at spawner (race-48258574611/snapshot-fortress-48258574611-race-48258574611-lane-7.tar.zst)
@@ -398,3 +396,6 @@
 2026-12-18 02:25 scheduler: 13 of 20 jobs running, 1 queued; tracker running 3 jobs, queued 0 requests ()
 2026-12-18 02:25 insight: run 50248660807 at 2026-12-18T08:44:23Z, newest run 2026-12-18T08:35:43Z
 2026-12-18 02:25 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none (0 bots, , race-); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-18 02:45 scheduler: 15 of 20 jobs running, 1 queued; tracker running 2 jobs, queued 0 requests ()
+2026-12-18 02:45 insight: run 50248660807 at 2026-12-18T08:44:23Z, newest run 2026-12-18T08:35:43Z
+2026-12-18 02:45 canary: fresh seeds from spawn today: 0 bots, 0 worlds, best none (0 bots, , race-); wins today: 0 (from spawn 0, on unseen worlds 0)
