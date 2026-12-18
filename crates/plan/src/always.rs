@@ -209,6 +209,35 @@ mod tests {
     }
 
     #[test]
+    fn granite_digs_in_with_a_pickaxe_not_by_hand() {
+        // Case 1053: "Granite under the feet does not dig by hand", an iron pickaxe held.
+        use data::{BlockKind, ItemKind};
+        let granite = Some(BlockKind::Granite);
+        assert!(!crate::food::night::tool_diggable(granite, &[], 40));
+        assert!(crate::food::night::tool_diggable(
+            granite,
+            &[ItemKind::IronPickaxe],
+            40
+        ));
+        assert!(crate::food::night::tool_diggable(
+            Some(BlockKind::Deepslate),
+            &[ItemKind::StonePickaxe],
+            40
+        ));
+        // Dirt still digs by hand; a shovel is not a pickaxe for stone.
+        assert!(crate::food::night::tool_diggable(
+            Some(BlockKind::Dirt),
+            &[],
+            40
+        ));
+        assert!(!crate::food::night::tool_diggable(
+            granite,
+            &[ItemKind::WoodenShovel],
+            40
+        ));
+    }
+
+    #[test]
     fn a_resting_rung_gives_the_next_its_turn_and_none_left_waits() {
         let v = AlwaysView {
             falling: Some((0, 2, 1)),

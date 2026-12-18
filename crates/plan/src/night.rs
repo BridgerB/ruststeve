@@ -122,6 +122,12 @@ pub struct NightRules {
     /// No near log within this many server ticks of a hurt (an arrow from a shooter unseen).
     #[serde(default)]
     pub log_hurt_ticks: u64,
+    /// Item 2b (lead, Dec 18): the dig-in counts the pickaxes and shovels held, not the hand
+    /// alone. Case 1053 (stuck rs-l05-b09, sprint 50241337631) stood all night on granite with
+    /// an iron pickaxe of 231 uses: "night: no shelter (... Granite under the feet does not dig
+    /// by hand)", then idle to the cap. false: the hand only (the old rule).
+    #[serde(default)]
+    pub dig_with_tools: bool,
 }
 
 const SIDES: [(i32, i32, i32); 6] = [
@@ -173,9 +179,44 @@ pub fn hand_diggable(k: Option<BlockKind>, max: u64) -> bool {
         })
 }
 
-/// Safe to dig `c` for a shelter: hand-diggable, no lava beside, and not water.
-fn diggable(w: &World, c: Cell, max: u64) -> bool {
-    hand_diggable(kind(w, c), max) && !lava_beside(w, c)
+/// `hand_diggable`, or broken by one of `tools` in `max` ticks with the same full-block drop
+/// (item 2b: a pickaxe takes stone, granite and deepslate in 12 to 23 ticks).
+pub fn tool_diggable(k: Option<BlockKind>, tools: &[ItemKind], max: u64) -> bool {
+    if hand_diggable(k, max) {
+        return true;
+    }
+    let Some(b) = k else {
+        return false;
+    };
+    full(Some(b))
+        && tools
+            .iter()
+            .any(|t| data::dig::break_ticks(b, Some(*t), false, true).is_some_and(|n| n <= max))
+        && data::generated::loot::drops_of(b).iter().any(|d| {
+            d.chance >= 1.0
+                && d.item
+                    .name()
+                    .and_then(BlockKind::from_name)
+                    .is_some_and(|x| full(Some(x)))
+        })
+}
+
+/// The pickaxes and shovels held, for `tool_diggable`.
+pub fn dig_tools(w: &World) -> Vec<ItemKind> {
+    crate::held(w)
+        .iter()
+        .filter(|(k, n)| {
+            **n > 0
+                && k.name()
+                    .is_some_and(|s| s.ends_with("_pickaxe") || s.ends_with("_shovel"))
+        })
+        .map(|(k, _)| *k)
+        .collect()
+}
+
+/// Safe to dig `c` for a shelter: diggable by hand or by `tools`, no lava beside.
+fn diggable(w: &World, c: Cell, max: u64, tools: &[ItemKind]) -> bool {
+    tool_diggable(kind(w, c), tools, max) && !lava_beside(w, c)
 }
 
 /// A held block that can be placed as a full block: the item names a block of full collision.
@@ -339,6 +380,11 @@ impl crate::Plan {
         tick: u64,
     ) -> Option<crate::Task> {
         let max = rules.dig_max_ticks;
+        let tools = if rules.dig_with_tools {
+            dig_tools(w)
+        } else {
+            Vec::new()
+        };
         loop {
             match night.phase {
                 Phase::Day | Phase::Out => {
@@ -365,7 +411,7 @@ impl crate::Plan {
                         continue;
                     }
                     let under = (feet.0, feet.1 - 1, feet.2);
-                    if diggable(w, under, max) {
+                    if diggable(w, under, max, &tools) {
                         night.phase = Phase::Shaft;
                         night.top = Some(feet);
                         continue;
@@ -427,7 +473,9 @@ impl crate::Plan {
                     }
                     let under = (feet.0, feet.1 - 1, feet.2);
                     let floor = (feet.0, feet.1 - 2, feet.2);
-                    if !diggable(w, under, max) || !(full(kind(w, floor)) || feet.1 - 1 <= bottom) {
+                    if !diggable(w, under, max, &tools)
+                        || !(full(kind(w, floor)) || feet.1 - 1 <= bottom)
+                    {
                         // A shaft cut short: wait in what there is.
                         return self.bare(
                             night,
@@ -447,7 +495,7 @@ impl crate::Plan {
                                 let over = (feet.0 + dx, feet.1 + 2, feet.2 + dz);
                                 [low, high]
                                     .iter()
-                                    .all(|c| open(kind(w, *c)) || diggable(w, *c, max))
+                                    .all(|c| open(kind(w, *c)) || diggable(w, *c, max, &tools))
                                     && full(kind(w, (low.0, low.1 - 1, low.2)))
                                     && !crate::stairs::falls(kind(w, over))
                                     && !open(kind(w, over))
