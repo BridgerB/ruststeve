@@ -41,6 +41,9 @@ In flight:
 
 The next item (designed, not started): **lava boxed at the feet**. Case: exact replay from `race-50241337631/snapshot-stuck-rs-l00-b12-50241337631-race-50241337631-lane-0.tar.zst` (seed badlands, cap 12,000) reproduces 1/1 (race 50308152382): every stairs heading refused for lava beside, nothing seals, capped in idle. Design: pull `home_seal`'s core (home.rs ~2843: a lava cell in reach, the top of its column, a solid neighbour to click, a filler from `endermen::FILLER`) into a pure fn over a hand-built view, e.g. `plan::seal::choose(feet, eye, lava, solid, filler) -> Option<(target, click, face)>`; `home_seal` calls it unchanged in behaviour; the stairs/mine boxed-by-lava path calls it with the cells its refusals name, behind a switch in config, ledger note "lava sealed at". Unit test on a hand-built one-cell sand island. Prove on the stuck case (before: boxed to the cap; after: out), then the other stuck cases (1034-1036), then a paired race. Branch name: `issue-lava-seal`.
 
+Runs in flight (Dec 18 7:10 AM): 1037 (#488 at cap 288,000, pair of sprint 50291155715); stuck cases 1034, 1038-1045 (1033, 1035, 1036 reproduced).
+Failed casts of 1012 (second cause): 11 of 17 are Op failures at the stand/room, 1 NoRefill (JOURNAL).
+
 Next:
 1. PR run on 9cbeb12b green -> sign off #488 (the manager merges it). After it merges: reset the session (LOOP 5), new item from the next sprint's count.
 2. The boxed-stair loop (sprint 50241337631's top signature, 12 bots "no progress in idle"; 4 in Boxed loops) is the likely next item: read 1025-1028.
