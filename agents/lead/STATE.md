@@ -29,18 +29,19 @@ Steps:
 - Deaths before the Nether were about a quarter of bots (skeleton arrows the biggest).
 - The old fleet's STATE files are in `agents/*/STATE.md`: fx-gear and fx-ready worked this wall (cast-first, the descent, remembered lava dropped twice). Read their dropped attempts before repeating one.
 
-## HANDOFF (Dec 18, 12:10 AM Denver)
+## HANDOFF (Dec 18, 1:20 AM Denver)
+
+The wall: getting into the Nether. Confirmed cause (race 993, JOURNAL): lava within 48 whose pool reads under 10 sources (`cast::spent`) passes over every landing, and the bot tunnels away from it (8 of 28 bots; 3 never cast, 2 cast 16,000-20,000 ticks later).
 
 In flight:
-- Branch `lead-cast-site` at f8a8a311: `crates/plan/src/cast_site.rs` (pure `choose_cast_site`, 9 unit tests), `config/cast_site.toml` (`enabled = false`), wired in `cast_task` via `Planner::cast_site_choice` (`cast-site seen|descend <ticks>` notes); plus an always-on note `cast-site none near: <site report>` when lava lies within 48 and every landing is passed over. CI on 35fea8c4 green (50241596086); CI on f8a8a31 green (50244793197). No PR yet.
-- Wide arms (director Dec 18 12:30 AM): req 996 switch off on lead-cast-site, req 997 switch on on lead-cast-site-on; badlands, jungle, pale-garden, far-fortress, 1 lane x 14 bots each, cap 72,000. Pool all 6 worlds per arm with 993/995.
-- After arm: req 995 on branch lead-cast-site-on (d859e0e4, only `enabled = true`; its unit test asserting off will fail there, never merge it), same seeds and cap as 993.
-- Counting race req 993 on lead-cast-site: seeds typecraft + cold, 1 lane each, 14 bots, spawn, cap 72,000, switch off. Read: how many bots write `cast-site none near`, how long from the first to their cast (or the cap), and which report column is non-zero (refused/spent, behind, footprint, blocks, station).
-- hal's sprint on main, run 50241337631 (cap 288,000): wake-after set. The first sprint measuring #455/#473/#475 together at the long cap. Re-read the wall from it (director/sprint-time.ts on its batches).
-
-Findings so far (JOURNAL): seen far lava before the descent: ~3 of 67 descending bots, so the chooser switch alone will be flat. Post-kit time: tunnel at y -54 20-25%, own stairs 10-15%. Candidate cause 2: lava near but every site refused/spent (rs-l00-b05 tunnelled past it, walked back 3,000 ticks later and cast).
+- Branch `lead-cast-site` at d6efdcef: cast_site.rs (`choose_cast_site` with Seen / Look / Descend, `spent_only(report)`, unit tests), `config/cast_site.toml` (`enabled = false`, `look_extra_ticks`, `look_near`), cast.rs SiteReport `refused` + `spent` counters, `Planner::look_at_pool`. CI req 1001 (earlier heads green: 35fea8c4, f8a8a31).
+- Before arm (switch off, f8a8a31): race 993 done (50244811648, nether 9/28) + req 996 (badlands, jungle, pale-garden, far-fortress).
+- After arm, Look (switch on, `lead-cast-look-on` acbd0d1a): req 1002, all 6 worlds, 1 lane x 14 bots, cap 72,000.
+- Old after arm (switch on, no Look, `lead-cast-site-on` d859e0e4): req 995 + 997. Superseded; read only for how often `cast-site seen` fired.
+- hal's sprint on main 50241337631 (cap 288,000): wake-after set.
+- Never merge `lead-cast-site-on` or `lead-cast-look-on`: switch-on copies whose unit test asserting off fails.
 
 Next:
-1. Race 993 back: if `none near` is common, read which column refuses and fix that rule (`spent` counts only sources already seen within 48 of the feet: a pool half-seen from a tunnel reads small).
-2. Sprint 50241337631 back: recount the wall at cap 288,000; publish its biggest failure's replay (LOOP 3.4).
-3. Then decide: race the cast_site switch, or grow its descent option (caves seen at depth via iron::cave_near with a lava band). The furnace press loop (72 furnaces in one bot) is a separate small item.
+1. CI 1001: fix any compile/clippy/test failure (no local builds), re-request.
+2. 1002 vs 993 + 996: nether k/n per world, ticks kit to nether, count of `cast-site look` notes and of `lava at ... given up` with `cast-site look:` reasons (looks that found the pool small). Better on the target and no drop elsewhere: flip `enabled = true` on lead-cast-site, CI, write the PR body to agents/lead/pr-lead-cast-site.md, open the PR, ready.txt + director/verified.txt. Flat or worse: JOURNAL why, drop.
+3. Sprint 50241337631: recount the wall at cap 288,000; publish its biggest failure's replay (LOOP 3.4).

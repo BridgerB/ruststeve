@@ -1,1 +1,1 @@
-Nether entry: lava near refused (cast-site none-near count, race 993); chooser switch off, CI 992
+Nether entry: lava near refused as spent -> CastSite::Look (d6efdcef); CI 1001, after arm 1002 vs 993+996
