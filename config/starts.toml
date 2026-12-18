@@ -92,6 +92,7 @@ places = [[37.5, -52, -74.5], [-64.5, -54, 23.5], [-16.5, -54, -87.5], [-63.5, -
 # setup data only, never read by the bot).
 [[start]]
 name = "nether"
+any_world = true
 stage = "nether"
 place = { dimension = "minecraft:the_nether", x = 0.5, y = 64, z = 0.5 }
 kit = [["iron_pickaxe", 1], ["stone_pickaxe", 1], ["stone_sword", 1], ["flint_and_steel", 1], ["bucket", 1], ["water_bucket", 1], ["cobblestone", 64], ["cooked_beef", 16], ["crafting_table", 1], ["stick", 8]]
@@ -307,6 +308,7 @@ kit = [["ender_eye", 13], ["iron_sword", 1], ["stone_pickaxe", 3], ["cooked_beef
 # (5x5 obsidian at y 48, air above).
 [[start]]
 name = "dev-end-arrival"
+any_world = true
 stage = "end"
 place = { dimension = "minecraft:the_end", x = 100.5, y = 49, z = 0.5 }
 kit = [["iron_sword", 1], ["stone_pickaxe", 3], ["cooked_beef", 32], ["cobblestone", 128], ["water_bucket", 1], ["iron_helmet", 1], ["iron_chestplate", 1], ["iron_leggings", 1], ["iron_boots", 1], ["shield", 1]]
@@ -319,6 +321,7 @@ setup = [
 # stock as 20e makes, for the crystals (20f).
 [[start]]
 name = "dev-end-island"
+any_world = true
 stage = "end"
 place = { dimension = "minecraft:the_end", x = 20.5, y = 80, z = 0.5 }
 spread = 4
@@ -329,6 +332,7 @@ kit = [["iron_sword", 1], ["stone_pickaxe", 3], ["cooked_beef", 32], ["end_stone
 # its first race that none is left (the ledger's CrystalSeen count) and says if the kill missed.
 [[start]]
 name = "dev-end-no-crystals"
+any_world = true
 stage = "end"
 place = { dimension = "minecraft:the_end", x = 20.5, y = 80, z = 0.5 }
 spread = 4
@@ -499,3 +503,17 @@ setup = [
   "item replace entity {bot} armor.chest with minecraft:iron_chestplate",
   "item replace entity {bot} armor.legs with minecraft:iron_leggings",
 ]
+
+# dev-eyes-at-spawn (the stage gym, 2026-12-18): at spawn on any seed with the eyes made, for the
+# legs no real snapshot off typecraft reaches yet: the throws, the walk to the stronghold, the dig
+# to the portal room, the End's kit and the frames. The kit is made up, not measured: what a bot
+# leaving the Nether on the lean route holds (iron pickaxe, bucket, flint and steel, stone tools,
+# food, wood), 14 eyes (12 frames and 2 for breaks), and iron armour and a shield so the practice
+# measures the legs and not the walk's fights. Each bot to the surface within 64.
+[[start]]
+name = "dev-eyes-at-spawn"
+any_world = true
+stage = "pearls_12"
+place = "spawn"
+spread = 64
+kit = [["ender_eye", 14], ["iron_pickaxe", 1], ["stone_pickaxe", 2], ["iron_sword", 1], ["stone_axe", 1], ["stone_shovel", 1], ["water_bucket", 1], ["flint_and_steel", 1], ["cooked_beef", 48], ["oak_log", 16], ["cobblestone", 64], ["crafting_table", 1], ["stick", 8], ["iron_helmet", 1], ["iron_chestplate", 1], ["iron_leggings", 1], ["iron_boots", 1], ["shield", 1]]
