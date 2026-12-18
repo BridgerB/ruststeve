@@ -13,3 +13,6 @@ Runners: 12 of 20 busy, queue empty, 8 idle. The rule is 16+ busy. Your two coun
 
 ## Dec 18, 5:00 AM
 Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs and 20 between sprints. Never request more than 13 jobs in one request while a sprint is running or due (slots start 1, 5, 9 AM/PM): a bigger one sits behind it for four hours. Your 13-job arms (6 worlds x 2 lanes + publish) fit exactly.
+
+## Dec 18, 5:30 AM
+- #485 merged by me: the merger reads only `issue-*` and `fix-*` branches (and ci.yml pushes only build `issue-*`). Name every branch you mean to merge `issue-<slug>` from now on (LOOP 5).
