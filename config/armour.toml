@@ -1,8 +1,14 @@
-# The armour-after-kit row's bound (config/route.toml [switch] armour_after_kit; plan::armour).
-# Read at compile time (plan::armour::ARMOUR_TOML).
+# The armour-after-kit row's bound and pieces (config/route.toml [switch] armour_after_kit;
+# plan::armour). Read at compile time (plan::armour::ARMOUR_TOML).
 [armour]
 # Ticks the row may run from the first tick it is chosen before the race casts without the rest
-# (a progress invariant, brain/ruststeve/design/progress-invariants.md). 12,000 ticks (10 game
-# minutes) is a first bound, not a measurement: the paired race (lead JOURNAL Dec 18) counts the
-# row's "armour after kit: over" notes and how long the made ones took, and sets it from that.
-clock_ticks = 12000
+# (a progress invariant, brain/ruststeve/design/progress-invariants.md). Practice race
+# 50385022485 (Dec 18, 7 bots): the shield was held 340, 620, 660, 1,000 and 1,840 ticks after
+# the row began in five bots and 6,700 and 8,380 in two with no iron at hand. 3,000 covers the
+# five and gives the other two up.
+clock_ticks = 3000
+# The items the row makes: config/goals.toml's `armour-after-kit` provides (a test holds them
+# equal). The shield alone: with the iron helmet, chestplate and leggings too (12,000 ticks) the
+# from-spawn race 50364813659 reached the Nether with 27 of 84 bots against 41 without the row,
+# and of 49 that began it 12 made the set.
+pieces = ["shield"]

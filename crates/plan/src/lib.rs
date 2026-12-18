@@ -8533,7 +8533,9 @@ impl Plan {
             .dimension
             .as_ref()
             .is_some_and(|d| d.name == "minecraft:overworld");
-        let missing = armour::missing(w);
+        let rules = armour::ArmourRules::compiled();
+        let missing = armour::missing(w, &rules);
+        let pieces = rules.pieces.len();
         let v = armour::ArmourView {
             on: self.armour_after_kit,
             lean_race: self.aim == Aim::Race && w.lean_route(),
@@ -8542,7 +8544,6 @@ impl Plan {
             at_portal: self.portal.is_some() || self.kit_row || self.shield_only,
             missing,
         };
-        let rules = armour::ArmourRules::compiled();
         match armour::step(&v, self.armour_since, tick, &rules) {
             armour::ArmourStep::Make => {
                 if self.armour_since.is_none() {
@@ -8551,8 +8552,10 @@ impl Plan {
                         tick,
                         "armour after kit: begun".to_owned(),
                         format!(
-                            "the cast's kit is whole at {:?}, {missing} of 4 pieces (shield, helmet, chestplate, leggings) missing, {} raw iron and {} ingots held: the row before the cast, {} ticks at most",
+                            "the cast's kit is whole at {:?}, {missing} of {} pieces ({}) missing, {} raw iron and {} ingots held: the row before the cast, {} ticks at most",
                             w.body.map(|b| path::feet_cell(b.pos)),
+                            pieces,
+                            rules.pieces.join(", "),
                             craft::count(w, data::ItemKind::RawIron),
                             craft::count(w, data::ItemKind::IronIngot),
                             rules.clock_ticks
@@ -8567,8 +8570,8 @@ impl Plan {
                     tick,
                     "armour after kit: over".to_owned(),
                     format!(
-                        "the clock ran out ({} ticks since {:?}) with {missing} of 4 pieces missing: the cast without them",
-                        rules.clock_ticks, self.armour_since
+                        "the clock ran out ({} ticks since {:?}) with {missing} of {} pieces missing: the cast without them",
+                        rules.clock_ticks, self.armour_since, pieces
                     ),
                 );
                 false
@@ -8582,7 +8585,8 @@ impl Plan {
                         tick,
                         "armour after kit: made".to_owned(),
                         format!(
-                            "shield, helmet, chestplate and leggings held or worn, {} ticks after the row began",
+                            "{} held or worn, {} ticks after the row began",
+                            rules.pieces.join(", "),
                             tick.saturating_sub(since)
                         ),
                     );

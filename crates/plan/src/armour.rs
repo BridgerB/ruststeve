@@ -1,10 +1,12 @@
-//! Armour after the kit (config/route.toml [switch] `armour_after_kit`, off by default; director
-//! Dec 18 11:00 AM). Lead's count of the 5 AM sprint 50291155715: 52 of 84 bots died and none of
-//! the 52 had made one piece of armour; 32 died defending. On the lean route the gate is an iron
-//! pickaxe and armour is never made. This row asks for a shield, the iron helmet, chestplate and leggings
-//! once the cast's kit is whole and before a portal is lit, bounded by a clock
-//! (config/armour.toml): past it the race casts bare, as before. A pure step decides it; the
-//! planner (`Plan::armour_wanted`) notes each start, the made set and the clock running out.
+//! A shield after the kit (config/route.toml [switch] `armour_after_kit`, off by default;
+//! director Dec 18 11:00 AM). On the lean route the gate is an iron pickaxe: no armour is made,
+//! and the shield made on arriving in the Nether fails beside its portal (1 of 26 and 0 of 22
+//! attempts in races 50310904416 and 50340631747). This row makes the pieces listed in
+//! config/armour.toml once the cast's kit is whole and before a portal is lit, bounded by a
+//! clock: past it the race casts with what it has. The first row asked for three iron pieces
+//! too and cost the Nether from spawn (race 50364813659: 27 bots against 41), so the pieces are
+//! data and the list is the shield alone. A pure step decides; the planner
+//! (`Plan::armour_wanted`) notes each start, the made set and the clock running out.
 
 use serde::Deserialize;
 use world::World;
@@ -15,19 +17,13 @@ pub const ARMOUR_TOML: &str = include_str!("../../../config/armour.toml");
 /// The goal row's id in config/goals.toml.
 pub const ROW: &str = "armour-after-kit";
 
-/// The pieces the row makes (config/goals.toml `armour-after-kit` provides).
-pub const PIECES: [data::ItemKind; 4] = [
-    data::ItemKind::Shield,
-    data::ItemKind::IronHelmet,
-    data::ItemKind::IronChestplate,
-    data::ItemKind::IronLeggings,
-];
-
 /// config/armour.toml [armour]: each number with its source there.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct ArmourRules {
     /// Ticks the row may run from the first tick it is chosen.
     pub clock_ticks: u64,
+    /// The items the row makes, by name: the goal row's `provides` (a test holds them equal).
+    pub pieces: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -43,10 +39,13 @@ impl ArmourRules {
             .map_err(|e| e.to_string())
     }
 
-    /// The compiled-in rules; a file that does not parse is a clock of 0 (the row never runs),
-    /// and the unit test below holds that it parses.
+    /// The compiled-in rules; a file that does not parse is no pieces and a clock of 0 (the row
+    /// never runs), and the unit test below holds that it parses.
     pub fn compiled() -> Self {
-        Self::parse(ARMOUR_TOML).unwrap_or(Self { clock_ticks: 0 })
+        Self::parse(ARMOUR_TOML).unwrap_or(Self {
+            clock_ticks: 0,
+            pieces: Vec::new(),
+        })
     }
 }
 
@@ -63,7 +62,7 @@ pub struct ArmourView {
     pub kit: bool,
     /// A portal is lit or the shield / nether-kit rows at the portal run.
     pub at_portal: bool,
-    /// Pieces of `PIECES` neither worn nor held.
+    /// Pieces of the rules neither worn nor held.
     pub missing: usize,
 }
 
@@ -89,11 +88,12 @@ pub fn step(v: &ArmourView, since: Option<u64>, tick: u64, r: &ArmourRules) -> A
     }
 }
 
-/// Pieces of `PIECES` neither worn nor held.
-pub fn missing(w: &World) -> usize {
-    PIECES
+/// Pieces of the rules neither worn nor held (a name the game does not know is not counted).
+pub fn missing(w: &World, r: &ArmourRules) -> usize {
+    r.pieces
         .iter()
-        .filter(|k| crate::craft::count(w, **k) == 0)
+        .filter_map(|n| data::ItemKind::from_name(n))
+        .filter(|k| crate::craft::count(w, *k) == 0)
         .count()
 }
 
@@ -108,14 +108,25 @@ mod tests {
             overworld: true,
             kit: true,
             at_portal: false,
-            missing: 4,
+            missing: 1,
+        }
+    }
+
+    fn rules(clock_ticks: u64, pieces: &[&str]) -> ArmourRules {
+        ArmourRules {
+            clock_ticks,
+            pieces: pieces.iter().map(|s| (*s).to_owned()).collect(),
         }
     }
 
     #[test]
-    fn the_compiled_rules_parse_and_the_row_is_in_the_goal_table() {
+    fn the_compiled_pieces_are_the_goal_rows_and_every_one_is_an_item() {
         let r = ArmourRules::parse(ARMOUR_TOML).unwrap();
         assert!(r.clock_ticks > 0);
+        assert!(!r.pieces.is_empty());
+        for p in &r.pieces {
+            assert!(data::ItemKind::from_name(p).is_some(), "{p}");
+        }
         let t: toml::Value = toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
         let row = t["goal"]
             .as_array()
@@ -124,21 +135,18 @@ mod tests {
             .find(|g| g["id"].as_str() == Some(ROW))
             .unwrap();
         assert_eq!(row["until"].as_str(), Some(ROW));
-        let provides: Vec<&str> = row["provides"]
+        let provides: Vec<String> = row["provides"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|p| p[0].as_str().unwrap())
+            .map(|p| {
+                p[0].as_str()
+                    .unwrap()
+                    .trim_start_matches("item:")
+                    .to_owned()
+            })
             .collect();
-        assert_eq!(
-            provides,
-            [
-                "item:shield",
-                "item:iron_helmet",
-                "item:iron_chestplate",
-                "item:iron_leggings"
-            ]
-        );
+        assert_eq!(provides, r.pieces);
     }
 
     #[test]
@@ -151,7 +159,7 @@ mod tests {
 
     #[test]
     fn the_row_runs_after_the_kit_until_made_or_the_clock() {
-        let r = ArmourRules { clock_ticks: 100 };
+        let r = rules(100, &["shield"]);
         assert_eq!(step(&view(), None, 5, &r), ArmourStep::Make);
         assert_eq!(step(&view(), Some(5), 104, &r), ArmourStep::Make);
         assert_eq!(step(&view(), Some(5), 105, &r), ArmourStep::Over);
@@ -164,7 +172,7 @@ mod tests {
 
     #[test]
     fn the_row_waits_for_the_kit_and_stops_at_the_portal() {
-        let r = ArmourRules { clock_ticks: 100 };
+        let r = rules(100, &["shield"]);
         for v in [
             ArmourView {
                 on: false,
@@ -193,14 +201,12 @@ mod tests {
 
     #[test]
     fn worn_or_held_pieces_count_as_made() {
+        let r = rules(100, &["shield", "iron_helmet", "iron_leggings"]);
         let mut w = World::new();
-        assert_eq!(missing(&w), 4);
+        assert_eq!(missing(&w, &r), 3);
         w.inventory.slots.insert(5, (data::ItemKind::IronHelmet, 1));
-        w.inventory
-            .slots
-            .insert(20, (data::ItemKind::IronLeggings, 1));
-        assert_eq!(missing(&w), 2);
+        assert_eq!(missing(&w, &r), 2);
         w.inventory.slots.insert(45, (data::ItemKind::Shield, 1));
-        assert_eq!(missing(&w), 1);
+        assert_eq!(missing(&w, &r), 1);
     }
 }
