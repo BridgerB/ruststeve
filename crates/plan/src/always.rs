@@ -24,6 +24,9 @@ pub struct AlwaysRules {
     pub rung_rest_ticks: u64,
     pub failed_tasks: u32,
     pub rung_tries: u32,
+    /// Dimensions the ladder is asked in, by name; empty is everywhere.
+    #[serde(default)]
+    pub dimensions: Vec<String>,
     /// A rung's own firings before it rests, by its kind name, in place of `rung_tries`.
     #[serde(default)]
     pub tries: std::collections::BTreeMap<String, u32>,
@@ -41,6 +44,12 @@ impl AlwaysRules {
     pub fn compiled() -> Result<Self, String> {
         Self::parse(ALWAYS_TOML)
     }
+}
+
+/// Whether the ladder is asked in this dimension: no list is everywhere, and an unknown
+/// dimension is not asked under a list.
+pub fn in_dimension(r: &AlwaysRules, dimension: Option<&str>) -> bool {
+    r.dimensions.is_empty() || dimension.is_some_and(|d| r.dimensions.iter().any(|n| n == d))
 }
 
 pub type Cell = (i32, i32, i32);
@@ -292,6 +301,7 @@ impl crate::Plan {
             .map(|c| c.kind.clone())
             .collect();
         let due = r.enabled
+            && in_dimension(&r, w.dimension.as_ref().map(|d| d.name.as_str()))
             && ((idle && self.idle_run + 1 >= u64::from(r.idle_choices))
                 || self.failed_in_row >= r.failed_tasks
                 || !held.is_empty());
@@ -585,9 +595,24 @@ mod tests {
             rung_rest_ticks: 1200,
             failed_tasks: 6,
             rung_tries: 6,
+            dimensions: Vec::new(),
             tries: std::collections::BTreeMap::new(),
             hold: std::collections::BTreeMap::new(),
         })
+    }
+
+    #[test]
+    fn the_ladder_is_asked_only_in_its_listed_dimensions() {
+        let mut r = rules();
+        r.dimensions = vec!["minecraft:overworld".to_owned()];
+        assert!(in_dimension(&r, Some("minecraft:overworld")));
+        assert!(!in_dimension(&r, Some("minecraft:the_nether")));
+        assert!(!in_dimension(&r, None));
+        r.dimensions.clear();
+        assert!(in_dimension(&r, Some("minecraft:the_nether")));
+        assert!(in_dimension(&r, None));
+        let compiled = AlwaysRules::parse(ALWAYS_TOML).unwrap();
+        assert_eq!(compiled.dimensions, ["minecraft:overworld"]);
     }
 
     /// A view whose Forget rung has fired and rests: the rungs under it are judged.
