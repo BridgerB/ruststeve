@@ -2,3 +2,4 @@
 2026-12-18 lead-cast-site 9cbeb12b 50308304952 agents/lead/pr-lead-cast-site.md Part of #488
 2026-12-18 site-replay-rs-l00-b08 5298f5f8 50351242017 agents/lead/pr-site-replay-rs-l00-b08.md Part of #489 (no issue; LOOP replay; ci.yml skips site/**, the check is probe 50351242017: svelte-check 0 errors, vite build)
 2026-12-18 issue-task-always b31baa56 50362637396 agents/lead/pr-issue-task-always.md Part of #490 (switches off; CI requested via the scheduler since issue-* PR runs skip)
+2026-12-18 issue-armour-after-kit abe069ee 50398299062 agents/lead/pr-issue-armour-after-kit.md Part of #497 (switch off; CI requested via the scheduler)
