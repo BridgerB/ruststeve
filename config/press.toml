@@ -1,0 +1,11 @@
+# The stone press (overworld-leg wall 12, plan::press): junk stone over the cobblestone keep is
+# crafted eight to one into furnaces, a slot for 512 stone, at a table at hand.
+#
+# Stacks of furnaces the press fills at most. 4 was the bound set by race 47819125662 (three
+# bots with 64 furnaces and ~400 loose stone in seven slots, every craft failing), before the
+# junk drop threw stacks clear of the feet (toss.rs, issue #207). With the throw, stone past one
+# stack of furnaces goes by the junk drop instead: the press filled up to 153 furnaces (1,224
+# stone) in the stuck cases of sprint 50241337631 (requests 1026-1028, 1049), every one a table
+# put down, a craft and the table dug again for a slot nothing used. 1: one slot of furnaces,
+# the kit's furnace among them; 4 is the old behaviour.
+stacks = 1
