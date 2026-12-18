@@ -17,17 +17,24 @@ ruststeve was started on FUNCTIONAL.md (in the repo) and clojurecraft's docs/RIC
 - **Grow, don't break.** New code goes beside the old behind a switch in config, is measured, then the old path is deleted in its own PR. Never rename a recorded field.
 - **Simple.** Separate what the bot knows, what it decides and what it does. One generic `Ledger` of (what, where, until, count) instead of one more `*_tries`/`*_since`/`*_at` field. Delete the issue-number comments and splice markers in code you replace.
 
-## 3. The 4-hour cycle
+## 3. The stage gym (Dec 18, replaces the 4-hour cycle)
 
-hal's tracker runs a sprint at the start of each cycle: current main, 8 lanes of 14 bots (4 fixed scoreboard worlds, 4 fresh seeds), cap 288,000 ticks. It holds 8 runners. You have up to 12.
+A win is 27 stage legs in a row. From spawn the late legs get no tries, so they are practised directly: every leg from a start right before it, on worlds the bot was not tuned on, in races of 20 to 40 minutes. The scoreboard is **step success per leg on unseen worlds**; the product of the legs is the projected win rate. The from-spawn sprint (hal's tracker, every 8 hours: 5 AM, 1 PM, 9 PM Denver, 6 worlds of 14, cap 288,000) is the honest check that no earlier leg dropped.
 
-Each cycle:
-1. Read the sprint: which step loses the most bots, and from the case files and ledgers its biggest cause (count it; a cause is a hypothesis until one bot's ledger lines confirm it).
-2. Work that one cause, with one change in the direction of section 2.
-3. Prove it (section 4), sign it off, let the merger land it.
-4. After the sprint, publish the replay of the biggest failure on the site's replay page so Bridger can see it, and note its URL in your JOURNAL.
+Who works on what (so two people never edit one file):
+- **You: bot behaviour.** `crates/plan`, `crates/world`, `crates/memory`, `crates/physics`, `config/goals.toml` and the other behaviour config, `cases/`.
+- **The manager: the tooling.** `.github/workflows/`, `crates/results`, `crates/bot/src/bin/race.rs`, the shell loop in `crates/bot/src/lib.rs`, `crates/xtask`, `config/starts.toml`, `site/`. If you need a change there, write it in ask.txt and the manager makes it.
+- **hal's tracker: the gym dispatcher.** It keeps about 8 runners on practice races for every leg that has a snapshot. You do not need to request those.
 
-**Runners stay balanced and near full (Bridger, Dec 17): binding.** At least 16 of the 20 runners busy at all times (the sprint holds 9, so you hold about 8 to 11), and never a backed-up queue: nothing of yours should wait more than about 20 minutes to start. Fill idle runners with useful work (probes on recordings, the next arm, sim cases on more snapshots, more bots on a paired race); do not stack requests that cannot start within the hour, cancel stale ones (run-mine cancel). Check run-board at the start and end of every turn. While one proof runs, read cases and write the next unit test. Never more than one wall at a time unless the sprint shows it moved.
+Your loop:
+1. **Pick by the board**: the leg with the lowest step success that has 16 or more tries; ties go to the earlier leg. Until the board exists (the manager is building it), the order is: finish what is in flight (furnace press, armour after kit, the always rule on), then deaths as one survival rule across every leg, then blaze rods and pearls. Up to **three legs in flight at once**: each loop is short now.
+2. **Read locally first.** `batches-<id>.tar.zst` on a race's release holds every bot's final case, ledger and senses: download it into /workspace/scratch and read it there. A count never needs a runner. The ledger's `Hit` facts carry the health after each blow.
+3. **Prove in order**: a unit test or an exact case in the simulator (minutes), then ONE paired practice race on that leg's own snapshots: `start=snapshot`, a `snapshot-<stage>` from a non-typecraft world, `until=<next stage>` once the manager lands it (a short cap until then), 8 bots an arm, 2 or more unseen worlds. Not a 288,000-tick race from spawn.
+4. Merge behind a switch; the next sprint confirms.
+5. The four spots still fitted to `typecraft` are yours as each leg's practice comes up, each rebuilt from what the bot sees: the End kit's way up (`[end_kit] way_up/way/wood_points`) from its own stairs; `BRIDGE_FLOOR` from the island edge it sees; the spike order from the crystals and blocks it sees; the `[home] portal` fallback from memory only.
+6. After each sprint, publish the replay of its biggest failure on the site's replay page and note its URL in JOURNAL.
+
+**Runners stay balanced and near full (Bridger, Dec 17): binding.** At least 16 of the 20 busy; nothing of yours waiting more than about 20 minutes. The gym holds about 8, the sprint 7 while it runs, the rest are yours. Cancel stale requests (run-mine cancel). Check run-board at the start and end of every turn.
 
 ## 4. The bar for a change
 
