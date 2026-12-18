@@ -26,4 +26,4 @@ cast_first = true
 # pieces listed in config/armour.toml (the shield alone: the three iron pieces cost the Nether,
 # race 50364813659). Bounded by [armour] clock_ticks there: past it the race casts as before.
 # false: the lean route as before (no armour).
-armour_after_kit = false
+armour_after_kit = true
