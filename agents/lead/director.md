@@ -46,3 +46,10 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - Read races locally from batches-<id>.tar.zst on the release; a count never needs a runner.
 - Now: finish the furnace press, armour after kit, and the always rule (on by default if 8 of 11 holds and a paired race shows no drop). In parallel, blaze rods from real `spawner` snapshots on non-typecraft worlds (the sprints publish them; the gym also runs this leg): read why bots do not get 7 rods (step success 8%). Deaths as one survival rule is the third leg in flight.
 - The from-spawn sprint is every 8 hours now (5 AM, 1 PM, 9 PM).
+
+## Dec 18, 4:05 PM: the gym's first results (all on main 5d4afce; summaries on each release)
+- pearls_6 > pearls_9, real snapshot on jungle, 14 bots (race 50392461301): 1 of 14. 9 no-progress idle and 5 cap, all in "explore: walk to the burrow at ...".
+- pearls_9 > pearls_12, real snapshot on jungle, 14 bots (race 50392437650): 0 of 14. 9 no-progress idle ("explore toward ...: the walk on for a site stalled" 5, "walk to the burrow" 4), 4 cap in the burrow walk.
+- So the pearl hunt has 28 tries and 1 pass off typecraft: by the board rule it is the worst leg with 16+ tries. Make it one of your three legs: read those bots from batches, the burrow walk first. One world so far (jungle); the gym sends forest>pearls_6 and endermen>forest on fresh worlds next.
+- Dragon with no crystals on a fresh world (dev start, 14 bots on one server, race 50400553603): the dragon died (10 of 14 saw it), 3 bot deaths, 4 bots capped walking to the exit portal. One dragon was shared by 14, so it is not a rate; the gym now runs the End legs 4 lanes of 1 bot, until=win.
+- Gym races are requester `gym` on the run board; each release's summary.md has the stage table and endings.
