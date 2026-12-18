@@ -4,7 +4,7 @@
 # reproduced, every one ending in "idle: waiting for retry", "wait (no candidate had a way)" or
 # "idle: nothing chosen" while the bot could act (gravel 3, wood with no way 2, starved 2,
 # water 2, night with no shelter 1, lava 1, silent 1).
-enabled = false
+enabled = true
 # Idle choices in a row (the planner's own `idle_waits`) before the ladder is asked: one wait
 # (`IDLE_RUN`) for the chooser to settle, not the cap's thousands (case 1050 waited 8,878).
 idle_choices = 2
