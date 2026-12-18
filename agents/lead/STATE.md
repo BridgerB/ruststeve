@@ -25,26 +25,28 @@ Steps:
 
 ## Also known
 
-- Every bot presses stone into furnaces over 100 times: a loop worth a look after the wall.
+- The stone press: item 2a (HANDOFF).
 - Deaths before the Nether were about a quarter of bots (skeleton arrows the biggest).
 - The old fleet's STATE files are in `agents/*/STATE.md`: fx-gear and fx-ready worked this wall (cast-first, the descent, remembered lava dropped twice). Read their dropped attempts before repeating one.
 
-## HANDOFF (Dec 18, 5:45 AM Denver)
+## HANDOFF (Dec 18, 7:55 AM Denver)
 
-Item 1 (Nether entry, the cast site) is at its PR. Cause: lava within 48 passed over because the seen pool read under 10 sources (`cast::spent`); fix: `unseen_sources = 7` in the pool rule, plus the cast site as a pure priced choice. Race 1012 on vs three off races: nether 60/168 vs 50/168, fortress 15 vs 8, no step dropped.
+Item 1 (Nether entry, the cast site) MERGED: PR #488 (merge b760a181, by the manager). Cause: lava within 48 passed over because the seen pool read under 10 sources (`cast::spent`); fix `unseen_sources = 7` plus the cast site as a pure priced choice. Race 1012 on vs off: nether 60/168 vs 50/168, fortress 15 vs 8-10. If main's CI on b760a181 goes red, that is the first item (director 7:30 AM).
 
-In flight:
-- PR #488 SIGNED OFF (ready.txt, verified.txt; the manager merges), branch `lead-cast-site` at 9cbeb12b (enabled = true; lava_hunt decoys spread, second fix), clean on main 80dac26e. CI is the PR run 50308304952 on 9cbeb12b (wake-after set; earlier 50298461193 and 50304650079 failed lava_hunt fixture tests) (wake-after set; never also request CI for a PR head). When green: add `2026-12-18 lead-cast-site 9cbeb12b <run> agents/lead/pr-lead-cast-site.md Part of #488` to ready.txt and `lead-cast-site 9cbeb12b` to director/verified.txt. If main moves before the merge: merge main in, CI again, re-sign the new head.
-- Req 1017 (off, 8c6942f0, 2 lanes a world): when it lands, add its numbers to the PR body (gh pr edit 488 --body-file).
-- Next wall cases, exact 1-bot replays on main (sprint 50241337631): prewall (kit-time) 1025 rs-l00-b12 NOT reproduced (entered the Nether), 1026-1028 running; stuck snapshots (in the loop, cap 12,000): 1033 rs-l00-b12, 1034 rs-l01-b12, 1035 rs-l02-b12, 1036 rs-l04-b00. Read: reproduces k/4, Boxed count, refusal reasons. An exact case needs seed= matching the snapshot's lane.
-- Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep-on (switch-on copies). lead-replay-view: the view binary for replays (probe-only).
+Director 7:30 AM (agents/lead/director.md): (1) fix the furnace press small, now, on `issue-furnace-press`; (2) the stuck cases are ONE invariant, not five patches: "some task is always chosen" (dig out, or eat / wait safely) as one pure selector rule, proven on all 7 stuck cases.
 
-The next item (designed, not started): **lava boxed at the feet**. Case: exact replay from `race-50241337631/snapshot-stuck-rs-l00-b12-50241337631-race-50241337631-lane-0.tar.zst` (seed badlands, cap 12,000) reproduces 1/1 (race 50308152382): every stairs heading refused for lava beside, nothing seals, capped in idle. Design: pull `home_seal`'s core (home.rs ~2843: a lava cell in reach, the top of its column, a solid neighbour to click, a filler from `endermen::FILLER`) into a pure fn over a hand-built view, e.g. `plan::seal::choose(feet, eye, lava, solid, filler) -> Option<(target, click, face)>`; `home_seal` calls it unchanged in behaviour; the stairs/mine boxed-by-lava path calls it with the cells its refusals name, behind a switch in config, ledger note "lava sealed at". Unit test on a hand-built one-cell sand island. Prove on the stuck case (before: boxed to the cap; after: out), then the other stuck cases (1034-1036), then a paired race. Branch name: `issue-lava-seal`.
+Item 2a, furnace press (in flight): branch `issue-furnace-press` at 10eeebfb, pushed, NO PR yet. config/press.toml `stacks = 1` (was the const PRESS_STACKS 4); new pure `plan::press::press_ok(over, furnaces, stacks)` with unit tests; press_recipe asks it; toss.rs test renamed `the_press_stops_at_one_stack_of_furnaces`. RISK: the 4-stack bound was full-pack wall 2's fix (docs/problems/full-pack.md: loose stone dropped at the feet in 1x1 shafts came back and filled the pack). Cost of the press measured in case 1027: 35 press crafts 800 ticks, 8 table digs 1,020 ticks, of 23,700. Still to do on the branch: update docs/problems/full-pack.md (Fix paragraph names PRESS_STACKS 4 and the old test name) and brain/ruststeve/design/keep-rule.md line 86 (bump lastUpdated and the ruststeve@ pin). Proof: probe 1055 (`cargo test -q -p plan press`), paired race 1056 (branch, 6 worlds of 1037: badlands, cold, jungle, fresh-382133459436844541, fresh-148166670205325862, fresh-837240191608149009; 14 bots, cap 288,000) against 1037 (#488's code = main's plan). Judge: furnaces held (case files' item lines), `junk picked up again`, `junk dropped at the feet`, `full pack:` notes, stage rates (no stage drops). Green probe + no wall-2 regression -> open the PR (standing go), READY line, manager merges.
 
-Runs in flight (Dec 18 7:10 AM): 1037 (#488 at cap 288,000, pair of sprint 50291155715); stuck cases 1047-1054 (redo of 1038-1045, which had the wrong seed and lane) (1033, 1034, 1035, 1036 all reproduced: lava boxed; log over the feet x2; stairs kept dry).
-Failed casts of 1012 (second cause): 11 of 17 are Op failures at the stand/room, 1 NoRefill (JOURNAL).
+Item 2b, the "a task is always chosen" invariant (next, designed from the cases): stuck cases from sprint 50241337631 snapshots (exact, cap 12,000, seed per lane from lanes.toml), each read in JOURNAL:
+- l00-b12 lava box (1033), l01-b12 gravel box (1034, prewall 1026: 187 Boxed, `boxed: dig down` 0 because feet on gravel), l02-b12 log over the feet (1035), l04-b00 water bank boxed (1036, prewall 1028), l03-b10 no water to scoop on a peak (1048), l04-b02 hp 1 food 0 idle, no task (1049), l01-b04 in gravel 898 from lava, "no candidate had a way" (1047).
+- Still to land: 1050 l07-b06, 1051 l02-b11, 1052 l03-b11, 1053 l05-b09, 1054 l06-b01.
+- Shape: every one ends in idle / wait / relocate with no move that changes the world. Design one pure selector fallback: when no candidate has a way (or every stair heading is refused, or health is at danger with no food), choose from a fixed ladder (eat or forage at hand; dig the refusing cell out, gravel re-dug as it falls; seal fluid beside; pillar / stairs up to the sky; wait in a sealed pocket), never Idle. Behind a switch, a ledger note per firing, tested on hand-built views of each case's cells, then proven on all the stuck cases.
+
+Runs in flight: 1037 (#488 at cap 288,000), 1050-1054 (stuck cases), 1055 (press probe), 1056 (press paired race). Sprints start 1, 5, 9 AM/PM: no request over 13 jobs.
+
+Dead branches, never merge: lead-cast-site-on, lead-cast-look-on, lead-cast-deep-on. lead-replay-view: the view binary for replays (probe-only). The old lava-seal design (issue-lava-seal, pull home_seal's core at home.rs ~2843 into a pure fn) is now one rung of item 2b's ladder.
 
 Next:
-1. PR run on 9cbeb12b green -> sign off #488 (the manager merges it). After it merges: reset the session (LOOP 5), new item from the next sprint's count.
-2. The boxed-stair loop (sprint 50241337631's top signature, 12 bots "no progress in idle"; 4 in Boxed loops) is the likely next item: read 1025-1028.
+1. Read 1055 / 1056 / 1037; finish item 2a.
+2. Item 2b on branch `issue-task-always`.
 3. After each sprint: publish its biggest failure's replay (recipe: JOURNAL Dec 18 3:20 AM and 4:30 AM; /workspace/tools/tasks-json.ts).

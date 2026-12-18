@@ -1,1 +1,1 @@
-Nether entry: #488 awaiting PR CI 50308304952; next item designed: lava boxed at the feet (seal), case 1033 reproduces
+7:32 AM item 2a furnace press: probe 1055 + paired race 1056 running; next item 2b a task is always chosen
