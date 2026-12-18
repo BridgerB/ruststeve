@@ -22,6 +22,8 @@ pub struct AlwaysRules {
     pub idle_choices: u32,
     pub hungry_below: i32,
     pub rung_rest_ticks: u64,
+    pub failed_tasks: u32,
+    pub rung_tries: u32,
 }
 
 impl AlwaysRules {
@@ -119,6 +121,219 @@ pub fn choose(v: &AlwaysView, r: &AlwaysRules) -> Rung {
         .unwrap_or(Rung::Wait)
 }
 
+/// A rung's firings in the current stretch and the tick it rests until (`Plan::always_rungs`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RungCount {
+    pub kind: String,
+    pub fired: u32,
+    pub rest_until: u64,
+}
+
+const SIDES4: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+
+fn kind_at(w: &world::World, (x, y, z): Cell) -> Option<data::BlockKind> {
+    w.block_at(world::BlockPos::new(x, y, z))
+}
+
+fn is_fluid(k: Option<data::BlockKind>) -> bool {
+    matches!(k, Some(data::BlockKind::Water | data::BlockKind::Lava))
+}
+
+fn is_open(k: Option<data::BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(data::BlockKind::Air | data::BlockKind::CaveAir | data::BlockKind::VoidAir)
+    )
+}
+
+/// The lowest falling block in the four columns beside the feet, from the feet's height to three
+/// over the head: the one a dig from the side brings the rest of its column down into.
+#[must_use]
+pub fn falling_beside(w: &world::World, feet: Cell) -> Option<Cell> {
+    (0..=3)
+        .flat_map(|dy| {
+            SIDES4
+                .iter()
+                .map(move |(dx, dz)| (feet.0 + dx, feet.1 + dy, feet.2 + dz))
+        })
+        .find(|c| crate::stairs::falls(kind_at(w, *c)))
+}
+
+/// Water or lava beside the feet, the head, or the cell over the head's side (a step's head).
+#[must_use]
+pub fn fluid_beside(w: &world::World, feet: Cell) -> Option<Cell> {
+    (0..=2)
+        .flat_map(|dy| {
+            SIDES4
+                .iter()
+                .map(move |(dx, dz)| (feet.0 + dx, feet.1 + dy, feet.2 + dz))
+        })
+        .find(|c| is_fluid(kind_at(w, *c)))
+}
+
+/// A solid cell beside the feet or head that a held pickaxe breaks, with no fluid in it and
+/// nothing falling over it: the head's first, so a level step opens.
+#[must_use]
+pub fn dig_out_beside(w: &world::World, feet: Cell, tools: &[data::ItemKind]) -> Option<Cell> {
+    SIDES4.iter().find_map(|(dx, dz)| {
+        let low = (feet.0 + dx, feet.1, feet.2 + dz);
+        let high = (feet.0 + dx, feet.1 + 1, feet.2 + dz);
+        let over = (feet.0 + dx, feet.1 + 2, feet.2 + dz);
+        if crate::stairs::falls(kind_at(w, over)) || is_fluid(kind_at(w, over)) {
+            return None;
+        }
+        [high, low].into_iter().find(|c| {
+            let k = kind_at(w, *c);
+            !is_open(k)
+                && !is_fluid(k)
+                && k.is_some_and(|b| {
+                    tools.iter().any(|t| {
+                        data::dig::break_ticks(b, Some(*t), false, true).is_some_and(|n| n <= 200)
+                    })
+                })
+        })
+    })
+}
+
+/// Blocks a fluid cell is filled with, first held first (never one that falls).
+const FILLERS: [data::ItemKind; 4] = [
+    data::ItemKind::Cobblestone,
+    data::ItemKind::CobbledDeepslate,
+    data::ItemKind::Dirt,
+    data::ItemKind::Netherrack,
+];
+
+impl crate::Plan {
+    /// Item 2b: the ladder in place of `chosen` when it is due (config/always.toml): `chosen`
+    /// Idle for `idle_choices` choices in a row, or `failed_tasks` tasks failed in a row. Each
+    /// firing is noted "always: <rung>"; a rung fired `rung_tries` times rests
+    /// `rung_rest_ticks` so the next one down is tried.
+    pub(crate) fn always_gate(
+        &mut self,
+        w: &world::World,
+        chosen: crate::Task,
+        tick: u64,
+    ) -> crate::Task {
+        let Ok(r) = AlwaysRules::compiled() else {
+            return chosen;
+        };
+        let idle = matches!(chosen, crate::Task::Idle);
+        let due = r.enabled
+            && ((idle && self.idle_run + 1 >= u64::from(r.idle_choices))
+                || self.failed_in_row >= r.failed_tasks);
+        if !due {
+            return chosen;
+        }
+        let Some(body) = w.body else {
+            return chosen;
+        };
+        let feet = crate::path::feet_cell(body.pos);
+        let tools = crate::food::night::dig_tools(w);
+        let rules = self.table.as_ref().map(|t| t.survival.clone());
+        let food_item = rules.as_ref().and_then(|s| crate::eat::best_food(w, s));
+        let explored_ring = SIDES4.iter().all(|d| {
+            let target = crate::explore::ahead_of(feet, *d, crate::EXPLORE_DISTANCE);
+            self.explored
+                .iter()
+                .any(|e| crate::explore::explored_near(*e, target))
+        });
+        let resting: Vec<Rung> = self
+            .always_rungs
+            .iter()
+            .filter(|c| tick < c.rest_until)
+            .filter_map(|c| rung_of_kind(&c.kind))
+            .collect();
+        let view = AlwaysView {
+            food: w.player.food.unwrap_or(20),
+            food_held: food_item.is_some(),
+            pickaxe_uses: crate::reserve::pick_uses(w),
+            falling: falling_beside(w, feet),
+            fluid_beside: fluid_beside(w, feet),
+            explored_ring,
+            night_unsheltered: matches!(self.food_up.night.phase, crate::food::night::Phase::Bare),
+            dig_out: dig_out_beside(w, feet, &tools),
+            resting,
+        };
+        let rung = choose(&view, &r);
+        let task = match rung {
+            Rung::Eat => food_item.map(|f| crate::Task::Eat(crate::eat::Eat::new(w, f, tick))),
+            Rung::Forage | Rung::ForgetExplored => {
+                self.explored.clear();
+                self.explore_walk(w, tick, "always: the explored ring forgotten")
+            }
+            Rung::DigFalling(c) | Rung::DigOut(c) => {
+                Some(crate::Task::Dig(crate::dig::Dig::new(w, c, tick)))
+            }
+            Rung::SealFluid(c) => FILLERS
+                .iter()
+                .find(|k| crate::craft::count(w, **k) > 0)
+                .and_then(|k| {
+                    let b = data::BlockKind::from_name(k.name()?)?;
+                    Some(crate::Task::Place(crate::place::Place::into_cell(
+                        b, *k, c, tick,
+                    )))
+                }),
+            Rung::Shelter => {
+                // The night's own steps again, now with the tools held (`dig_with_tools`).
+                self.food_up.night.phase = crate::food::night::Phase::Day;
+                None
+            }
+            Rung::Wait => None,
+        };
+        self.note(
+            tick,
+            format!("always: {}", rung.kind()),
+            format!(
+                "{} ({:?}); food {}, {} pickaxe uses, idle run {}, failed in a row {}",
+                if task.is_some() { "a task" } else { "no task" },
+                rung,
+                view.food,
+                view.pickaxe_uses,
+                self.idle_run,
+                self.failed_in_row
+            ),
+        );
+        if rung != Rung::Wait {
+            let rest = r.rung_rest_ticks;
+            let tries = r.rung_tries;
+            match self.always_rungs.iter_mut().find(|c| c.kind == rung.kind()) {
+                Some(c) => {
+                    if tick >= c.rest_until && c.fired >= tries {
+                        c.fired = 0;
+                    }
+                    c.fired += 1;
+                    if c.fired >= tries {
+                        c.rest_until = tick + rest;
+                    }
+                }
+                None => self.always_rungs.push(RungCount {
+                    kind: rung.kind().to_owned(),
+                    fired: 1,
+                    rest_until: 0,
+                }),
+            }
+        }
+        task.unwrap_or(chosen)
+    }
+}
+
+/// The rung of a kind name, a cell aside (for the rest list).
+fn rung_of_kind(kind: &str) -> Option<Rung> {
+    let z = (0, 0, 0);
+    [
+        Rung::Eat,
+        Rung::Forage,
+        Rung::DigFalling(z),
+        Rung::SealFluid(z),
+        Rung::ForgetExplored,
+        Rung::Shelter,
+        Rung::DigOut(z),
+        Rung::Wait,
+    ]
+    .into_iter()
+    .find(|r| r.kind() == kind)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,6 +344,8 @@ mod tests {
             idle_choices: 2,
             hungry_below: 14,
             rung_rest_ticks: 1200,
+            failed_tasks: 6,
+            rung_tries: 6,
         })
     }
 

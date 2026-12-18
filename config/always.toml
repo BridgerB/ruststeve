@@ -14,3 +14,11 @@ hungry_below = 14
 # Ticks a rung that changed nothing is refused before the ladder asks it again: one
 # RETRY_TICKS minute, so the next rung down gets its turn.
 rung_rest_ticks = 1200
+# Failed tasks in a row (the planner's `failed_in_row`) at which the ladder is asked even though
+# a task was chosen: the gravel and water-bank bots never idle, their stairs are chosen and fail
+# Boxed each time (cases 1026, 1028: 187 and 470 Boxed). Half of MAX_UNWALKABLE (12), so the
+# ladder comes before the relocation that brought them back to the same cell.
+failed_tasks = 6
+# Firings of one rung before it rests `rung_rest_ticks`: a gravel column re-dug as it falls
+# takes a few; six and the next rung down gets its turn.
+rung_tries = 6

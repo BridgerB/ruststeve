@@ -1313,6 +1313,9 @@ pub struct Plan {
     /// #187: choices that came to nothing and waited `RETRY_TICKS` before the next (`step_inner`).
     #[serde(default)]
     pub idle_waits: u64,
+    /// Item 2b: the always-a-task ladder's rungs fired and resting (`always::always_gate`).
+    #[serde(default)]
+    pub always_rungs: Vec<always::RungCount>,
     /// #187: idle choices in a row (reset by any other choice).
     #[serde(default)]
     pub idle_run: u64,
@@ -1709,6 +1712,7 @@ impl Plan {
             reserve: reserve::ReserveState::default(),
             idle_noted: 0,
             idle_waits: 0,
+            always_rungs: Vec::new(),
             idle_run: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
@@ -2913,6 +2917,9 @@ impl Plan {
                 // >>> boats (73c): a route that swims far goes by boat.
                 let chosen = self.boat_gate(w, chosen, tick);
                 // <<< boats (73c)
+                // >>> always (item 2b): a task is always chosen (config/always.toml).
+                let chosen = self.always_gate(w, chosen, tick);
+                // <<< always
                 // <<< structures (84)
                 if matches!(chosen, Task::Idle) && tick >= self.idle_noted + IDLE_NOTE_TICKS {
                     self.idle_noted = tick;
