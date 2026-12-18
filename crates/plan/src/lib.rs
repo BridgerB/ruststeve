@@ -1396,7 +1396,7 @@ pub struct Plan {
     /// When "shield waits for safe ground" may next be noted.
     #[serde(default)]
     pub shield_wait_at: u64,
-    /// Walks begun off the arrival portal before the shield's place (config/shield.toml).
+    /// Choices the shield row has waited by the arrival portal (config/shield.toml); 0 once clear.
     #[serde(default)]
     pub shield_off_portal: u32,
     #[serde(skip)]
@@ -2229,59 +2229,45 @@ impl Plan {
         }
     }
 
-    /// The shield row's walk off the arrival portal (plan::shield_arrival): by a portal no table
-    /// or furnace is placed, so the row's place failed NoRoom where the bot arrived.
-    fn shield_step_off(&mut self, w: &World, row: bool, tick: u64) -> Option<Task> {
+    /// The shield row waits while a portal block is near (plan::shield_arrival): by a portal no
+    /// table or furnace is placed, so the row's place failed NoRoom where the bot arrived. The
+    /// first wait is noted; the leg goes on and the row begins once clear.
+    fn shield_waits_portal(&mut self, w: &World, row: bool, tick: u64) -> bool {
         let rules = shield_arrival::ArrivalRules::compiled();
-        let feet = path::feet_cell(w.body?.pos);
-        let by_portal = place::by_portal(w, feet);
-        if !shield_arrival::step_off(row, by_portal, self.shield_off_portal, &rules) {
-            // Every miss is written once, so a row that fails its place is not blind
-            // (practice race 50397626876: 8 of 8 NoRoom and no word of why no step was taken).
-            if row && rules.off_portal_walks > 0 && self.shield_off_portal == 0 && !by_portal {
-                self.shield_off_portal = rules.off_portal_walks;
+        if rules.portal_clear <= 0 || !row || self.shield_tasks > 0 {
+            return false;
+        }
+        let Some(body) = w.body else {
+            return false;
+        };
+        let feet = path::feet_cell(body.pos);
+        let near = shield_arrival::portal_near(w, feet, rules.portal_clear);
+        if !shield_arrival::waits(row, self.shield_tasks > 0, near.is_some(), &rules) {
+            if self.shield_off_portal > 0 {
                 self.note(
                     tick,
-                    "shield: no step off, not by a portal".to_owned(),
-                    format!("the feet at {feet:?} have no portal block within 1"),
+                    "shield: clear of the portal".to_owned(),
+                    format!(
+                        "at {feet:?} after {} waits: the row begins",
+                        self.shield_off_portal
+                    ),
                 );
+                self.shield_off_portal = 0;
             }
-            return None;
+            return false;
         }
-        self.shield_off_portal += 1;
-        let Some(c) = barter::off_portal(w, [feet.0, feet.1, feet.2]) else {
+        if self.shield_off_portal == 0 {
             self.note(
                 tick,
-                "shield: no step off, no cell".to_owned(),
+                "shield waits: by the portal".to_owned(),
                 format!(
-                    "no standable cell within 4 of {feet:?} clear of the portal; try {} of {}",
-                    self.shield_off_portal, rules.off_portal_walks
+                    "a portal block at {near:?} within {} of the feet {feet:?}: no table or furnace goes down there; the leg goes on",
+                    rules.portal_clear
                 ),
             );
-            return None;
-        };
-        let c = (c[0], c[1], c[2]);
-        let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
-        if !(walk.route_now(w, tick) && walk.route == Some(path::Status::Found)) {
-            self.note(
-                tick,
-                "shield: no step off, no route".to_owned(),
-                format!(
-                    "no walk from {feet:?} to {c:?} ({:?}); try {} of {}",
-                    walk.route, self.shield_off_portal, rules.off_portal_walks
-                ),
-            );
-            return None;
         }
-        self.note(
-            tick,
-            "shield: step off the portal".to_owned(),
-            format!(
-                "to {c:?} from {feet:?}: no table or furnace goes down by a portal; walk {} of {}",
-                self.shield_off_portal, rules.off_portal_walks
-            ),
-        );
-        Some(Task::Explore(walk))
+        self.shield_off_portal = self.shield_off_portal.saturating_add(1);
+        true
     }
 
     /// A shield made in the Nether from what the bot holds (docs/problems/shield.md): a real bot
@@ -2333,11 +2319,8 @@ impl Plan {
                     ),
                 );
             }
-            if !full
-                && self.shield_tasks < SHIELD_TASKS
-                && let Some(t) = self.shield_step_off(w, row.is_some(), tick)
-            {
-                return Some(t);
+            if !full && self.shield_waits_portal(w, row.is_some(), tick) {
+                return None;
             }
             if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
