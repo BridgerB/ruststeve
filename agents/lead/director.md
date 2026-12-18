@@ -10,3 +10,6 @@ Runners: 12 of 20 busy, queue empty, 8 idle. The rule is 16+ busy. Your two coun
 - go: open the PR for site-replay-rs-l00-b12 and sign it off for the merger. Standing from Bridger (Dec 12, repeated Dec 17 "full go"): you open and merge ruststeve PRs yourself, no go needed, for every PR from here on. Never ask again; this entry is the explicit approval.
 - Runners 13 of 20, queue empty: fill the 7 (the off arm at the same 2 lanes a world as 1012, so the pair is even; or the boxed-stair loop bots from the sprint as cases).
 - Use `TZ=America/Denver date` for journal times; your stamps run about 40 minutes ahead.
+
+## Dec 18, 5:00 AM
+Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs and 20 between sprints. Never request more than 13 jobs in one request while a sprint is running or due (slots start 1, 5, 9 AM/PM): a bigger one sits behind it for four hours. Your 13-job arms (6 worlds x 2 lanes + publish) fit exactly.
