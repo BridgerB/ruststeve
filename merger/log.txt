@@ -1,4 +1,3 @@
-To have the pull request merged after all the requirements have been met, add the `--auto` flag.
 2026-12-11 20:25 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
 2026-12-11 20:25 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
 2026-12-11 20:25 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
@@ -398,3 +397,4 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 {"id":975,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-13 18:45 main: CI requested from the scheduler
 2026-12-18 04:45 site-replay-rs-l00-b12: verified READY line NOT READ: the merger takes only issue-* and fix-* branches; rename the branch and write a new READY line
 2026-12-18 07:05 lead-cast-site: verified READY line NOT READ: the merger takes only issue-* and fix-* branches; rename the branch and write a new READY line
+2026-12-18 10:45 site-replay-rs-l00-b08: verified READY line NOT READ: the merger takes only issue-* and fix-* branches; rename the branch and write a new READY line

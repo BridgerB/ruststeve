@@ -26,3 +26,4 @@
 2026-12-12 11:45 main CI red (failure 09a986f9 49005858044): merging halted
 2026-12-18 04:45 site-replay-rs-l00-b12 3fc220db is verified but not read: the merger takes only issue-* and fix-* branches; rename it, new READY line
 2026-12-18 07:05 lead-cast-site 9cbeb12b is verified but not read: the merger takes only issue-* and fix-* branches; rename it, new READY line
+2026-12-18 10:45 site-replay-rs-l00-b08 5298f5f8 is verified but not read: the merger takes only issue-* and fix-* branches; rename it, new READY line
