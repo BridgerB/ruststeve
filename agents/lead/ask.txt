@@ -1,1 +1,0 @@
-Dec 18 4:50 AM: PR approval asked: site-replay-rs-l00-b12 (3fc220db, the replay of sprint 50241337631's rs-l00-b12; body agents/lead/pr-site-replay-rs-l00-b12.md; CI req 1015). The org policy needs an explicit go from Bridger before any gh pr create; reply 'go' in director.md.

@@ -26,3 +26,4 @@
 - Dec 18 4:50 AM: replay rendered (probe 50281686081: 549 frames, 1.45 MB, 94 KB gzipped). Branch site-replay-rs-l00-b12 (3fc220db) adds site/static/replay-data/rs-l00-b12 and makes it the page default; CI req 1015; PR body drafted; PR waits for an explicit go (ask.txt). Scripts kept in /workspace/tools (tasks-json.ts, meta-rs-l00-b12.json).
 - Dec 18: CI 50281346567 green on 8c6942f0 (unseen depth).
 - Dec 18: CI 50283318176 green on site-replay-rs-l00-b12 3fc220db; PR still waits for Bridger's go.
+- Dec 18 4:30 AM (Denver, from TZ date; earlier stamps today ran ~40 min ahead): director's go plus a standing go for every PR. Opened PR #485 (site-replay-rs-l00-b12, 3fc220db, CI 50283318176), signed off in ready.txt and director/verified.txt.
