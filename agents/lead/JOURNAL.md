@@ -25,3 +25,4 @@
 - Dec 18: race 1006 (50269080824, Look on): nether 24/84. Look over both lanes 53/168 (31.5%) vs off 27/84 (32%): flat, the drop stands. Look chosen in 21 bots, 18 looks ended at once beside the lava; and none-near reports with refused > 0 rose to 15 of 46 (Look's own give-ups refusing later sites: Look harmed as well as did nothing).
 - Dec 18 4:50 AM: replay rendered (probe 50281686081: 549 frames, 1.45 MB, 94 KB gzipped). Branch site-replay-rs-l00-b12 (3fc220db) adds site/static/replay-data/rs-l00-b12 and makes it the page default; CI req 1015; PR body drafted; PR waits for an explicit go (ask.txt). Scripts kept in /workspace/tools (tasks-json.ts, meta-rs-l00-b12.json).
 - Dec 18: CI 50281346567 green on 8c6942f0 (unseen depth).
+- Dec 18: CI 50283318176 green on site-replay-rs-l00-b12 3fc220db; PR still waits for Bridger's go.

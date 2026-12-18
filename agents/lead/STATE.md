@@ -38,7 +38,7 @@ In flight:
 - After arm: req 1012 on `lead-cast-deep-on` (a99d2eb7, switch on), 6 worlds x 2 lanes x 14 bots, cap 72,000.
 - Before arm (switch off): 993 + 996 done (27/84), req 1007 (second lane, d6efdcef, switch off) running.
 - Look arm: 1002 + 1006 = 53/168 vs off 27/84: flat; dropped (JOURNAL).
-- Sprint 50241337631 done (JOURNAL Dec 18 4:30 AM). Its replay: branch site-replay-rs-l00-b12 (3fc220db), CI req 1015, PR body agents/lead/pr-site-replay-rs-l00-b12.md; the PR waits for an explicit go from Bridger (ask.txt). Once open: ready.txt + director/verified.txt.
+- Sprint 50241337631 done (JOURNAL Dec 18 4:30 AM). Its replay: branch site-replay-rs-l00-b12 (3fc220db), CI green 50283318176, PR body agents/lead/pr-site-replay-rs-l00-b12.md; the PR waits for an explicit go from Bridger (ask.txt). Once open: ready.txt + director/verified.txt.
 - Never merge `lead-cast-site-on`, `lead-cast-look-on`, `lead-cast-deep-on` (switch-on copies; the unit test asserting off fails there).
 
 Next:

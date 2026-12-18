@@ -10,7 +10,7 @@ The replay page now opens the biggest failure of sprint 50241337631 (Dec 18, mai
 ## Evidence
 
 - Sprint release: race-50241337631, case rs-l00-b12 (NoProgress 24,000 ticks in idle).
-- CI on the head: see ready.txt.
+- CI on the head 3fc220db: run 50283318176, green.
 
 ## Unverified
 
