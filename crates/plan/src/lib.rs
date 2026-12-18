@@ -11,6 +11,7 @@
 // >>> Q7 (issue 19, the overworld arrival)
 pub mod arrival;
 pub mod close_in;
+pub mod shield_arrival; // the Nether-arrival shield steps off its portal (config/shield.toml)
 pub mod shot; // #175: a band where arrows landed, kept clear of
 pub mod trial; // #168: leave an active trial chamber
 pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
@@ -1395,6 +1396,9 @@ pub struct Plan {
     /// When "shield waits for safe ground" may next be noted.
     #[serde(default)]
     pub shield_wait_at: u64,
+    /// Walks begun off the arrival portal before the shield's place (config/shield.toml).
+    #[serde(default)]
+    pub shield_off_portal: u32,
     #[serde(skip)]
     shield_only: bool,
     // >>> heading (E2, issue 17d): the heading held (docs/problems/heading.md).
@@ -1740,6 +1744,7 @@ impl Plan {
             shield_carries: 0,
             shield_over: false,
             shield_wait_at: 0,
+            shield_off_portal: 0,
             shield_only: false,
             // >>> heading (E2)
             headed: None,
@@ -2224,6 +2229,37 @@ impl Plan {
         }
     }
 
+    /// The shield row's walk off the arrival portal (plan::shield_arrival): by a portal no table
+    /// or furnace is placed, so the row's place failed NoRoom where the bot arrived.
+    fn shield_step_off(&mut self, w: &World, row: bool, tick: u64) -> Option<Task> {
+        let rules = shield_arrival::ArrivalRules::compiled();
+        let feet = path::feet_cell(w.body?.pos);
+        if !shield_arrival::step_off(
+            row,
+            place::by_portal(w, feet),
+            self.shield_off_portal,
+            &rules,
+        ) {
+            return None;
+        }
+        self.shield_off_portal += 1;
+        let c = barter::off_portal(w, [feet.0, feet.1, feet.2])?;
+        let c = (c[0], c[1], c[2]);
+        let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+        if !(walk.route_now(w, tick) && walk.route == Some(path::Status::Found)) {
+            return None;
+        }
+        self.note(
+            tick,
+            "shield: step off the portal".to_owned(),
+            format!(
+                "to {c:?} from {feet:?}: no table or furnace goes down by a portal; walk {} of {}",
+                self.shield_off_portal, rules.off_portal_walks
+            ),
+        );
+        Some(Task::Explore(walk))
+    }
+
     /// A shield made in the Nether from what the bot holds (docs/problems/shield.md): a real bot
     /// that came through its portal before the kit made shields holds raw iron, a log or two and
     /// a table, which is one shield. The needs planner is asked for the shield row alone, work
@@ -2272,6 +2308,12 @@ impl Plan {
                         self.shield_tasks
                     ),
                 );
+            }
+            if !full
+                && self.shield_tasks < SHIELD_TASKS
+                && let Some(t) = self.shield_step_off(w, row.is_some(), tick)
+            {
+                return Some(t);
             }
             if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;
