@@ -8,4 +8,4 @@
 # 50310904416 made 1 in 26; every spawner bot of both fought blazes with no shield.
 # 0: off, the row as before. 3 is the barter leg's bound for the same walk
 # (plan::barter::OFF_PORTAL_WALKS).
-off_portal_walks = 0
+off_portal_walks = 3
