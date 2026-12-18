@@ -38,7 +38,7 @@ In flight:
 - After arm: req 1012 on `lead-cast-deep-on` (a99d2eb7, switch on), 6 worlds x 2 lanes x 14 bots, cap 72,000.
 - Before arm (switch off): 993 + 996 done (27/84), req 1007 (second lane, d6efdcef, switch off) running.
 - Look arm leftovers: 1006 running (Look on) — read only for Look give-ups; Look is dropped.
-- hal's sprint on main 50241337631 (cap 288,000): wake-after set. Replay renderer ready: branch lead-replay-view (d193e076), builds (probe 50271989911); recipe in JOURNAL Dec 18 3:20 AM.
+- Sprint 50241337631 done (JOURNAL Dec 18 4:30 AM). Its replay: rs-l00-b12, render probe req 1014 on lead-replay-view (d193e076); then a site PR adding site/static/replay-data/rs-l00-b12 (meta.json, tasks.json, view.json.gz.bin); recipe in JOURNAL Dec 18 3:20 AM and 4:30 AM.
 - Never merge `lead-cast-site-on`, `lead-cast-look-on`, `lead-cast-deep-on` (switch-on copies; the unit test asserting off fails there).
 
 Next:
