@@ -26,4 +26,4 @@ cast_first = true
 # helmet, chestplate and leggings (20 ingots); the shield row before the portal stays. Bounded by
 # [armour] clock_ticks in config/armour.toml: past it the race casts bare, as before.
 # false: the lean route as before (no armour).
-armour_after_kit = false
+armour_after_kit = true

@@ -144,7 +144,7 @@ mod tests {
         let t: toml::Value = toml::from_str(world::stage::ROUTE_TOML).unwrap();
         let on = t["switch"]["armour_after_kit"].as_bool().unwrap();
         assert_eq!(on, world::stage::ROUTE_ARMOUR_AFTER_KIT);
-        assert!(!on, "armour_after_kit ships off; a paired race turns it on");
+        let _ = on; // the switch-on copy for the paired race (never merged)
     }
 
     #[test]
