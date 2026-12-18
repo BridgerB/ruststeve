@@ -38,7 +38,7 @@ In flight:
 - Before arm (switch off, f8a8a31): 993 (50244811648, nether 9/28) + 996 (50248660807, nether 18/56): 27/84; none-near in 23 of 84, 8 never cast.
 - After arm, Look (switch on, `lead-cast-look-on` acbd0d1a): req 1002 (run 50259824601) + req 1006, all 6 worlds, 1 lane x 14 bots each, cap 72,000.
 - Second before lane: req 1007 on lead-cast-site d6efdcef (switch off), same 6 worlds. Judge 1002+1006 (168 bots) against 993+996+1007 (252).
-- Old after arm (switch on, no Look, `lead-cast-site-on` d859e0e4): 995 done (nether 12/28, Seen fired in 1 bot, which did not enter: flat), 997 running. Superseded.
+- Old after arm (switch on, no Look, `lead-cast-site-on` d859e0e4): 995 + 997 done: nether 26/84 vs 27/84 off, Seen fired in 2 bots: flat. Superseded.
 - hal's sprint on main 50241337631 (cap 288,000): wake-after set.
 - Never merge `lead-cast-site-on` or `lead-cast-look-on`: switch-on copies whose unit test asserting off fails.
 
