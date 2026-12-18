@@ -65,6 +65,10 @@ pub struct AlwaysView {
 /// A rung of the ladder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rung {
+    /// The planner's memory forgotten: a fresh planner for the same aim chooses from the world
+    /// (director, Dec 18 8:30: probe 1067 and 1064, a fresh planner acted in 5 of 12 stuck
+    /// cases where the restored one idled).
+    Forget,
     /// Eat the safe food held.
     Eat,
     /// No food held and hungry: the food walk, the explored ring set aside.
@@ -88,6 +92,7 @@ impl Rung {
     #[must_use]
     pub fn kind(self) -> &'static str {
         match self {
+            Rung::Forget => "forget",
             Rung::Eat => "eat",
             Rung::Forage => "forage",
             Rung::DigFalling(_) => "dig falling",
@@ -106,6 +111,7 @@ pub fn choose(v: &AlwaysView, r: &AlwaysRules) -> Rung {
     let hungry = v.food < r.hungry_below;
     let digs = v.pickaxe_uses > 0;
     let ladder = [
+        Some(Rung::Forget),
         (hungry && v.food_held).then_some(Rung::Eat),
         (hungry && !v.food_held).then_some(Rung::Forage),
         v.falling.map(Rung::DigFalling),
@@ -255,6 +261,10 @@ impl crate::Plan {
             resting,
         };
         let rung = choose(&view, &r);
+        if rung == Rung::Forget {
+            self.forget_and_replan(tick, &r);
+            return crate::Task::Idle;
+        }
         let task = match rung {
             Rung::Eat => food_item.map(|f| crate::Task::Eat(crate::eat::Eat::new(w, f, tick))),
             Rung::Forage | Rung::ForgetExplored => {
@@ -278,7 +288,7 @@ impl crate::Plan {
                 self.food_up.night.phase = crate::food::night::Phase::Day;
                 None
             }
-            Rung::Wait => None,
+            Rung::Wait | Rung::Forget => None,
         };
         self.note(
             tick,
@@ -317,10 +327,59 @@ impl crate::Plan {
     }
 }
 
+impl crate::Plan {
+    /// Rung 0: the planner's memory (task, refusals, retry clocks, the reserve's climb, the
+    /// explored ring, counters) replaced by a fresh planner's for the same aim and tables, as
+    /// `replan` makes it. Kept: the ledger not yet written, the acts not yet sent, the
+    /// ladder's own counts (Forget rests `rung_rest_ticks` after each), and what stands in the
+    /// world for later stages (the home chest and cache, structures seen, beds, a death's
+    /// drops). Noted "always: forget".
+    pub(crate) fn forget_and_replan(&mut self, tick: u64, r: &AlwaysRules) {
+        let mut fresh = crate::Plan::new(self.aim);
+        fresh.table = self.table.clone();
+        fresh.keep = self.keep.clone();
+        fresh.events = std::mem::take(&mut self.events);
+        fresh.records = std::mem::take(&mut self.records);
+        fresh.acts = std::mem::take(&mut self.acts);
+        fresh.stash = self.stash.clone();
+        fresh.structures = self.structures.clone();
+        fresh.recover = self.recover.clone();
+        fresh.beds = self.beds.clone();
+        let mut rungs = std::mem::take(&mut self.always_rungs);
+        match rungs.iter_mut().find(|c| c.kind == Rung::Forget.kind()) {
+            Some(c) => {
+                c.fired += 1;
+                c.rest_until = tick + r.rung_rest_ticks;
+            }
+            None => rungs.push(RungCount {
+                kind: Rung::Forget.kind().to_owned(),
+                fired: 1,
+                rest_until: tick + r.rung_rest_ticks,
+            }),
+        }
+        let fired = rungs
+            .iter()
+            .find(|c| c.kind == Rung::Forget.kind())
+            .map_or(0, |c| c.fired);
+        let (task, idle_run, failed) = (self.task.name(), self.idle_run, self.failed_in_row);
+        fresh.always_rungs = rungs;
+        *self = fresh;
+        self.note(
+            tick,
+            "always: forget".to_owned(),
+            format!(
+                "a fresh planner for {:?} in place of the old ({task} in hand, idle run {idle_run}, failed in a row {failed}); forget {fired} in the run",
+                self.aim
+            ),
+        );
+    }
+}
+
 /// The rung of a kind name, a cell aside (for the rest list).
 fn rung_of_kind(kind: &str) -> Option<Rung> {
     let z = (0, 0, 0);
     [
+        Rung::Forget,
         Rung::Eat,
         Rung::Forage,
         Rung::DigFalling(z),
@@ -349,13 +408,28 @@ mod tests {
         })
     }
 
+    /// A view whose Forget rung has fired and rests: the rungs under it are judged.
     fn fed() -> AlwaysView {
         AlwaysView {
             food: 20,
             food_held: true,
             pickaxe_uses: 100,
+            resting: vec![Rung::Forget],
             ..AlwaysView::default()
         }
+    }
+
+    #[test]
+    fn forget_comes_first_then_rests() {
+        // Probe 1067: a fresh planner acted in 5 of 12 stuck cases (1035, 1050, 1051, 1052,
+        // 1054) where the restored one idled.
+        let v = AlwaysView {
+            resting: Vec::new(),
+            falling: Some((0, 2, 1)),
+            ..fed()
+        };
+        assert_eq!(choose(&v, &rules()), Rung::Forget);
+        assert_eq!(choose(&fed(), &rules()), Rung::Wait);
     }
 
     #[test]
@@ -372,6 +446,7 @@ mod tests {
             food: 0,
             food_held: false,
             pickaxe_uses: 0,
+            resting: vec![Rung::Forget],
             ..AlwaysView::default()
         };
         assert_eq!(choose(&v, &rules()), Rung::Forage);
@@ -459,7 +534,7 @@ mod tests {
         let v = AlwaysView {
             falling: Some((0, 2, 1)),
             dig_out: Some((1, 0, 0)),
-            resting: vec![Rung::DigFalling((0, 0, 0))],
+            resting: vec![Rung::Forget, Rung::DigFalling((0, 0, 0))],
             ..fed()
         };
         assert_eq!(choose(&v, &rules()), Rung::DigOut((1, 0, 0)));
