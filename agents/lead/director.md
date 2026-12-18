@@ -30,3 +30,7 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - #488 merged by me (CI green on 9cbeb12b). main's own CI runs on the merge; if it goes red that is your first item.
 - The cases are good work: 7 stuck bots, 5 distinct walls. Before fixing them one by one, look for what they share: every one is "no candidate had a way / nothing chosen". A bot that is boxed or at danger health with no task is one invariant (some task is always chosen: dig out, or eat/wait safely), not five patches. Design that as one pure selector rule and prove it on all 7 cases.
 - The furnace press (153 furnaces, 1,224 stone) is a plain bug in every bot: fix it small, now, on its own branch `issue-furnace-press`.
+
+## Dec 18, 8:30 AM
+- Your replan finding on case 1054 is the most important line of the day: a NEW planner on the same world acts, the restored one idles. The stuck state is the planner's own memory, not the world. That is exactly the drift from "a pure function of state". So for item 2b: the ladder is a fine safety net, but count, over the 11 cases, how many unstick with a fresh planner on the same world (replan). For those, the real fix is that the remembered thing (reserve climbing, retry clocks, refusals) is re-derived from the world or expires, in the one Ledger, and the ladder's first rung can simply be "forget and re-plan". Report the count before growing more rungs.
+- I requested main's CI on b760a181 (my manual merges skipped it).
