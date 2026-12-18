@@ -2234,19 +2234,43 @@ impl Plan {
     fn shield_step_off(&mut self, w: &World, row: bool, tick: u64) -> Option<Task> {
         let rules = shield_arrival::ArrivalRules::compiled();
         let feet = path::feet_cell(w.body?.pos);
-        if !shield_arrival::step_off(
-            row,
-            place::by_portal(w, feet),
-            self.shield_off_portal,
-            &rules,
-        ) {
+        let by_portal = place::by_portal(w, feet);
+        if !shield_arrival::step_off(row, by_portal, self.shield_off_portal, &rules) {
+            // Every miss is written once, so a row that fails its place is not blind
+            // (practice race 50397626876: 8 of 8 NoRoom and no word of why no step was taken).
+            if row && rules.off_portal_walks > 0 && self.shield_off_portal == 0 && !by_portal {
+                self.shield_off_portal = rules.off_portal_walks;
+                self.note(
+                    tick,
+                    "shield: no step off, not by a portal".to_owned(),
+                    format!("the feet at {feet:?} have no portal block within 1"),
+                );
+            }
             return None;
         }
         self.shield_off_portal += 1;
-        let c = barter::off_portal(w, [feet.0, feet.1, feet.2])?;
+        let Some(c) = barter::off_portal(w, [feet.0, feet.1, feet.2]) else {
+            self.note(
+                tick,
+                "shield: no step off, no cell".to_owned(),
+                format!(
+                    "no standable cell within 4 of {feet:?} clear of the portal; try {} of {}",
+                    self.shield_off_portal, rules.off_portal_walks
+                ),
+            );
+            return None;
+        };
         let c = (c[0], c[1], c[2]);
         let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
         if !(walk.route_now(w, tick) && walk.route == Some(path::Status::Found)) {
+            self.note(
+                tick,
+                "shield: no step off, no route".to_owned(),
+                format!(
+                    "no walk from {feet:?} to {c:?} ({:?}); try {} of {}",
+                    walk.route, self.shield_off_portal, rules.off_portal_walks
+                ),
+            );
             return None;
         }
         self.note(
