@@ -40,6 +40,7 @@ fn stand(day_time: i64, cap: u64, tag: &str) -> bot::Outcome {
         case_path: String::new(),
         model: Some(Box::new(sim)),
         hold_after_aim: false,
+        until: None,
         revive: false,
         memory: None,
         on_stage: None,

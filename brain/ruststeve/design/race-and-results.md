@@ -5,8 +5,8 @@ type: reference
 tags: [race, results, measurement, case-files, starts, stages, coverage]
 aliases: [food line, FoodCounts, stage ticks, median tick, per-stage ticks, hold after aim, --hold-after-aim, minutes, wall limit, race binary, race.yml, lane, batch file, case file, batch.rsb, case.rsc, Stage, stage ladder, stage reached, Ending, coverage, k/n, starts.toml, race.toml, checkpoint start, results summary, RCON]
 status: verified
-lastUpdated: 2026-12-08
-verifiedAgainst: ruststeve@249909d6 clojurecraft@be85a92
+lastUpdated: 2026-12-18
+verifiedAgainst: ruststeve@b6f77bd7 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/bot/src/bin/race.rs#fn race(a: &Args) -> Result<bool, String> {"
   - "ruststeve:crates/bot/src/lib.rs#pub fn run(opts: Opts) -> Result<Outcome, String> {"
@@ -53,6 +53,7 @@ Issue 07a: the measuring machine, built before any gameplay so every later issue
 - **race.yml** (dispatch): one runner per lane (up to 20), Java 25, the cached sha1-checked jar, the server with RCON on, `race`, one recording replayed at the commit; each lane uploads its directory; `publish` writes the summary into the job summary and a `race-<run id>` release with the batches and cases, then calls `ingest.yml` to add the race to the insight store ([[insight-store]]).
 - **Spread** (issue 13): a start may say `spread = <blocks>`: each bot is then moved to a random surface spot within that of where it joined (`execute at <bot> run spreadplayers ~ ~ 0 <blocks> false <bot>`), so a lane's bots do not dig up each other's tables and take each other's drops. The `stone` start spreads 128.
 - **Holding after the aim** (issue 12e): `hold=true` (`race --hold-after-aim true`, `Opts::hold_after_aim`) keeps a bot whose aim is met living to the cap, its planner's always-rows running on (escapes, defence, food: [[escapes]], [[combat-and-pacing]], [[food-and-hunting]]). `minutes` is the lane job's timeout and the wall limit 15 less: a game hour (72,000 ticks, about 61 minutes at the 19.7 ticks a second a 14-bot runner keeps) takes `minutes=100`.
+- **Ending at a stage** (the stage gym, 2026-12-18): `until=<stage>` (`race --until <stage>`, `Opts::until`) ends a bot `Cap` once `World::stage_reached` is at or past that stage and `UNTIL_LINGER_TICKS` (200) more server ticks have passed, so the lane's stage snapshot is taken with the bot still in the world. It is the shell's rule only: the planner still plays `goal=race`. A one-leg practice race from a stage snapshot (`start=snapshot`, `until=` the next stage) frees its runner when the leg is passed instead of playing to the cap; `race-inputs-<id>.toml` records `until`.
 
 ## The lane's time and files (issue 16, `docs/problems/race-tooling.md`)
 - **A lane never loses its files.** The server log and `upload-artifact` run straight after the race, before the replay. The race is ended from the job's start: bots end `Cut` 10 minutes before the job's limit (`minutes`), `timeout` kills the race 7 minutes before it, and the race step's own limit is the job's less 9. Before, the replay ran first and unbounded, and a lane at the job limit uploaded nothing.

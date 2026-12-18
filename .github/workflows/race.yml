@@ -47,6 +47,9 @@ on:
       hold:
         description: Keep each bot living after its aim is met, to the cap (true or false)
         default: "false"
+      until:
+        description: A stage name (rods_7, stronghold, ...); each bot ends once it has reached it, so a one-leg practice race is short. Empty plays to the cap.
+        default: ""
       snapshot:
         description: Resume from a snapshot (one-bot-first) - frontier, or <release tag>/<asset> - or empty for the start's own place
         default: ""
@@ -406,6 +409,7 @@ jobs:
           CAP: ${{ inputs.cap }}
           GOAL: ${{ inputs.goal }}
           HOLD: ${{ inputs.hold }}
+          UNTIL: ${{ inputs.until }}
           REVIVE: ${{ inputs.revive }}
           SNAPSHOT_AT: ${{ inputs.snapshot_at }}
           EXACT: ${{ inputs.exact }}
@@ -419,6 +423,7 @@ jobs:
           set -o pipefail
           goal=()
           if [ -n "$GOAL" ]; then goal=(--goal "$GOAL"); fi
+          if [ -n "$UNTIL" ]; then goal+=(--until "$UNTIL"); fi
           memory=()
           if [ -n "${SNAP_MEMORY:-}" ]; then memory=(--memory "$SNAP_MEMORY"); fi
           if [ -n "$SNAPSHOT_AT" ]; then memory+=(--snapshot-at "$SNAPSHOT_AT"); fi
@@ -674,6 +679,7 @@ jobs:
           IN_GOAL: ${{ inputs.goal }}
           IN_CAP: ${{ inputs.cap }}
           IN_HOLD: ${{ inputs.hold }}
+          IN_UNTIL: ${{ inputs.until }}
           IN_REVIVE: ${{ inputs.revive }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_BOTS: ${{ inputs.bots }}
@@ -702,6 +708,7 @@ jobs:
             echo "goal = $(q "$IN_GOAL")"
             echo "cap = $(q "$IN_CAP")"
             echo "hold = $(q "$IN_HOLD")"
+            echo "until = $(q "$IN_UNTIL")"
             echo "revive = $(q "$IN_REVIVE")"
             echo "minutes = $(q "$IN_MINUTES")"
             echo "bots = $(q "$IN_BOTS")"
