@@ -10,13 +10,13 @@ Every file has exactly one writer, so `git pull --rebase` never conflicts.
 
 | Path | Written by | What |
 |---|---|---|
-| `FLEET-RULES.md` | the director | the rules every agent follows |
+| `FLEET-RULES.md` | Bridger's main session | the rules every agent follows |
 | `agents/<name>/STATE.md` | that agent | its notes; the HANDOFF section at the end is its memory across restarts |
 | `agents/<name>/ready.txt` | that agent | one line per finished item: `<date> <branch> <head> <green CI run> agents/<name>/<pr-file> <Closes|Part of> #N` |
 | `agents/<name>/pr-*.md` | that agent | PR bodies its READY lines name |
 | `agents/<name>/ask.txt` | that agent | one line per question only the director can answer |
-| `agents/<name>/director.md` | the director | instructions to that agent, newest last |
-| `director/verified.txt` | the director | `<branch> <head>` lines the merger may merge |
+| `agents/<name>/director.md` | Bridger's main session | instructions to that agent, newest last |
+| `director/verified.txt` | lead | `<branch> <head>` lines the merger may merge |
 | `merger/merged.txt` | the merger | `<branch> <head>` lines already merged |
 | `legacy/` | nobody | READY and ASK history from before Dec 9 |
 
