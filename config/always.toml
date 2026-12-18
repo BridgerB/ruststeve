@@ -1,0 +1,38 @@
+# Item 2b (lead, Dec 18): a task is always chosen. When every chooser and gate of the planner's
+# tick comes back Idle, plan::always picks the next rung of a fixed ladder instead of waiting.
+# The 12 stuck cases of sprint 50241337631 (requests 1033-1036, 1047-1054, JOURNAL Dec 18): 11
+# reproduced, every one ending in "idle: waiting for retry", "wait (no candidate had a way)" or
+# "idle: nothing chosen" while the bot could act (gravel 3, wood with no way 2, starved 2,
+# water 2, night with no shelter 1, lava 1, silent 1).
+enabled = false
+# Idle choices in a row (the planner's own `idle_waits`) before the ladder is asked: one wait
+# (`IDLE_RUN`) for the chooser to settle, not the cap's thousands (case 1050 waited 8,878).
+idle_choices = 2
+# Food points under which food held is eaten and none held is foraged for: survival's
+# hungry_below (14, config/goals.toml).
+hungry_below = 14
+# Ticks a rung that changed nothing is refused before the ladder asks it again: one
+# RETRY_TICKS minute, so the next rung down gets its turn.
+rung_rest_ticks = 1200
+# Failed tasks in a row (the planner's `failed_in_row`) at which the ladder is asked even though
+# a task was chosen: the gravel and water-bank bots never idle, their stairs are chosen and fail
+# Boxed each time (cases 1026, 1028: 187 and 470 Boxed). Half of MAX_UNWALKABLE (12), so the
+# ladder comes before the relocation that brought them back to the same cell.
+failed_tasks = 6
+# Firings of one rung before it rests `rung_rest_ticks`: a gravel column re-dug as it falls
+# takes a few; six and the next rung down gets its turn.
+rung_tries = 6
+
+# A rung's own firings before it rests, by its kind name (in place of rung_tries).
+[tries]
+# Down off a peak one block a firing: switch-on redo 1092 dug 18 blocks (y 160 to 142) in 4,700
+# ticks resting every 6, still on the peak at the cap; a peak stands up to some 100 blocks over
+# the ground round it, and each dig is a floor checked under it.
+"dig down" = 64
+
+# Ticks after a rung fired in which it is chosen again ahead of the ladder and the planner while
+# its facts hold. A descent off a peak kept on: switch-on redo 1093 dug the cell under its feet 12
+# times and the planner's "stairs up toward the surface" laid a floor back into it each time
+# (y 128 to 127 in 4,700 ticks). 200: a dig and the next choice's few retries.
+[hold]
+"dig down" = 200
