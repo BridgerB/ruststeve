@@ -388,3 +388,8 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 ### Addendum (Dec 19, 12:40 PM Denver) CURRENT hand-off (adds to the ones above)
 - 1466 green. OUT: 1458 eyes roof ON (run 50528246690); 1467 pearls count (run 50531092066, snapshot start confirmed on the board); 1465 probe (stale eye line); 1468 open-water boat firing run (1 x 1, cap 12000).
 - NEXT on 1468: read as in the journal line; if it crosses and fixes, 4 x 1 at cap 48000 (same start and seed) once jobs allow. If the boat is left afloat at the view's edge or the throw never comes, fix that on issue-boat-open-water first.
+
+### Addendum (Dec 19, 1:01 PM Denver) CURRENT hand-off (adds to the ones above)
+- 1468 read: no ocean met, bot stranded near (261, 70, -116) from tick 1,080 (main's behaviour; probe 1472 out to see the blocks). OUT: 1458 eyes roof ON; 1467 pearls count; 1472 why probe; 1473 open-water firing 4 x 1 cap 12000.
+- NEXT on 1472: name the strand (bridge end short of filler? a pillar?), fix in plan behind a switch if it is a rule, journal.
+- NEXT on 1473: as for 1468. Then the stale-line race (command in the 12:27 PM addendum).

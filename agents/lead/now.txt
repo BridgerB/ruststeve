@@ -1,1 +1,1 @@
-lead 12:42 PM: 1465 green (stale eye line); its race waits for room (13 jobs out: 1458, 1467, 1468)
+lead 1:01 PM: 1468 read (no ocean met; bot stranded on what looks like its own bridge, probe 1472 out); 1473 open-water firing 4 x 1 out; 1458 and 1467 running
