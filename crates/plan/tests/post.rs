@@ -63,3 +63,15 @@ fn the_heal_pocket_in_the_fight_ships_off_with_its_line_and_count() {
     );
     assert!(r.heal_pockets >= 3);
 }
+
+#[test]
+fn a_pocket_begun_under_a_defend_ends_the_defend() {
+    use plan::heal_pocket::defend_ends;
+    use plan::make::Always;
+    // Race 50477236282: a pocket begun inside a defend left the defend in hand with no row.
+    assert!(defend_ends(true, Some(Always::Defend)));
+    assert!(!defend_ends(false, Some(Always::Defend)));
+    assert!(!defend_ends(true, Some(Always::Eat)));
+    assert!(!defend_ends(true, Some(Always::Hunt)));
+    assert!(!defend_ends(true, None));
+}

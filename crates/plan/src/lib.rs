@@ -3960,6 +3960,25 @@ impl Plan {
         {
             let _ = self.heal_pocket_fight(w, tick, sp);
         }
+        // A pocket begun under a running defend ends that defend here: its row is out of force
+        // below, and a defend left in hand with no row is stepped by nobody. Race 50477236282:
+        // four of 6 bots began a pocket inside a defend (ticks 100, 400, 120 and 2,240), stood
+        // still with no block placed and were dead 60 to 180 ticks on.
+        let running = if heal_pocket::defend_ends(self.heal_pocket.holds(), running) {
+            self.finish_walk();
+            self.task = Task::Idle;
+            self.note(
+                tick,
+                "heal pocket: the defend ends".to_owned(),
+                format!(
+                    "health {:?}; the pocket goes up where the bot stands",
+                    w.player.health
+                ),
+            );
+            None
+        } else {
+            running
+        };
         let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
         let mut chosen: Option<(String, make::Always)> = None;
