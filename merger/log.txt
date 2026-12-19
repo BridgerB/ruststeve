@@ -1,4 +1,3 @@
-2026-12-11 20:25 issue-ops-devstart-supply: behind main after update, checks: skipping 
 2026-12-11 20:25 issue-case-latemobs: head moved (15c4c34b -> 4e67e248), waiting for a new READY line
 2026-12-11 20:25 issue-case-latemobs: head moved (fddb97b4 -> 4e67e248), waiting for a new READY line
 2026-12-11 20:25 issue-case-armour: behind main after update, checks: skipping 
