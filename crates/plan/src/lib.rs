@@ -5911,6 +5911,13 @@ impl Plan {
         // walked back to the spawner and died to its fireballs, 7 of 7).
         // The built post first (config/post.toml): on the deck, the nook goes up before cover is
         // looked for elsewhere; three walls and a roof are the cover.
+        // Hurt in the fight: walled in where it stands to eat (config/post.toml heal_fight),
+        // before any walk to cover.
+        if let Some(sp) = defend::spawner_near(w)
+            && let Some(t) = self.heal_pocket_fight(w, tick, sp)
+        {
+            return t;
+        }
         if let Some(t) = self.built_post_step(w, tick) {
             return t;
         }

@@ -18,6 +18,18 @@ pub struct PostRules {
     pub built: bool,
     /// Blocks the nook may take where the bot stands.
     pub max_blocks: u32,
+    /// Whether the heal pocket goes up in the fight for the rods (`Plan::heal_pocket_fight`).
+    #[serde(default)]
+    pub heal_fight: bool,
+    /// Health at or under which it goes up.
+    #[serde(default)]
+    pub heal_below: u16,
+    /// Health at which its rest is over.
+    #[serde(default)]
+    pub heal_until: u16,
+    /// Pockets a run at most.
+    #[serde(default)]
+    pub heal_pockets: u32,
 }
 
 impl PostRules {
@@ -31,6 +43,10 @@ impl PostRules {
         Self::parse(POST_TOML).unwrap_or(Self {
             built: false,
             max_blocks: 0,
+            heal_fight: false,
+            heal_below: 0,
+            heal_until: 0,
+            heal_pockets: 0,
         })
     }
 }

@@ -87,6 +87,53 @@ impl Plan {
     /// The heal pocket's step, from the spawner task with the rods held and the leave walk not
     /// over: `Some` while it is begun, built, rested in or opened; `None` when there is none.
     pub(crate) fn heal_pocket_step(&mut self, w: &World, tick: u64, spawner: Cell) -> Option<Task> {
+        self.heal_pocket_with(
+            w,
+            tick,
+            spawner,
+            (
+                HEAL_POCKET_BELOW,
+                HEAL_POCKET_UNTIL,
+                HEAL_POCKETS_MAX,
+                "rods held",
+            ),
+        )
+    }
+
+    /// The heal pocket in the fight for the rods (config/post.toml `heal_fight`): hurt under
+    /// `heal_below` with a shooter in range, the bot walls in where it stands, eats, and comes
+    /// out healed to fight on, `heal_pockets` times a run at most, instead of the walk off to
+    /// cover among the shooters. `None` with the switch off and when there is no pocket.
+    pub(crate) fn heal_pocket_fight(
+        &mut self,
+        w: &World,
+        tick: u64,
+        spawner: Cell,
+    ) -> Option<Task> {
+        let rules = crate::post::PostRules::compiled();
+        if !rules.heal_fight {
+            return None;
+        }
+        self.heal_pocket_with(
+            w,
+            tick,
+            spawner,
+            (
+                f32::from(rules.heal_below),
+                f32::from(rules.heal_until),
+                rules.heal_pockets,
+                "the fight for the rods",
+            ),
+        )
+    }
+
+    fn heal_pocket_with(
+        &mut self,
+        w: &World,
+        tick: u64,
+        spawner: Cell,
+        (below, until, max, why): (f32, f32, u32, &str),
+    ) -> Option<Task> {
         let body = w.body?;
         let health = w.player.health.unwrap_or(20.0);
         let Some(begun) = self.heal_pocket.begun else {
@@ -98,10 +145,10 @@ impl Plan {
             let block = crate::SHELTER_BLOCKS
                 .iter()
                 .any(|k| craft::count(w, *k) > 0);
-            if health > HEAL_POCKET_BELOW
+            if health > below
                 || eyes.is_empty()
                 || !block
-                || self.heal_pocket.count >= HEAL_POCKETS_MAX
+                || self.heal_pocket.count >= max
                 || tick < self.heal_pocket.retry_at
             {
                 return None;
@@ -116,7 +163,7 @@ impl Plan {
                 tick,
                 format!("heal pocket: begun ({} in the run)", self.heal_pocket.count),
                 format!(
-                    "health {health:.1}, food {:?}; {} shooters in range, seen {seen}; rods held",
+                    "health {health:.1}, food {:?}; {} shooters in range, seen {seen}; {why}",
                     w.player.food,
                     eyes.len()
                 ),
@@ -154,7 +201,7 @@ impl Plan {
                     }
                 }
             }
-            if health < HEAL_POCKET_UNTIL && held < HEAL_POCKET_MAX_TICKS {
+            if health < until && held < HEAL_POCKET_MAX_TICKS {
                 return Some(Task::Idle);
             }
             self.heal_pocket.opening = true;

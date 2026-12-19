@@ -20,3 +20,27 @@ built = false
 # roof are 7, one more for the roof to hang on, and half again for clicks that miss or a block a
 # blaze stands in (the sealed rest's SEALED_MAX is 16 for 10 the same way).
 max_blocks = 12
+
+# The heal pocket in the fight (plan::heal_pocket, Plan::heal_pocket_fight). With the rods held a
+# hurt bot already walls in where it stands, eats and digs out (#277). Before the rods are held
+# it walks off instead ("leave the spawner to heal", "take cover at"), among the shooters:
+# cases/218-blaze-fire-b11 burned on that walk at health 7.0 with 3 shooters in range, and the
+# firing run 50467543869 (1 bot, the cold spawner snapshot, fed, a shield held) took 5 such walks
+# and 6 cover walks in 1,640 ticks, 20 hits, and died to a fireball. The firing runs 50460674944
+# and 50465009195 sat walled in on the spawner's deck from ticks 1,840 and 700 to the cap at
+# 6,000 and took no hit at all.
+# heal_fight: hurt in the fight with a shooter in range, the same pocket, then out to fight on.
+# false: the walks as before. Off until a paired race from a spawner snapshot says so.
+heal_fight = false
+# Health at or under which the pocket goes up in the fight: 13 is the line the shooter fight is
+# given up at ("shooter fight given up: health ... (line 13)"), so the pocket begins where the
+# fight ends. (With the rods held it is 8, HEAL_POCKET_BELOW.)
+heal_below = 13
+# Health at which the rest is over in the fight: 18 is [survival] engage_health in
+# config/goals.toml, under which the spawner task walks to cover, so a bot let out lower would
+# walk off at once. (With the rods held it is 16, HEAL_POCKET_UNTIL: it leaves, it does not fight.)
+heal_until = 18
+# Pockets a run in the fight. With the rods held it is 3 (HEAL_POCKETS_MAX: one walk away);
+# seven rods at a rod a kill in two (the drop rate) is 14 kills, and the fed arm of race
+# 50439302046 fell under 13 about once a kill: 16 (ours).
+heal_pockets = 16

@@ -41,3 +41,25 @@ fn the_open_side_is_a_side_that_is_open() {
     // Nothing open: the side toward the spawner, as before.
     assert_eq!(open_side_of(|_| false, feet, sp), (1, 0));
 }
+
+#[test]
+fn the_heal_pocket_in_the_fight_ships_off_with_its_line_and_count() {
+    let r = PostRules::parse(plan::post::POST_TOML).unwrap();
+    assert!(
+        !r.heal_fight,
+        "off until a paired race from a spawner snapshot"
+    );
+    assert!(
+        r.heal_below > 8,
+        "over the rods-held line: the fight ends higher"
+    );
+    assert!(
+        r.heal_below < r.heal_until,
+        "it rests to above where it began"
+    );
+    assert!(
+        r.heal_until >= 18,
+        "at the engage line or over: a healed bot fights"
+    );
+    assert!(r.heal_pockets >= 3);
+}
