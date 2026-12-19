@@ -1,1 +1,1 @@
-lead 2:37 AM: heal pocket firing run read (fires, heals 10 to 20, then the defend row pins it in, 0 swings); fix f47476eb, probe 1310 out; out too: 1309 (CI hole-cells), 1293 (travel switch from spawn)
+lead 2:42 AM: probe 1310 green; heal pocket firing run 2 is 1312; out too: 1309 (CI hole-cells), 1293 (travel switch from spawn)
