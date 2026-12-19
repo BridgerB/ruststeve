@@ -1,1 +1,1 @@
-lead 7:25 AM: blaze leg: the rod roll is a per-world random sequence, so every lane of a snapshot replays the same drops (23 first kills, 0 rods); judge by kills; asked the manager for 'random reset' per lane; out: 1383 (forest 6 x 1), 1343 (site by line ON)
+lead 8:01 AM: blaze leg: the shield breaks at 2,080 to 3,640 ticks and blows halve without it (6.2 vs 3.0 a 1,000 ticks); out: 1401 (three shields, 6 x 1, by kills), 1383 (forest 6 x 1), 1343 (site by line ON)

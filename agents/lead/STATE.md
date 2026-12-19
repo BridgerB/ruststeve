@@ -278,3 +278,8 @@ FINDING (journal 7:25 AM): rods = f(kills), f fixed by the world's random sequen
 ask.txt: per-lane 'random reset * <seed>' after restore; cap 48000; 1 bot a lane.
 State of the leg by kills: fed + shield alone (1374): 19, 15, 11, 9, 5, 3 kills; 2 alive at the cap, 4 dead (2,620 to 11,940). 14 kills = 7 rods on an average world. So the next change is survival to 14 kills and kills a 1,000 ticks, for a bot with a shield: read the four deaths of 1374 (wither skeleton 1, blaze fire/fireball 3) and the 1,205 post refusals; a paired race judged on kills, 6 x 1, vs 1374 (kills 62 in 75,380 bot-ticks).
 No blaze run is out. Out: 1383, 1343.
+
+### Addendum (Dec 19, 8:01 AM Denver) CURRENT for the blaze leg (adds to the one before)
+Shield wears out at 2,080 to 3,640 ticks; blows 6.2 a 1,000 ticks with it, 3.0 without (1374). Out: 1401 (main, dev-shield = 3 shields, unfed, fresh-364516 spawner snapshot, 6 x 1, cap 24000). Read by kills (fourth blows), blows a 1,000 ticks, 'item shield N -> M' lines (does a spare go to the off hand), deaths. tools/blaze-fight.ts for the totals; the per-kill and shield split scripts were inline node (rewrite as a tool if used again).
+If it holds -> count of shields carried: how many does a sprint bot hold entering the Nether (count 'item shield' at the nether stage line in a sprint's batches), then kit_shields / the shield row (config/goals.toml 229-240, 496) to 3 or 4 behind a number, unit test on the needs planner, from-spawn lane to see it made.
+Director 7:45 AM: enderman and barter sequences already reset per lane; blaze being added (issue-gym-loot); rods leg cap 48,000; rods and pearls legs 4 x 1.
