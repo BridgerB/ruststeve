@@ -35,6 +35,14 @@ impl PostRules {
     }
 }
 
+/// Blocks on the plane within which a blaze calls the healed bot out of its nook: the deck is
+/// `defend::POST_CELLS` (2) round the spawner and a spawn lands within 4 of it (vanilla
+/// BaseSpawner's spawn range), so 8 covers every spawn from any deck cell.
+pub const SALLY_RANGE: f64 = 8.0;
+
+/// Ticks between two "post nook: held to heal" notes (10 s: a senses row's span).
+pub const HELD_NOTE_TICKS: u64 = 200;
+
 /// The side of `feet` left open: the step on the plane toward the spawner, along the axis it is
 /// farther on (x on a tie, and with the spawner straight over or under the feet).
 pub fn open_side(feet: Cell, spawner: Cell) -> (i32, i32) {
