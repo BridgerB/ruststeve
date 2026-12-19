@@ -68,10 +68,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_compiled_rules_parse_and_ship_off() {
+    fn the_compiled_rules_parse_and_ship_on() {
         let r = ArrivalRules::parse(SHIELD_TOML).unwrap();
-        assert_eq!(r.portal_clear, 0);
-        assert!(!waits(true, false, true, &r));
+        assert_eq!(r.portal_clear, 4);
+        assert!(waits(true, false, true, &r));
     }
 
     #[test]

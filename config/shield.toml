@@ -9,4 +9,6 @@
 # in 26. A walk off the portal first (barter's) found no cell: practice race 50402732033, "no
 # standable cell within 4 of (7, 70, 20) clear of the portal", the arrival a closed pocket.
 # 0: off, the row as before. 4 is barter::off_portal's reach, the nearest a table can stand.
-portal_clear = 0
+# On since Dec 18: from the 9 AM sprint's nether snapshots, 8 bots a lane, shields made 6/8
+# against 0/8 (runs 50410782536, 50400229419) and 5/8 against 0/8 (50417558075, 50419288500).
+portal_clear = 4
