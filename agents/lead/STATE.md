@@ -171,3 +171,6 @@ In flight: 1235 (restock floor ON, running), 1258 (built post firing run), 1260 
 
 ### Addendum (Dec 19, 12:29 AM Denver)
 issue-built-post is now a98a4223 (adds cases/218-blaze-fire-b11, status fails). issue-built-post-on 96dbb77e is one commit behind (no case): before the pair, merge issue-built-post into it and push. Out: 1266, 1262, 1239/1240. Finding from the case: b11 dies on the cover walk 20 blocks off the deck, not on the post; if 1266 shows the nook built but bots still leave the deck to 'take cover'/'leave the spawner to heal', the next change is to hold the nook instead of walking (heal behind the wall).
+
+### Addendum (Dec 19, 12:35 AM Denver)
+#506 merged (main 8363a151). Out: 1266 (built post firing run), 1269 (why/replan, 1235 lane 1 at 17,340: stranded on a fungus cap at (649, 68, 125), no path to the floor (647, 57, 117)), 1239/1240. When 1269 reports: read 'gh run view <run> --log' for the block view and the replan result; the fix is likely in the 'down off the fungus cap' walk (pillar down / dig the stem with filler held), a pure choice with a unit test, behind a switch.

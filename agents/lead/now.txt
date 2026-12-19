@@ -1,1 +1,1 @@
-lead 12:29 AM: case 218-blaze-fire-b11 cut and committed (a98a4223); waiting on 1266 (built post firing run), 1262 (CI restock floor), 1239/1240
+lead 12:35 AM: #506 merged (restock floor, off); probe 1269 out (stranded on a fungus cap); waiting on 1266 (built post firing run), 1239/1240
