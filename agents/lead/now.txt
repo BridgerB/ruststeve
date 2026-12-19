@@ -1,1 +1,1 @@
-lead 2:35 AM: 1275 read (hole_cells: pearls_9 2 of 5 vs 0 of 6, keep); CI 1309 on issue-hole-cells; out too: 1300 (heal pocket firing run), 1293 (travel switch from spawn)
+lead 2:37 AM: heal pocket firing run read (fires, heals 10 to 20, then the defend row pins it in, 0 swings); fix f47476eb, probe 1310 out; out too: 1309 (CI hole-cells), 1293 (travel switch from spawn)

@@ -207,3 +207,7 @@ issue-built-post is 9d4117b9: two switches in config/post.toml, built (the nook,
 
 ### Addendum (Dec 19, 2:35 AM Denver)
 1275 read: KEEP hole_cells (journal). CI 1309 on issue-hole-cells 1a7e8a23: green -> write agents/lead/pr-issue-hole-cells.md (evidence: runs 50464835833 vs 50452247639, probe 50460844179 for the cause, probe 50461726452), gh pr create on that head, merge, READY line in ready.txt and 'issue-hole-cells 1a7e8a23' in director/verified.txt. If main moved under it and the PR is not CLEAN: merge origin/main into the branch, CI again. Follow-up: restock digs the pillar's own block under the feet (lane 4 of 1275, 28 loops). Out: 1309, 1300, 1293.
+
+### Addendum (Dec 19, 2:37 AM Denver) — CURRENT for the blaze leg
+issue-built-post is f47476eb (walled in, a wall ahead is no way). Probe 1310 out. GREEN: git checkout issue-heal-fight-on; git merge origin/issue-built-post (config stays heal_fight = true, built = false); push; firing run again (same request as 1300). Count 'heal pocket: out', 'shooter fight given up: no way', swings and rods after the first 'out', hits, pockets begun. If it comes out and fights: the 6 x 1 pair leg, cap=24000 minutes=45, against 1203. If it comes out and stands unfought for the 600-tick no-way hold: shorten that hold for a bot that has just left its own pocket.
+Out: 1310, 1309 (CI issue-hole-cells), 1293 (travel switch from spawn).
