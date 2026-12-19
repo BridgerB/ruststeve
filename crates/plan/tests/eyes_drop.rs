@@ -5,7 +5,9 @@
 use std::sync::Arc;
 
 use data::BlockKind;
-use plan::eyes::{EyeRules, apex_blocked, first_blocked, open_side, ring_blocked, trees_near};
+use plan::eyes::{
+    EyeRules, apex_blocked, first_blocked, open_side, ring_blocked, roof_over, trees_near,
+};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
 use world::{Event, World};
@@ -220,4 +222,29 @@ fn a_foe_that_never_comes_is_passed_over() {
         assert!(p.eyes_task(&w, t).is_none());
     }
     assert_eq!(passed(&p), 0);
+}
+
+/// The roof a hut puts over the head is found for the dig; leaves are no roof, and rock out of
+/// reach is none the bot can open (config/goals.toml [eyes] roof_digs; race 50520294133: five
+/// bots waited a day for the open sky under their own hut). The switch ships at 0.
+#[test]
+fn a_roof_over_the_head_is_found_for_the_dig() {
+    let feet = (8, 64, 8);
+    let mut w = plain();
+    assert_eq!(roof_over(&w, feet), None, "the open sky");
+    // A hut's roof one over the head.
+    set(&mut w, (8, 66, 8), BlockKind::Netherrack);
+    assert_eq!(roof_over(&w, feet), Some((8, 66, 8)));
+    // Two blocks: the lowest first.
+    set(&mut w, (8, 67, 8), BlockKind::Cobblestone);
+    assert_eq!(roof_over(&w, feet), Some((8, 66, 8)));
+    set(&mut w, (8, 66, 8), BlockKind::Air);
+    assert_eq!(roof_over(&w, feet), Some((8, 67, 8)));
+    // Leaves are a tree, not a roof.
+    set(&mut w, (8, 67, 8), BlockKind::OakLeaves);
+    assert_eq!(roof_over(&w, feet), None);
+    // Rock 6 over the feet: out of reach.
+    set(&mut w, (8, 70, 8), BlockKind::Stone);
+    assert_eq!(roof_over(&w, feet), None);
+    assert_eq!(EyeRules::default().roof_digs, 0);
 }
