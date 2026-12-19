@@ -15,7 +15,7 @@
 # held blocks (cover::nook_block: the feet's and the head's sides and the roof, the side toward
 # the spawner left open), so only what spawns on the open side sees it, and that is in reach.
 # false: the open deck as before. Off until a paired race from a spawner snapshot says so.
-built = false
+built = true
 # Blocks the nook may take where the bot stands: three sides at the feet and the head and the
 # roof are 7, one more for the roof to hang on, and half again for clicks that miss or a block a
 # blaze stands in (the sealed rest's SEALED_MAX is 16 for 10 the same way).
