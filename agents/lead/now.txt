@@ -1,1 +1,1 @@
-lead 10:26 AM: stronghold leg read on both arms: real = portal at y -51 (step-out loop, 16,000-tick climb); practice = ocean between spawn and a fix 1,800 off, shore-following walks away; out: probe 1440 (the step out), 1431 (pearls descent ON 6 x 1)
+lead 10:33 AM: stronghold leg: probe 1440 read: the portal loop is 8 bots in one cell (first leavers wall the exit) over a small row bug (the step-out aims into a chest); 1445 out = same snapshot 5 x 1 at cap 72000; also out: 1431 (pearls descent ON 6 x 1)
