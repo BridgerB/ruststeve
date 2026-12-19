@@ -1,1 +1,1 @@
-lead 12:31 PM: 1463 green; open-water boat built behind a switch (issue-boat-open-water 10568bf8), probe 1466 out; also out: 1458 eyes roof, 1464 pearls count, 1465 stale eye line probe
+lead 12:32 PM: waiting on 1458 (eyes roof), 1465/1466 probes, 1467 pearls count race; waits tool extended for the count
