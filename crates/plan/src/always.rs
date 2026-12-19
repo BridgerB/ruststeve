@@ -27,6 +27,9 @@ pub struct AlwaysRules {
     /// Dimensions the ladder is asked in, by name; empty is everywhere.
     #[serde(default)]
     pub dimensions: Vec<String>,
+    /// Aims the ladder is asked under, by `Aim::parse` name; empty is every aim.
+    #[serde(default)]
+    pub aims: Vec<String>,
     /// A rung's own firings before it rests, by its kind name, in place of `rung_tries`.
     #[serde(default)]
     pub tries: std::collections::BTreeMap<String, u32>,
@@ -50,6 +53,12 @@ impl AlwaysRules {
 /// dimension is not asked under a list.
 pub fn in_dimension(r: &AlwaysRules, dimension: Option<&str>) -> bool {
     r.dimensions.is_empty() || dimension.is_some_and(|d| r.dimensions.iter().any(|n| n == d))
+}
+
+/// Whether the ladder is asked under this aim: no list is every aim. An aim that holds still
+/// (`hold`) idles on purpose, and the ladder would dig under it.
+pub fn under_aim(r: &AlwaysRules, aim: crate::Aim) -> bool {
+    r.aims.is_empty() || r.aims.iter().any(|n| crate::Aim::parse(n) == Some(aim))
 }
 
 pub type Cell = (i32, i32, i32);
@@ -302,6 +311,7 @@ impl crate::Plan {
             .collect();
         let due = r.enabled
             && in_dimension(&r, w.dimension.as_ref().map(|d| d.name.as_str()))
+            && under_aim(&r, self.aim)
             && ((idle && self.idle_run + 1 >= u64::from(r.idle_choices))
                 || self.failed_in_row >= r.failed_tasks
                 || !held.is_empty());
@@ -596,6 +606,7 @@ mod tests {
             failed_tasks: 6,
             rung_tries: 6,
             dimensions: Vec::new(),
+            aims: Vec::new(),
             tries: std::collections::BTreeMap::new(),
             hold: std::collections::BTreeMap::new(),
         })
@@ -613,6 +624,19 @@ mod tests {
         assert!(in_dimension(&r, None));
         let compiled = AlwaysRules::parse(ALWAYS_TOML).unwrap();
         assert_eq!(compiled.dimensions, ["minecraft:overworld"]);
+    }
+
+    #[test]
+    fn the_ladder_is_asked_only_under_its_listed_aims() {
+        let mut r = rules();
+        r.aims = vec!["race".to_owned()];
+        assert!(under_aim(&r, crate::Aim::Race));
+        assert!(!under_aim(&r, crate::Aim::Hold));
+        r.aims.clear();
+        assert!(under_aim(&r, crate::Aim::Hold));
+        let compiled = AlwaysRules::parse(ALWAYS_TOML).unwrap();
+        assert_eq!(compiled.aims, ["race"]);
+        assert!(compiled.aims.iter().all(|n| crate::Aim::parse(n).is_some()));
     }
 
     /// A view whose Forget rung has fired and rests: the rungs under it are judged.

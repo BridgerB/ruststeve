@@ -33,6 +33,11 @@ rung_tries = 6
 # of the Nether deaths); 7 Nether bots forgot 18 to 50 times each. The 12 stuck cases the ladder
 # was built on are all overworld, so it is asked there only until the Nether has its own cases.
 dimensions = ["minecraft:overworld"]
+# Aims the ladder is asked under (empty: every aim), by the planner's aim names. CI run
+# 50416011411 (the ladder on by default): under `hold`, an aim that idles on purpose once its
+# work is done, the ladder forgot the planner and dug down from the first idle (6 tests: the
+# eye fetches and the two meals). The stuck cases and every race are `race`.
+aims = ["race"]
 
 # A rung's own firings before it rests, by its kind name (in place of rung_tries).
 [tries]
