@@ -3950,6 +3950,16 @@ impl Plan {
             // fx-late (#277): sealed in a heal pocket, the meal goes.
             && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
+        // The heal pocket in the fight (config/post.toml heal_fight) begins under a running
+        // defend too: begun, it holds the defend row below, and the spawner task builds it. The
+        // firing run 50472297746 fell from 20 to 3.3 inside one defend's retreat (ticks 60 to
+        // 240) and was dead at 280 with no planner tick between.
+        if self.heal_pocket.begun.is_none()
+            && craft::count(w, data::ItemKind::BlazeRod) < self.rods_wanted(w)
+            && let Some(sp) = defend::spawner_near(w)
+        {
+            let _ = self.heal_pocket_fight(w, tick, sp);
+        }
         let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
         let mut chosen: Option<(String, make::Always)> = None;
