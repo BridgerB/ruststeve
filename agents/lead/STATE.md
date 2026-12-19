@@ -406,3 +406,7 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - Real arm's next wall = water near the stronghold (lane 4: boat NoStart, 43 to bridge refused, then wanders 950 off; lane 2: 83 off, then underground waiting on a refine throw). Same family as the practice arm's.
 - OUT: 1467 pearls count (publishing); 1473 open-water firing 4 x 1 (queued); 1477 why probe. READY: issue-stronghold-practice-on c3a3c77e (combined copy) after 1473.
 - NEXT: read 1467 (tools/pearls-waits.ts), 1477, 1473 as their messages come.
+
+### Addendum (Dec 19, 1:23 PM Denver) forest > pearls_6 CURRENT (adds to 12:13 PM)
+- 1467 read: raised 0/1/2/3 sees one in 0/4/10/11 of 113 no-line waits. No pillar look-out. Note extended (6, 10, 16 up; calm within provoke_max) on issue-pearls-descend 2c0b6817 / -on c6514110; race 1478 out. Read with `node /workspace/tools/pearls-waits.ts <lanes>`; decision table in the journal 1:23 PM.
+- OUT now: 1473 open-water firing 4 x 1; 1477 why probe (roof, lane 3 of 1458); 1478 pearls count 2. 11 jobs. READY: issue-stronghold-practice-on c3a3c77e after 1473.
