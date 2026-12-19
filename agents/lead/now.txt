@@ -1,1 +1,1 @@
-lead 2:12 AM: probe 1299 green; firing run 1300 out (heal pocket in the fight, alone); also out 1293 (travel switch from spawn), 1275 (hole_cells race)
+lead 2:35 AM: 1275 read (hole_cells: pearls_9 2 of 5 vs 0 of 6, keep); CI 1309 on issue-hole-cells; out too: 1300 (heal pocket firing run), 1293 (travel switch from spawn)
