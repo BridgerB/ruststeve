@@ -253,3 +253,9 @@ Read 1359: node /workspace/tools/blaze-fight.ts <lanes dir> (1203's line: ticks 
 Dead: issue-post-eyes-on (1359 worse), heal_fight (1336), built nook (1350), shut-out. Parked off: issue-built-post 8ceb1e3e.
 NEXT (local): find and read the 4 bots of 76 that passed spawner > rods_7 in the gym (gym/board.md row; board.json has no race list, so find the races from the scheduler notes 'gym spawner>rods_7 <world>' in 'gh run list --workflow race.yml' or ask the manager in ask.txt for the run ids). Per passer: world, shooters at arrival, shield, blows and rods a 1,000 ticks (tools/blaze-fight.ts), where it stood, how long. Then one change from the difference to the losers. No new blaze run before that read.
 Out: 1343 (site by line ON second arm). Owed: its OFF arm (same inputs on main, 5 x 1).
+
+### Addendum (Dec 19, 6:02 AM Denver) CURRENT for the blaze leg (replaces the ones before)
+Finding: race 50481641415 (gym, fresh-364516313489075146, 8 bots, shield held, no food): 20 rods over 8, 1 passer, 5 fireball hits in the race, all die or cap at health 1 to 5 with 'no rest: nothing to heal with'. The wall there is food, not the fight.
+Out: 1374 (main, dev-spawner-fed on snapshot race-50469372449/snapshot-spawner-50469372449-race-50469372449-lane-0.tar.zst, seed fresh-364516313489075146, 6 x 1, cap 24000). Read: gym-read.ts + blaze-fight.ts; rods a bot, rods_7 k of 6, deaths, meals eaten, health over time. Baseline: the unfed 8 (1 of 8; a lane of 8 shares the blazes, so not a clean pair: if 1374 passes 3 or more of 6 the direction is clear, else run the unfed 6 x 1 too).
+If food is it -> the change is upstream: how much food does a sprint bot hold at 'spawner' (count from the 9 PM sprint batches: cooked/raw meat at the stage line) and a food stock rule before the portal (config number, behind a switch). If not -> read where the fed bots die.
+Also out: 1343. Owed: site by line OFF second arm.
