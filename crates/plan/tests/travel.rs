@@ -29,5 +29,11 @@ fn a_target_with_no_dimension_kept_and_the_switch_off_are_as_before() {
 
 #[test]
 fn the_switch_ships_off() {
-    assert!(!world::stage::ROUTE_TRAVEL_BY_DIMENSION);
+    // world::stage::ROUTE_TRAVEL_BY_DIMENSION reads this line at compile time.
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../config/route.toml"
+    ))
+    .unwrap();
+    assert!(text.contains("\ntravel_target_by_dimension = false"));
 }
