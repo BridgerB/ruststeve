@@ -847,7 +847,7 @@ hunt_point_seen = true
 # calm ticking enderman 6 to 35 off and "no line from M or O" (123 of them within 2 blocks of
 # O's level); one kill a 13,000 ticks. The site was the cheapest of the nearest to build, which
 # is the one cut into the ground. false: the cheapest site, as before.
-site_by_line = false
+site_by_line = true
 look_out_far_min = 24.0
 # From the near look-out (look_out_reach off O, some 6 cells from B) no target nearer than this:
 # race 45615781100 lane 3 provoked one 23.8 off from 4 out and was hit at M 40 ticks later.
