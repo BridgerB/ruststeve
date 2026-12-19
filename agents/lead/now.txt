@@ -1,1 +1,1 @@
-lead 2:53 AM: heal pocket pair leg out: 1316 (6 x 1 vs 1203); firing run 2 died at tick 280 before any planner tick; out too: 1309 (CI hole-cells, running), 1293 (travel switch from spawn, running)
+lead 3:01 AM: heal pocket now begins under a running defend (88eda0e7), probe 1317 out; the pair (was 1316, cancelled by me) goes out when green; running: 1309 (CI hole-cells), 1293 (travel switch from spawn)

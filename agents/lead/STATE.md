@@ -214,3 +214,6 @@ issue-built-post is f47476eb (walled in, a wall ahead is no way). Probe 1310 out
 
 ### Addendum (Dec 19, 2:53 AM Denver) — CURRENT for the blaze leg
 1312 read (dead at 280, nothing of the change ran). Pair leg OUT: 1316 on issue-heal-fight-on e92d085e, 6 x 1, against 1203 (run 50439302046). Read with gym-read.ts and grep the notes named in the journal. Better (deaths clearly down or rods up): CI on issue-built-post f47476eb (both switches off there), PR off. Flat or worse: write why; the gap to close first is the pocket inside the defend's retreat (the retreat at 'shooter fight given up: health' should end the defend so the planner pockets). Out: 1316, 1309, 1293.
+
+### Addendum (Dec 19, 3:01 AM Denver) — CURRENT for the blaze leg
+issue-built-post is 88eda0e7 (pocket begins under a defend). 1316 cancelled by me; probe 1317 out. GREEN: git checkout issue-heal-fight-on; git merge origin/issue-built-post; push; then the PAIR LEG at once (the path fired in 1300): run-request race.yml issue-heal-fight-on --priority proof goal=race cap=24000 until=rods_7 minutes=45 bots=1 lanes=6 start=dev-spawner-fed snapshot=race-50364813659/snapshot-spawner-50364813659-race-50364813659-lane-1.tar.zst seed=cold, against 1203 (run 50439302046: rods 5 over 6, 6 of 6 dead). Out: 1317, 1309, 1293.
