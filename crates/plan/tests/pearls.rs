@@ -922,3 +922,36 @@ fn the_move_distance_grows_with_the_moves_without_a_kill() {
     assert_eq!(pearls::move_dist(3, 24), 72);
     assert_eq!(pearls::move_dist(9, 24), 72);
 }
+
+/// The restock's floor is a fact about a place (config/goals.toml restock_floor_reach; practice
+/// race 50435183072: a level read at y 69 was kept up a slope to y 86 and let the floor digs go
+/// 17 down). Kept near where it was read, read again past the reach, kept always with reach 0.
+#[test]
+fn the_restock_floor_is_read_again_away_from_where_it_was_read() {
+    use plan::pearls::restock_floor_now;
+    // None kept: the stand's own level and place.
+    assert_eq!(
+        restock_floor_now(None, None, (596, 69, 141), 8),
+        (69, [596, 141], false)
+    );
+    // Kept, near: as kept, lower or higher the bot stands.
+    assert_eq!(
+        restock_floor_now(Some(69), Some([596, 141]), (600, 68, 145), 8),
+        (69, [596, 141], false)
+    );
+    // The race's bot: 45 east and 37 south of the read, 17 up.
+    assert_eq!(
+        restock_floor_now(Some(69), Some([596, 141]), (641, 86, 178), 8),
+        (86, [641, 178], true)
+    );
+    // The switch off: kept wherever it stands.
+    assert_eq!(
+        restock_floor_now(Some(69), Some([596, 141]), (641, 86, 178), 0),
+        (69, [596, 141], false)
+    );
+    // A level kept from before the place was recorded: the place is here, the level stays.
+    assert_eq!(
+        restock_floor_now(Some(69), None, (641, 86, 178), 8),
+        (69, [641, 178], false)
+    );
+}

@@ -855,6 +855,17 @@ piglin_clear = 16.0
 # burrow is up to 38; the frontier bot holds about 263 filler).
 restock_below = 60
 restock_to = 120
+# The restock digs no floor below the level it began on (a pit 9 deep, P4's seed 21). That level
+# was read once and kept until restock_to was held, wherever the bot went meanwhile: practice
+# race 50435183072 (the mountain-portal pearls_6 snapshot, 6 bots, one a world) began a restock
+# at y 69, walked up a slope to y 86 with the restock unfinished, and there dug the floor beside
+# its feet 17 to 99 times a bot down to y 68, into a closed pocket no walk leaves (probe
+# 50446580437: netherrack on every side and overhead, the route search ends after 15 nodes);
+# 6 of 6 ended no-progress there with 162 to 206 NoPaths each. With this over 0 the level is
+# read again where the bot stands once it is more than this many blocks (the greater of x and
+# z) from where it was read. 8 is twice the floor dig's reach and a collect walk (ours). 0: the
+# level is kept as before.
+restock_floor_reach = 0
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).

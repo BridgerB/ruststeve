@@ -36,6 +36,31 @@ use crate::path::{self, Goal};
 use crate::walk::{Arrive, Walk, look_at, yaw_to};
 use crate::{Plan, Task, cover, craft, defend, hold, look};
 
+/// The level the restock digs no floor below, from what is kept (`floor`, read at `from`) and
+/// where the bot stands: the kept level while the bot is within `reach` (the greater of x and z)
+/// of where it was read, else the stand's own level, read again (the third value says so). With
+/// none kept: the stand's level. `reach` 0: the kept level always. A level is a fact about a
+/// place; kept past the place it let the restock dig a slope 17 blocks down into a closed pocket
+/// (config/goals.toml `restock_floor_reach`).
+pub fn restock_floor_now(
+    floor: Option<i32>,
+    from: Option<[i32; 2]>,
+    stand: path::Cell,
+    reach: i32,
+) -> (i32, [i32; 2], bool) {
+    let here = [stand.0, stand.2];
+    let Some(kept) = floor else {
+        return (stand.1, here, false);
+    };
+    let at = from.unwrap_or(here);
+    let off = (here[0] - at[0]).abs().max((here[1] - at[1]).abs());
+    if reach > 0 && off > reach {
+        (stand.1, here, true)
+    } else {
+        (kept, at, false)
+    }
+}
+
 /// `[pearls]` in `config/goals.toml`: the hunt's numbers, each with its source there.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -92,6 +117,8 @@ pub struct PearlRules {
     pub piglin_clear: f64,
     pub restock_below: i32,
     pub restock_to: i32,
+    /// Blocks from where the restock's floor was read past which it is read again (0: never).
+    pub restock_floor_reach: i32,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -147,6 +174,7 @@ impl Default for PearlRules {
             piglin_clear: 16.0,
             restock_below: 60,
             restock_to: 120,
+            restock_floor_reach: 0,
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -570,6 +598,9 @@ pub struct PearlState {
     /// The feet's height when the restock began: no dig below it.
     #[serde(default)]
     pub restock_floor: Option<i32>,
+    /// Where (x, z) `restock_floor` was read (`restock_floor_now`).
+    #[serde(default)]
+    pub restock_from: Option<[i32; 2]>,
     /// A pillar out of a hole in hand: the feet cell it began from.
     #[serde(default)]
     pub pillar: Option<[i32; 3]>,
@@ -3054,6 +3085,7 @@ impl Plan {
         )))
     }
 
+    // (the floor's level: `restock_floor_now`, below the impl)
     /// A walk to dig exposed netherrack (or nylium, which drops netherrack to a pickaxe) near the
     /// feet, with a pickaxe above the reserve; `None` with none (noted once a `NOTE_EVERY`).
     fn restock_task(&mut self, w: &World, tick: u64, filler: i32) -> Option<Task> {
@@ -3077,10 +3109,22 @@ impl Plan {
         // way"): never the cell under the bot, never one over a hole deeper than 1 or by lava.
         // Never below the floor the restock began on: digs beside the feet, walked into for
         // their drops, carved a pit 9 deep (P4's seed 21, 0e9fa0f).
-        let floor_y = *self
-            .pearls
-            .restock_floor
-            .get_or_insert(w.body.map_or(0, |b| path::stand_cell(w, b.pos).1));
+        let stand = w.body.map_or((0, 0, 0), |b| path::stand_cell(w, b.pos));
+        let reach = self.pearl_rules().restock_floor_reach;
+        let was = (self.pearls.restock_floor, self.pearls.restock_from);
+        let (floor_y, from, reread) = restock_floor_now(was.0, was.1, stand, reach);
+        self.pearls.restock_floor = Some(floor_y);
+        self.pearls.restock_from = Some(from);
+        if reread {
+            self.note(
+                tick,
+                format!("restock floor read again: y {floor_y}"),
+                format!(
+                    "was y {:?} read at {:?}; the feet {stand:?} are over {reach} from there",
+                    was.0, was.1
+                ),
+            );
+        }
         if let Some(body) = w.body.filter(|b| path::stand_cell(w, b.pos).1 >= floor_y) {
             let f = path::stand_cell(w, body.pos);
             let under = (f.0, f.1 - 1, f.2);
@@ -3409,6 +3453,7 @@ impl Plan {
         if filler >= r.restock_to {
             self.pearls.restock = false;
             self.pearls.restock_floor = None;
+            self.pearls.restock_from = None;
         }
         if self.pearls.restock {
             if let Some(t) = self.restock_task(w, tick, filler) {
