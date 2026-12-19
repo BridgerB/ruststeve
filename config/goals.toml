@@ -2036,5 +2036,5 @@ fails_max = 4
 # With this over 0, water under this many steps wide on the bearing is no crossing: the look
 # goes on past it to the next. 8 is half the 16 blocks a walk covers in a trip's fixed 80 ticks
 # (ours). 0: any width, as before.
-cross_min = 0
+cross_min = 8
 # <<< boats (73c)
