@@ -157,6 +157,8 @@ pub struct OverlandState {
     pub turns: u32,
     pub stalls: u32,
     pub oceans: u32,
+    /// Boat crossings refused for water under `[boats] cross_min` wide.
+    pub narrow: u32,
     /// Craft tasks begun toward a boat for an ocean ahead (issue 73b), up to
     /// `boat_trip::CRAFTS_MAX`.
     pub boat_crafts: u32,
@@ -515,8 +517,40 @@ impl Plan {
         // The far shore seen: across by boat instead of round (issue 73b), one made first from
         // the wood held when none is.
         let boats_on = self.table.as_ref().is_none_or(|t| t.boats.enabled);
+        let cross_min = self.table.as_ref().map_or(0, |t| t.boats.cross_min);
         let crossing = (boats_on && wet >= rules.ocean_wide)
-            .then(|| crate::boat_trip::crossing(w, feet, deg, crate::boat_trip::CROSS_REACH))
+            .then(|| {
+                let any = crate::boat_trip::crossing(w, feet, deg, crate::boat_trip::CROSS_REACH);
+                let wide = crate::boat_trip::crossing_wide(
+                    w,
+                    feet,
+                    deg,
+                    crate::boat_trip::CROSS_REACH,
+                    cross_min,
+                );
+                if any != wide
+                    && let Some(c) = any
+                {
+                    self.overland.narrow += 1;
+                    self.note(
+                        tick,
+                        format!(
+                            "overland boat refused: water under {cross_min} wide at {:?}",
+                            c.water
+                        ),
+                        format!(
+                            "far bank {:?}; {} refused in the run; {}",
+                            c.far,
+                            self.overland.narrow,
+                            match wide {
+                                Some(far) => format!("the wider crossing at {:?} taken", far.water),
+                                None => "no wider crossing seen".to_owned(),
+                            }
+                        ),
+                    );
+                }
+                wide
+            })
             .flatten();
         // No far shore seen: over open water on the line to the aim (`[boats] open_water`).
         let open_max = self.table.as_ref().map_or(0, |t| t.boats.open_water);

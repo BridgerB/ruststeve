@@ -40,6 +40,8 @@ pub struct BoatRules {
     /// Blocks of open water one overland trip may paddle with no far shore seen at its start;
     /// 0 is off (the shore is followed instead).
     pub open_water: i32,
+    /// Steps of water on the bearing under which the overland takes no boat (0: any width).
+    pub cross_min: i32,
 }
 
 impl Default for BoatRules {
@@ -50,6 +52,7 @@ impl Default for BoatRules {
             crafts_max: 12,
             fails_max: 4,
             open_water: 0,
+            cross_min: 0,
         }
     }
 }
