@@ -1,1 +1,1 @@
-lead 10:24 AM: blaze leg closed: one shield on today's main is 4 of 6 at rods_7 (1426), same as three shields; the wall was the replayed loot (#511 fixed it). Out: 1431 (pearls descent ON 6 x 1). Next read: overworld > stronghold (0 of 72)
+lead 10:26 AM: stronghold leg being read: on the jungle snapshot the bots arrive in a portal at y -51; 4 of 8 loop on a no-route step out of it, 4 spend 16,000 ticks and all pickaxes climbing; probe 1440 out on the step-out; also out: 1431 (pearls descent ON 6 x 1)
