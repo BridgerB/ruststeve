@@ -1,1 +1,1 @@
-lead 8:47 AM: forest > pearls_6 alone: 0 of 6, 4 of 6 never build (1,419 'no way to the burrow'); out: probe 1413 (why no route), 1401 (blaze, three shields), 1403 (site by line OFF arm)
+lead 9:04 AM: forest leg: probe 1413 read, the lone bot is marooned 15 over the floor (route None, 270 cells, 346 NoPath walks); next: write 'enclosed -> tunnel down' behind a switch; out: 1401 (blaze, three shields), 1403 (site by line OFF)

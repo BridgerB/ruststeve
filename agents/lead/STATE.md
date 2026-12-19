@@ -290,3 +290,12 @@ ON = 5 of 11 at pearls_9 (1208 3 of 6, 1343 2 of 5). OFF = 1 of 6 (1155) + 1403 
 ### Addendum (Dec 19, 8:47 AM Denver) third leg: forest > pearls_6 (replaces the 7 AM one)
 1383: 0 of 6 alone; 4 of 6 never build a burrow ('no way to the burrow' x1,419; lane 1 stands at (122, 63, 167) all race, 151 sites refused). Out: probe 1413 (why at 560 + replan to (179,48,176) at 560, (149,85,154) at 9,860, (176,61,214) at 54,080; lane 1 of run 50500168537). Read: where each route search ends and what the ground at the feet is (a fungus cap? an island of its own bridge blocks?).
 Then the change, in crates/plan (pearls.rs / burrow.rs site_toward_skipping): a site is offered only if a route reaches its B (route_now at choice, nearest reachable first), or the walk gets the means (stairs down off a cap / a bridge). Unit test on a hand-built cap; case from lane 1 at 560; firing probe; then 6 x 1 from this snapshot against 1383 (built 2 of 6, pearls 4, no-way 1,419).
+
+### Addendum (Dec 19, 9:04 AM Denver) third leg: forest > pearls_6 CURRENT (replaces the ones before)
+Cause found (journal 9:04 AM): marooned on high ground / its own bridge stub; route_now true on a None route; nothing goes down. NEXT (code, branch issue-pearls-descend from main 51442cfa):
+ 1. read how spawner_task / tunnel.rs starts the travel tunnel toward a cell with no route (grep 'tunnel toward', fn tunnel in crates/plan/src/tunnel.rs, Travel) and whether it can aim at a cell BELOW (stairs down); read walk_to_forest_floor (pearls.rs ~3662 and its fn) since it already claims this job when no site is found (fired twice in lane 1).
+ 2. pearls.rs 3740-3815: with the switch on, a site whose plain route is enclosed_short is not walked to; the hunt calls the descent (tunnel or walk_to_forest_floor) held on one target; notes as in the journal.
+ 3. config/goals.toml [pearls] descend = false (sourced comment: race 50500168537 lane 1, probe 50507843754); PearlRules field; ships-off test; unit test on a hand-built ledge.
+ 4. case: cargo run -q --release -p replay --bin replay -- case lane/rs-l01-b00.rsr --at 300 --out cases/<n>-pearls-marooned --stop 800 --signature '...' --force (lane artifact: gh run download 50500168537 -n race-50500168537-lane-1 -D lane), cases/costs.toml line.
+ 5. probe (clippy plan, plan tests, the case) -> firing 1 bot -> 6 x 1 vs 1383 (built 2 of 6, no-way 1,419, pearls 4; lanes roll apart for pearls).
+Out: 1401, 1403.
