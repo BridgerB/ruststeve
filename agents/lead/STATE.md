@@ -384,3 +384,7 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - NEXT on 1466 green: `run-request race.yml issue-boat-open-water-on --priority proof goal=race cap=48000 until=stronghold minutes=60 bots=1 lanes=4 start=dev-eyes-at-spawn seed=fresh-962738373137980218`; read "by boat over open water", "boat: open water, on to", "boat: ashore" (afloat blocks), "boat: trip ended", throws and "note fix (" with tools/fix-dist.ts. Compare with 1453 (no fix, 0 of 4). Run it before the stale-line race if only one fits: it is the earlier wall.
 - NEXT on 1465 green: the stale-line firing race as written at 12:27 PM.
 - (12:31 PM) 1464 was mis-requested (no start=snapshot), cancelled by me; 1467 replaces it. Every snapshot race needs start=snapshot.
+
+### Addendum (Dec 19, 12:40 PM Denver) CURRENT hand-off (adds to the ones above)
+- 1466 green. OUT: 1458 eyes roof ON (run 50528246690); 1467 pearls count (run 50531092066, snapshot start confirmed on the board); 1465 probe (stale eye line); 1468 open-water boat firing run (1 x 1, cap 12000).
+- NEXT on 1468: read as in the journal line; if it crosses and fixes, 4 x 1 at cap 48000 (same start and seed) once jobs allow. If the boat is left afloat at the view's edge or the throw never comes, fix that on issue-boat-open-water first.
