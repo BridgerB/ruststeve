@@ -38,6 +38,11 @@ impl PostRules {
         toml::from_str(text).map_err(|e| format!("config/post.toml: {e}"))
     }
 
+    /// Whether the bot walls itself in at the spawner at all (either switch).
+    pub fn walls(&self) -> bool {
+        self.built || self.heal_fight
+    }
+
     /// The compiled-in rules; a file that does not parse is off.
     pub fn compiled() -> Self {
         Self::parse(POST_TOML).unwrap_or(Self {

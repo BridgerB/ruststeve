@@ -3176,7 +3176,15 @@ impl Defend {
                     }
                     // A shooter with no step toward it, or over the reach, is answered from
                     // cover after a second, not stood under (blaze-fight wall 6).
-                    if shooter && (!safe || pos[1] - eye_y > STRIKE_REACH) {
+                    // Walled in (config/post.toml: a nook or a heal pocket of the bot's own), a
+                    // wall dead ahead is no way too: held with no swing, the fight never ended
+                    // and the planner never had the tick to open the pocket (the firing run
+                    // 50469548677: 53 fights of 100 ticks back to back, 0 swings, from the
+                    // pocket's first dig at 360 to the cap).
+                    let boxed = shooter
+                        && crate::post::PostRules::compiled().walls()
+                        && walled_ahead(w, &body, toward);
+                    if shooter && (!safe || pos[1] - eye_y > STRIKE_REACH || boxed) {
                         self.no_way += 1;
                         if self.no_way >= NO_WAY_TICKS {
                             // The foe waits (the planner leaves a foe never struck alone a
