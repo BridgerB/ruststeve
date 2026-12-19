@@ -35,4 +35,4 @@ armour_after_kit = false
 # for 460 to 5,120 ticks, and 1 of the 10 reached a fortress; the 1 PM sprint (50389769705) 2 of
 # 37 and 0. With this true the target keeps the dimension it was set in, and the fortress search
 # drops one set in another. false: held whatever it was set for, as before.
-travel_target_by_dimension = false
+travel_target_by_dimension = true
