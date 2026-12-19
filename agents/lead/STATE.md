@@ -168,3 +168,6 @@ In flight: 1235 (restock floor ON, running), 1258 (built post firing run), 1260 
 
 ### Addendum (Dec 19, 12:20 AM Denver)
 1258 and 1260 both failed on my request mistakes (minutes under cap/1200+20; missing --bin replay); replaced by 1266 (firing run) and 1263 (case cut). Read 1266 and 1263 where the earlier addenda say 1258 and 1260. Also out: 1262 (CI issue-restock-floor), 1239/1240.
+
+### Addendum (Dec 19, 12:29 AM Denver)
+issue-built-post is now a98a4223 (adds cases/218-blaze-fire-b11, status fails). issue-built-post-on 96dbb77e is one commit behind (no case): before the pair, merge issue-built-post into it and push. Out: 1266, 1262, 1239/1240. Finding from the case: b11 dies on the cover walk 20 blocks off the deck, not on the post; if 1266 shows the nook built but bots still leave the deck to 'take cover'/'leave the spawner to heal', the next change is to hold the nook instead of walking (heal behind the wall).
