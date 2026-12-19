@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fromExport, type Export } from '../src/lib/tracker/insight.ts';
 import { denverDay, rankOf } from '../src/lib/tracker/road.ts';
-import { MILESTONES, milestoneOf, type Issue, type Progress, type Step } from '../src/lib/progress.ts';
+import { MILESTONES, milestoneOf, type GymLeg, type Issue, type Progress, type Step } from '../src/lib/progress.ts';
 
 const [work = 'work', out = 'static/data'] = process.argv.slice(2);
 const read = (f: string) => (existsSync(`${work}/${f}`) ? readFileSync(`${work}/${f}`, 'utf8') : '');
@@ -30,6 +30,13 @@ const prs = (JSON.parse(read('prs.json') || '[]') as { number: number; title: st
 	number: p.number,
 	refs: [...`${p.title}\n${p.body}`.matchAll(/(?:Closes|Part of|Fixes)\s+#(\d+)/gi)].map((m) => Number(m[1]))
 }));
+
+// ---- the stage gym's board (hal's tracker writes gym/board.json on the fleet branch) ----
+const plain = (stage: string) => MILESTONES.find((m) => m.stage === stage)?.name ?? stage.replaceAll('_', ' ');
+const gymRaw = existsSync(`${work}/fleet/gym/board.json`)
+	? (JSON.parse(readFileSync(`${work}/fleet/gym/board.json`, 'utf8')) as { races: number; waiting: number; legs: Omit<GymLeg, 'name'>[] })
+	: { races: 0, waiting: 0, legs: [] };
+const gym = { ...gymRaw, legs: gymRaw.legs.map((l) => ({ ...l, name: `${plain(l.from)} → ${plain(l.to)}` })) };
 
 type RawIssue = { number: number; title: string; body: string };
 const rawIssues = JSON.parse(read('issues.json') || '[]') as RawIssue[];
@@ -144,6 +151,13 @@ const build = (window: string, days: number | null): Progress => {
 				};
 			})
 		},
+		projected: (() => {
+			const blind = steps.find((s) => s.pass == null);
+			if (blind) return { rate: null, limit: blind.name, limitPass: null };
+			const low = steps.reduce((a, b) => ((b.pass ?? 1) < (a.pass ?? 1) ? b : a));
+			return { rate: steps.reduce((x, s) => x * (s.pass ?? 0), 1), limit: low.name, limitPass: low.pass };
+		})(),
+		gym,
 		agents: [...agentIssue].sort().map(([name, n]) => {
 			const t = titleOf.get(n) ?? '';
 			const s = /^Bot stops at ([a-z0-9_]+):/.exec(t);
