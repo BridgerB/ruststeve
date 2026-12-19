@@ -1,1 +1,1 @@
-lead 4:18 AM: probe 1335 green; out: race 1336 running (heal pocket six, fixed head)
+lead 4:18 AM: out: race 1336 (heal pocket six, fixed head, running), race 1343 (site by line ON second arm, queued)

@@ -230,3 +230,6 @@ Read 1336 by: count 'heal pocket: begun / the defend ends / sealed / rest over /
 
 ### Addendum (Dec 19, 4:13 AM Denver)
 #510 merged (main d7e36bff); the travel-dimension item is closed but for default-on (needs a paired from-spawn arm or a sprint with it on: ask the manager). Out: 1335 (probe), 1336 (heal pocket six). Blaze leg addendum above is still CURRENT.
+
+### Addendum (Dec 19, 4:18 AM Denver)
+Out: 1336 (blaze, read as the CURRENT addendum says), 1343 (site by line ON second arm, 5 x 1; read with 1208 run 50442883891 as 11 ON bots against OFF 1155's 6; the OFF second arm is still owed: same inputs on main, after the 5 AM sprint).
