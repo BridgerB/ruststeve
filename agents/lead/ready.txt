@@ -7,3 +7,4 @@
 2026-12-18 issue-shield-off-portal 7348c28d 50424318122 agents/lead/pr-issue-shield-off-portal.md Part of #502 (switch off; CI requested via the scheduler)
 2026-12-18 issue-shield-off-portal-default a0cefdd0 50428629344 agents/lead/pr-issue-shield-off-portal-default.md Part of #503 (switch ON: portal_clear 4; CI requested via the scheduler; the head is main + this change only)
 2026-12-19 issue-restock-floor 03fb07c0 50459228562 agents/lead/pr-issue-restock-floor.md Part of #506 (switch off; CI requested via the scheduler; merged, main 8363a151)
+2026-12-19 issue-hole-cells 1a7e8a23 50473015937 agents/lead/pr-issue-hole-cells.md Part of #509 (switch off; CI requested via the scheduler; merged, main 4c53ec21)

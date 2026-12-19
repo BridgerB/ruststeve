@@ -217,3 +217,6 @@ issue-built-post is f47476eb (walled in, a wall ahead is no way). Probe 1310 out
 
 ### Addendum (Dec 19, 3:01 AM Denver) — CURRENT for the blaze leg
 issue-built-post is 88eda0e7; probe 1317 GREEN; the pair leg is OUT: 1319 on issue-heal-fight-on a0ac0938, 6 x 1, against 1203 (run 50439302046: rods 5 over 6, 6 of 6 dead). Read with gym-read.ts plus the heal pocket notes, swings after an out, no-way give-ups. Better: CI on issue-built-post 88eda0e7 then PR (both switches off there). Flat or worse: write why. Out: 1319, 1309, 1293.
+
+### Addendum (Dec 19, 3:07 AM Denver)
+#509 merged (main 4c53ec21). Out: 1319 (heal pocket pair leg), 1293 (travel switch from spawn). Next pearls code, not started: restock must not dig the cell under the feet the pillar just filled (pearls.rs restock_task candidates vs pearls.pillar / the feet's column); then a second world for hole_cells and restock_floor_reach before default-on.
