@@ -79,6 +79,7 @@ pub struct EyeRules {
     /// Blocks dug from over the head in a run for a throw that waits on the open sky by day (0:
     /// none).
     pub roof_digs: u32,
+    pub roof_min_y: i32,
 }
 
 impl Default for EyeRules {
@@ -132,6 +133,7 @@ impl Default for EyeRules {
             frame_chunks: 8,
             note_every: 600,
             roof_digs: 0,
+            roof_min_y: 60,
         }
     }
 }
@@ -568,7 +570,10 @@ pub fn roof_over(w: &World, feet: (i32, i32, i32)) -> Option<(i32, i32, i32)> {
         .find(|c| {
             w.block_at(world::BlockPos::new(c.0, c.1, c.2))
                 .is_some_and(|k| {
-                    !matches!(k, data::BlockKind::Air | data::BlockKind::CaveAir) && !tree(k)
+                    !matches!(
+                        k,
+                        data::BlockKind::Air | data::BlockKind::CaveAir | data::BlockKind::Vine
+                    ) && !tree(k)
                 })
         })
 }
@@ -1919,11 +1924,45 @@ impl Plan {
         if let Some(block) = blocked_except(w, &rules, &self.eyes.foes_passed) {
             // Under a roof by day with an eye held (the night's hut, never left: race
             // 50520294133): the block over the head is dug, `roof_digs` in a run at most.
-            if self.eyes.roof_digs < rules.roof_digs
+            let under = rules.roof_digs > 0
                 && in_overworld(w)
                 && craft::count(w, ItemKind::EnderEye) > 0
                 && w.is_night() == Some(false)
                 && !world::stage::open_sky(w)
+                && path::feet_cell(feet).1 >= rules.roof_min_y;
+            // Nothing in reach to dig (vines or a canopy higher up: race 50528246690 lane 3 spent
+            // its digs on vines under a jungle tree and waited on to no-progress): out from under
+            // it, as the first throw's walk to open ground goes.
+            if under
+                && roof_over(w, path::feet_cell(feet)).is_none()
+                && self.eyes.open_walks < rules.open_walks_max
+            {
+                let to = open_side(w, feet, &rules);
+                self.eyes.open_walks += 1;
+                self.note(
+                    tick,
+                    format!(
+                        "eye throw {} ({}): walk to open sky",
+                        self.eyes.thrown + 1,
+                        why.name()
+                    ),
+                    format!(
+                        "no open sky over the feet by day and nothing to dig within {ROOF_REACH}; walk {} to {to:?} (walk {} of {})",
+                        rules.open_walk, self.eyes.open_walks, rules.open_walks_max
+                    ),
+                );
+                return Some(Task::Explore(Walk::new(
+                    to,
+                    Goal::Near {
+                        pos: to,
+                        range: 3.0,
+                    },
+                    Arrive::Goal,
+                    tick,
+                )));
+            }
+            if under
+                && self.eyes.roof_digs < rules.roof_digs
                 && let Some(roof) = roof_over(w, path::feet_cell(feet))
             {
                 self.eyes.roof_digs += 1;

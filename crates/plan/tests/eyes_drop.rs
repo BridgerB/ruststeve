@@ -243,6 +243,9 @@ fn a_roof_over_the_head_is_found_for_the_dig() {
     // Leaves are a tree, not a roof.
     set(&mut w, (8, 67, 8), BlockKind::OakLeaves);
     assert_eq!(roof_over(&w, feet), None);
+    // A vine is no roof to dig (race 50528246690 lane 3: four digs spent on vines).
+    set(&mut w, (8, 66, 8), BlockKind::Vine);
+    assert_eq!(roof_over(&w, feet), None);
     // Rock 6 over the feet: out of reach.
     set(&mut w, (8, 70, 8), BlockKind::Stone);
     assert_eq!(roof_over(&w, feet), None);
