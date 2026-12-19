@@ -233,3 +233,9 @@ Read 1336 by: count 'heal pocket: begun / the defend ends / sealed / rest over /
 
 ### Addendum (Dec 19, 4:18 AM Denver)
 Out: 1336 (blaze, read as the CURRENT addendum says), 1343 (site by line ON second arm, 5 x 1; read with 1208 run 50442883891 as 11 ON bots against OFF 1155's 6; the OFF second arm is still owed: same inputs on main, after the 5 AM sprint).
+
+### Addendum (Dec 19, 4:37 AM Denver) CURRENT for the blaze leg (replaces the one before)
+heal_fight DROPPED (1336: rods 2 over 6 against 1203's 5, 6 of 6 dead both; journal). Heads: issue-built-post 8ceb1e3e (off), issue-built-post-on d7ca9420 (built + heal_fight on), issue-heal-fight-on a7adf86d (dead).
+Out: 1350 (firing, both on, 1 bot cap 6000). Read: 'post nook: / block <n> at / built / given up', whether a side stayed open (swings and blows from the nook), 'heal pocket' notes, death tick.
+The wall is that the bot does not kill, not that it dies: 46 blows in 25,000 bot-ticks, 57 'no way', 57 'fight post refused: 3 shooters or more see every cell of the deck', shooters 5 -> 15 over a run. Next ideas if the nook does not fight either, in order: (a) count in 1203 and 1336 what ends each defend with 0 swings and fix the commonest (the fight post refusal with 3 or more shooters leaves the bot nowhere to stand: 57 times); (b) stop the spawner making more: light or blocks round it is vanilla play (check brain/ and clojurecraft for how cc got its rods before writing anything); (c) a window in the sealed pocket toward the spawner instead of digging out.
+Known defect left in issue-built-post: a pocket begun while a stairs ('fight post: dig to the deck') runs is not built (lanes 0 and 4 of 1336).

@@ -1,1 +1,1 @@
-lead 4:18 AM: out: race 1336 (heal pocket six, fixed head, running), race 1343 (site by line ON second arm, queued)
+lead 4:37 AM: 1336 read: pocket works (15 sealed, all healed) but rods 2 over 6 against 5, 6 of 6 dead: heal_fight dropped; out: 1350 (built nook + pocket, firing, 1 bot), 1343 (site by line ON second arm)
