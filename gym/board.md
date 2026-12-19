@@ -1,6 +1,6 @@
 # The stage gym's board
 
-Updated Dec 19, 3:10 PM Denver by hal's tracker (no model). 182 gym races read, 6 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 19, 3:16 PM Denver by hal's tracker (no model). 183 gym races read, 6 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
@@ -18,6 +18,7 @@ Updated Dec 19, 3:10 PM Denver by hal's tracker (no model). 182 gym races read, 
 | forest > pearls_6 | real (crowd) | 0/88 | 0% | 8 | - | Bot stops at pearls_6: no progress in idle (32; rs-l00-b00 on fresh-581639776401207150, race 50428831881); Bot stops at pearls_6: the cap in explore (25; rs-l00-b02 on fresh-581639776401207150, race 50428831881); Bot stops at pearls_6: no progress in explore (7; rs-l00-b00 on fresh-129664492361209143, race 50434968195) |
 | pearls_6 > pearls_9 | real | 0/4 | 0% | 1 | - | Bot stops at pearls_9: no progress in idle (4; rs-l00-b00 on mountain-portal, race 50536146946) |
 | pearls_6 > pearls_9 | real (crowd) | 11/88 | 13% | 2 | 52160 | Bot stops at pearls_9: the cap in explore (29; rs-l00-b04 on mountain-portal, race 50426323393); Bot stops at pearls_9: no progress in idle (27; rs-l00-b04 on jungle, race 50434212607); Bot stops at pearls_9: the cap in dig (8; rs-l00-b04 on jungle, race 50457192823) |
+| pearls_9 > pearls_12 | real | 0/4 | 0% | 1 | - | Bot stops at pearls_12: the cap in explore (4; rs-l00-b00 on jungle, race 50542959257) |
 | pearls_9 > pearls_12 | real (crowd) | 4/92 | 4% | 2 | 10240 | Bot stops at pearls_12: the cap in explore (67; rs-l00-b00 on jungle, race 50425674460); Bot stops at pearls_12: the cap in dig (12; rs-l00-b05 on jungle, race 50425674460); Bot stops at pearls_12: died of onfire (4; rs-l00-b01 on jungle, race 50433626739) |
 | pearls_12 > overworld | real (crowd) | 40/88 | 45% | 2 | 22660 | Bot stops at overworld: the cap in stairs (21; rs-l00-b01 on mountain-portal, race 50471763793); Bot stops at overworld: the cap in craft (8; rs-l00-b02 on mountain-portal, race 50456504150); Bot stops at overworld: no progress in idle (3; rs-l00-b06 on jungle, race 50446019020) |
 | overworld > stronghold | practice (crowd) | 0/40 | 0% | 5 | - | Bot stops at stronghold: the cap in explore (18; rs-l00-b02 on fresh-962738373137980218, race 50423846116); Bot stops at stronghold: the cap in boat (3; rs-l00-b03 on fresh-962738373137980218, race 50423846116); Bot stops at stronghold: no progress in dig (2; rs-l00-b00 on fresh-962738373137980218, race 50423846116) |
