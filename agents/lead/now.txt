@@ -1,1 +1,1 @@
-lead 3:00 PM: running: 1491 probe + 1492 site_level firing, 1482 roof v2 firing; queued: 1485 open-water firing 3, 1494 probe (open-water fixes); 12 jobs
+lead 3:18 PM: 1494 green; roof v2 firing 1482 in flight: both bots throw and hold a fix by 21,700 (walk to open sky fires); 1485 open-water firing 3 and 1492 site-level firing running
