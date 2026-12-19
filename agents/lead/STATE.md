@@ -180,3 +180,10 @@ issue-hole-cells 1a7e8a23 (switch off, hole_cells = 1) pushed; probe 1271 out. W
 
 ### Addendum (Dec 19, 12:53 AM Denver)
 Out: 1266 (running), 1275 (hole_cells ON race vs 1235), 1239 (site by line ON, 2nd six). OWED: the OFF arm of the site-by-line second six (was 1240, cancelled to stay at 13 jobs): run-request race.yml main --priority other with 1239's inputs (read them from 1208's lanes.toml: race-48557079803/snapshot-pearls_6-48557079803-race-48557079803-lane-9.tar.zst, jungle) once 1275 or 1239 finishes. 1275 judge: 'out of the hole' count, 'no way to the burrow', NoPath, pearls picked, pearls_9, against 1235 (22 / 141 / 6 pearls / 0 of 6); green and firing: CI on issue-hole-cells 1a7e8a23 then PR (off).
+
+### Addendum (Dec 19, 1:04 AM Denver) — CURRENT
+Out: 1279 (probe, issue-built-post f49a1e80), 1275 (hole_cells ON race vs 1235). Nothing else of mine is queued.
+- 1279 green: merge origin/issue-built-post into issue-built-post-on, push, then the firing run again: run-request race.yml issue-built-post-on --priority proof goal=race cap=6000 until=rods_7 minutes=25 bots=1 lanes=1 start=dev-spawner-fed snapshot=race-50364813659/snapshot-spawner-50364813659-race-50364813659-lane-1.tar.zst seed=cold. Count 'post nook: back to', 'held to heal', 'out to fight at', swings after 'built', rods. If it swings: the pair leg, same inputs at cap=24000 minutes=45 lanes=6 (OFF = 1203, run 50439302046: rods 5 over 6, 6 of 6 dead).
+- 1279 red: read the log (gh run download <run>), fix, re-probe.
+- OWED when jobs allow (13 max): site by line second six, ON (issue-pearls-site-by-line-on) and OFF (main): goal=race cap=72000 until=pearls_9 minutes=80 bots=1 lanes=6 start=snapshot snapshot=race-48557079803/snapshot-pearls_6-48557079803-race-48557079803-lane-9.tar.zst seed=jungle (check against 1208's lanes.toml first).
+- Third leg still owed: health and food at 'stage nether' over the 1 PM (50389769705) and 9 PM (50441731016) sprints.
