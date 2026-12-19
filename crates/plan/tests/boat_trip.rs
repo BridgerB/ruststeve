@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use data::{BlockKind, EntityKind, ItemKind};
-use plan::boat_trip::{Crossing, End, Phase, Trip, boat_held, crossing};
+use plan::boat_trip::{Crossing, End, Phase, Trip, boat_held, crossing, crossing_wide};
 use plan::path::Cell;
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
@@ -207,4 +207,35 @@ fn the_boat_goes_where_its_hull_is_clear_of_the_bank() {
         plan::boat_trip::place_cell(&w, (4, 79, 0), (21, 80, 0), back),
         (4, 79, 0)
     );
+}
+
+/// Water narrower than the least width is no crossing: the look goes on past it (config/goals.toml
+/// [boats] cross_min; race 50423846116: 30 trips and more over one cell of water with the ocean
+/// beyond). 0 takes any width; the switch ships at 0.
+#[test]
+fn narrow_water_is_no_crossing() {
+    let mut w = lake();
+    // An inlet one block wide at x 2, land again at x 3, then the lake from x 4 to x 20.
+    for z in -3..=3 {
+        set(&mut w, (2, 79, z), BlockKind::Water);
+    }
+    let first = Some(Crossing {
+        shore: (1, 80, 0),
+        water: (2, 79, 0),
+        far: (3, 80, 0),
+    });
+    assert_eq!(crossing(&w, (0, 80, 0), 0.0, 64), first);
+    assert_eq!(crossing_wide(&w, (0, 80, 0), 0.0, 64, 0), first);
+    // At 8 the inlet is passed and the lake (17 wide) is the crossing.
+    assert_eq!(
+        crossing_wide(&w, (0, 80, 0), 0.0, 64, 8),
+        Some(Crossing {
+            shore: (3, 80, 0),
+            water: (4, 79, 0),
+            far: (21, 80, 0),
+        })
+    );
+    // Wider than any water seen: none.
+    assert_eq!(crossing_wide(&w, (0, 80, 0), 0.0, 64, 32), None);
+    assert_eq!(plan::boat_leg::BoatRules::default().cross_min, 0);
 }

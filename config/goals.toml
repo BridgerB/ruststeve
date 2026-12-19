@@ -2026,4 +2026,15 @@ min_swim = 24
 crafts_max = 12
 # Failed trips in a run before the gate stops: as many as a trip's own tries (3) and one more.
 fails_max = 4
+# The overland's boat (73b) took the first water on the bearing with land seen after it, however
+# narrow. Practice race 50423846116 (dev-eyes-at-spawn, world fresh-962738373137980218,
+# rs-l00-b02, the fix 1,808 blocks off across an ocean): from tick 5,160 the crossing was shore
+# (355, 63, -28), water (356, 62, -27), far shore (358, 62, -25): one cell of water, the ocean
+# beyond the land after it. The boat was placed, boarded, "ashore at the far point; afloat 1
+# ticks over 0.0 blocks", broken and picked up, "trip ended Across", 30 times and more there to
+# about tick 9,300 (about 120 ticks a trip), and the bot ended 72,000 ticks no nearer than 1,537.
+# With this over 0, water under this many steps wide on the bearing is no crossing: the look
+# goes on past it to the next. 8 is half the 16 blocks a walk covers in a trip's fixed 80 ticks
+# (ours). 0: any width, as before.
+cross_min = 0
 # <<< boats (73c)

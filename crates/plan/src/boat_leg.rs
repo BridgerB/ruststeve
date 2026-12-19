@@ -37,6 +37,8 @@ pub struct BoatRules {
     pub crafts_max: u32,
     /// Failed trips in a run before the gate stops taking boats.
     pub fails_max: u32,
+    /// Steps of water on the bearing under which the overland takes no boat (0: any width).
+    pub cross_min: i32,
 }
 
 impl Default for BoatRules {
@@ -46,6 +48,7 @@ impl Default for BoatRules {
             min_swim: 24,
             crafts_max: 12,
             fails_max: 4,
+            cross_min: 0,
         }
     }
 }

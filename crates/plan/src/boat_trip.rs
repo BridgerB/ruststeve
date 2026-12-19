@@ -610,6 +610,15 @@ fn surface_water(w: &World, x: i32, z: i32, near_y: i32) -> Option<Cell> {
 /// steps out to `reach`: `None` unless land is seen before the water and after it, with the water
 /// surface known where the boat goes on. Pure over the world.
 pub fn crossing(w: &World, feet: Cell, deg: f64, reach: i32) -> Option<Crossing> {
+    crossing_wide(w, feet, deg, reach, 0)
+}
+
+/// `crossing` over water at least `min` steps wide (config/goals.toml `[boats] cross_min`):
+/// narrower water on the bearing is no crossing and the look goes on past it, its far bank the
+/// shore of the next. Race 50423846116's rs-l00-b02 took a boat 30 times and more over one water
+/// cell at (356, 62, -27) with an ocean beyond the land after it ("afloat 1 ticks over 0.0
+/// blocks", each trip "Across"). 0 takes any width, as `crossing`.
+pub fn crossing_wide(w: &World, feet: Cell, deg: f64, reach: i32, min: i32) -> Option<Crossing> {
     let r = deg.to_radians();
     let (ux, uz) = (r.cos(), r.sin());
     let at = |d: i32| {
@@ -618,13 +627,17 @@ pub fn crossing(w: &World, feet: Cell, deg: f64, reach: i32) -> Option<Crossing>
         (x, z)
     };
     let mut shore = None;
-    let mut water = None;
+    let mut water: Option<(Cell, i32)> = None;
     for d in 0..=reach {
         let (x, z) = at(d);
         match crate::overland::top(w, x, z, feet.1) {
             Some(crate::overland::Top::Land(c)) => match water {
                 None => shore = Some(c),
-                Some(water) => {
+                Some((_, from)) if d - from < min => {
+                    water = None;
+                    shore = Some(c);
+                }
+                Some((water, _)) => {
                     return Some(Crossing {
                         shore: shore?,
                         water,
@@ -635,7 +648,7 @@ pub fn crossing(w: &World, feet: Cell, deg: f64, reach: i32) -> Option<Crossing>
             Some(crate::overland::Top::Water) => {
                 if water.is_none() {
                     shore?;
-                    water = Some(surface_water(w, x, z, feet.1)?);
+                    water = Some((surface_water(w, x, z, feet.1)?, d));
                 }
             }
             Some(crate::overland::Top::Lava) | None => return None,
