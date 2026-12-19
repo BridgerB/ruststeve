@@ -220,3 +220,6 @@ issue-built-post is 88eda0e7; probe 1317 GREEN; the pair leg is OUT: 1319 on iss
 
 ### Addendum (Dec 19, 3:07 AM Denver)
 #509 merged (main 4c53ec21). Out: 1319 (heal pocket pair leg), 1293 (travel switch from spawn). Next pearls code, not started: restock must not dig the cell under the feet the pillar just filled (pearls.rs restock_task candidates vs pearls.pillar / the feet's column); then a second world for hole_cells and restock_floor_reach before default-on.
+
+### Addendum (Dec 19, 3:31 AM Denver)
+1293 read: KEEP travel_target_by_dimension (journal). CI 1330 on issue-travel-dimension 1de06759 (cut from main 8363a151; main is 4c53ec21 now): green -> write agents/lead/pr-issue-travel-dimension.md (evidence: sprints 50389769705 / 50441731016 for the cause, run 50467358763 for the firing, probe 50466840163), gh pr create, check CLEAN, merge, READY + verified lines. gh pr edit fails here (classic projects GraphQL error): change a PR body with 'gh api -X PATCH repos/BridgerB/ruststeve/pulls/<n> -F body=@file'. Out: 1330, 1319.

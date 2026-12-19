@@ -1,1 +1,1 @@
-lead 3:07 AM: #509 merged (hole_cells, off); out: 1319 (heal pocket pair vs 1203), 1293 (travel switch from spawn, running)
+lead 3:31 AM: 1293 read (travel switch fires in 2 of 9, 0 stale targets, fortress 5 of 9; keep); CI 1330 on issue-travel-dimension; out: 1319 (heal pocket pair, first in the queue)
