@@ -97,6 +97,14 @@ pub fn restock_floor_now(
     }
 }
 
+/// Whether a planned walk is a ground route to its target: `Walk::route_now` said yes and the
+/// search found the target (`Status::Found`). `route_now` alone says yes to a route that ran out
+/// of ground (`Status::None`) with any waypoint (config/goals.toml `descend`; replan probe
+/// 50507843754: three such routes of 266 to 299 nodes from a bridge 15 over the forest floor).
+pub fn ground_route(routed: bool, status: Option<path::Status>) -> bool {
+    routed && status == Some(path::Status::Found)
+}
+
 /// `[pearls]` in `config/goals.toml`: the hunt's numbers, each with its source there.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -157,6 +165,8 @@ pub struct PearlRules {
     pub restock_floor_reach: i32,
     /// Standing cells a hole may hold for the pillar out of it (1: the single shaft).
     pub hole_cells: u32,
+    /// A site or a floor cell with no ground route is tunnelled down to (`Plan::descend_step`).
+    pub descend: bool,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -214,6 +224,7 @@ impl Default for PearlRules {
             restock_to: 120,
             restock_floor_reach: 0,
             hole_cells: 1,
+            descend: false,
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -578,6 +589,13 @@ pub struct PearlState {
     /// Forest floor cells walked to (or tried) for a new site search.
     #[serde(default)]
     pub floor_tried: Vec<[i32; 3]>,
+    /// The cell the hunt tunnels down to (config/goals.toml `descend`): a burrow site's B or a
+    /// forest floor cell no ground route reaches, held until the feet are in it or a route is.
+    #[serde(default)]
+    pub descend: Option<[i32; 3]>,
+    /// Descents begun, and those that ended with a ground route or the feet in the cell.
+    #[serde(default)]
+    pub descents: (u32, u32),
     /// Weapon uses spent in fights, summed at each kill.
     #[serde(default)]
     pub weapon_spent: u64,
@@ -2863,6 +2881,76 @@ impl Plan {
         }
     }
 
+    /// One look of the descent to `t` (config/goals.toml `descend`): the walk there once a
+    /// ground route is found, else the next stretch of the travel tunnel (`tunnel_toward`, its
+    /// route ending with the feet in `t`): back along what the bot stands on to rock, and down
+    /// through it. `None` when the descent is over: the feet are in `t`, or there is no tunnel
+    /// (the cell is then never a target again).
+    fn descend_step(&mut self, w: &World, tick: u64, feet: [i32; 3], t: [i32; 3]) -> Option<Task> {
+        let c = (t[0], t[1], t[2]);
+        if feet == t {
+            self.pearls.descend = None;
+            self.pearls.descents.1 += 1;
+            self.note(
+                tick,
+                format!("down to the forest floor: the feet in {t:?}"),
+                format!(
+                    "descent {} of {} begun ended",
+                    self.pearls.descents.1, self.pearls.descents.0
+                ),
+            );
+            return None;
+        }
+        let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+        let routed = walk.route_now(w, tick);
+        if ground_route(routed, walk.route) {
+            self.pearls.descend = None;
+            self.pearls.descents.1 += 1;
+            self.walks += 1;
+            self.note(
+                tick,
+                format!("down to the forest floor: a ground route to {t:?}"),
+                format!("from {feet:?}; the tunnel is left"),
+            );
+            return Some(Task::Explore(walk));
+        }
+        self.expanded += walk.expanded;
+        self.travel.feet_in = Some(c);
+        let why = format!("no ground route from {feet:?}");
+        if let Some(task) = self.tunnel_toward(w, c, ("the forest floor", &why), tick) {
+            return Some(task);
+        }
+        self.pearls.descend = None;
+        if !self.pearls.refused.contains(&t) {
+            self.pearls.refused.push(t);
+        }
+        if !self.pearls.floor_tried.contains(&t) {
+            self.pearls.floor_tried.push(t);
+        }
+        self.note(
+            tick,
+            format!("down to the forest floor given up at {feet:?}"),
+            format!("no tunnel to {t:?}; the cell is no target again"),
+        );
+        None
+    }
+
+    /// The descent to `t` begun (noted and counted), and its first look.
+    fn descend_to(&mut self, w: &World, tick: u64, feet: [i32; 3], t: [i32; 3]) -> Option<Task> {
+        self.pearls.descend = Some(t);
+        self.pearls.descents.0 += 1;
+        self.note(
+            tick,
+            format!("enclosed: no ground route to {t:?}"),
+            format!(
+                "from {feet:?}, {} down; descent {} by the travel tunnel",
+                feet[1] - t[1],
+                self.pearls.descents.0
+            ),
+        );
+        self.descend_step(w, tick, feet, t)
+    }
+
     /// A walk to a seen warped nylium cell with room over it, `FLOOR_MIN` to `SITE_RADIUS` off and
     /// at least `burrow_move` from every burrow moved from, not tried before: the forest's own
     /// floor, where the next site search starts. The nearest first, two tried a call.
@@ -2915,7 +3003,8 @@ impl Plan {
             self.pearls.floor_tried.push(at);
             let c = (at[0], at[1], at[2]);
             let mut walk = Walk::new(c, Goal::Near { pos: c, range: 2.0 }, Arrive::Goal, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            if routed && (!r.descend || ground_route(routed, walk.route)) {
                 self.walks += 1;
                 self.note(
                     tick,
@@ -2923,6 +3012,9 @@ impl Plan {
                     "no burrow site here; a site is looked for from there".to_owned(),
                 );
                 return Some(Task::Explore(walk));
+            }
+            if r.descend && self.pearls.descents.0 < r.walk_tries {
+                return self.descend_to(w, tick, feet, at);
             }
         }
         None
@@ -3505,7 +3597,9 @@ impl Plan {
         }
         // Walled in where it stands (a pocket of its own from before the hunt): out by the side
         // whose floor beyond runs longest, one block at a time.
+        // Never in a descent: its staircase is shut on every side, and is the way.
         if self.pearls.burrow.is_none()
+            && !(r.descend && self.pearls.descend.is_some())
             && let Some(t) = self.unpocket(w, tick, feet)
         {
             return Some(t);
@@ -3532,6 +3626,13 @@ impl Plan {
             }
         } else {
             self.pearls.reserve_since = None;
+        }
+        if self.pearls.burrow.is_none()
+            && r.descend
+            && let Some(t) = self.pearls.descend
+            && let Some(task) = self.descend_step(w, tick, feet, t)
+        {
+            return Some(task);
         }
         if self.pearls.burrow.is_none() {
             if self.pearls.site_at.is_some_and(|t| tick < t + r.site_every) {
@@ -3588,7 +3689,8 @@ impl Plan {
                     let reachable = a == feet || {
                         let c = (b.b[0], b.b[1], b.b[2]);
                         let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
-                        walk.route_now(w, tick)
+                        let routed = walk.route_now(w, tick);
+                        routed && (!r.descend || ground_route(routed, walk.route))
                     };
                     if reachable && best.is_none_or(|(sc, _)| score > sc) {
                         best = Some((score, b));
@@ -3744,7 +3846,22 @@ impl Plan {
             if b.b != feet {
                 let c = (b.b[0], b.b[1], b.b[2]);
                 let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
-                if !walk.route_now(w, tick) {
+                let mut routed = walk.route_now(w, tick);
+                if r.descend && !ground_route(routed, walk.route) {
+                    // No ground route to B: down to it by the tunnel, the site not taken until
+                    // the feet are there (race 50500168537 lane 1: 151 sites taken on a route
+                    // that ran out of ground, each walked at three times and refused).
+                    walk = Walk::far_to(c, Goal::Block { pos: c }, tick);
+                    routed = walk.route_now(w, tick);
+                    if !ground_route(routed, walk.route) {
+                        self.pearls.site_at = None;
+                        if self.pearls.descents.0 < r.walk_tries {
+                            return self.descend_to(w, tick, feet, b.b);
+                        }
+                        routed = false;
+                    }
+                }
+                if !routed {
                     walk = Walk::far_to(c, Goal::Block { pos: c }, tick);
                     if !walk.route_now(w, tick) {
                         self.pearls.refused.push(b.b);

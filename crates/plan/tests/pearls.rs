@@ -993,3 +993,107 @@ fn a_hole_two_cells_wide_is_a_hole() {
     }
     assert!(!in_hole(&w, feet, 4));
 }
+
+/// A route that ran out of ground is no ground route, whatever `route_now` said (config/goals.toml
+/// descend; replan probe 50507843754).
+#[test]
+fn a_route_out_of_ground_is_no_ground_route() {
+    use plan::path::Status;
+    use plan::pearls::ground_route;
+    assert!(ground_route(true, Some(Status::Found)));
+    assert!(!ground_route(true, Some(Status::None)));
+    assert!(!ground_route(true, Some(Status::Partial)));
+    assert!(!ground_route(false, Some(Status::Found)));
+    assert!(!ground_route(true, None));
+    // The switch ships off.
+    assert!(!table().pearls.descend);
+    assert!(!PearlRules::default().descend);
+}
+
+/// A hunter on a block of netherrack 15 over the forest floor (race 50500168537 lane 1 stood on
+/// its bridge 15 over it): with the switch on the hunt goes down by the travel tunnel, held on
+/// one cell; with it off no descent is begun.
+#[test]
+fn a_hunter_over_the_forest_floor_tunnels_down() {
+    let top = [B[0], 79, B[2]];
+    let world = || {
+        let mut w = floor_world(B);
+        // A block 7 by 7, 15 high, on the floor (its top is y 63).
+        for x in -3..=3 {
+            for z in -3..=3 {
+                for y in 64..=78 {
+                    set(&mut w, [B[0] + x, y, B[2] + z], BlockKind::Netherrack);
+                }
+            }
+        }
+        let pos = Burrow::centre(top);
+        w.body = Some(physics::Body {
+            pos,
+            on_ground: true,
+            ..physics::Body::default()
+        });
+        w.player.pos = Some(pos);
+        w.look_round();
+        w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
+        w.held = 0;
+        w
+    };
+    let hunter = |on: bool| {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/goals.toml"
+        ))
+        .unwrap_or_default();
+        let goals: make::Goals =
+            toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+        let mut t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+        t.pearls.descend = on;
+        let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+        p.ender.left = true;
+        p.ender.phase = plan::endermen::EnderPhase::Hunt;
+        p.base.over = true;
+        p.pearls.at_hunt_point = true;
+        p
+    };
+    let mut w = world();
+    let mut p = hunter(true);
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+        if p.pearls.descend.is_some() {
+            break;
+        }
+    }
+    let said = notes(&p);
+    let target = p
+        .pearls
+        .descend
+        .unwrap_or_else(|| panic!("a descent: {said:?}"));
+    assert!(target[1] < top[1], "down: {target:?}");
+    assert_eq!(p.pearls.descents, (1, 0));
+    assert!(
+        said.iter()
+            .any(|n| n.starts_with("enclosed: no ground route to")),
+        "{said:?}"
+    );
+    assert!(
+        said.iter()
+            .any(|n| n.starts_with("tunnel") && n.contains("toward the forest floor")),
+        "{said:?}"
+    );
+    assert!(p.pearls.burrow.is_none(), "no site is taken up here");
+    // Off: no descent.
+    let mut w = world();
+    let mut p = hunter(false);
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+    }
+    assert_eq!(p.pearls.descend, None);
+    assert_eq!(p.pearls.descents, (0, 0));
+    assert!(
+        !notes(&p).iter().any(|n| n.starts_with("enclosed:")),
+        "{:?}",
+        notes(&p)
+    );
+}

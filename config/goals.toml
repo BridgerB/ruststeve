@@ -874,6 +874,19 @@ restock_floor_reach = 0
 # hole is the standing cells joined to the feet on their level, this many at most, every cell
 # beside them shut a block up. 4 is a 2 by 2 pit (ours). 1: the single shaft as before.
 hole_cells = 1
+# A walk is begun on any route with a waypoint, a route that ran out of ground included
+# (Walk::route_now). Race 50500168537 (main, the forest snapshot of world
+# fresh-581639776401207150, 6 lanes of 1 bot, cap 72,000) lane 1 began on the dirt bridge it
+# arrived by, at (122, 63, 169), 15 over the forest floor: replan probe 50507843754 gave
+# "None, 0 waypoints" after 266, 266 and 299 nodes to three targets, every cell beside the feet
+# "no floor: air under it". In 72,000 ticks it took 151 sites and refused each after three walks,
+# 346 explores ended NoPath, and no burrow was built; 4 of 6 lanes never built, with 1,419
+# "no way to the burrow" between them. With this on, a site's B (or a forest floor cell) is
+# walked to only on a found route; with none, the hunt goes to it by the travel tunnel (back
+# along what it stands on to rock, down through it, the feet in the cell), held on that one
+# cell until the feet are in it or a ground route is found; walk_tries descents a run at most.
+# false: as before.
+descend = false
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
