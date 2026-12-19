@@ -12,6 +12,7 @@
 pub mod armour; // armour after the kit (config/route.toml armour_after_kit)
 pub mod arrival;
 pub mod close_in;
+pub mod shield_arrival; // the Nether-arrival shield steps off its portal (config/shield.toml)
 pub mod shot; // #175: a band where arrows landed, kept clear of
 pub mod trial; // #168: leave an active trial chamber
 pub mod warden; // #201: leave the deep dark when a warden is called // #168: close in on a lone archer
@@ -1406,6 +1407,9 @@ pub struct Plan {
     /// When "shield waits for safe ground" may next be noted.
     #[serde(default)]
     pub shield_wait_at: u64,
+    /// Choices the shield row has waited by the arrival portal (config/shield.toml); 0 once clear.
+    #[serde(default)]
+    pub shield_off_portal: u32,
     #[serde(skip)]
     shield_only: bool,
     // >>> heading (E2, issue 17d): the heading held (docs/problems/heading.md).
@@ -1754,6 +1758,7 @@ impl Plan {
             shield_carries: 0,
             shield_over: false,
             shield_wait_at: 0,
+            shield_off_portal: 0,
             shield_only: false,
             // >>> heading (E2)
             headed: None,
@@ -2238,6 +2243,47 @@ impl Plan {
         }
     }
 
+    /// The shield row waits while a portal block is near (plan::shield_arrival): by a portal no
+    /// table or furnace is placed, so the row's place failed NoRoom where the bot arrived. The
+    /// first wait is noted; the leg goes on and the row begins once clear.
+    fn shield_waits_portal(&mut self, w: &World, row: bool, tick: u64) -> bool {
+        let rules = shield_arrival::ArrivalRules::compiled();
+        if rules.portal_clear <= 0 || !row || self.shield_tasks > 0 {
+            return false;
+        }
+        let Some(body) = w.body else {
+            return false;
+        };
+        let feet = path::feet_cell(body.pos);
+        let near = shield_arrival::portal_near(w, feet, rules.portal_clear);
+        if !shield_arrival::waits(row, self.shield_tasks > 0, near.is_some(), &rules) {
+            if self.shield_off_portal > 0 {
+                self.note(
+                    tick,
+                    "shield: clear of the portal".to_owned(),
+                    format!(
+                        "at {feet:?} after {} waits: the row begins",
+                        self.shield_off_portal
+                    ),
+                );
+                self.shield_off_portal = 0;
+            }
+            return false;
+        }
+        if self.shield_off_portal == 0 {
+            self.note(
+                tick,
+                "shield waits: by the portal".to_owned(),
+                format!(
+                    "a portal block at {near:?} within {} of the feet {feet:?}: no table or furnace goes down there; the leg goes on",
+                    rules.portal_clear
+                ),
+            );
+        }
+        self.shield_off_portal = self.shield_off_portal.saturating_add(1);
+        true
+    }
+
     /// A shield made in the Nether from what the bot holds (docs/problems/shield.md): a real bot
     /// that came through its portal before the kit made shields holds raw iron, a log or two and
     /// a table, which is one shield. The needs planner is asked for the shield row alone, work
@@ -2286,6 +2332,9 @@ impl Plan {
                         self.shield_tasks
                     ),
                 );
+            }
+            if !full && self.shield_waits_portal(w, row.is_some(), tick) {
+                return None;
             }
             if !full && row.is_some() && self.shield_tasks < SHIELD_TASKS {
                 self.shield_tasks += 1;

@@ -1,0 +1,12 @@
+# The Nether-arrival shield (plan::Plan::nether_shield, docs/problems/shield.md; plan::shield_arrival).
+# Read at compile time (plan::shield_arrival::SHIELD_TOML).
+[arrival]
+# The shield row does not begin while a nether portal block is within this many cells of the
+# feet (a cube); the leg goes on and the row begins once the bot is clear. By a portal no table
+# or furnace is placed (plan::place::by_portal, wall 18), so the row, begun where the bot
+# arrives, failed its place NoRoom: the 9 AM sprint 50340631747 (Dec 18) made 0 shields in 22
+# attempts, 14 ended on "place Furnace / CraftingTable ... NoRoom", and race 50310904416 made 1
+# in 26. A walk off the portal first (barter's) found no cell: practice race 50402732033, "no
+# standable cell within 4 of (7, 70, 20) clear of the portal", the arrival a closed pocket.
+# 0: off, the row as before. 4 is barter::off_portal's reach, the nearest a table can stand.
+portal_clear = 0
