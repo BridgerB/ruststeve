@@ -31,7 +31,7 @@ max_blocks = 12
 # 6,000 and took no hit at all.
 # heal_fight: hurt in the fight with a shooter in range, the same pocket, then out to fight on.
 # false: the walks as before. Off until a paired race from a spawner snapshot says so.
-heal_fight = false
+heal_fight = true
 # Health at or under which the pocket goes up in the fight: 13 is the line the shooter fight is
 # given up at ("shooter fight given up: health ... (line 13)"), so the pocket begins where the
 # fight ends. (With the rods held it is 8, HEAL_POCKET_BELOW.)
