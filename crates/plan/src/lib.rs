@@ -5722,7 +5722,15 @@ impl Plan {
             self.post_noted = false;
             self.post_built = false;
         }
-        let side = post::open_side(feet, sp);
+        let side = post::open_side_of(
+            |c| {
+                w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+                    .and_then(data::generated::shapes::collision)
+                    == Some(data::types::Collision::Empty)
+            },
+            feet,
+            sp,
+        );
         // Built and healed, a blaze near: out by the open side to fight on the deck (in the nook
         // no blaze is in reach: the firing run stood 4,160 ticks unhurt with 0 swings).
         if self.post_built && !hurt {
@@ -5753,7 +5761,7 @@ impl Plan {
             .iter()
             .copied()
             .find(|k| craft::count(w, *k) > 0);
-        let next = cover::nook_block(w, body.pos, side);
+        let next = cover::nook_block_kept(w, body.pos, side);
         let end = match (item, next) {
             (_, None) => Some("post nook: built"),
             (None, Some(_)) => Some("post nook: no block held"),
