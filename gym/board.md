@@ -1,6 +1,6 @@
 # The stage gym's board
 
-Updated Dec 19, 12:23 AM Denver by hal's tracker (no model). 45 gym races read, 14 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 19, 12:29 AM Denver by hal's tracker (no model). 46 gym races read, 13 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
@@ -15,6 +15,7 @@ Updated Dec 19, 12:23 AM Denver by hal's tracker (no model). 45 gym races read, 
 | pearls_9 > pearls_12 | real | 3/32 | 9% | 2 | 5080 | Bot stops at pearls_12: the cap in explore (20; rs-l00-b00 on jungle, race 50425674460); Bot stops at pearls_12: died of onfire (4; rs-l00-b01 on jungle, race 50433626739); Bot stops at pearls_12: the cap in dig (3; rs-l00-b05 on jungle, race 50425674460) |
 | pearls_12 > overworld | real | 12/16 | 75% | 1 | 16540 | Bot stops at overworld: the cap in explore (2; rs-l00-b02 on jungle, race 50442310409); Bot stops at overworld: killed by ghast (explosion) (1; rs-l00-b04 on jungle, race 50442310409); Bot stops at overworld: no progress in idle (1; rs-l00-b06 on jungle, race 50446019020) |
 | overworld > stronghold | practice | 0/24 | 0% | 3 | - | Bot stops at stronghold: the cap in explore (10; rs-l00-b02 on fresh-962738373137980218, race 50423846116); Bot stops at stronghold: the cap in boat (3; rs-l00-b03 on fresh-962738373137980218, race 50423846116); Bot stops at stronghold: no progress in dig (2; rs-l00-b00 on fresh-962738373137980218, race 50423846116) |
+| overworld > stronghold | real | 0/8 | 0% | 1 | - | Bot stops at stronghold: no progress in idle (4; rs-l00-b04 on jungle, race 50455969384); Bot stops at stronghold: the cap in craft (1; rs-l00-b00 on jungle, race 50455969384); Bot stops at stronghold: the cap in eat (1; rs-l00-b03 on jungle, race 50455969384) |
 | end > island | practice | 2/8 | 25% | 2 | 18160 | Bot stops at island: no progress in idle (4; rs-l00-b00 on fresh-144075926037513299, race 50425664806); Bot stops at island: killed by ender_dragon (fell.assist) (1; rs-l00-b00 on fresh-988977105747116849, race 50440234484); Bot stops at island: the cap in stairs (1; rs-l03-b00 on fresh-988977105747116849, race 50440234484) |
 | island > crystals_5 | practice | 1/14 | 7% | 4 | 32400 | Bot stops at crystals_5: the cap in explore (6; rs-l00-b00 on fresh-894287646887047695, race 50425220955); Bot stops at crystals_5: the cap in dig (2; rs-l02-b00 on fresh-894287646887047695, race 50425220955); Bot stops at crystals_5: killed by ender_dragon (indirectmagic) (2; rs-l02-b00 on fresh-831854223933863571, race 50438751413) |
 | crystals_5 > crystals_1 | practice | 1/1 | 100% | 1 | 0 | - |
