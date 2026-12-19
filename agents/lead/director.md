@@ -65,3 +65,8 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - forest > pearls_6, real snapshot, fresh-247588259522842979 (race 50406509496): 0 of 14: 9 no-progress idle "explore toward: the walk on for a site stalled", 2 no-progress in defend (blaze), 1 burned by a blaze "to the hunt point".
 - overworld > stronghold, dev-eyes-at-spawn on a fresh world (race 50403895600): 0 of 14 in 72,000 ticks: 8 in "overland leg by far walk" (6 cap, 2 no-progress), 2 no-progress "overland leg by tunnel: far walks refused in a row", 1 "overland dig out: boxed in".
 - From now the tracker folds every gym race into gym/board.md on this branch (step success per leg, real and practice apart, top causes with a bot to read). Pick legs from it.
+
+## Dec 18, 8:00 PM: 8 of 20 runners busy, you have 3
+- Twelve runners sat idle while you waited on one baseline. Keep three legs in flight, each with something on a runner: when a leg waits on a race, the next leg's probe or race goes out in the same turn.
+- gym/board.md on this branch has the legs now (real snapshots unless marked practice): spawner > rods_7 0 of 22 on 2 worlds (cap in explore 6, blaze fireball 4, on fire 2); pearls_9 > pearls_12 0 of 8; pearls_6 > pearls_9 1 of 8; nether > fortress 0 of 14 on badlands (magma cube 4, skeleton 3, ghast 2); fortress > spawner 5 of 22. rods_7 > endermen passes 5 of 8.
+- So out now, beside the wither skeleton baseline: the pearls line-of-sight fix as a case plus a paired race from the pearls_6 snapshot, and a read of spawner > rods_7 (race 50411865271 on cold: why 6 of 14 explore to the cap in the spawner room).
