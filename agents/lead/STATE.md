@@ -400,3 +400,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - OUT: 1458 eyes roof ON; 1467 pearls count; 1473 open-water firing 4 x 1; 1474 probe.
 - NEXT on 1474 green: no race of its own yet; its firing is seen for free if it is merged into a combined copy. Plan: once 1473 shows the open-water boat firing, make one copy with open_water + bridge_fits + drop_behind on (issue-stronghold-practice-on, never merge) for a 4 x 1 cap 48000 arm against 1453, and judge each switch by its own note count.
 - (1:20 PM) 1474 green. Combined copy issue-stronghold-practice-on c3a3c77e is pushed (three switches on). NEXT after 1473 is read: `run-request race.yml issue-stronghold-practice-on --priority proof goal=race cap=48000 until=stronghold minutes=60 bots=1 lanes=4 start=dev-eyes-at-spawn seed=fresh-962738373137980218`; count "by boat over open water", "boat: open water, on to", "bridge refused: too few blocks", "eye lines dropped", "note fix (", passes; against 1453.
+
+### Addendum (Dec 19, 1:22 PM Denver) CURRENT hand-off (adds to the ones above)
+- 1458 read (journal 1:22 PM): roof dig fires (13), 2 of 5 bots get a fix (OFF 0 of 5), leg 0 of 5. Faults: lane 3 four digs and still no open sky (probe 1477 out); digs underground at y 43 near the fix (add a surface rule). Not merged.
+- Real arm's next wall = water near the stronghold (lane 4: boat NoStart, 43 to bridge refused, then wanders 950 off; lane 2: 83 off, then underground waiting on a refine throw). Same family as the practice arm's.
+- OUT: 1467 pearls count (publishing); 1473 open-water firing 4 x 1 (queued); 1477 why probe. READY: issue-stronghold-practice-on c3a3c77e (combined copy) after 1473.
+- NEXT: read 1467 (tools/pearls-waits.ts), 1477, 1473 as their messages come.

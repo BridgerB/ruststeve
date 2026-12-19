@@ -1,1 +1,1 @@
-lead 1:20 PM: 1474 green; combined stronghold-practice copy c3a3c77e ready, goes out after 1473; 1458, 1467 running
+lead 1:22 PM: 1458 read (roof dig fires 13x, 2 of 5 get a fix vs 0 of 5, leg still 0 of 5; water near the stronghold is the next wall); probe 1477 out; 1467 publishing, 1473 queued
