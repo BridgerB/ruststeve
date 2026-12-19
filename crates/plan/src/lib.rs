@@ -3950,6 +3950,35 @@ impl Plan {
             // fx-late (#277): sealed in a heal pocket, the meal goes.
             && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
+        // The heal pocket in the fight (config/post.toml heal_fight) begins under a running
+        // defend too: begun, it holds the defend row below, and the spawner task builds it. The
+        // firing run 50472297746 fell from 20 to 3.3 inside one defend's retreat (ticks 60 to
+        // 240) and was dead at 280 with no planner tick between.
+        if self.heal_pocket.begun.is_none()
+            && craft::count(w, data::ItemKind::BlazeRod) < self.rods_wanted(w)
+            && let Some(sp) = defend::spawner_near(w)
+        {
+            let _ = self.heal_pocket_fight(w, tick, sp);
+        }
+        // A pocket begun under a running defend ends that defend here: its row is out of force
+        // below, and a defend left in hand with no row is stepped by nobody. Race 50477236282:
+        // four of 6 bots began a pocket inside a defend (ticks 100, 400, 120 and 2,240), stood
+        // still with no block placed and were dead 60 to 180 ticks on.
+        let running = if heal_pocket::defend_ends(self.heal_pocket.holds(), running) {
+            self.finish_walk();
+            self.task = Task::Idle;
+            self.note(
+                tick,
+                "heal pocket: the defend ends".to_owned(),
+                format!(
+                    "health {:?}; the pocket goes up where the bot stands",
+                    w.player.health
+                ),
+            );
+            None
+        } else {
+            running
+        };
         let mut heal_blocked = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
         let mut chosen: Option<(String, make::Always)> = None;
@@ -5911,6 +5940,13 @@ impl Plan {
         // walked back to the spawner and died to its fireballs, 7 of 7).
         // The built post first (config/post.toml): on the deck, the nook goes up before cover is
         // looked for elsewhere; three walls and a roof are the cover.
+        // Hurt in the fight: walled in where it stands to eat (config/post.toml heal_fight),
+        // before any walk to cover.
+        if let Some(sp) = defend::spawner_near(w)
+            && let Some(t) = self.heal_pocket_fight(w, tick, sp)
+        {
+            return t;
+        }
         if let Some(t) = self.built_post_step(w, tick) {
             return t;
         }
