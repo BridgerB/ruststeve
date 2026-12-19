@@ -865,7 +865,7 @@ restock_to = 120
 # read again where the bot stands once it is more than this many blocks (the greater of x and
 # z) from where it was read. 8 is twice the floor dig's reach and a collect walk (ours). 0: the
 # level is kept as before.
-restock_floor_reach = 0
+restock_floor_reach = 8
 # The pillar out of a hole (P4's seed 21: a shaft 9 deep) asked that all four sides of the feet be
 # shut a block up, so a hole two cells wide was no hole: race 50452247639 lane 1 (the
 # mountain-portal pearls_6 snapshot) stood from tick 17,340 in a hole of 2 cells, 2 deep, in a
@@ -873,7 +873,7 @@ restock_floor_reach = 0
 # after 2 nodes), and ended no-progress with 221 NoPaths and 60 filler held. With this over 1 the
 # hole is the standing cells joined to the feet on their level, this many at most, every cell
 # beside them shut a block up. 4 is a 2 by 2 pit (ours). 1: the single shaft as before.
-hole_cells = 1
+hole_cells = 4
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
