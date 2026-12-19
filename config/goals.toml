@@ -1383,6 +1383,11 @@ open_walk = 16.0
 open_walks_max = 4
 # At most 4 throws (the plan, 19c.6: 0.8 eyes lost at one in five).
 max_throws = 4
+# With no fix yet and the lines' crossing behind a throw, the oldest lines are dropped (the newest
+# stays): a bot that walked far from throw 1 can stand nearer another stronghold (race 50524120722
+# lanes 0 and 3: throws 2 and 3 agreed, throw 1 made every fix "behind a throw"). Off until a
+# paired race.
+drop_behind = false
 # Throw 2 once 200 out from throw 1 and 140 across its line (the coordinator from the jar's exact
 # heading: about 150 across). At a 0.2 degree spread 1,500 off, 140 across gives about 75 along.
 # The way there turns the bearing 45 degrees.
