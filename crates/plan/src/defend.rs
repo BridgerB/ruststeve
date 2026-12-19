@@ -643,7 +643,7 @@ pub fn post_cells(
 /// side landed 5.0 each with the shield up against "1 threats"), and #219's lead case
 /// (race 48972427419 lane 4 b12) rested out of sight of 8, healed to 17.2, was walked back to the
 /// post under the same 8 and was dead 460 ticks later.
-pub const POST_EYES: usize = 2;
+pub const POST_EYES: usize = 16;
 
 /// The deck cells (`post_cells`, nearest `toward` first) that at most `POST_EYES` of `eyes`
 /// see, and the fewest eyes on any deck cell (`None` with no deck cell at all).
