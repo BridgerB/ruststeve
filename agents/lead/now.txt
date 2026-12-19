@@ -1,1 +1,1 @@
-lead 2:49 PM: pearls level rule written (issue-pearls-descend 52cc18c0, off); probe 1491 and firing run 1492 out; also out 1482 roof v2, 1485 open-water firing 3
+lead 3:00 PM: running: 1491 probe + 1492 site_level firing, 1482 roof v2 firing; queued: 1485 open-water firing 3, 1494 probe (open-water fixes); 12 jobs
