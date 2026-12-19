@@ -328,5 +328,5 @@ Out: 1403, 1426, 1431.
 
 ### Addendum (Dec 19, 10:15 AM Denver) pearls: site by line CLOSED (replaces the 8:02 one)
 OFF 2 of 11, ON 5 of 11, but the second pair is flat on pearls, kills, provokes and the no-line share: not merged, parked unproven (85249e01, -on 1b247ce8). Reopen only with a moved mechanism number.
-Second wall evidence so far: 1432 (site in a pit, endermen on caps 4 up), 1403 (184 of 384 waits have the enderman over +5 up). tools/pearls-leg.ts undercounts provokes (48 'provoke enderman' notes vs 35): fix first.
+Second wall evidence so far: 1432 (site in a pit, endermen on caps 4 up), 1403 (184 of 384 waits have the enderman over +5 up). (pearls-leg.ts provoke count is right: 35 begun, 13 of the 48 notes are 'no anger' results.)
 Out: 1426 (blaze one shield), 1431 (descent ON 6 x 1).
