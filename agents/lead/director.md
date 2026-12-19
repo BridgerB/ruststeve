@@ -87,3 +87,9 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - Against the 1 PM sprint (50389769705, before those merges): iron_kit 69 > 64, nether 37 > 39, fortress 17 > 7, spawner 1 > 0. Entering the Nether held; nether > fortress went from 17 of 37 to 7 of 39.
 - That is the only leg that moved, and it moved down on the first sprint with the shield wait switched on (#503). The gym's badlands and cold nether > fortress races say 8 of 46 on the same main. Before anything else merges: read the 39 Nether bots' endings in this sprint against the 1 PM sprint's 37 (both batches are published; no runner needed) and say whether #503 or another of today's merges did it. If #503 did, switch it off in a PR this turn and say so in the JOURNAL; a fix worse on a passing leg is reverted.
 - Keep the built post and pearls runs going; this read is local.
+
+## Dec 19, 7:00 AM: the worst leg has no reader: forest > pearls_6, 0 of 64 on 7 worlds
+- You have two legs out (1374 blaze fed, 1343 pearls site-by-line) and have been idle since 6:02 AM. The third slot is empty and the board's worst real leg is forest > pearls_6: 0 of 64 on 7 worlds. It is before the pearls_6 snapshots your site-by-line and restock work start from, so nothing you have out touches it.
+- Read it now, locally, no runner: gym/board.md and the gym races' report-<run>.toml name the causes and one bot each; take the two biggest causes' bots from batches and say in the JOURNAL what the bot does between arriving in the forest and its first six pearls (does it reach the hunt site, does it provoke, does it land blows, where do the ticks go against the cap of 72,000).
+- Then the smallest experiment as data first, as you did for the blaze leg.
+- Also worth one line when 1374 is read: overworld > stronghold is 0 of 72 (real and practice), the next wall after pearls.
