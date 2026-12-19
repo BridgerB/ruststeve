@@ -76,6 +76,13 @@
 				<div class="big small">{p.furthest?.name ?? 'nothing yet'}</div>
 				<div class="label">furthest any bot has got{p.furthest?.at ? `, ${day(p.furthest.at)}` : ''}</div>
 			</div>
+			<div class="tile">
+				<div class="big">{p.projected.rate == null ? '–' : pct(p.projected.rate, p.projected.rate < 0.1 ? 1 : 0)}</div>
+				<div class="label">
+					projected win rate: every step's success multiplied{#if p.projected.limit}; held down by {p.projected.limit}{#if p.projected.limitPass != null}
+							at {pct(p.projected.limitPass)}{:else} (no tries yet){/if}{/if}
+				</div>
+			</div>
 			{#if p.worst}
 				<div class="tile warn">
 					<div class="big small">{p.steps[p.worst.step].name}</div>
@@ -159,6 +166,33 @@
 						{/if}
 					{/each}
 				</svg>
+			</section>
+		{/if}
+
+		{#if p.gym.legs.length}
+			<section>
+				<h2>Practice, step by step</h2>
+				<p class="note">
+					Bots started right before each step, on worlds the bot was never tuned on, in short races, so the late game gets tries
+					without waiting for a bot to walk there from spawn. "Real" resumes a real bot's snapshot. "Practice" is a made-up kit on a
+					fresh world: it shows what breaks, and never counts as a result. {p.gym.races} races read, {p.gym.waiting} running.
+				</p>
+				<table class="agents">
+					<tbody>
+						{#each p.gym.legs as g}
+							<tr>
+								<td class="agent">{g.name}</td>
+								<td>
+									<b>{g.passed} of {g.tries}</b> passed ({pct(g.tries ? g.passed / g.tries : null)}) on {g.worlds}
+									{g.worlds === 1 ? 'world' : 'worlds'}{#if g.causes.length}: {g.causes
+											.map((c) => `${c.title.replace(/^Bot stops at [a-z0-9_]+: /, '')} (${c.bots})`)
+											.join(', ')}{/if}
+								</td>
+								<td class="where">{g.kind}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</section>
 		{/if}
 

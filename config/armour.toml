@@ -1,0 +1,8 @@
+# The armour-after-kit row's bound (config/route.toml [switch] armour_after_kit; plan::armour).
+# Read at compile time (plan::armour::ARMOUR_TOML).
+[armour]
+# Ticks the row may run from the first tick it is chosen before the race casts without the rest
+# (a progress invariant, brain/ruststeve/design/progress-invariants.md). 12,000 ticks (10 game
+# minutes) is a first bound, not a measurement: the paired race (lead JOURNAL Dec 18) counts the
+# row's "armour after kit: over" notes and how long the made ones took, and sets it from that.
+clock_ticks = 12000

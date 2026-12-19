@@ -786,8 +786,11 @@ jobs:
           if [ "${#cases[@]}" -gt 0 ]; then printf '%s\n' "${cases[@]}" >> snapshot-assets.txt; fi
           triage=()
           if ./target/release/results triage --run "${{ github.run_id }}" --lanes lanes.toml \
-            --assets snapshot-assets.txt --out "triage-${{ github.run_id }}.toml" lanes >> summary.md; then
+            --assets snapshot-assets.txt --out "triage-${{ github.run_id }}.toml" \
+            --report "report-${{ github.run_id }}.toml" lanes >> summary.md; then
             triage=("triage-${{ github.run_id }}.toml")
+            # The race report (results::report): each leg's tries, passes and causes, so nobody recounts a race by hand.
+            if [ -f "report-${{ github.run_id }}.toml" ]; then triage+=("report-${{ github.run_id }}.toml"); fi
           else
             echo "::warning::results triage failed; no triage file for this race"
           fi

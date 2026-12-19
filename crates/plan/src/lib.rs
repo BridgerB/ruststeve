@@ -9,6 +9,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 // >>> Q7 (issue 19, the overworld arrival)
+pub mod armour; // armour after the kit (config/route.toml armour_after_kit)
 pub mod arrival;
 pub mod close_in;
 pub mod shield_arrival; // the Nether-arrival shield steps off its portal (config/shield.toml)
@@ -1030,6 +1031,16 @@ pub struct Plan {
     /// second stocking, straight to the descent and the cast.
     #[serde(default = "cast_first_default")]
     pub cast_first: bool,
+    /// Armour after the kit (config/route.toml `armour_after_kit`, plan::armour): the switch, on
+    /// the plan so a test can set it.
+    #[serde(default = "armour_after_kit_default")]
+    pub armour_after_kit: bool,
+    /// The first tick the armour-after-kit row was chosen (its clock, config/armour.toml).
+    #[serde(default)]
+    pub armour_since: Option<u64>,
+    /// The armour-after-kit row is done: made, or its clock ran out (noted once).
+    #[serde(default)]
+    pub armour_over: bool,
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
@@ -1620,6 +1631,9 @@ impl Plan {
             stocked: false,
             readied: false,
             cast_first: cast_first_default(),
+            armour_after_kit: armour_after_kit_default(),
+            armour_since: None,
+            armour_over: false,
             cast_logs_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
@@ -6954,6 +6968,8 @@ impl Plan {
         // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
         let sword_row =
             !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
+        // Armour after the kit (config/route.toml armour_after_kit, plan::armour).
+        let armour_row = !stock_row && !cook_row && self.armour_wanted(w, tick);
         if w.lean_route() && self.aim == Aim::Race && !self.lean_noted && !geared(w) {
             self.lean_noted = true;
             self.note(
@@ -6991,6 +7007,7 @@ impl Plan {
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => if w.lean_route() { "gear-lean" } else { "gear" }.to_owned(),
+            Aim::Race if armour_row => armour::ROW.to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
             // No pickaxe, but the makings of one held: craft it before casting or digging to a
             // site, never a trip for wood (clojurecraft's `pickaxe-at-hand?`; blaze wall 8).
@@ -8553,6 +8570,75 @@ impl Plan {
             ),
         );
         true
+    }
+
+    /// Armour after the kit (plan::armour): the row runs while the pure step says Make; the
+    /// first choice starts its clock, and the end (made, or the clock out) is noted once.
+    fn armour_wanted(&mut self, w: &World, tick: u64) -> bool {
+        if self.armour_over {
+            return false;
+        }
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let missing = armour::missing(w);
+        let v = armour::ArmourView {
+            on: self.armour_after_kit,
+            lean_race: self.aim == Aim::Race && w.lean_route(),
+            overworld,
+            kit: kit_made(w),
+            at_portal: self.portal.is_some() || self.kit_row || self.shield_only,
+            missing,
+        };
+        let rules = armour::ArmourRules::compiled();
+        match armour::step(&v, self.armour_since, tick, &rules) {
+            armour::ArmourStep::Make => {
+                if self.armour_since.is_none() {
+                    self.armour_since = Some(tick);
+                    self.note(
+                        tick,
+                        "armour after kit: begun".to_owned(),
+                        format!(
+                            "the cast's kit is whole at {:?}, {missing} of 4 pieces (shield, helmet, chestplate, leggings) missing, {} raw iron and {} ingots held: the row before the cast, {} ticks at most",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            craft::count(w, data::ItemKind::RawIron),
+                            craft::count(w, data::ItemKind::IronIngot),
+                            rules.clock_ticks
+                        ),
+                    );
+                }
+                true
+            }
+            armour::ArmourStep::Over => {
+                self.armour_over = true;
+                self.note(
+                    tick,
+                    "armour after kit: over".to_owned(),
+                    format!(
+                        "the clock ran out ({} ticks since {:?}) with {missing} of 4 pieces missing: the cast without them",
+                        rules.clock_ticks, self.armour_since
+                    ),
+                );
+                false
+            }
+            armour::ArmourStep::Off => {
+                if let Some(since) = self.armour_since
+                    && missing == 0
+                {
+                    self.armour_over = true;
+                    self.note(
+                        tick,
+                        "armour after kit: made".to_owned(),
+                        format!(
+                            "shield, helmet, chestplate and leggings held or worn, {} ticks after the row began",
+                            tick.saturating_sub(since)
+                        ),
+                    );
+                }
+                false
+            }
+        }
     }
 
     fn spares_wanted(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) -> bool {
@@ -11138,6 +11224,11 @@ pub fn junk_slot_by(
 /// The plan's cast-first default: the compiled switch (config/route.toml).
 pub fn cast_first_default() -> bool {
     world::stage::ROUTE_CAST_FIRST
+}
+
+/// The plan's armour-after-kit default: the compiled switch (config/route.toml).
+pub fn armour_after_kit_default() -> bool {
+    world::stage::ROUTE_ARMOUR_AFTER_KIT
 }
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or
