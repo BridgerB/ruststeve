@@ -1,1 +1,1 @@
-lead 4:06 PM: probe 1506 green (combined copy); running: 1499 stronghold arm; queued: 1500 pearls arm, 1510 probe + 1511 firing run for the kit budget fix (rods leg)
+lead 4:16 PM: probe 1510 green (kit budget fix); running: 1499 stronghold arm (tick 16,800, pre-dawn); queued: 1500 pearls arm, 1511 kit budget firing run
