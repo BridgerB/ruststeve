@@ -904,6 +904,12 @@ pub struct Plan {
     pub post_blocks: u32,
     #[serde(default)]
     pub post_noted: bool,
+    /// Whether the nook at `post_nook_at` was closed (three walls and the roof in).
+    #[serde(default)]
+    pub post_built: bool,
+    /// When "post nook: held to heal" may next be noted.
+    #[serde(default)]
+    pub post_held_at: u64,
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
@@ -1597,6 +1603,8 @@ impl Plan {
             post_nook_at: None,
             post_blocks: 0,
             post_noted: false,
+            post_built: false,
+            post_held_at: 0,
             unhealed_at: 0,
             floor_noted_at: 0,
             unposted_at: 0,
@@ -5672,6 +5680,39 @@ impl Plan {
         let body = w.body.filter(|b| b.on_ground)?;
         let sp = defend::spawner_near(w)?;
         let feet = path::feet_cell(body.pos);
+        // Hurt as the rest reads it: under the engage line with something to heal with (a bot
+        // that cannot heal goes on with what it has, `take_cover`).
+        let hurt = self.table.as_ref().is_some_and(|t| {
+            w.player.health.is_some_and(|h| {
+                h < t.survival.engage_health
+                    && can_heal(w.player.food, eat::best_food(w, &t.survival).is_some())
+            })
+        });
+        // The nook is a place: begun or built at one cell and moved off it (a fight's footwork,
+        // a rod picked up), the bot goes back to it rather than begin another beside it (the
+        // firing run 50460674944 began three, and the first two's blocks shut the third's open
+        // side). Built and not hurt it is left alone: the fight is outside.
+        if let Some(at) = self.post_nook_at
+            && at != feet
+            && (self.post_built || self.post_blocks > 0)
+        {
+            if self.post_built && !hurt {
+                return None;
+            }
+            let mut walk = Walk::new(at, Goal::Block { pos: at }, Arrive::Goal, tick);
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("post nook: back to {at:?}"),
+                    format!(
+                        "from {feet:?}; built {}, {} blocks placed; health {:?}",
+                        self.post_built, self.post_blocks, w.player.health
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
         if !defend::on_post(feet, sp) {
             return None;
         }
@@ -5679,8 +5720,35 @@ impl Plan {
             self.post_nook_at = Some(feet);
             self.post_blocks = 0;
             self.post_noted = false;
+            self.post_built = false;
         }
         let side = post::open_side(feet, sp);
+        // Built and healed, a blaze near: out by the open side to fight on the deck (in the nook
+        // no blaze is in reach: the firing run stood 4,160 ticks unhurt with 0 swings).
+        if self.post_built && !hurt {
+            let out = (feet.0 + side.0, feet.1, feet.2 + side.1);
+            let near = w.entities.values().any(|e| {
+                e.kind == data::EntityKind::Blaze
+                    && (e.pos[0] - body.pos[0]).powi(2) + (e.pos[2] - body.pos[2]).powi(2)
+                        <= post::SALLY_RANGE * post::SALLY_RANGE
+            });
+            if near {
+                let mut walk = Walk::new(out, Goal::Block { pos: out }, Arrive::Goal, tick);
+                if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                    self.walks += 1;
+                    self.note(
+                        tick,
+                        format!("post nook: out to fight at {out:?}"),
+                        format!(
+                            "from the nook at {feet:?}, side {side:?}; health {:?}",
+                            w.player.health
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
+            }
+            return None;
+        }
         let item = SHELTER_BLOCKS
             .iter()
             .copied()
@@ -5692,7 +5760,26 @@ impl Plan {
             _ if self.post_blocks >= rules.max_blocks => Some("post nook: given up"),
             _ => None,
         };
+        // Built and hurt, not burning: the nook is the cover, held until the health is back (the
+        // eat row feeds it) rather than left for cover off the deck (cases/218-blaze-fire-b11
+        // died on that walk).
+        if self.post_built && next.is_none() && hurt && !escape::touching_fire(w, body.pos) {
+            if tick >= self.post_held_at {
+                self.post_held_at = tick + post::HELD_NOTE_TICKS;
+                self.note(
+                    tick,
+                    "post nook: held to heal".to_owned(),
+                    format!(
+                        "at {feet:?}; health {:?}, food {:?}",
+                        w.player.health, w.player.food
+                    ),
+                );
+            }
+            self.retry_at = tick + 1;
+            return Some(Task::Idle);
+        }
         if let Some(what) = end {
+            self.post_built = next.is_none();
             if !self.post_noted {
                 self.post_noted = true;
                 self.note(
