@@ -1,0 +1,1171 @@
+format_version = 1
+name = "blaze-fire-b11"
+at = 2400
+event_index = 91547
+world_ticks = 2339
+tick_seed = 14725728433507166598
+plan_recorded = true
+aim = "race"
+summon = true
+
+[source]
+recording = "rs-l00-b11.rsr"
+bot = "rs-l00-b11"
+commit = "e56c2d5061f75a241e0f89396543cb8d68226cd0"
+seed = 13643861306380505763
+
+[start]
+dimension = "minecraft:the_nether"
+pos = [314.513430906846, 58.0, -111.65450317491529]
+yaw = 175.35545
+pitch = 0.0
+health = 6.959999
+food = 9
+held = 6
+stage = "spawner"
+day_time = 8415
+day = 5
+saturation = 0.0
+exhaustion = 3.1499991
+
+[[start.inventory]]
+slot = 5
+item = "iron_helmet"
+count = 1
+
+[[start.inventory]]
+slot = 6
+item = "iron_chestplate"
+count = 1
+
+[[start.inventory]]
+slot = 9
+item = "spruce_planks"
+count = 9
+
+[[start.inventory]]
+slot = 10
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 11
+item = "weeping_vines"
+count = 2
+
+[[start.inventory]]
+slot = 12
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 13
+item = "stick"
+count = 1
+
+[[start.inventory]]
+slot = 14
+item = "coal"
+count = 1
+
+[[start.inventory]]
+slot = 15
+item = "water_bucket"
+count = 1
+
+[[start.inventory]]
+slot = 16
+item = "string"
+count = 8
+
+[[start.inventory]]
+slot = 17
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 18
+item = "crimson_stem"
+count = 2
+
+[[start.inventory]]
+slot = 19
+item = "gravel"
+count = 5
+
+[[start.inventory]]
+slot = 20
+item = "dirt"
+count = 64
+
+[[start.inventory]]
+slot = 21
+item = "amethyst_block"
+count = 16
+
+[[start.inventory]]
+slot = 22
+item = "crafting_table"
+count = 1
+
+[[start.inventory]]
+slot = 23
+item = "bow"
+count = 1
+
+[[start.inventory]]
+slot = 24
+item = "spruce_sapling"
+count = 1
+
+[[start.inventory]]
+slot = 25
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 26
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 27
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 28
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 29
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 30
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 31
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 32
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 33
+item = "iron_ingot"
+count = 2
+
+[[start.inventory]]
+slot = 34
+item = "cobbled_deepslate"
+count = 64
+
+[[start.inventory]]
+slot = 35
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 36
+item = "sugar_cane"
+count = 3
+
+[[start.inventory]]
+slot = 37
+item = "bow"
+count = 1
+
+[[start.inventory]]
+slot = 38
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 39
+item = "furnace"
+count = 64
+
+[[start.inventory]]
+slot = 40
+item = "bucket"
+count = 1
+
+[[start.inventory]]
+slot = 41
+item = "flint_and_steel"
+count = 1
+
+[[start.inventory]]
+slot = 42
+item = "stone_sword"
+count = 1
+
+[[start.inventory]]
+slot = 43
+item = "netherrack"
+count = 64
+
+[[start.inventory]]
+slot = 44
+item = "stone_pickaxe"
+count = 1
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [326.4931927954893, 72.0, -161.200990897833]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [289.381302891883, 59.0, -140.16816407442093]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [347.1925896735033, 39.0, -164.46308972317223]
+
+[[start.entities]]
+kind = "ghast"
+pos = [367.9882687871213, 92.96841225967817, -172.48096179818964]
+
+[[start.entities]]
+kind = "piglin"
+pos = [368.0086778774833, 40.0, -138.5574771968466]
+
+[[start.entities]]
+kind = "enderman"
+pos = [284.693109700207, 87.0, -78.28669429446099]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [328.68705073896234, 61.0, -139.49769779463475]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [330.74000000953674, 55.0, -144.74000000953674]
+
+[[start.entities]]
+kind = "magma_cube"
+pos = [327.33307018936733, 32.595002013845786, -134.9599147060312]
+
+[[start.entities]]
+kind = "item"
+pos = [260.5665080177113, 60.0, -131.17941098992023]
+
+[[start.entities]]
+kind = "enderman"
+pos = [268.76682802877235, 78.0, -142.62009964895486]
+
+[[start.entities]]
+kind = "item"
+pos = [296.3745124632158, 47.0, -124.75187010943081]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [343.051449505551, 65.0, -103.49944129474845]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [329.67059543140414, 63.0, -153.79002529342054]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [343.77257907516713, 65.0, -103.49922966814309]
+
+[[start.entities]]
+kind = "player"
+pos = [301.7187348867729, 53.0, -113.4533658538596]
+
+[[start.entities]]
+kind = "piglin"
+pos = [210.4999939116299, 80.0, -75.68357280483643]
+
+[[start.entities]]
+kind = "item"
+pos = [307.0327249201258, 69.0, -185.61797763627737]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [383.5, 40.0, -128.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [382.5, 40.0, -127.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [382.5, 38.0, -126.5]
+
+[[start.entities]]
+kind = "item"
+pos = [285.125, 73.0, -181.58852292937368]
+
+[[start.entities]]
+kind = "item"
+pos = [286.125, 73.0, -183.97353657979133]
+
+[[start.entities]]
+kind = "item"
+pos = [286.125, 73.0, -183.875]
+
+[[start.entities]]
+kind = "item"
+pos = [286.125, 73.0, -183.875]
+
+[[start.entities]]
+kind = "item"
+pos = [286.93904290966304, 73.0, -181.4163879031821]
+
+[[start.entities]]
+kind = "item"
+pos = [286.67937812265416, 73.0, -178.16656800544126]
+
+[[start.entities]]
+kind = "item"
+pos = [286.9480076407738, 73.0, -179.4118146118724]
+
+[[start.entities]]
+kind = "item"
+pos = [287.5427886734453, 73.0, -177.31218944967213]
+
+[[start.entities]]
+kind = "item"
+pos = [287.50191502136755, 73.0, -182.11717153245348]
+
+[[start.entities]]
+kind = "item"
+pos = [289.99908853098646, 73.0, -188.14675384008868]
+
+[[start.entities]]
+kind = "item"
+pos = [296.4743863351613, 69.0, -182.63122419033192]
+
+[[start.entities]]
+kind = "item"
+pos = [297.450268090836, 69.0, -187.1230102664763]
+
+[[start.entities]]
+kind = "item"
+pos = [288.125, 73.0, -187.38724440713327]
+
+[[start.entities]]
+kind = "item"
+pos = [293.69801182689224, 69.0, -186.89185083772142]
+
+[[start.entities]]
+kind = "item"
+pos = [288.125, 73.0, -185.41510849480503]
+
+[[start.entities]]
+kind = "item"
+pos = [288.7940927251643, 73.0, -183.69706878020597]
+
+[[start.entities]]
+kind = "item"
+pos = [290.71418046775364, 73.0, -180.3097728818968]
+
+[[start.entities]]
+kind = "item"
+pos = [290.53837606259884, 73.0, -183.51716336591483]
+
+[[start.entities]]
+kind = "item"
+pos = [291.0611945891922, 73.0, -183.16853006037547]
+
+[[start.entities]]
+kind = "item"
+pos = [292.875, 69.0, -185.8773989224727]
+
+[[start.entities]]
+kind = "item"
+pos = [289.27457328614594, 73.0, -183.1030846379564]
+
+[[start.entities]]
+kind = "item"
+pos = [288.8883557072223, 73.0, -183.4637741979769]
+
+[[start.entities]]
+kind = "item"
+pos = [288.9774934078917, 73.0, -180.59903082699023]
+
+[[start.entities]]
+kind = "item"
+pos = [290.875, 73.0, -188.96180676159213]
+
+[[start.entities]]
+kind = "item"
+pos = [288.125, 73.0, -185.42891159682173]
+
+[[start.entities]]
+kind = "item"
+pos = [288.90752538117977, 73.0, -184.2309697545891]
+
+[[start.entities]]
+kind = "item"
+pos = [293.46962761764524, 69.0, -184.875]
+
+[[start.entities]]
+kind = "item"
+pos = [290.875, 73.0, -184.66815896214723]
+
+[[start.entities]]
+kind = "item"
+pos = [288.8260769961732, 73.0, -184.5005588985241]
+
+[[start.entities]]
+kind = "item"
+pos = [292.91986188934425, 69.0, -187.59016370847522]
+
+[[start.entities]]
+kind = "item"
+pos = [289.48830308859687, 73.0, -189.1047991081672]
+
+[[start.entities]]
+kind = "item"
+pos = [288.3836160766453, 73.0, -183.32899597480403]
+
+[[start.entities]]
+kind = "item"
+pos = [292.875, 69.0, -186.38852689609013]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [288.25, 73.0, -187.13584759855263]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [291.1297370496242, 73.0, -184.5112628305903]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [288.0745553059581, 73.0, -183.7177798907625]
+
+[[start.entities]]
+kind = "item"
+pos = [294.3419405106929, 83.0, -184.125]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [388.5, 65.0, -115.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [395.5, 66.0, -117.5]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [311.5, 67.0, -197.5]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [311.5, 67.0, -199.5]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [314.5, 67.0, -198.5]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [315.5, 67.0, -195.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [390.5, 62.0, -195.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [239.76411234760232, 55.0, -198.50164853497645]
+
+[[start.entities]]
+kind = "enderman"
+pos = [250.5, 83.0, -192.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [264.5, 68.0, -193.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [266.5, 68.0, -195.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [265.5, 68.0, -194.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [264.5, 67.0, -197.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [267.03752997409384, 68.0, -192.01187385330917]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [276.5310466335626, 68.0, -192.07605241189867]
+
+[[start.entities]]
+kind = "piglin"
+pos = [290.5, 45.0, -193.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [341.5, 58.0, -214.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [338.5, 58.0, -213.5]
+
+[[start.entities]]
+kind = "wither_skeleton"
+pos = [337.5, 58.0, -213.5]
+
+[[start.entities]]
+kind = "skeleton"
+pos = [340.5, 58.0, -217.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [267.77490488394716, 33.0, -215.30277271624638]
+
+[[start.entities]]
+kind = "enderman"
+pos = [264.5, 71.0, -214.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [256.0404196646402, 78.0, -22.560819898742313]
+
+[[start.entities]]
+kind = "enderman"
+pos = [260.5, 86.0, -30.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [254.2900422317646, 77.0, -26.686899605669048]
+
+[[start.entities]]
+kind = "piglin"
+pos = [305.5651665439509, 72.0, -133.83963919610548]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [310.35684023454803, 71.0, -138.24474478393253]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [308.2145623153702, 72.0, -141.38336884217819]
+
+[[start.entities]]
+kind = "blaze"
+pos = [321.2033528108691, 23.0, -127.89249461963934]
+
+[[start.entities]]
+kind = "strider"
+pos = [318.0, 31.0, -6.0]
+
+[[start.entities]]
+kind = "player"
+pos = [314.3, 54.0, -113.7]
+
+[[start.entities]]
+kind = "item"
+pos = [314.37798551091555, 54.0, -122.17852978504483]
+
+[[start.entities]]
+kind = "player"
+pos = [314.5151125627692, 56.0, -112.49838427104416]
+
+[[start.entities]]
+kind = "item"
+pos = [314.2647973784451, 54.0, -123.42148395647574]
+
+[[start.entities]]
+kind = "player"
+pos = [315.6357501316889, 57.0, -129.58201477595713]
+
+[[start.entities]]
+kind = "item"
+pos = [314.32296919640964, 54.0, -123.25363639422532]
+
+[[start.entities]]
+kind = "player"
+pos = [315.51616575418745, 57.0, -132.46021661810113]
+
+[[start.entities]]
+kind = "item"
+pos = [314.36961964092217, 54.0, -123.1959802291034]
+
+[[start.entities]]
+kind = "player"
+pos = [314.55183809577676, 54.0, -111.16740477756798]
+
+[[start.entities]]
+kind = "item"
+pos = [314.2917304353415, 54.0, -123.0776541854399]
+
+[[start.entities]]
+kind = "player"
+pos = [315.9539128340705, 57.0, -132.56507324413928]
+
+[[start.entities]]
+kind = "item"
+pos = [314.5044636279447, 54.0, -122.74071613756632]
+
+[[start.entities]]
+kind = "strider"
+pos = [380.5, 7.0, -116.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [380.5, 8.0, -116.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [380.5, 7.0, -117.5]
+
+[[start.entities]]
+kind = "strider"
+pos = [312.65560409338286, 31.5, -110.49090146168864]
+
+[[start.entities]]
+kind = "strider"
+pos = [316.50337919911607, 31.5, -117.46150021013247]
+
+[[start.entities]]
+kind = "strider"
+pos = [316.50337919911607, 32.5, -117.46150021013247]
+
+[[start.entities]]
+kind = "strider"
+pos = [344.3204545369764, 31.5, -125.69992013906864]
+
+[[start.entities]]
+kind = "strider"
+pos = [340.20781248807907, 31.5, -130.1318541515218]
+
+[[start.entities]]
+kind = "strider"
+pos = [290.7244415640277, 31.29999995231628, -100.1531222914426]
+
+[[start.entities]]
+kind = "player"
+pos = [314.39040400685883, 57.0, -131.97672875915993]
+
+[[start.entities]]
+kind = "item"
+pos = [314.4986915359408, 54.0, -122.75897991293081]
+
+[[start.entities]]
+kind = "item"
+pos = [314.64917886256114, 54.0, -122.99060424585765]
+
+[[start.entities]]
+kind = "item"
+pos = [314.7211978966556, 54.0, -123.0866974273161]
+
+[[start.entities]]
+kind = "player"
+pos = [315.9158593541838, 57.0, -132.57205023130584]
+
+[[start.entities]]
+kind = "item"
+pos = [314.4692750562055, 54.0, -122.75633620015061]
+
+[[start.entities]]
+kind = "item"
+pos = [314.48970475819004, 54.0, -124.21236177768515]
+
+[[start.entities]]
+kind = "item"
+pos = [314.5470940537246, 54.0, -122.94595382002431]
+
+[[start.entities]]
+kind = "hoglin"
+pos = [344.5, 37.0, -226.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [439.5, 51.0, -98.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [353.5, 100.0, -20.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [267.5, 39.0, -218.5]
+
+[[start.entities]]
+kind = "piglin"
+pos = [427.5, 45.0, -136.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [424.5, 45.0, -132.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [422.5, 45.0, -128.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [421.5, 45.0, -126.5]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [319.735126214392, 33.875, -133.02819821338568]
+
+[[start.entities]]
+kind = "experience_orb"
+pos = [319.9343038361823, 37.0, -134.22397001701017]
+
+[[start.entities]]
+kind = "piglin"
+pos = [207.5, 86.0, -63.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [412.5, 86.0, -85.5]
+
+[[start.entities]]
+kind = "item"
+pos = [323.2467571171521, 45.0, -104.125]
+
+[[start.entities]]
+kind = "item"
+pos = [316.00536347218036, 54.0, -109.00239326203668]
+
+[[start.entities]]
+kind = "item"
+pos = [313.7225530659446, 55.0, -109.33028099366459]
+
+[[start.entities]]
+kind = "item"
+pos = [316.441045866533, 54.0, -108.35368691103946]
+
+[[start.entities]]
+kind = "item"
+pos = [316.9924968406701, 43.0, -104.37778167733642]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -109.00177883791342]
+
+[[start.entities]]
+kind = "item"
+pos = [322.44167023320506, 45.0, -104.125]
+
+[[start.entities]]
+kind = "item"
+pos = [324.1065408782267, 43.0, -105.14725269639767]
+
+[[start.entities]]
+kind = "item"
+pos = [315.62691492726526, 54.0, -107.43089223479728]
+
+[[start.entities]]
+kind = "item"
+pos = [315.17119028355063, 54.0, -108.69783383824857]
+
+[[start.entities]]
+kind = "item"
+pos = [316.00907536686555, 54.0, -112.53601578433836]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -109.0986311880563]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -112.39725703133345]
+
+[[start.entities]]
+kind = "item"
+pos = [315.5061160384996, 54.0, -112.48715550012254]
+
+[[start.entities]]
+kind = "item"
+pos = [317.4427695681464, 55.0, -108.46435297740327]
+
+[[start.entities]]
+kind = "item"
+pos = [315.3585861167348, 54.0, -112.22862653871414]
+
+[[start.entities]]
+kind = "item"
+pos = [314.88785388865114, 54.0, -107.52968779617213]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -112.875]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [407.5, 85.0, -42.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [370.5, 47.0, -151.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [368.06773521447684, 48.0, -157.73979031053923]
+
+[[start.entities]]
+kind = "blaze"
+pos = [310.5128792031641, 23.723974121549766, -122.45467893464237]
+
+[[start.entities]]
+kind = "item"
+pos = [312.9106167074692, 58.0, -134.25]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [367.86353713977707, 89.0, -153.49968813030364]
+
+[[start.entities]]
+kind = "item"
+pos = [316.46947933074415, 54.0, -109.05134791679262]
+
+[[start.entities]]
+kind = "item"
+pos = [316.125, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 55.0, -111.80495625519546]
+
+[[start.entities]]
+kind = "item"
+pos = [316.78849721718393, 54.0, -109.59406477798905]
+
+[[start.entities]]
+kind = "item"
+pos = [316.12473780059713, 54.0, -112.40266572864817]
+
+[[start.entities]]
+kind = "item"
+pos = [316.4728822332313, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [323.15778521404275, 45.0, -104.125]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.55516376168725, 54.0, -112.78722455593224]
+
+[[start.entities]]
+kind = "item"
+pos = [316.40779731811796, 55.0, -111.79598004961942]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -113.19397896063721]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -112.74535495366919]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -112.28489200755111]
+
+[[start.entities]]
+kind = "item"
+pos = [316.125, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 55.0, -111.1724352204275]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 55.0, -111.11689250747321]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -112.76097295922337]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -112.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 55.0, -110.90859053164986]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -113.875]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -112.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.2003561677074, 54.0, -112.20793265426309]
+
+[[start.entities]]
+kind = "item"
+pos = [316.4149996352886, 54.0, -112.47504740769108]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -112.875]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -112.47688031972179]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 55.0, -111.3188445284816]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 54.0, -108.0274357100113]
+
+[[start.entities]]
+kind = "item"
+pos = [315.125, 54.0, -112.875]
+
+[[start.entities]]
+kind = "item"
+pos = [315.26900159831496, 54.0, -115.75329618226245]
+
+[[start.entities]]
+kind = "item"
+pos = [312.90166879872135, 55.0, -124.32569578937084]
+
+[[start.entities]]
+kind = "item"
+pos = [313.3765481284705, 55.0, -118.7807273421046]
+
+[[start.entities]]
+kind = "item"
+pos = [314.57139049628705, 54.0, -120.52723890337019]
+
+[[start.entities]]
+kind = "item"
+pos = [307.125, 41.0, -119.17814302890986]
+
+[[start.entities]]
+kind = "item"
+pos = [318.62835186362685, 55.0, -118.80717175398115]
+
+[[start.entities]]
+kind = "item"
+pos = [315.07496598442805, 54.0, -122.00430238187083]
+
+[[start.entities]]
+kind = "item"
+pos = [304.9488388496628, 42.0, -122.13247781070628]
+
+[[start.entities]]
+kind = "item"
+pos = [315.3642426326487, 54.0, -126.82677479887951]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -118.83787255070311]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 54.0, -120.06101856551489]
+
+[[start.entities]]
+kind = "item"
+pos = [314.6137633963182, 54.0, -122.03619517362328]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -125.19335574827456]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -124.05775647311003]
+
+[[start.entities]]
+kind = "item"
+pos = [315.54517134256884, 54.0, -124.1687671653301]
+
+[[start.entities]]
+kind = "item"
+pos = [305.5380507986553, 42.0, -124.41690380018117]
+
+[[start.entities]]
+kind = "item"
+pos = [315.0970692530809, 54.0, -120.63436547772795]
+
+[[start.entities]]
+kind = "item"
+pos = [306.04732189912767, 42.0, -126.01934329920273]
+
+[[start.entities]]
+kind = "item"
+pos = [314.7438857431683, 54.0, -119.06706134783596]
+
+[[start.entities]]
+kind = "item"
+pos = [314.9594287049455, 54.0, -122.92927126198047]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -118.30040573207876]
+
+[[start.entities]]
+kind = "item"
+pos = [313.74162282264473, 55.0, -122.41909578659731]
+
+[[start.entities]]
+kind = "item"
+pos = [316.3466373441504, 54.0, -125.4617028645845]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 54.0, -125.57318223709402]
+
+[[start.entities]]
+kind = "item"
+pos = [314.2622938195885, 54.0, -119.12549191738027]
+
+[[start.entities]]
+kind = "item"
+pos = [316.6317298305763, 54.0, -123.19361682192495]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 54.0, -122.64675625427125]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 55.0, -127.05228310386735]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 54.0, -123.32997606564193]
+
+[[start.entities]]
+kind = "item"
+pos = [314.125, 54.0, -122.2988525886199]
+
+[[start.entities]]
+kind = "item"
+pos = [316.875, 54.0, -122.74008839908754]
+
+[[start.entities]]
+kind = "item"
+pos = [316.3401271202778, 54.0, -119.71228600297208]
+
+[[start.entities]]
+kind = "item"
+pos = [315.7140902990364, 54.0, -128.875]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [407.5, 98.0, -103.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [391.5, 87.0, -71.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [387.5, 87.0, -70.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [378.5, 43.0, -136.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [378.5, 43.0, -137.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [256.5, 92.0, -17.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [411.5, 86.0, -94.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [414.5, 86.0, -94.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [409.5, 86.0, -94.5]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [417.5, 86.0, -87.5]
+
+[[start.entities]]
+kind = "enderman"
+pos = [213.5, 49.0, -112.5]
+
+[[start.entities]]
+kind = "blaze"
+pos = [318.50761717557907, 60.728873267965014, -122.88074693690807]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [315.7315391669824, 88.0, -133.78110351594836]
+
+[[start.entities]]
+kind = "zombified_piglin"
+pos = [357.5, 58.0, -165.5]
+
+[[start.entities]]
+kind = "item"
+pos = [309.3864088979943, 54.0, -115.86617235014825]
+
+[[start.entities]]
+kind = "item"
+pos = [315.5256313660506, 54.0, -124.47144775600691]
+
+[[start.entities]]
+kind = "item"
+pos = [315.63752677938805, 54.0, -124.50586087979676]
+
+[[start.entities]]
+kind = "item"
+pos = [313.125, 57.0, -132.45789286095]
+
+[[start.entities]]
+kind = "item"
+pos = [314.3, 55.31999999284744, -113.7]
+
+[expect]
+issue = 218
+signature = "killed by blaze (onfire)"
+stop_tick = 2620
+idle_limit = 24000
+pass_ticks = 6000
+status = "fails"
