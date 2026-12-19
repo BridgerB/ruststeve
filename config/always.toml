@@ -22,6 +22,12 @@ failed_tasks = 6
 # Firings of one rung before it rests `rung_rest_ticks`: a gravel column re-dug as it falls
 # takes a few; six and the next rung down gets its turn.
 rung_tries = 6
+# Dimensions the ladder is asked in (empty: everywhere). Race 1096 (run 50356737363, the ladder
+# on everywhere, the 9 AM sprint's 6 worlds) against that sprint (50340631747): iron kit 68 vs
+# 61 and Nether 44 vs 40, but fortress 15 vs 20, spawner 5 vs 9 and deaths 57 vs 47 (piglins 10
+# of the Nether deaths); 7 Nether bots forgot 18 to 50 times each. The 12 stuck cases the ladder
+# was built on are all overworld, so it is asked there only until the Nether has its own cases.
+dimensions = ["minecraft:overworld"]
 
 # A rung's own firings before it rests, by its kind name (in place of rung_tries).
 [tries]
