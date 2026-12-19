@@ -1,1 +1,1 @@
-lead 12:35 AM: #506 merged (restock floor, off); probe 1269 out (stranded on a fungus cap); waiting on 1266 (built post firing run), 1239/1240
+lead 12:46 AM: probe 1269 read (2-cell hole in a fungus cap); issue-hole-cells 1a7e8a23 written, probe 1271 out; waiting on 1266 (built post firing run), 1239/1240
