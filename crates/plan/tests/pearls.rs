@@ -1097,3 +1097,26 @@ fn a_hunter_over_the_forest_floor_tunnels_down() {
         notes(&p)
     );
 }
+
+#[test]
+fn a_raised_eye_at_o_sees_over_a_ridge() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    // A ridge 3 high 4 east of O, 5 wide; a calm enderman 12 east of O behind it.
+    for dz in -2..=2 {
+        for dy in 0..3 {
+            set(
+                &mut w,
+                [b.o[0] + 4, b.o[1] + dy, b.o[2] + dz],
+                BlockKind::Netherrack,
+            );
+        }
+    }
+    enderman(&mut w, 52, [o[0] + 12.0, o[1], o[2]], false);
+    w.ticks = 100;
+    w.session.server_ticks = 100;
+    assert_eq!(
+        pearls::raised_lines(&w, b.o, &PearlRules::default()),
+        [0, 0, 1, 1]
+    );
+}

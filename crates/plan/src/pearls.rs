@@ -807,6 +807,15 @@ pub fn provoke_candidates(w: &World, eye: [f64; 3], r: &PearlRules) -> Vec<Sight
     provoke_candidates_from(w, eye, r.provoke_min, r)
 }
 
+/// How many provoke candidates an eye over `o` has, raised 0, 1, 2 and 3 blocks: the wait note's
+/// measure of what a pillar at O would see (race 50519072165: 79 look-outs for one provoke, 247 of
+/// 319 waits with no line; lane 0's enderman 13 off stood behind a ridge 2 high).
+#[must_use]
+pub fn raised_lines(w: &World, o: [i32; 3], r: &PearlRules) -> [usize; 4] {
+    let e = eye_in(o);
+    [0.0, 1.0, 2.0, 3.0].map(|up| provoke_candidates(w, [e[0], e[1] + up, e[2]], r).len())
+}
+
 /// `provoke_candidates` no nearer than `min`, eye to eye.
 pub fn provoke_candidates_from(
     w: &World,
@@ -2681,8 +2690,9 @@ impl Plan {
         } else {
             "in line (hurt, by magma or the far band)"
         };
+        let [r0, r1, r2, r3] = raised_lines(w, b.o, r);
         format!(
-            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up",
+            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}",
             s.id,
             calm.len()
         )
