@@ -1409,7 +1409,7 @@ note_every = 600
 # this over 0, a due throw that waits on the sky by day digs the lowest block over the head
 # within 3 (not air, not a tree), this many in a run at most. 4 is a hut's roof twice over
 # (ours). 0: none, as before.
-roof_digs = 0
+roof_digs = 4
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to
