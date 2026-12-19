@@ -1,1 +1,1 @@
-lead 3:34 PM: 1485 read (open water: 4 of 4 crossed and got the fix, none arrived in 24,000); queued: 1499 combined stronghold arm on edbe38da (5 switches), 1500 pearls site_level arm 6 x 1, 1501 probe f56df4ce
+lead 3:35 PM: 1485 already read (open water 4 of 4 fix); running: probe 1501; queued: 1499 combined stronghold arm, 1500 pearls site_level arm
