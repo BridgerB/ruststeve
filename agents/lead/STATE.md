@@ -330,3 +330,7 @@ Out: 1403, 1426, 1431.
 OFF 2 of 11, ON 5 of 11, but the second pair is flat on pearls, kills, provokes and the no-line share: not merged, parked unproven (85249e01, -on 1b247ce8). Reopen only with a moved mechanism number.
 Second wall evidence so far: 1432 (site in a pit, endermen on caps 4 up), 1403 (184 of 384 waits have the enderman over +5 up). (pearls-leg.ts provoke count is right: 35 begun, 13 of the 48 notes are 'no anger' results.)
 Out: 1426 (blaze one shield), 1431 (descent ON 6 x 1).
+
+### Addendum (Dec 19, 10:24 AM Denver) blaze leg CLOSED for now (replaces the ones before)
+1426 (one shield, fed, per-lane rolls) = 4 of 6; 1401 (three shields) = 4 of 6; 1374 (before #511) = 0 of 6. The wall was the replayed loot. No kit change, no blaze run out. Reopen only if the gym's spawner > rods_7 rows after 9 AM (4 x 1, cap 48,000) stay low on cold or jungle; then read deaths first. issue-built-post 8ceb1e3e stays parked.
+Out: 1431 (pearls descent ON 6 x 1). Third leg slot is free: next read is overworld > stronghold (0 of 72), locally, as the director asked (gym report-<run>.toml for the causes, two bots from batches, what the bot does between arriving in the overworld and the stronghold).
