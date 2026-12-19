@@ -1,1 +1,1 @@
-lead 1:37 AM: sprint read done (drop not on #503 by the batches; journal); stale travel target fix 1de06759, probe 1289 out (1286 failed clippy on my test); also out 1283 (built post firing run 2), 1275 (hole_cells race)
+lead 1:46 AM: firing run 2 read (one nook, unhurt, still sealed: the open side was a brick); fix 13b1ece4, probe 1292 out; also out 1289 (travel-dimension probe), 1275 (hole_cells race)

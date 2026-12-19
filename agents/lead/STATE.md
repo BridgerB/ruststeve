@@ -193,3 +193,7 @@ Out: 1279 (probe, issue-built-post f49a1e80), 1275 (hole_cells ON race vs 1235).
 
 ### Addendum (Dec 19, 1:36 AM Denver)
 Director 1:30 AM read DONE (journal, five points): #503 NOT switched off. The stale-target fix is WRITTEN: issue-travel-dimension 1de06759 (switch travel_target_by_dimension, off), probe 1289 out (1286 failed clippy on the test). When green: a from-spawn check is the only place it fires (a bot needs an overworld string tunnel behind it), so ask the director whether it rides the next sprint switched on via a copy branch, or make issue-travel-dimension-on and run one lane of 14 from spawn on jungle (cap 100000) counting "travel target dropped". Out: 1283, 1275, 1289.
+
+### Addendum (Dec 19, 1:46 AM Denver) — CURRENT for the blaze leg
+issue-built-post is 13b1ece4 (open side that is open, kept open). Probe 1292 out. GREEN: merge origin/issue-built-post into issue-built-post-on, push, firing run 3 (same request as 1283: cap=6000 minutes=25 bots=1 lanes=1 start=dev-spawner-fed, the cold spawner snapshot). Count 'out to fight at', 'back to', 'held to heal', swings and rods after 'built', hits taken. If the bot fights from the nook: the 6 x 1 pair leg (cap=24000 minutes=45) against 1203. If the defend row still holds it in ('close in held: a wall ahead' back to back, the planner never idle for the sally): the sally has to be asked from where the planner starts a defend (no defend on a blaze with no line from the nook; step out first).
+Out: 1292, 1289 (travel-dimension probe), 1275 (hole_cells race vs 1235).
