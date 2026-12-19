@@ -2032,5 +2032,5 @@ fails_max = 4
 # fresh-962738373137980218: 222 "overland ocean ahead" in 4 bots, 26,000 ticks along a shore away
 # from a stronghold 1,800 off across the water). The value for the on arm is 2000: the ring's
 # strongholds lie 1,280 to 2,816 from the origin.
-open_water = 0
+open_water = 2000
 # <<< boats (73c)
