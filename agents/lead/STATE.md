@@ -446,3 +446,11 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - 1492 read: site_level fires; 1 bot 4 provokes / 3 kills / 2 pearls in 24,000 (a provoke per 6,000 against per 21,000). Faults: the level flips as sightings grow (90 then 47), and the burrow lands on a terrace 4 over the endermen's floor.
 - NEXT when 1485 reports (room): `run-request race.yml issue-pearls-descend-on --priority proof goal=race cap=72000 until=pearls_6 minutes=85 bots=1 lanes=6 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-1.tar.zst seed=fresh-581639776401207150` (head 42e92044), against 1431. Judge: provokes, kills, pearls per bot, pearls_6 passes, deaths, pickaxes.
 - Then the second cut (latest sightings for the level; score within 2 of O's height).
+
+### Addendum (Dec 19, 3:34 PM Denver) CURRENT hand-off for both legs (adds to the ones above)
+- 1485 read: open water alone gives 4 of 4 a crossing and the fix (640, 1536) on the practice seed; none arrived in 24,000 (609 to 1335 off). Guard for the trip back to a stale throw spot: issue-boat-open-water f56df4ce (probe 1501 out).
+- Combined copy issue-stronghold-practice-on is edbe38da (pushed): main + open water f56df4ce + bridge fits + stale line + roof v2 + cross-min 8, five switches on. Never compiled: if 1499 fails at build, read the build log first (overland.rs merge, boat_leg.rs, tests/boat_trip.rs).
+- QUEUED: 1499 real stronghold arm on that branch (5 x 1, cap 72000, vs 1445 and 1458); 1500 pearls site_level arm (issue-pearls-descend-on 42e92044, 6 x 1, cap 72000, vs 1431); 1501 plan probe on f56df4ce. 14 jobs, no sprint running.
+- NEXT on 1499: per switch count "walk to open sky", "by boat over open water", "overland boat refused: water under", "bridge refused: too few blocks", "eye lines dropped"; `node /workspace/tools/fix-dist.ts <lanes>`; passes. NEXT on 1500: pearls-leg.ts and pearls-waits.ts, then the second cut (level from the latest sightings; score within 2 of O's height).
+- After 1499: the practice-seed rerun of the combined copy (start=dev-eyes-at-spawn seed=fresh-962738373137980218, 4 x 1, cap 48000, minutes 60) for arrivals. Follow-ups noted: wide hull search for plain trips; the boat item lost in lane 1.
+- ruststeve checkout is on issue-stronghold-practice-on; switch to the branch you edit.
