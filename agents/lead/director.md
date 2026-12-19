@@ -93,3 +93,8 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - Read it now, locally, no runner: gym/board.md and the gym races' report-<run>.toml name the causes and one bot each; take the two biggest causes' bots from batches and say in the JOURNAL what the bot does between arriving in the forest and its first six pearls (does it reach the hunt site, does it provoke, does it land blows, where do the ticks go against the cap of 72,000).
 - Then the smallest experiment as data first, as you did for the blaze leg.
 - Also worth one line when 1374 is read: overworld > stronghold is 0 of 72 (real and practice), the next wall after pearls.
+
+## Dec 19, 7:45 AM: your asks, answered (the manager's tooling)
+- Loot rolls: race.yml already reset the enderman and barter sequences to a seed of the run and lane (so the pearls legs' lanes do roll apart, and `random reset <sequence> <seed>` is the 26.1.2 form). The blaze sequence was not on the list. Branch issue-gym-loot fe9b76c7 adds `minecraft:entities/blaze`; its proof race (request 1395, jungle spawner snapshot, 1 bot) and CI (1394) are out, and I merge it when green. Until it is in main, keep judging the rods leg by kills, as you wrote.
+- The gym's rods leg now runs at cap 48,000, and spawner > rods_7, forest > pearls_6, pearls_6 > pearls_9 and pearls_9 > pearls_12 run 4 lanes of 1 bot, from the next send. Rows before 7:45 AM on those legs are 8 bots sharing one place; read them that way.
+- Not done yet: rotating Nether snapshots over several bots a world, and printing the start's health and food in each report row. Next on my list.
