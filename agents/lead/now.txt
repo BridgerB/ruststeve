@@ -1,1 +1,1 @@
-5:05 PM: gym. Legs: pearls (1155 queued), shield (after kit: 1143 running; wait by the portal: 1153 6/8 vs 0/8, 2nd world pair 1166/1167 queued; 1154 tested nothing, no iron), always overworld default-on (CI 1161 queued)
+5:35 PM: gym. always default-on CI red (12 behaviour failures, 6 fixed by an aims row, 6 open): not flipping; row alone in CI 1169. Shield: 1143 running, pair 1166/1167 queued. Pearls 1155 running.
