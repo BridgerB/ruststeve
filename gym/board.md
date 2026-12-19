@@ -1,6 +1,6 @@
 # The stage gym's board
 
-Updated Dec 19, 3:56 PM Denver by hal's tracker (no model). 187 gym races read, 8 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 19, 4:03 PM Denver by hal's tracker (no model). 188 gym races read, 8 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Updated Dec 19, 3:56 PM Denver by hal's tracker (no model). 187 gym races read, 
 | overworld > stronghold | practice (crowd) | 0/40 | 0% | 5 | - | Bot stops at stronghold: the cap in explore (18; rs-l00-b02 on fresh-962738373137980218, race 50423846116); Bot stops at stronghold: the cap in boat (3; rs-l00-b03 on fresh-962738373137980218, race 50423846116); Bot stops at stronghold: no progress in dig (2; rs-l00-b00 on fresh-962738373137980218, race 50423846116) |
 | overworld > stronghold | real | 0/4 | 0% | 1 | - | Bot stops at stronghold: no progress in idle (4; rs-l00-b00 on jungle, race 50547150550) |
 | overworld > stronghold | real (crowd) | 0/64 | 0% | 2 | - | Bot stops at stronghold: no progress in idle (45; rs-l00-b04 on jungle, race 50455969384); Bot stops at stronghold: the cap in dig (4; rs-l00-b06 on jungle, race 50470845120); Bot stops at stronghold: the cap in craft (3; rs-l00-b00 on jungle, race 50455969384) |
-| end > island | practice | 14/47 | 30% | 14 | 16960 | Bot stops at island: no progress in idle (21; rs-l00-b00 on fresh-144075926037513299, race 50425664806); Bot stops at island: killed by ender_dragon (indirectmagic) (5; rs-l01-b00 on fresh-416678401712904607, race 50460307822); Bot stops at island: killed by ender_dragon (fell.assist) (3; rs-l00-b00 on fresh-988977105747116849, race 50440234484) |
+| end > island | practice | 14/50 | 28% | 15 | 16960 | Bot stops at island: no progress in idle (21; rs-l00-b00 on fresh-144075926037513299, race 50425664806); Bot stops at island: killed by ender_dragon (indirectmagic) (6; rs-l01-b00 on fresh-416678401712904607, race 50460307822); Bot stops at island: killed by ender_dragon (fell.assist) (5; rs-l00-b00 on fresh-988977105747116849, race 50440234484) |
 | island > crystals_5 | practice | 1/64 | 2% | 22 | 32400 | Bot stops at crystals_5: the cap in explore (25; rs-l00-b00 on fresh-894287646887047695, race 50425220955); Bot stops at crystals_5: the cap in stairs (17; rs-l01-b00 on fresh-988977105747116849, race 50440234484); Bot stops at crystals_5: killed by ender_dragon (indirectmagic) (8; rs-l02-b00 on fresh-831854223933863571, race 50438751413) |
 | crystals_5 > crystals_1 | practice | 1/1 | 100% | 1 | 0 | - |
 | crystals_1 > crystals | practice | 1/1 | 100% | 1 | 0 | - |
