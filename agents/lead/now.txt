@@ -1,1 +1,1 @@
-lead 9:20 AM: forest leg: 'no ground route -> tunnel down' written behind a switch (issue-pearls-descend dfe6c7d8), probe 1421 out for clippy and tests; also out: 1401 (blaze, three shields, queued first), 1403 (site by line OFF, running)
+lead 9:27 AM: forest leg: descent compiles and its tests pass (probe 1421); firing run 1423 out (1 bot, switch on, forest snapshot); also out: 1401 (blaze, three shields), 1403 (site by line OFF)

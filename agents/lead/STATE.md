@@ -307,3 +307,7 @@ Branch issue-pearls-descend dfe6c7d8 (switch [pearls] descend = false), pushed, 
  - Known gaps: a bot on a fungus cap or over an open drop gets no tunnel (given up, noted); the descent digs with whatever stairs uses (pickaxe reserve not checked: 63 uses held in lane 1, reserve 40) - read the firing bot's pickaxe uses.
  - Second wall after this: the wait with no line of sight (203 of 214 waits in the gym race, 41 of 66 in 1383's builders).
 Also out: 1401 (blaze three shields), 1403 (site by line OFF, running as run 50508462835).
+
+### Addendum (Dec 19, 9:27 AM Denver) forest leg (adds to the 9:20 one)
+1421 green. Out: 1423 (firing run, issue-pearls-descend-on 251ae88e, 1 x 1, cap 12000). Read lane 0's ledger: does 'enclosed:' fire, does the tunnel find a route (or 'no tunnel route toward the forest floor' -> given up), does the bot reach y 48 and build. Fires and descends -> 6 x 1: same inputs with lanes=6 cap=72000 minutes=85 against 1383. No tunnel route -> read where the search ends (why/replan probe on this run's lane) before any other change.
+Also out: 1401, 1403.
