@@ -1,1 +1,1 @@
-pearls: restock dug the bot into a closed pocket on mountain-portal (kept floor level) -> issue-restock-floor, probe 1234; deaths: shut out race 1224; pearls site-by-line 1208
+pearls: restock floor fix in race 1235, site-by-line second six 1239/1240; deaths: shut out dropped (no shaft on fortress brick), next the 9 PM sprint's shield count; blaze: built post next
