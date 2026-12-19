@@ -816,6 +816,14 @@ pub fn raised_lines(w: &World, o: [i32; 3], r: &PearlRules) -> [usize; 4] {
     [0.0, 1.0, 2.0, 3.0].map(|up| provoke_candidates(w, [e[0], e[1] + up, e[2]], r).len())
 }
 
+/// As `raised_lines`, from 6, 10 and 16 blocks up: what a tower would see (race 50531092066: of 113
+/// waits with no line, an eye 2 up had one in 10 and 3 up in 11).
+#[must_use]
+pub fn raised_high(w: &World, o: [i32; 3], r: &PearlRules) -> [usize; 3] {
+    let e = eye_in(o);
+    [6.0, 10.0, 16.0].map(|up| provoke_candidates(w, [e[0], e[1] + up, e[2]], r).len())
+}
+
 /// `provoke_candidates` no nearer than `min`, eye to eye.
 pub fn provoke_candidates_from(
     w: &World,
@@ -2691,8 +2699,13 @@ impl Plan {
             "in line (hurt, by magma or the far band)"
         };
         let [r0, r1, r2, r3] = raised_lines(w, b.o, r);
+        let [h6, h10, h16] = raised_high(w, b.o, r);
+        let near = calm
+            .iter()
+            .filter(|c| dist(o, eye_of(c.pos)) <= r.provoke_max)
+            .count();
         format!(
-            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}",
+            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}; raised 6 10 16: {h6} {h10} {h16}; calm within provoke_max: {near}",
             s.id,
             calm.len()
         )
