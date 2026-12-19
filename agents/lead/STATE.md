@@ -423,3 +423,4 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - The combined copy issue-stronghold-practice-on c3a3c77e is STALE (has bc64824e's open water): re-merge origin/issue-boat-open-water into it before use.
 - OUT: 1478 pearls count 2; 1482 roof v2 firing 2 x 1; 1485 open-water firing 3 (4 x 1, cap 24000). 13 jobs.
 - place_cell's line-only search is main's fault too (non-open trips still use it): if 1485 shows the wide search launching, propose it for all trips behind the same or its own switch.
+- (2:04 PM) issue-stronghold-practice-on re-merged with issue-boat-open-water ce78ea49: head 4bb1c26c. No longer stale. Goes out after 1485 shows a launch and a crossing.
