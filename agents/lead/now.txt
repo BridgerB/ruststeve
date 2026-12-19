@@ -1,1 +1,1 @@
-7:25 PM: gym. PR #503 ready (shield wait ON). #500, #502 merged. In flight: 1143. Next reads: wither skeleton deaths at the fortress (7 of 16 stops in the 1 PM sprint), pearls line of sight, ladder dig-down.
+8:03 PM: gym. In flight: 1194 deaths baseline, 1201 pearls OFF arm, 1202-1204 blaze experiment (plain/fed/shield+fed), 1143. PR #503 ready. Next code: pearls burrow move on no line of sight.
