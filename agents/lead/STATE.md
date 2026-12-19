@@ -299,3 +299,11 @@ Cause found (journal 9:04 AM): marooned on high ground / its own bridge stub; ro
  4. case: cargo run -q --release -p replay --bin replay -- case lane/rs-l01-b00.rsr --at 300 --out cases/<n>-pearls-marooned --stop 800 --signature '...' --force (lane artifact: gh run download 50500168537 -n race-50500168537-lane-1 -D lane), cases/costs.toml line.
  5. probe (clippy plan, plan tests, the case) -> firing 1 bot -> 6 x 1 vs 1383 (built 2 of 6, no-way 1,419, pearls 4; lanes roll apart for pearls).
 Out: 1401, 1403.
+
+### Addendum (Dec 19, 9:20 AM Denver) third leg: forest > pearls_6 CURRENT (replaces the 9:04 one)
+Branch issue-pearls-descend dfe6c7d8 (switch [pearls] descend = false), pushed, nothing compiled yet. Out: probe 1421 (clippy -p plan + plan tests).
+ - 1421 red -> fix from probe.log (gh run download <run> -R BridgerB/ruststeve -D /workspace/scratch/p1421). Likely spots: tests/pearls.rs a_hunter_over_the_forest_floor_tunnels_down (the panic prints the notes: a site taken on the block's top? no nylium indexed? no tunnel route?), the let-chains in pearls_task.
+ - 1421 green -> (a) cut the case: probe "gh run download 50500168537 -n race-50500168537-lane-1 -D lane && cargo run -q --release -p replay --bin replay -- case lane/rs-l01-b00.rsr --at 300 --out cases/<next n>-pearls-marooned --stop 800 --signature '<from the case's own output>' --force" (see how cases/ and cases/costs.toml name the last one first), commit the case; (b) race copy issue-pearls-descend-on (descend = true, never merge), 1 lane x 1 bot from the forest snapshot race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-1.tar.zst, world fresh-581639776401207150, cap 12000 minutes 30: count 'enclosed:', 'tunnel ... toward the forest floor', 'down to the forest floor', and does the bot reach y 48; (c) then 6 x 1 cap 72000 against 1383 (built 2 of 6, no-way 1,419, pearls 4).
+ - Known gaps: a bot on a fungus cap or over an open drop gets no tunnel (given up, noted); the descent digs with whatever stairs uses (pickaxe reserve not checked: 63 uses held in lane 1, reserve 40) - read the firing bot's pickaxe uses.
+ - Second wall after this: the wait with no line of sight (203 of 214 waits in the gym race, 41 of 66 in 1383's builders).
+Also out: 1401 (blaze three shields), 1403 (site by line OFF, running as run 50508462835).

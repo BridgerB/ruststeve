@@ -1,1 +1,1 @@
-lead 9:04 AM: forest leg: probe 1413 read, the lone bot is marooned 15 over the floor (route None, 270 cells, 346 NoPath walks); next: write 'enclosed -> tunnel down' behind a switch; out: 1401 (blaze, three shields), 1403 (site by line OFF)
+lead 9:20 AM: forest leg: 'no ground route -> tunnel down' written behind a switch (issue-pearls-descend dfe6c7d8), probe 1421 out for clippy and tests; also out: 1401 (blaze, three shields, queued first), 1403 (site by line OFF, running)
