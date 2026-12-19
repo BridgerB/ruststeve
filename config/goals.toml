@@ -1024,7 +1024,7 @@ bridge_max = 40
 # A leg's route is refused when its bridge would take the held blocks under bridge_keep: the
 # search stops bridging there, in the middle (race 50531312433: 50 held, 39 to bridge; the bot
 # stood on its 19th block 7 over the sea from tick 1,080 to the cap). Off until a paired race.
-bridge_fits = false
+bridge_fits = true
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
@@ -1391,7 +1391,7 @@ max_throws = 4
 # stays): a bot that walked far from throw 1 can stand nearer another stronghold (race 50524120722
 # lanes 0 and 3: throws 2 and 3 agreed, throw 1 made every fix "behind a throw"). Off until a
 # paired race.
-drop_behind = false
+drop_behind = true
 # Throw 2 once 200 out from throw 1 and 140 across its line (the coordinator from the jar's exact
 # heading: about 150 across). At a 0.2 degree spread 1,500 off, 140 across gives about 75 along.
 # The way there turns the bearing 45 degrees.
@@ -2041,5 +2041,5 @@ fails_max = 4
 # fresh-962738373137980218: 222 "overland ocean ahead" in 4 bots, 26,000 ticks along a shore away
 # from a stronghold 1,800 off across the water). The value for the on arm is 2000: the ring's
 # strongholds lie 1,280 to 2,816 from the origin.
-open_water = 0
+open_water = 2000
 # <<< boats (73c)
