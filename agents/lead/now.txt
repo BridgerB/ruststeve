@@ -1,1 +1,1 @@
-lead 3:35 PM: 1485 already read (open water 4 of 4 fix); running: probe 1501; queued: 1499 combined stronghold arm, 1500 pearls site_level arm
+lead 3:47 PM: probe 1501 green (open water guard); out: probe 1506 on the combined copy; queued: 1499 combined stronghold arm, 1500 pearls site_level arm
