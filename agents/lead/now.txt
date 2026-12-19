@@ -1,1 +1,1 @@
-lead 1:48 AM: probe 1289 green; 1293 out (travel switch ON from spawn, jungle, 14 bots); also out 1292 (built post probe), 1275 (hole_cells race)
+lead 1:49 AM: probe 1292 green; firing run 3 is 1294 (built post, open side kept open); also out 1293 (travel switch from spawn), 1275 (hole_cells race)
