@@ -1,1 +1,1 @@
-lead 1:08 PM: 1472 read (bot stranded mid-bridge: bridging stops under 32 blocks held); fix issue-bridge-fits 73cc08d0 (off), probe 1474 out; 1458, 1467, 1473 running or queued
+lead 1:20 PM: 1474 green; combined stronghold-practice copy c3a3c77e ready, goes out after 1473; 1458, 1467 running
