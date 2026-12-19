@@ -20,7 +20,7 @@ portal_clear = 4
 # for the shield and taken up for the kit's "table held" five and six times.
 [kit]
 # A stone press begun in the kit's choice is not counted against the kit's tasks. Off: counted.
-press_free = false
+press_free = true
 # While a shield row is still to make and a placed table is at hand, the kit makes no new table
 # and takes none up; the entry's own table step carries it after. Off: as before.
-table_stays = false
+table_stays = true

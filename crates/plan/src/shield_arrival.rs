@@ -123,9 +123,15 @@ mod tests {
     #[test]
     fn the_kit_switches_ship_off_and_gate_their_rules() {
         let off = KitRules::parse(SHIELD_TOML).unwrap();
-        assert_eq!(off, KitRules::default());
-        assert!(!press_free(&off, true));
-        assert!(!table_stays(&off, true, true, true, true));
+        assert_eq!(
+            off,
+            KitRules {
+                press_free: true,
+                table_stays: true
+            }
+        );
+        assert!(press_free(&off, true));
+        assert!(table_stays(&off, true, true, true, true));
         let on = KitRules::parse(
             "[arrival]\nportal_clear = 4\n[kit]\npress_free = true\ntable_stays = true\n",
         )
