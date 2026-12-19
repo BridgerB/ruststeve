@@ -1,1 +1,1 @@
-lead 4:05 PM: rods leg read: 0 of 41 enter the Nether with a shield (kit budget eaten by stone presses and a table loop); fix issue-shield-table-stays out as probe 1510 + firing run 1511; running: 1499 stronghold arm; queued: 1500 pearls arm
+lead 4:06 PM: probe 1506 green (combined copy); running: 1499 stronghold arm; queued: 1500 pearls arm, 1510 probe + 1511 firing run for the kit budget fix (rods leg)
