@@ -1410,6 +1410,10 @@ note_every = 600
 # within 3 (not air, not a tree), this many in a run at most. 4 is a hut's roof twice over
 # (ours). 0: none, as before.
 roof_digs = 0
+# The roof rule holds only with the feet at this height or over it (sea level 63 less 3): race
+# 50528246690 lane 2 dug the "roof" of its own shaft at y 43 to 45, 35 from the fix. With nothing
+# to dig in reach (vines, a canopy: lane 3 of that race) the bot walks to open sky instead.
+roof_min_y = 60
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to
