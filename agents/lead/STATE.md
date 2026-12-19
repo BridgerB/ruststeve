@@ -156,3 +156,9 @@ Legs and their next step:
 Asked of the manager (ask.txt): dev-shield's beef never arrives; gym spawner races 1 bot a lane; free runners behind a queue head that does not start.
 
 Dec 19 12:03 AM addendum: blaze leg is out: issue-built-post d11f1dfe (off) / -on 96dbb77e, probe 1255 queued. WHEN GREEN: firing run `run-request race.yml issue-built-post-on --priority proof --note "built post firing run" goal=race cap=6000 until=rods_7 minutes=20 bots=1 lanes=1 start=dev-spawner-fed snapshot=race-50364813659/snapshot-spawner-50364813659-race-50364813659-lane-1.tar.zst seed=cold`, count 'post nook' notes; then the pair at lanes=6 cap=24000 minutes=45 (OFF = 1203, run 50439302046: rods 5 over 6, 6 of 6 dead). If the nook never starts: open the deck walk for the switch (spawner_task's 'hurt' hold and defend's POST_EYES refusal). Third leg read (JOURNAL): badlands nether > fortress is a 3-health arrival; next there is a count of health and food at 'stage nether' over the 1 PM (50389769705) and 9 PM (50441731016) sprints. In flight: 1235, 1239, 1240, 1255.
+
+### Addendum (Dec 19, 12:10 AM Denver)
+In flight: 1235 (restock floor ON, running), 1258 (built post firing run), 1260 (probe: cut case blaze-fire-b11 from gym race 50411865271), 1239/1240 (site by line second six). Probe 1255 green.
+- 1258 reports: count 'post nook: block' / 'post nook: built' / 'fight post refused' / 'no fight post'. Firing: request the 6x1 pair leg on issue-built-post-on (inputs in the HANDOFF; OFF = 1203). Not firing: open the deck walk for the switch.
+- 1260 reports: `gh run download <run> -n probe-<run> -D /workspace/scratch/case`; read probe.log's sim ledger. Stops as the bot did: add cases/<NNN>-blaze-fire-b11 (status fails) on issue-built-post, with costs.toml. Does not: write it as 'diverges' with the gap named, or say so and leave it out.
+- 1235, 1239/1240: as in the HANDOFF.
