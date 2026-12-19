@@ -1,1 +1,1 @@
-deaths: wither skeletons kill at 4 blocks -> shut out in a shaft at 12 (issue-shut-out, probe 1223); pearls ON arms 1208/1220; blaze: the fight post is the wall
+pearls: restock dug the bot into a closed pocket on mountain-portal (kept floor level) -> issue-restock-floor, probe 1234; deaths: shut out race 1224; pearls site-by-line 1208
