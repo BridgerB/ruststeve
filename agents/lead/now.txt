@@ -1,1 +1,1 @@
-lead 1:44 PM: 1480 green; roof v2 firing run 1482 out (2 x 1); 1473 open-water firing and 1478 pearls count 2 queued; 13 jobs
+lead 2:02 PM: 1473 read (open water fires 36x but boats turned back or never launched); both fixed on issue-boat-open-water ce78ea49; firing run 3 = 1485 out; also out 1478 pearls count 2, 1482 roof v2

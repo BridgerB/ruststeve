@@ -417,3 +417,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - NEXT on 1480 green and room: `run-request race.yml issue-eyes-roof-on --priority proof goal=race cap=72000 until=stronghold minutes=85 bots=1 lanes=5 start=snapshot snapshot=race-50446019020/snapshot-overworld-50446019020-race-50446019020-lane-0.tar.zst seed=jungle`.
 - Queue of my races waiting for room, in order: combined practice copy (after 1473), roof v2 arm, stale-line alone only if the combined one cannot tell.
 - (1:44 PM) 1480 green. OUT: 1473 open-water firing 4 x 1; 1478 pearls count 2; 1482 roof v2 firing 2 x 1 cap 36000. 13 jobs. Waiting for room: the combined practice copy (issue-stronghold-practice-on c3a3c77e) after 1473.
+
+### Addendum (Dec 19, 2:02 PM Denver) CURRENT hand-off (adds to the ones above)
+- 1473 read: open water fires 36 times in 4 lanes; two faults fixed on issue-boat-open-water ce78ea49 / -on 41a6f656 (no turning back; wider hull search). Plan probe on ce78ea49 OWED before any merge.
+- The combined copy issue-stronghold-practice-on c3a3c77e is STALE (has bc64824e's open water): re-merge origin/issue-boat-open-water into it before use.
+- OUT: 1478 pearls count 2; 1482 roof v2 firing 2 x 1; 1485 open-water firing 3 (4 x 1, cap 24000). 13 jobs.
+- place_cell's line-only search is main's fault too (non-open trips still use it): if 1485 shows the wide search launching, propose it for all trips behind the same or its own switch.
