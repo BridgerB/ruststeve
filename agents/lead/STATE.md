@@ -126,3 +126,5 @@ Three legs in flight:
 Also open: the ladder's DigDown fact + the 6 race-aim failures before any always default-on flip (JOURNAL Dec 18 6:30 PM; branch issue-task-always-default ef599d63); the 9 PM sprint's recount and its biggest failure's replay when it lands (tools/sprint-recount.ts; replay publishing is the manager's, ask.txt).
 
 Tools (/workspace/tools, TypeScript, `node x.ts <batches dir>`): gym-read.ts (stages, shields, endings), spawner-fights.ts (per spawner bot: hits, blows, rods), sprint-recount.ts, deaths-tally.ts, patch-shut-out.ts (this change). Run ids for a request: `gh run list -R BridgerB/ruststeve --branch <branch>`; releases are `race-<run id>` (summary.md, report-<id>.toml, batches-<id>.tar.zst).
+
+Dec 18 10:01 PM addendum: probe 1223 green; in flight now: 1208 (pearls ON jungle, running), 1220 (pearls ON mountain-portal, queued), 1224 (shut out ON vs 1194, queued), 1230 (probe: why + replan on race 1201 lane 1's stuck spot: is it a pit the restock dug? JOURNAL). Blaze leg: fight post read, built-post design noted in JOURNAL 9:45 PM, not started: it is the next code while the three wait.
