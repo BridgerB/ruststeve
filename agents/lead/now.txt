@@ -1,1 +1,1 @@
-lead 3:59 AM: 1319 read: 0 of 6, four deaths were my bug (a pocket begun under a defend froze it); fixed on issue-built-post 8ceb1e3e; out: probe 1335, six again 1336, CI 1330
+lead 4:13 AM: PR #510 (travel target by dimension, off) merged, main d7e36bff; out: probe 1335 running, race 1336 queued
