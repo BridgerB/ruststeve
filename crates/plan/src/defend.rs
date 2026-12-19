@@ -852,6 +852,14 @@ pub fn foe_except_held(
     if flee.is_some() {
         return flee;
     }
+    // A kind shut out (config/footwork.toml `shut_out_within`), from its own radius.
+    if let Some((_, id, kind)) = crate::footwork::FootRules::compiled()
+        .ok()
+        .and_then(|fr| crate::footwork::shut_out(w, &fr))
+        && !never.contains(&kind)
+    {
+        return Some((id, kind));
+    }
     // A neutral kind only once one of its kind has hit the bot: striking a zombified piglin
     // angers its group, and 11 of 112 bots of the first nether race died to piglins after
     // "defend ZombifiedPiglin" (docs/problems/fortress.md wall 2).
@@ -1336,7 +1344,12 @@ fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
         .ok()
         .and_then(|fr| crate::footwork::swarm(w, &fr))
         .is_some();
+    let shut = crate::footwork::FootRules::compiled()
+        .ok()
+        .and_then(|fr| crate::footwork::shut_out(w, &fr))
+        .is_some_and(|(_, _, k)| k == kind);
     if rules.never_fight.contains(&kind)
+        || shut
         || in_danger(w, rules)
         || hurt
         || swarmed
@@ -1841,8 +1854,16 @@ impl Defend {
             let swarm = crate::footwork::swarm(w, &fr);
             let danger = in_danger(w, rules);
             let near = crate::footwork::melee_near(w, &fr, s.dig_in_within);
-            if !(danger || swarm.is_some()) || near.is_empty() {
+            let shut = crate::footwork::shut_out(w, &fr);
+            if shut.is_none() && (!(danger || swarm.is_some()) || near.is_empty()) {
                 return None;
+            }
+            if let Some((d, id, kind)) = shut {
+                self.notes.push(format!(
+                    "shut out: {kind:?} {id} seen at {d:.1} (within {:.0}), health {:?}",
+                    crate::footwork::shut_out_radius(&fr, kind).unwrap_or(f64::NAN),
+                    w.player.health
+                ));
             }
             // A small foe comes down the shaft too: sealed in with it, the bot only lost health
             // (docs/problems/end-kit-down.md wall 4, 19 health to 0).
@@ -2381,6 +2402,15 @@ impl Defend {
             rules.flee_clear - CLEAR_MARGIN
         } else if shooter {
             rules.ranged_radius
+        } else if self.dug_in_ticks == 0
+            && !self.dig_in_failed
+            && let Some(r) = crate::footwork::FootRules::compiled()
+                .ok()
+                .and_then(|fr| crate::footwork::shut_out_radius(&fr, self.kind))
+        {
+            // A foe being shut out: held on out to its radius while the shaft goes down; once
+            // the bot holds in it (or the dig-in failed) the line is `defend_radius` again.
+            r
         } else {
             rules.defend_radius
         };

@@ -118,6 +118,57 @@ pub struct Swarm {
     pub dig_in_ticks: u64,
     /// In the overworld, no shaft whose floor reaches this y or lower.
     pub lava_level: i32,
+    /// The switch for the shut-out (`shut_out`): a kind's `shut_out_within` is read only when on.
+    #[serde(default)]
+    pub shut_out: bool,
+}
+
+/// The radius a foe of `kind` is shut out within (its [[kinds]] row's `shut_out_within`), the
+/// switch on; `None` for every other kind and with the switch off.
+pub fn shut_out_radius(rules: &FootRules, kind: EntityKind) -> Option<f64> {
+    if !rules.swarm.shut_out {
+        return None;
+    }
+    rules
+        .kinds
+        .iter()
+        .find(|s| EntityKind::from_name(&s.name) == Some(kind))
+        .and_then(|s| s.shut_out_within)
+}
+
+/// The nearest live foe of a shut-out kind within its radius that `seen` admits: distance, id,
+/// kind. The pick alone; `shut_out` adds the sight rule and the shaft.
+pub fn shut_out_of(
+    w: &World,
+    rules: &FootRules,
+    seen: &dyn Fn(&world::Entity) -> bool,
+) -> Option<(f64, i32, EntityKind)> {
+    let body = w.body?;
+    w.entities
+        .iter()
+        .filter(|(_, e)| !e.dead && seen(e))
+        .filter_map(|(id, e)| {
+            let r = shut_out_radius(rules, e.kind)?;
+            let d = (0..3)
+                .map(|i| (e.pos[i] - body.pos[i]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            (d <= r).then_some((d, *id, e.kind))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+}
+
+/// The foe the bot shuts itself in from now: `shut_out_of` by the sight rule, and only where a
+/// shut-out can be made: the bot stands in a shaft one wide, or one can be dug where it stands
+/// (`dig_in::DigIn::new` begins with a dig; a pillar two high is under a tall mob's reach, so
+/// it does not count). Elsewhere `None`, and the kind is fought as before.
+pub fn shut_out(w: &World, rules: &FootRules) -> Option<(f64, i32, EntityKind)> {
+    let found = shut_out_of(w, rules, &|e| crate::seen::entity_seen(w, e))?;
+    let s = &rules.swarm;
+    let shaft = crate::dig_in::in_shaft(w)
+        || crate::dig_in::DigIn::new(w, 0, s.dig_in_ticks, s.dig_max_ticks, s.depth, s.lava_level)
+            .is_ok_and(|d| d.phase == crate::dig_in::Phase::Dig);
+    shaft.then_some(found)
 }
 
 /// The melee foes (kinds footwork answers, alive) within `radius` of the feet, nearest first:
@@ -178,6 +229,9 @@ pub struct Size {
     pub name: String,
     pub width: f64,
     pub height: f64,
+    /// One seen foe of this kind within this many blocks and the bot digs in (`shut_out`).
+    #[serde(default)]
+    pub shut_out_within: Option<f64>,
 }
 
 impl FootRules {

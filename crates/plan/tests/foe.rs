@@ -399,3 +399,38 @@ fn a_hoglin_is_never_fought() {
     assert_eq!(id, 9);
     assert!(d <= r.flee_radius, "{d}");
 }
+
+/// The shut-out's pick (config/footwork.toml [[kinds]] shut_out_within, [swarm] shut_out): one
+/// seen wither skeleton within its radius, never another kind, never unseen, never with the
+/// switch off.
+#[test]
+fn a_seen_wither_skeleton_within_its_radius_is_shut_out() {
+    use plan::footwork::{FootRules, shut_out_of, shut_out_radius};
+    let off = FootRules::compiled().unwrap();
+    assert!(!off.swarm.shut_out, "the switch ships off");
+    let mut on = off.clone();
+    on.swarm.shut_out = true;
+    let r = shut_out_radius(&on, EntityKind::WitherSkeleton).expect("the wither skeleton's row");
+    assert_eq!(shut_out_radius(&off, EntityKind::WitherSkeleton), None);
+    assert_eq!(shut_out_radius(&on, EntityKind::Zombie), None);
+    let near = beside(EntityKind::WitherSkeleton, r - 1.0);
+    let picked = shut_out_of(&near, &on, &|_| true);
+    assert_eq!(
+        picked.map(|(_, id, k)| (id, k)),
+        Some((118, EntityKind::WitherSkeleton))
+    );
+    assert_eq!(
+        shut_out_of(&near, &on, &|_| false),
+        None,
+        "an unseen one is not answered"
+    );
+    assert_eq!(shut_out_of(&near, &off, &|_| true), None, "the switch off");
+    let far = beside(EntityKind::WitherSkeleton, r + 2.0);
+    assert_eq!(shut_out_of(&far, &on, &|_| true), None, "past its radius");
+    let zombie = beside(EntityKind::Zombie, 3.0);
+    assert_eq!(
+        shut_out_of(&zombie, &on, &|_| true),
+        None,
+        "a kind with no row"
+    );
+}
