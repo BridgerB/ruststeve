@@ -1,1 +1,1 @@
-lead 2:07 AM: firing run 3 read (no nook, dead at 1,640 on the heal walks); heal pocket in the fight written (9d4117b9), probe 1299 out; also out 1293 (travel switch from spawn), 1275 (hole_cells race)
+lead 2:12 AM: probe 1299 green; firing run 1300 out (heal pocket in the fight, alone); also out 1293 (travel switch from spawn), 1275 (hole_cells race)
