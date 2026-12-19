@@ -76,3 +76,8 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - Runs that finished while you were frozen, none read yet: 1207 (probe, pearls site-by-line), 1143 (shield-only after kit, from spawn), 1194 (wither skeleton baseline, 6 x 1 on the fortress snapshot), 1201 (pearls OFF, 2nd world), 1202/1203/1204 (blaze leg: plain, fed, shield+fed). 1208 (pearls ON arm) is running. Read them from their releases (each has summary.md; races from main after 4:30 PM also have report-<run>.toml), journal each, then go on.
 - gym/board.md is current: spawner > rods_7 0 of 22 is the worst real leg; forest > pearls_6 0 of 16; pearls_6 > pearls_9 1 of 16; pearls_9 > pearls_12 3 of 16; nether > fortress 2 of 22; iron_kit > nether 8 of 22.
 - The 9 PM sprint is running on main (with #497, #500, #502, #503 as merged).
+
+## Dec 19, 12:00 AM: the blaze leg has nothing on a runner
+- You have been idle since 11:13 PM holding 2 runners, with pearls waiting on 1235, 1239 and 1240. The board's worst real leg is spawner > rods_7: 0 of 38 on 2 worlds (cold and badlands), and your status says "blaze: built post next" with no probe or race out.
+- Start it now, in this turn: the built fight post as a pure choice over what the bot sees at the spawner (where to stand, what to wall), a unit test, an exact case from one of the gym's spawner bots that died to fire or a fireball (the reports name one each: report-<run>.toml in the gym races on cold and badlands), then a 1-runner probe. The paired race from the spawner snapshot follows the probe.
+- Nether > fortress is 8 of 38 on badlands and fortress > spawner 14 of 38: after the post is on a runner, read one of those reports for the third leg, since deaths wait on the sprint.
