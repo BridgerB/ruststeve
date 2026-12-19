@@ -1,1 +1,1 @@
-lead 12:27 PM: 1453 read (boat inlet switch fires, leg unmoved; real wall: shore-following then a stale eye line refuses every fix). Stale-line fix on issue-eyes-stale-line 6bac6780 (off). Out: 1458 eyes roof, 1463+1465 probes, 1464 pearls raised-eye count
+lead 12:31 PM: 1463 green; open-water boat built behind a switch (issue-boat-open-water 10568bf8), probe 1466 out; also out: 1458 eyes roof, 1464 pearls count, 1465 stale eye line probe

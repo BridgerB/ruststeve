@@ -377,3 +377,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - NEXT on 1464: extend tools/pearls-waits.ts to count "in line from O raised 0 to 3: a b c d" over no-line waits; rule in the 12:13 PM addendum.
 - NEXT on 1458: as in the stronghold addendum (roof opened count, throws, fix lines, passes against 1445).
 - Untouched and real: the shore-following itself (222 "overland ocean ahead" in 4 bots; boats cross 70 to 87 blocks when taken, yet 104 to 128 blocks of water turn the bot along the shore). Read overland.rs's ocean rule next when a runner slot is not the limit.
+
+### Addendum (Dec 19, 12:31 PM Denver) CURRENT hand-off (adds to 12:27 PM)
+- 1463 green. OUT: 1458 eyes roof ON; 1464 pearls raised-eye count; 1465 probe (stale eye line, issue-eyes-stale-line 6bac6780); 1466 probe (open-water boat, issue-boat-open-water 10568bf8). 13 jobs.
+- Stronghold practice arm now has three switches, all off, none merged: boat cross_min (fires, parked), eyes drop_behind (unrun), boats open_water (unrun).
+- NEXT on 1466 green: `run-request race.yml issue-boat-open-water-on --priority proof goal=race cap=48000 until=stronghold minutes=60 bots=1 lanes=4 start=dev-eyes-at-spawn seed=fresh-962738373137980218`; read "by boat over open water", "boat: open water, on to", "boat: ashore" (afloat blocks), "boat: trip ended", throws and "note fix (" with tools/fix-dist.ts. Compare with 1453 (no fix, 0 of 4). Run it before the stale-line race if only one fits: it is the earlier wall.
+- NEXT on 1465 green: the stale-line firing race as written at 12:27 PM.
