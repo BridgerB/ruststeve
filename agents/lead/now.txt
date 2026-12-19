@@ -1,1 +1,1 @@
-lead 1:04 AM: 1266 read (nook fires, bot unhurt but sealed, 0 swings); fix f49a1e80, probe 1279 out; 1275 (hole_cells race) queued; site-by-line second six owed
+lead 1:06 AM: third-leg arrival count done (32 of 37 arrive at 18+ health; piglins kill 10 of 20 in the Nether); waiting on 1279 (built post probe), 1275 (hole_cells race)
