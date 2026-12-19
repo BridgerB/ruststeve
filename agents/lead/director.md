@@ -58,3 +58,10 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - end > island (dev-end-arrival, race 50402707097): 2 of 14. 10 no-progress idle in "eat: eat cooked_beef" on the platform, 2 idle in "iron search" (in the End), 2 cap walking to spikes.
 - island > crystals (dev-end-island, race 50402391410): 0 of 14 reached crystals_5. 6 died "fell.assist ender_dragon" in "spikes: down from a fireball", 3 cap digging end stone for the crystals, 3 cap walking to spikes, 1 cap "stairs down: no exposed ... in sight".
 - Every race from main now has a per-leg report table in summary.md and report-<id>.toml (#499): tries, passes, median ticks, top causes with a bot to read.
+
+## Dec 18, 5:05 PM: more gym results (14 bots each; no message)
+- rods_7 > endermen, real snapshot, fresh-129664492361209143 (race 50409700859): 13 of 14. Then endermen > forest 0 of 14 in the 12,000-tick cap: 4 "pocket opened" digs, 4 "heading leg by walk", 2 "explore toward: no enderman in view".
+- endermen > forest, real snapshot, fresh-148479403761008845 (race 50408583161): 0 of 14, all cap: 7 "walk: sneak at a lava edge", 6 "explore toward: no enderman in view". The 12,000 cap is from 2 x p75 of few samples; it may just be short. I am raising this leg's cap.
+- forest > pearls_6, real snapshot, fresh-247588259522842979 (race 50406509496): 0 of 14: 9 no-progress idle "explore toward: the walk on for a site stalled", 2 no-progress in defend (blaze), 1 burned by a blaze "to the hunt point".
+- overworld > stronghold, dev-eyes-at-spawn on a fresh world (race 50403895600): 0 of 14 in 72,000 ticks: 8 in "overland leg by far walk" (6 cap, 2 no-progress), 2 no-progress "overland leg by tunnel: far walks refused in a row", 1 "overland dig out: boxed in".
+- From now the tracker folds every gym race into gym/board.md on this branch (step success per leg, real and practice apart, top causes with a bot to read). Pick legs from it.
