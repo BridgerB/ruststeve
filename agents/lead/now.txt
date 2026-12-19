@@ -1,1 +1,1 @@
-lead 10:01 AM: forest leg: descent fires (1423: bot leaves the bridge by a 118-step tunnel, burrow built at 4,020; cost: the pickaxe, broke at 1,440); 1431 out = ON 6 x 1 vs 1383; also out: 1426 (blaze one shield on today's main), 1403 (site by line OFF)
+lead 10:02 AM: forest leg: 1431 out (descent ON 6 x 1 vs 1383), probe 1432 out (why the built burrow has no line to an enderman 14 off); blaze: 1426 running (one shield on today's main); pearls: 1403 running (site by line OFF)
