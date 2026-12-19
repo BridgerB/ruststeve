@@ -1,1 +1,1 @@
-lead 2:42 AM: probe 1310 green; heal pocket firing run 2 is 1312; out too: 1309 (CI hole-cells), 1293 (travel switch from spawn)
+lead 2:53 AM: heal pocket pair leg out: 1316 (6 x 1 vs 1203); firing run 2 died at tick 280 before any planner tick; out too: 1309 (CI hole-cells, running), 1293 (travel switch from spawn, running)
