@@ -385,6 +385,16 @@ jobs:
             echo "::error::lane $LANE: the enderman loot sequence was not reset"
             exit 1
           fi
+          # A blaze's rod is the same kind of roll (probe 50498397041: the 26.1.2 table
+          # entities/blaze rolls 0 to 1 rods from "random_sequence": "minecraft:entities/blaze"):
+          # six lanes of one spawner snapshot gave no rod from any lane's first four kills (race
+          # 50494277572: 23 kills, 0 rods), so a rods verdict on one snapshot was one sample.
+          reply="$(./target/release/rcon "random reset minecraft:entities/blaze $seed")"
+          echo "$reply"
+          if ! grep -q 'Reset random sequence' <<< "$reply"; then
+            echo "::error::lane $LANE: the blaze loot sequence was not reset"
+            exit 1
+          fi
           # A piglin's barter draws from its own sequence (issue 82, probe 46181408588: the loot
           # table gameplay/piglin_bartering, rolled with the world random sequence
           # "minecraft:gameplay/piglin_bartering"), so lanes from one snapshot traded alike too.
