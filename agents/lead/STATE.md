@@ -187,3 +187,6 @@ Out: 1279 (probe, issue-built-post f49a1e80), 1275 (hole_cells ON race vs 1235).
 - 1279 red: read the log (gh run download <run>), fix, re-probe.
 - OWED when jobs allow (13 max): site by line second six, ON (issue-pearls-site-by-line-on) and OFF (main): goal=race cap=72000 until=pearls_9 minutes=80 bots=1 lanes=6 start=snapshot snapshot=race-48557079803/snapshot-pearls_6-48557079803-race-48557079803-lane-9.tar.zst seed=jungle (check against 1208's lanes.toml first).
 - Third leg: arrival count DONE for the 1 PM sprint (journal); the 9 PM sprint (50441731016) the same way when published: node /workspace/tools/nether-arrival.ts <unpacked lanes dir>. Then the piglin choice (gold piece or never close on a piglin; bastion arrival).
+
+### Addendum (Dec 19, 1:16 AM Denver)
+1279 green. Out: 1283 (firing run 2 on issue-built-post-on a1ab3232), 1275. 1283 reads as the CURRENT addendum says for the firing run (the release has the evidence as soon as the lane and publish jobs end, before the run reports: gh release download race-<run> -p 'batches-*').

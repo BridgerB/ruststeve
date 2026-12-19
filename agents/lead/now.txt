@@ -1,1 +1,1 @@
-lead 1:06 AM: third-leg arrival count done (32 of 37 arrive at 18+ health; piglins kill 10 of 20 in the Nether); waiting on 1279 (built post probe), 1275 (hole_cells race)
+lead 1:16 AM: probe 1279 green; firing run 2 is 1283 (built post: anchor, hold, sally); 1275 (hole_cells race) queued
