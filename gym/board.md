@@ -1,10 +1,10 @@
 # The stage gym's board
 
-Updated Dec 19, 8:23 AM Denver by hal's tracker (no model). 135 gym races read, 12 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 19, 8:29 AM Denver by hal's tracker (no model). 136 gym races read, 12 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
-| iron_kit > nether | real | 24/78 | 31% | 5 | 52740 | Bot stops at nether: killed by skeleton (arrow) (6; rs-l00-b04 on cold, race 50432236108); Bot stops at nether: the cap in stairs (5; rs-l00-b06 on cold, race 50432236108); Bot stops at nether: killed by zombie (5; rs-l00-b00 on cold, race 50455615418) |
+| iron_kit > nether | real | 28/86 | 33% | 6 | 50740 | Bot stops at nether: killed by skeleton (arrow) (6; rs-l00-b04 on cold, race 50432236108); Bot stops at nether: the cap in stairs (5; rs-l00-b06 on cold, race 50432236108); Bot stops at nether: killed by zombie (5; rs-l00-b00 on cold, race 50455615418) |
 | nether > fortress | real | 16/86 | 19% | 4 | 11080 | Bot stops at fortress: the cap in stairs (14; rs-l00-b01 on badlands, race 50431811062); Bot stops at fortress: killed by magma_cube (11; rs-l00-b02 on badlands, race 50413188020); Bot stops at fortress: killed by piglin (10; rs-l00-b06 on cold, race 50461546607) |
 | fortress > spawner | real | 22/70 | 31% | 5 | 1920 | Bot stops at spawner: killed by piglin (6; rs-l00-b00 on cold, race 50412132432); Bot stops at spawner: killed by wither_skeleton (6; rs-l00-b02 on badlands, race 50444745020); Bot stops at spawner: no progress in idle (5; rs-l00-b03 on cold, race 50412132432) |
 | spawner > rods_7 | real | 4/84 | 5% | 6 | 19480 | Bot stops at rods_7: killed by blaze (fireball) (20; rs-l00-b01 on cold, race 50411865271); Bot stops at rods_7: the cap in defend (12; rs-l00-b01 on badlands, race 50430128314); Bot stops at rods_7: the cap in explore (11; rs-l00-b00 on cold, race 50411865271) |
