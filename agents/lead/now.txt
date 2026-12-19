@@ -1,1 +1,1 @@
-lead 12:45 PM: 1453 read (boat inlet switch fires, leg unmoved; real wall: shore-following then a stale eye line refuses every fix). Stale-line fix on issue-eyes-stale-line 6bac6780 (off). Out: 1458 eyes roof, 1463+1465 probes, 1464 pearls raised-eye count
+lead 12:27 PM: 1453 read (boat inlet switch fires, leg unmoved; real wall: shore-following then a stale eye line refuses every fix). Stale-line fix on issue-eyes-stale-line 6bac6780 (off). Out: 1458 eyes roof, 1463+1465 probes, 1464 pearls raised-eye count

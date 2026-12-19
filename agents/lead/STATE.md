@@ -370,7 +370,7 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - NEXT: once 1463 is green and 1453 or 1458 has finished (13-job limit), request: `run-request race.yml issue-pearls-descend-on --priority proof goal=race cap=36000 until=pearls_6 minutes=50 bots=1 lanes=4 snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-1.tar.zst` (check the exact inputs against request 1431 in the journal). Read with a count of the wait notes' four numbers (extend /workspace/tools/pearls-waits.ts). Under a quarter of no-line waits seeing one from raised 2: no pillar look-out.
 - If over: build the pillar look-out behind a switch (pillar 2 at O, provoke, dig down, into B), min distance from the retreat time.
 
-### Addendum (Dec 19, 12:45 PM Denver) CURRENT hand-off (adds to 12:13 PM)
+### Addendum (Dec 19, 12:27 PM Denver) CURRENT hand-off (adds to 12:13 PM)
 - OUT: 1458 eyes roof ON (run 50528246690); 1463 probe (pearls note, 45e9df90); 1464 pearls raised-eye count race (issue-pearls-descend-on f29d5425, 4 x 1, cap 36000); 1465 probe (issue-eyes-stale-line 6bac6780).
 - 1453 read: boat cross_min fires (20 refusals), leg unmoved, parked, no OFF arm. Practice stronghold wall on seed fresh-962738373137980218: shore-following north for 26,000 ticks, then the stale first eye line refuses every fix (bot now nearer another stronghold).
 - NEXT on 1465 green: `run-request race.yml issue-eyes-stale-line-on --priority proof goal=race cap=48000 until=stronghold minutes=60 bots=1 lanes=4 start=dev-eyes-at-spawn seed=fresh-962738373137980218`; read with `node /workspace/tools/fix-dist.ts <lanes>` plus grep "eye lines dropped" and "note fix (". Keep total jobs at 13 or under during a sprint.
