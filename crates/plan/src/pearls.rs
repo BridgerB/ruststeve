@@ -36,6 +36,42 @@ use crate::path::{self, Goal};
 use crate::walk::{Arrive, Walk, look_at, yaw_to};
 use crate::{Plan, Task, cover, craft, defend, hold, look};
 
+/// Whether the feet are in a hole no step leaves: the standing cells joined to the feet on their
+/// own level (open at the feet and the head, a floor under them), `cells` of them at most, with
+/// every cell beside them shut a block up. A wider floor, a side open a block up (a step out) or
+/// a drop beside is no hole. `cells` 1 is the single shaft (the feet's four sides shut a block
+/// up); more lets the hole be that many cells wide (config/goals.toml `hole_cells`).
+pub fn in_hole(w: &World, feet: [i32; 3], cells: u32) -> bool {
+    let open = |c: [i32; 3]| {
+        w.block_at(world::BlockPos::new(c[0], c[1], c[2]))
+            .and_then(data::generated::shapes::collision)
+            == Some(data::types::Collision::Empty)
+    };
+    let mut hole = vec![feet];
+    let mut i = 0;
+    while let Some(c) = hole.get(i).copied() {
+        i += 1;
+        for d in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
+            let n = [c[0] + d[0], c[1], c[2] + d[1]];
+            if hole.contains(&n) {
+                continue;
+            }
+            if !open([n[0], n[1] + 1, n[2]]) {
+                continue;
+            }
+            // Open a block up: a step out, a drop, or more of the hole's own floor.
+            if !open(n) || open([n[0], n[1] - 1, n[2]]) {
+                return false;
+            }
+            hole.push(n);
+            if hole.len() > cells.max(1) as usize {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// The level the restock digs no floor below, from what is kept (`floor`, read at `from`) and
 /// where the bot stands: the kept level while the bot is within `reach` (the greater of x and z)
 /// of where it was read, else the stand's own level, read again (the third value says so). With
@@ -119,6 +155,8 @@ pub struct PearlRules {
     pub restock_to: i32,
     /// Blocks from where the restock's floor was read past which it is read again (0: never).
     pub restock_floor_reach: i32,
+    /// Standing cells a hole may hold for the pillar out of it (1: the single shaft).
+    pub hole_cells: u32,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -175,6 +213,7 @@ impl Default for PearlRules {
             restock_below: 60,
             restock_to: 120,
             restock_floor_reach: 0,
+            hole_cells: 1,
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -2902,9 +2941,8 @@ impl Plan {
         let start = match self.pearls.pillar {
             Some(p) => p,
             None => {
-                let walled = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-                    .iter()
-                    .all(|d| !open([feet[0] + d[0], feet[1] + 1, feet[2] + d[1]]));
+                let cells = self.table.as_ref().map_or(1, |t| t.pearls.hole_cells);
+                let walled = in_hole(w, feet, cells);
                 let sky =
                     open([feet[0], feet[1] + 2, feet[2]]) && open([feet[0], feet[1] + 3, feet[2]]);
                 if !walled || !sky || !body.on_ground {
@@ -2914,7 +2952,9 @@ impl Plan {
                 self.note(
                     tick,
                     "out of the hole".to_owned(),
-                    format!("every side of the feet {feet:?} shut a block up; a pillar up"),
+                    format!(
+                        "every side of the feet {feet:?} shut a block up (a hole of {cells} cells at most); a pillar up"
+                    ),
                 );
                 feet
             }
