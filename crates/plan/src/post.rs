@@ -40,6 +40,27 @@ impl PostRules {
 /// BaseSpawner's spawn range), so 8 covers every spawn from any deck cell.
 pub const SALLY_RANGE: f64 = 8.0;
 
+/// `open_side` among the sides that are open: the sides in the order toward the spawner on the
+/// farther axis, toward it on the other, then away on each, the first whose cell beside the feet
+/// `open` says is open at the feet and the head. With none open, `open_side`'s (the firing run
+/// 50465009195 left "open" a side that was a brick of the deck).
+pub fn open_side_of(open: impl Fn(Cell) -> bool, feet: Cell, spawner: Cell) -> (i32, i32) {
+    let first = open_side(feet, spawner);
+    let (dx, dz) = (spawner.0 - feet.0, spawner.2 - feet.2);
+    let second = if first.1 == 0 {
+        (0, if dz < 0 { -1 } else { 1 })
+    } else {
+        (if dx < 0 { -1 } else { 1 }, 0)
+    };
+    [first, second, (-second.0, -second.1), (-first.0, -first.1)]
+        .into_iter()
+        .find(|d| {
+            let c = (feet.0 + d.0, feet.1, feet.2 + d.1);
+            open(c) && open((c.0, c.1 + 1, c.2))
+        })
+        .unwrap_or(first)
+}
+
 /// Ticks between two "post nook: held to heal" notes (10 s: a senses row's span).
 pub const HELD_NOTE_TICKS: u64 = 200;
 

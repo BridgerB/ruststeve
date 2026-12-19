@@ -373,6 +373,36 @@ pub fn nook_block(w: &World, pos: [f64; 3], open: (i32, i32)) -> Option<(Cell, C
     shell_block(w, pos, None, Some(open))
 }
 
+/// `nook_block` with the open side kept open: no block of the nook, and no block a roof cell
+/// needs under it first, goes into the cells beside the body on the side `open` (the firing
+/// runs 50460674944 and 50465009195 of the built fight post hung the roof on a block in the
+/// open side's head cell and sat sealed, unhurt, with 0 swings in 4,000 ticks).
+pub fn nook_block_kept(w: &World, pos: [f64; 3], open: (i32, i32)) -> Option<(Cell, Cell, i8)> {
+    let body = occupied(pos);
+    let mut kept = body.clone();
+    kept.extend(body.iter().map(|c| (c.0 + open.0, c.1, c.2 + open.1)));
+    let top = body.iter().map(|c| c.1).max()?;
+    let mut shell: Vec<Cell> = Vec::new();
+    for (x, y, z) in &body {
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let c = (x + dx, *y, z + dz);
+            if (dx, dz) != open && !kept.contains(&c) && !shell.contains(&c) {
+                shell.push(c);
+            }
+        }
+    }
+    shell.sort();
+    for (x, _, z) in body.iter().filter(|c| c.1 == top) {
+        let c = (*x, top + 1, *z);
+        if !shell.contains(&c) {
+            shell.push(c);
+        }
+    }
+    shell
+        .into_iter()
+        .find_map(|c| support(w, c, &kept, SUPPORT_DEPTH))
+}
+
 /// Cells along each side of the feet counted for `open_side`.
 pub const OPEN_RUN: i32 = 8;
 
