@@ -296,6 +296,12 @@ impl Plan {
     }
 }
 
+/// Whether a running always-row ends because a heal pocket holds: a defend, and only a defend (an
+/// escape, a meal and a hunt keep their own rules).
+pub fn defend_ends(holds: bool, running: Option<crate::make::Always>) -> bool {
+    holds && running == Some(crate::make::Always::Defend)
+}
+
 /// The side of the four (a step on the plane) that points most away from `spawner`.
 pub fn away_side(feet: Cell, spawner: Cell) -> (i32, i32) {
     let (dx, dz) = (feet.0 - spawner.0, feet.2 - spawner.2);
