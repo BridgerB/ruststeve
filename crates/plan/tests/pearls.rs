@@ -1119,4 +1119,8 @@ fn a_raised_eye_at_o_sees_over_a_ridge() {
         pearls::raised_lines(&w, b.o, &PearlRules::default()),
         [0, 0, 1, 1]
     );
+    assert_eq!(
+        pearls::raised_high(&w, b.o, &PearlRules::default()),
+        [1, 1, 1]
+    );
 }
