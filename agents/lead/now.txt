@@ -1,1 +1,1 @@
-lead 8:02 AM: 1343 read: site by line ON second arm 2 of 5 (5 of 11 with 1208), waits with no line still 77%; out: 1402 (its OFF arm), 1401 (three shields), 1383 (forest 6 x 1)
+lead 8:02 AM: 1343 read: site by line ON second arm 2 of 5 (5 of 11 with 1208), waits with no line still 77%; out: 1403 (its OFF arm), 1401 (three shields), 1383 (forest 6 x 1)
