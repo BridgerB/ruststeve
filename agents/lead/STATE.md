@@ -393,3 +393,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - 1468 read: no ocean met, bot stranded near (261, 70, -116) from tick 1,080 (main's behaviour; probe 1472 out to see the blocks). OUT: 1458 eyes roof ON; 1467 pearls count; 1472 why probe; 1473 open-water firing 4 x 1 cap 12000.
 - NEXT on 1472: name the strand (bridge end short of filler? a pillar?), fix in plan behind a switch if it is a rule, journal.
 - NEXT on 1473: as for 1468. Then the stale-line race (command in the 12:27 PM addendum).
+
+### Addendum (Dec 19, 1:08 PM Denver) CURRENT hand-off (adds to the ones above)
+- 1472 read: strand = bridge begun that the blocks over bridge_keep cannot finish. Fix on issue-bridge-fits 73cc08d0 (off), copy -on 834b4650, probe 1474 out.
+- Stronghold practice switches now, all off, none merged: [boats] cross_min (fires, parked), [eyes] drop_behind (probe green, unrun), [boats] open_water (probe green, firing 1473 out), [overland] bridge_fits (probe 1474 out).
+- OUT: 1458 eyes roof ON; 1467 pearls count; 1473 open-water firing 4 x 1; 1474 probe.
+- NEXT on 1474 green: no race of its own yet; its firing is seen for free if it is merged into a combined copy. Plan: once 1473 shows the open-water boat firing, make one copy with open_water + bridge_fits + drop_behind on (issue-stronghold-practice-on, never merge) for a 4 x 1 cap 48000 arm against 1453, and judge each switch by its own note count.

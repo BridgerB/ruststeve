@@ -1,1 +1,1 @@
-lead 1:01 PM: 1468 read (no ocean met; bot stranded on what looks like its own bridge, probe 1472 out); 1473 open-water firing 4 x 1 out; 1458 and 1467 running
+lead 1:08 PM: 1472 read (bot stranded mid-bridge: bridging stops under 32 blocks held); fix issue-bridge-fits 73cc08d0 (off), probe 1474 out; 1458, 1467, 1473 running or queued
