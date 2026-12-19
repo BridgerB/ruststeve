@@ -1,1 +1,1 @@
-lead 7:20 AM: blaze leg: 54 kills gave 8 rods, and after 4 of 5 kills no rod item exists; out: probe 1390 (the jar's blaze loot table), 1383 (forest 6 x 1), 1343 (site by line ON)
+lead 7:25 AM: blaze leg: the rod roll is a per-world random sequence, so every lane of a snapshot replays the same drops (23 first kills, 0 rods); judge by kills; asked the manager for 'random reset' per lane; out: 1383 (forest 6 x 1), 1343 (site by line ON)

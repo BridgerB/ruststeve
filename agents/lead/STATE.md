@@ -272,3 +272,9 @@ ask.txt: cap 48000 for the leg and 1 bot a lane (manager).
 ### Addendum (Dec 19, 7:20 AM Denver) CURRENT for the blaze leg (adds to the one before)
 1388 read: kills are real, beside the bot, on the deck; no rod item after 4 of 5; 54 kills -> 8 rods in 1374. Out: probe 1390 (the jar's blaze loot table; output gh run download <run> -D dir, probe.log; look for blaze.json: the rod's count range and conditions).
 Table says 0 to 1 a player kill -> rods vanish: probe one kill tick by tick (why at the kill tick +1, +5, +10, +20 with --blocks on the death cell: fire under it?), then keep fire off the deck or kill off fire. Table says less (or needs something the bot lacks) -> write the director a line in the JOURNAL and STATE: 7 rods = about 50 kills; ask for cap and decide what raises kills (blows are 4 a 1,000 ticks).
+
+### Addendum (Dec 19, 7:25 AM Denver) CURRENT for the blaze leg (replaces the ones before)
+FINDING (journal 7:25 AM): rods = f(kills), f fixed by the world's random sequence 'minecraft:entities/blaze'; lanes of a snapshot replay it. fresh-364516 world: rods after about kill 6, 11, 14, 15; cold world: 1 rod early then a long blank. Judge this leg by kills and ticks alive, never rods, on one snapshot. Same for pearls (entities/enderman) on the pearls legs: re-read 1343 and 1383 with that in mind (count kills as well as pearls; compare where pearls come by kill number across lanes).
+ask.txt: per-lane 'random reset * <seed>' after restore; cap 48000; 1 bot a lane.
+State of the leg by kills: fed + shield alone (1374): 19, 15, 11, 9, 5, 3 kills; 2 alive at the cap, 4 dead (2,620 to 11,940). 14 kills = 7 rods on an average world. So the next change is survival to 14 kills and kills a 1,000 ticks, for a bot with a shield: read the four deaths of 1374 (wither skeleton 1, blaze fire/fireball 3) and the 1,205 post refusals; a paired race judged on kills, 6 x 1, vs 1374 (kills 62 in 75,380 bot-ticks).
+No blaze run is out. Out: 1383, 1343.
