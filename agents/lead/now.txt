@@ -1,1 +1,1 @@
-lead 3:01 AM: heal pocket now begins under a running defend (88eda0e7), probe 1317 out; the pair (was 1316, cancelled by me) goes out when green; running: 1309 (CI hole-cells), 1293 (travel switch from spawn)
+lead 3:04 AM: probe 1317 green; heal pocket pair leg out: 1319 (6 x 1 vs 1203); running: 1309 (CI hole-cells), 1293 (travel switch from spawn)
