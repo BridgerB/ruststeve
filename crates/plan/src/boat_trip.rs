@@ -137,6 +137,8 @@ pub struct Open {
 pub const OPEN_EXTEND: f64 = 24.0;
 /// Blocks from the aim within which the bearing is held as it is.
 pub const OPEN_AIM_NEAR: f64 = 64.0;
+/// Degrees the bearing to the aim may differ from the one held and still be taken.
+pub const OPEN_TURN_MAX: f64 = 60.0;
 /// A next far point is taken only this much past the one held.
 pub const OPEN_STEP_MIN: f64 = 8.0;
 /// Open-water trips an overland may begin.
@@ -188,6 +190,45 @@ pub fn place_cell(w: &World, water: Cell, far: Cell, eye: [f64; 3]) -> Cell {
                 && hull_clear(w, *c)
         })
         .unwrap_or(water)
+}
+
+/// `place_cell`, then any water cell within `PLACE_STEPS` of `water` on the plane with a clear
+/// hull in the eye's reach, the nearest to the eye first: a bank that runs along the bearing has
+/// none on the line (race 50537557087 lanes 0 and 1: 35 trips "no boat seen after 3 uses" on the
+/// first water cell).
+pub fn place_cell_wide(w: &World, water: Cell, far: Cell, eye: [f64; 3]) -> Cell {
+    let on_line = place_cell(w, water, far, eye);
+    if on_line != water || hull_clear(w, water) {
+        return on_line;
+    }
+    let mut cells = crate::path::Cells::new(w);
+    let reach = |c: &Cell| {
+        let point = [
+            f64::from(c.0) + 0.5,
+            f64::from(c.1) + 0.85,
+            f64::from(c.2) + 0.5,
+        ];
+        (0..3)
+            .map(|i| (eye[i] - point[i]).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    };
+    let mut best: Option<(f64, Cell)> = None;
+    for dx in -PLACE_STEPS..=PLACE_STEPS {
+        for dz in -PLACE_STEPS..=PLACE_STEPS {
+            let c = (water.0 + dx, water.1, water.2 + dz);
+            let r = reach(&c);
+            if r <= PLACE_REACH
+                && best.is_none_or(|(b, _)| r < b)
+                && cells.at(c) == crate::path::Class::Water
+                && cells.at((c.0, c.1 + 1, c.2)) == crate::path::Class::Clear
+                && hull_clear(w, c)
+            {
+                best = Some((r, c));
+            }
+        }
+    }
+    best.map_or(water, |(_, c)| c)
 }
 
 /// Cells on from the first water cell tried for a clear hull: within `PLACE_REACH` 4 of an eye
@@ -333,7 +374,11 @@ impl Trip {
                     }
                     TaskStatus::Done => {
                         let first = self.water;
-                        self.water = place_cell(w, first, self.far, eye);
+                        self.water = if self.open.is_some() {
+                            place_cell_wide(w, first, self.far, eye)
+                        } else {
+                            place_cell(w, first, self.far, eye)
+                        };
                         self.say(
                             format!("boat: at the shore, water at {:?}", self.water),
                             format!(
@@ -573,8 +618,14 @@ impl Trip {
         {
             let d = flat(pos, centre(self.far));
             let here = [pos[0], pos[2]];
+            // Toward the aim while it is ahead; once it is near or passed (the bearing to it
+            // turned more than OPEN_TURN_MAX), straight on to land: race 50537557087 lanes 2 and 3
+            // paddled 128 out, past the aim, and back to the bank they left, nine times.
             if (o.aim[0] - here[0]).hypot(o.aim[1] - here[1]) > OPEN_AIM_NEAR {
-                o.deg = crate::overland::bearing(here, o.aim);
+                let to = crate::overland::bearing(here, o.aim);
+                if turn(o.deg, to).abs() <= OPEN_TURN_MAX {
+                    o.deg = to;
+                }
             }
             let cell = path_cell(pos);
             let next = open_far(w, (cell.0, self.water.1, cell.2), o.deg, CROSS_REACH);
