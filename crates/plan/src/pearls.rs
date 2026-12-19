@@ -167,6 +167,8 @@ pub struct PearlRules {
     pub hole_cells: u32,
     /// A site or a floor cell with no ground route is tunnelled down to (`Plan::descend_step`).
     pub descend: bool,
+    /// Sites are searched and scored on the level the endermen seen stand on.
+    pub site_level: bool,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -225,6 +227,7 @@ impl Default for PearlRules {
             restock_floor_reach: 0,
             hole_cells: 1,
             descend: false,
+            site_level: false,
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -327,6 +330,43 @@ pub fn supply_anchors(
     away_from: Option<([i32; 3], i32)>,
     near_point: Option<[i32; 2]>,
 ) -> Vec<[i32; 3]> {
+    supply_anchors_at(w, seen, feet, away_from, near_point, None)
+}
+
+/// Blocks of height within which a sighting counts as on a place's level.
+pub const LEVEL_NEAR: f64 = 3.0;
+/// Sightings within reach before they name a level.
+pub const LEVEL_MIN: usize = 3;
+
+/// The level the endermen seen within 40 of `at` on the plane stand on: the median of their
+/// feet's heights, with `LEVEL_MIN` or more of them. A warped forest has floors some 10 apart
+/// (race 50539104915: a median of 3 calm endermen in range at the waits with no line, more than 5
+/// above the burrow in 76 of 125; in 50519072165 more than 5 below in 133 of 304).
+#[must_use]
+pub fn sightings_level(seen: &[[f64; 3]], at: [f64; 3]) -> Option<i32> {
+    #[allow(clippy::cast_possible_truncation)]
+    let mut ys: Vec<i32> = seen
+        .iter()
+        .filter(|s| flat(**s, at) <= 40.0)
+        .map(|s| s[1].floor() as i32)
+        .collect();
+    if ys.len() < LEVEL_MIN {
+        return None;
+    }
+    ys.sort_unstable();
+    Some(ys[ys.len() / 2])
+}
+
+/// `supply_anchors` on a level: each chunk's place is its nylium nearest `level` (not the
+/// feet's height) and only the endermen seen within `LEVEL_NEAR` of the place's height count.
+pub fn supply_anchors_at(
+    w: &World,
+    seen: &[[f64; 3]],
+    feet: [i32; 3],
+    away_from: Option<([i32; 3], i32)>,
+    near_point: Option<[i32; 2]>,
+    level: Option<i32>,
+) -> Vec<[i32; 3]> {
     let Some(dim) = w.dimension.as_ref() else {
         return Vec::new();
     };
@@ -348,7 +388,10 @@ pub fn supply_anchors(
             if cells.len() < FOREST_NYLIUM {
                 continue;
             }
-            let Some(c) = cells.iter().min_by_key(|c| (c.1 - feet[1]).abs()) else {
+            let Some(c) = cells
+                .iter()
+                .min_by_key(|c| (c.1 + 1 - level.unwrap_or(feet[1] + 1)).abs())
+            else {
                 continue;
             };
             let at = [c.0, c.1 + 1, c.2];
@@ -372,7 +415,12 @@ pub fn supply_anchors(
                 continue;
             }
             let p = Burrow::centre(at);
-            let n = seen.iter().filter(|s| flat(**s, p) <= 40.0).count();
+            let n = seen
+                .iter()
+                .filter(|s| {
+                    flat(**s, p) <= 40.0 && (level.is_none() || (s[1] - p[1]).abs() <= LEVEL_NEAR)
+                })
+                .count();
             v.push((n, at));
         }
     }
@@ -383,8 +431,19 @@ pub fn supply_anchors(
 /// A site's expected supply in view: endermen seen within 40 of O, a quarter of the open floor
 /// cells round O within 8 (the full circle), less 10 with delta ground within 16.
 pub fn supply_score(w: &World, seen: &[[f64; 3]], b: Burrow) -> i64 {
+    supply_score_at(w, seen, b, false)
+}
+
+/// `supply_score`, with `level` counting only the endermen seen within `LEVEL_NEAR` of O's
+/// height.
+pub fn supply_score_at(w: &World, seen: &[[f64; 3]], b: Burrow, level: bool) -> i64 {
     let o = Burrow::centre(b.o);
-    let n = i64::try_from(seen.iter().filter(|s| flat(**s, o) <= 40.0).count()).unwrap_or(0);
+    let n = i64::try_from(
+        seen.iter()
+            .filter(|s| flat(**s, o) <= 40.0 && (!level || (s[1] - o[1]).abs() <= LEVEL_NEAR))
+            .count(),
+    )
+    .unwrap_or(0);
     let mut cells = path::Cells::new(w);
     let mut open = 0i64;
     for dx in -8..=8 {
@@ -583,6 +642,12 @@ pub struct PearlState {
     /// Ticking endermen's feet seen lately, with the tick: the burrow's mouth faces the most.
     #[serde(default)]
     pub sightings: Vec<(u64, [f64; 3])>,
+    /// Site searches made on a level more than 3 off the feet's (`site_level`), and the last
+    /// one's note.
+    #[serde(default)]
+    pub level_searches: u32,
+    #[serde(default)]
+    pub level_noted: Option<u64>,
     /// The tick a provoke's creepy flag came, until the bot is back in B (noted).
     #[serde(default)]
     pub back_since: Option<u64>,
@@ -3687,7 +3752,31 @@ impl Plan {
                 .map(|m| (*m, move_dist(self.pearls.moves_no_kill, r.burrow_move)));
             // >>> gen-g4
             let point = self.hunt_point_now(w, &r, tick);
-            anchors.extend(supply_anchors(w, &seen, feet, away, point));
+            let level = r
+                .site_level
+                .then(|| sightings_level(&seen, Burrow::centre(feet)))
+                .flatten();
+            if let Some(l) = level
+                && (l - feet[1]).abs() > 3
+                && self
+                    .pearls
+                    .level_noted
+                    .is_none_or(|t| tick >= t + NOTE_EVERY)
+            {
+                self.pearls.level_noted = Some(tick);
+                self.pearls.level_searches += 1;
+                self.note(
+                    tick,
+                    format!("site search on the endermen's level y {l}"),
+                    format!(
+                        "the feet at y {}; {} sightings kept; search {} off the feet's level",
+                        feet[1],
+                        seen.len(),
+                        self.pearls.level_searches
+                    ),
+                );
+            }
+            anchors.extend(supply_anchors_at(w, &seen, feet, away, point, level));
             // <<< gen-g4
             let mut best: Option<(i64, Burrow)> = None;
             let mut why: Vec<(&'static str, u32)> = Vec::new();
@@ -3705,7 +3794,7 @@ impl Plan {
                     why = y;
                 }
                 if let Some(b) = f {
-                    let score = supply_score(w, &seen, b);
+                    let score = supply_score_at(w, &seen, b, level.is_some());
                     // A far anchor's site counts only with a plain route to its B now: one
                     // refused for no route cost each search 100 ticks and the build came at
                     // tick 1,640 to 4,540, not 820 (race 45572123445).
@@ -3714,7 +3803,10 @@ impl Plan {
                         let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
                         let routed = walk.route_now(w, tick);
                         routed && (!r.descend || ground_route(routed, walk.route))
-                    };
+                    }
+                    // On the endermen's level with the tunnel to get there: the take's own
+                    // routes decide (plain, far, then the descent's tunnel).
+                    || (level.is_some() && r.descend);
                     if reachable && best.is_none_or(|(sc, _)| score > sc) {
                         best = Some((score, b));
                     }
