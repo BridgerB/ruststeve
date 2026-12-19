@@ -1,6 +1,6 @@
 # The stage gym's board
 
-Updated Dec 19, 3:28 PM Denver by hal's tracker (no model). 184 gym races read, 6 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 19, 3:39 PM Denver by hal's tracker (no model). 185 gym races read, 7 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
@@ -11,6 +11,7 @@ Updated Dec 19, 3:28 PM Denver by hal's tracker (no model). 184 gym races read, 
 | fortress > spawner | real | 1/4 | 25% | 1 | 10640 | Bot stops at spawner: the cap in defend (2; rs-l01-b00 on badlands, race 50531893019); Bot stops at spawner: killed by wither_skeleton (1; rs-l00-b00 on badlands, race 50531893019) |
 | fortress > spawner | real (crowd) | 40/94 | 43% | 7 | 5500 | Bot stops at spawner: killed by wither_skeleton (7; rs-l00-b02 on badlands, race 50444745020); Bot stops at spawner: killed by piglin (6; rs-l00-b00 on cold, race 50412132432); Bot stops at spawner: the cap in stairs (6; rs-l00-b01 on fresh-930943290918726626, race 50478140243) |
 | spawner > rods_7 | real (crowd) | 4/100 | 4% | 6 | 19480 | Bot stops at rods_7: killed by blaze (fireball) (22; rs-l00-b01 on cold, race 50411865271); Bot stops at rods_7: killed by blaze (onfire) (12; rs-l00-b11 on cold, race 50411865271); Bot stops at rods_7: the cap in defend (12; rs-l00-b01 on badlands, race 50430128314) |
+| rods_7 > endermen | real | 4/8 | 50% | 1 | 13200 | Bot stops at endermen: killed by blaze (fireball) (1; rs-l00-b00 on fresh-171868294529933364, race 50545317213); Bot stops at endermen: killed by hoglin (1; rs-l00-b04 on fresh-171868294529933364, race 50545317213); Bot stops at endermen: killed by hoglin (lava) (1; rs-l00-b05 on fresh-171868294529933364, race 50545317213) |
 | rods_7 > endermen | real (crowd) | 55/96 | 57% | 8 | 6460 | Bot stops at endermen: the cap in defend (9; rs-l00-b05 on fresh-171868294529933364, race 50481278520); Bot stops at endermen: the cap in explore (7; rs-l00-b00 on fresh-171868294529933364, race 50428857257); Bot stops at endermen: the cap in dig (4; rs-l00-b00 on fresh-171868294529933364, race 50481278520) |
 | endermen > forest | real | 0/4 | 0% | 1 | - | Bot stops at forest: the cap in explore (4; rs-l00-b00 on fresh-129664492361209143, race 50540950378) |
 | endermen > forest | real (crowd) | 33/96 | 34% | 8 | 9100 | Bot stops at forest: the cap in explore (34; rs-l00-b00 on fresh-129664492361209143, race 50428847933); Bot stops at forest: killed by ghast (lava) (6; rs-l00-b07 on fresh-129664492361209143, race 50483280811); Bot stops at forest: died in lava (3; rs-l00-b06 on fresh-719832413230345235, race 50443266278) |
