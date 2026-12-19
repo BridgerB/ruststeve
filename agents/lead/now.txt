@@ -1,1 +1,1 @@
-lead 8:02 AM: 1343 read: site by line ON second arm 2 of 5 (5 of 11 with 1208), waits with no line still 77%; out: 1403 (its OFF arm), 1401 (three shields), 1383 (forest 6 x 1)
+lead 8:47 AM: forest > pearls_6 alone: 0 of 6, 4 of 6 never build (1,419 'no way to the burrow'); out: probe 1413 (why no route), 1401 (blaze, three shields), 1403 (site by line OFF arm)

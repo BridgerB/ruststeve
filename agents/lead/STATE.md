@@ -286,3 +286,7 @@ Director 7:45 AM: enderman and barter sequences already reset per lane; blaze be
 
 ### Addendum (Dec 19, 8:02 AM Denver) pearls: site by line
 ON = 5 of 11 at pearls_9 (1208 3 of 6, 1343 2 of 5). OFF = 1 of 6 (1155) + 1403 (out, main, 5 x 1). Read 1403 with tools/pearls-leg.ts (1343's line: pearls gained 11, kills 18, provokes 30, waits 244, no line 188, at O 116,867 of 262,780 ticks). OFF 2 or fewer of 11 -> keep: merge main into issue-pearls-site-by-line (85249e01, switch off), CI, PR. OFF 4 or more -> drop, write why. Between -> say not proven and leave it parked; the 'no line' share did not move in either ON arm, so the mechanism is unshown whatever the count.
+
+### Addendum (Dec 19, 8:47 AM Denver) third leg: forest > pearls_6 (replaces the 7 AM one)
+1383: 0 of 6 alone; 4 of 6 never build a burrow ('no way to the burrow' x1,419; lane 1 stands at (122, 63, 167) all race, 151 sites refused). Out: probe 1413 (why at 560 + replan to (179,48,176) at 560, (149,85,154) at 9,860, (176,61,214) at 54,080; lane 1 of run 50500168537). Read: where each route search ends and what the ground at the feet is (a fungus cap? an island of its own bridge blocks?).
+Then the change, in crates/plan (pearls.rs / burrow.rs site_toward_skipping): a site is offered only if a route reaches its B (route_now at choice, nearest reachable first), or the walk gets the means (stairs down off a cap / a bridge). Unit test on a hand-built cap; case from lane 1 at 560; firing probe; then 6 x 1 from this snapshot against 1383 (built 2 of 6, pearls 4, no-way 1,419).
