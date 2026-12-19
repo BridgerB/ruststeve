@@ -1,9 +1,10 @@
 # The stage gym's board
 
-Updated Dec 19, 2:14 PM Denver by hal's tracker (no model). 178 gym races read, 5 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 19, 2:31 PM Denver by hal's tracker (no model). 179 gym races read, 5 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
+| iron_kit > nether | real | 1/4 | 25% | 1 | 41100 | Bot stops at nether: killed by skeleton (arrow) (1; rs-l02-b00 on cold, race 50535142304); Bot stops at nether: killed by zombie (1; rs-l01-b00 on cold, race 50535142304); Bot stops at nether: the cap in explore (1; rs-l03-b00 on cold, race 50535142304) |
 | iron_kit > nether | real (crowd) | 29/102 | 28% | 7 | 52740 | Bot stops at nether: no progress in escape (11; rs-l00-b02 on badlands, race 50417547571); Bot stops at nether: killed by skeleton (arrow) (8; rs-l00-b04 on cold, race 50432236108); Bot stops at nether: killed by zombie (7; rs-l00-b00 on cold, race 50455615418) |
 | nether > fortress | real | 1/4 | 25% | 1 | 18540 | Bot stops at fortress: killed by piglin (arrow) (1; rs-l00-b00 on cold, race 50532869301); Bot stops at fortress: killed by piglin_brute (1; rs-l01-b00 on cold, race 50532869301); Bot stops at fortress: the cap in stairs (1; rs-l03-b00 on cold, race 50532869301) |
 | nether > fortress | real (crowd) | 22/102 | 22% | 4 | 11460 | Bot stops at fortress: the cap in stairs (16; rs-l00-b01 on badlands, race 50431811062); Bot stops at fortress: killed by magma_cube (11; rs-l00-b02 on badlands, race 50413188020); Bot stops at fortress: killed by piglin (10; rs-l00-b06 on cold, race 50461546607) |
