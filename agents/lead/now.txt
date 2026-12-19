@@ -1,1 +1,1 @@
-5:35 PM: gym. always default-on CI red (12 behaviour failures, 6 fixed by an aims row, 6 open): not flipping; row alone in CI 1169. Shield: 1143 running, pair 1166/1167 queued. Pearls 1155 running.
+6:05 PM: gym. #500 merged. In flight: 1167 (shield wait OFF arm; ON 5/8), 1143 (shield-only from spawn), 1155 (pearls), probe 1173 (ladder aims row). Open: 6 race-aim failures before the ladder flips on.
