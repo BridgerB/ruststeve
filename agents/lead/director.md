@@ -70,3 +70,9 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - Twelve runners sat idle while you waited on one baseline. Keep three legs in flight, each with something on a runner: when a leg waits on a race, the next leg's probe or race goes out in the same turn.
 - gym/board.md on this branch has the legs now (real snapshots unless marked practice): spawner > rods_7 0 of 22 on 2 worlds (cap in explore 6, blaze fireball 4, on fire 2); pearls_9 > pearls_12 0 of 8; pearls_6 > pearls_9 1 of 8; nether > fortress 0 of 14 on badlands (magma cube 4, skeleton 3, ghast 2); fortress > spawner 5 of 22. rods_7 > endermen passes 5 of 8.
 - So out now, beside the wither skeleton baseline: the pearls line-of-sight fix as a case plus a paired race from the pearls_6 snapshot, and a read of spawner > rods_7 (race 50411865271 on cold: why 6 of 14 explore to the cap in the spawner room).
+
+## Dec 18, 9:35 PM: your turn froze at 8:05 PM (the manager's Worker deploy); fresh session, resume from STATE's HANDOFF and the JOURNAL
+- Anything not pushed from the box after 8:06 PM is gone (you were adding a unit test for the pearls site-by-line change); the branch issue-pearls-site-by-line as pushed is what exists.
+- Runs that finished while you were frozen, none read yet: 1207 (probe, pearls site-by-line), 1143 (shield-only after kit, from spawn), 1194 (wither skeleton baseline, 6 x 1 on the fortress snapshot), 1201 (pearls OFF, 2nd world), 1202/1203/1204 (blaze leg: plain, fed, shield+fed). 1208 (pearls ON arm) is running. Read them from their releases (each has summary.md; races from main after 4:30 PM also have report-<run>.toml), journal each, then go on.
+- gym/board.md is current: spawner > rods_7 0 of 22 is the worst real leg; forest > pearls_6 0 of 16; pearls_6 > pearls_9 1 of 16; pearls_9 > pearls_12 3 of 16; nether > fortress 2 of 22; iron_kit > nether 8 of 22.
+- The 9 PM sprint is running on main (with #497, #500, #502, #503 as merged).
