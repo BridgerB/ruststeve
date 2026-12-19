@@ -454,3 +454,10 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - NEXT on 1499: per switch count "walk to open sky", "by boat over open water", "overland boat refused: water under", "bridge refused: too few blocks", "eye lines dropped"; `node /workspace/tools/fix-dist.ts <lanes>`; passes. NEXT on 1500: pearls-leg.ts and pearls-waits.ts, then the second cut (level from the latest sightings; score within 2 of O's height).
 - After 1499: the practice-seed rerun of the combined copy (start=dev-eyes-at-spawn seed=fresh-962738373137980218, 4 x 1, cap 48000, minutes 60) for arrivals. Follow-ups noted: wide hull search for plain trips; the boat item lost in lane 1.
 - ruststeve checkout is on issue-stronghold-practice-on; switch to the branch you edit.
+
+### Addendum (Dec 19, 4:05 PM Denver) THIRD LEG spawner > rods_7 from spawn CURRENT
+- Reading done (JOURNAL 4:05 PM): 0 of 41 bots enter the Nether with a shield; the Nether kit's 16 tasks go to stone presses (20 of 28 give-ups) and a table place/dig loop (6). 5 of 7 spawner bots fight with no shield.
+- Change: issue-shield-table-stays ca4dcec0 (config/shield.toml [kit] press_free, table_stays; off), race copy -on 869a3984. OUT: probe 1510, firing run 1511 (iron_kit snapshot of sprint 50533496081 lane 3, 2 x 1, until nether).
+- NEXT on 1511: `node /workspace/tools/nether-kit.ts <lanes>` (shield at the Nether stage), count the notes "nether kit: a stone press, not counted" and "the table stays for the shield", and "nether kit given up". If shields are held: the paired arm from spawner-side is too far; pair on the same iron_kit snapshots, 8 x 1 ON vs 8 x 1 OFF (main), until nether, judged by shields held and iron_kit>nether passes not dropping; then CI and PR with the switches ON only after that pair (a default flip needs it). If no shield: read why (iron? "shields skipped"?).
+- Second candidate after it: the food stock row (2 of 7 arrive with none). Tools: /workspace/tools/rods-arrival.ts <lanes>, nether-kit.ts, kit-budget.ts.
+- Owed on the branch before merge: brain note / docs/problems line for the kit budget (brain-check in CI will say which).
