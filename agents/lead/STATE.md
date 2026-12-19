@@ -435,3 +435,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - NEXT on 1492: bands by `node /workspace/tools/pearls-waits.ts <lanes>`, count "site search on the endermen's level", provokes with pearls-leg.ts. If the burrows land on their level and provokes rise: 6 x 1 cap 72000 against 1431 (same snapshot, descend only). If sites on the other floor are chosen but never reached: look at the take hook (pearls.rs about 3880) and the descent's give-ups.
 - Still owed on this branch before any merge: by-hand tunnel digs at the pickaxe reserve; note names ("to the forest floor").
 - OUT also: 1482 roof v2 firing 2 x 1; 1485 open-water firing 3. 11 jobs.
+
+### Addendum (Dec 19, 3:27 PM Denver) overworld > stronghold CURRENT (replaces the stronghold NEXT lines above)
+- 1482 read: roof v2 gives 2 of 2 a fix; stopped by water 186 off and by the cap. Roof rule kept (issue-eyes-roof 0a9419ba, off; probe 1480 green).
+- OUT: 1499 = the real arm, all four switches on (issue-stronghold-practice-on 80cb59d1), jungle overworld snapshot 5 x 1 cap 72000. 1485 = open water alone on the practice seed (4 x 1, cap 24000). Probes green: 1465 stale line, 1474 bridge fits, 1480 roof v2, 1494 open water.
+- NEXT on 1485: launches (NoStart count), afloat blocks, throw 2, fix. NEXT on 1499: per-switch note counts, bots within 64 of the fix, passes. If a bot passes stronghold: CI on each branch whose switch fired in the passing bot, PRs with switches off (standing approval), then ask the manager for the gym row with the switches on, or flip in a second PR after a paired arm of 8.
+- Pearls: 1492 (site_level firing, 1 x 1) running. 13 jobs out.
