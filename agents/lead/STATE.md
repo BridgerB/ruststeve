@@ -165,3 +165,6 @@ In flight: 1235 (restock floor ON, running), 1258 (built post firing run), 1260 
 
 ### Addendum (Dec 19, 12:15 AM Denver)
 1235 read: KEEP restock floor (journal). CI 1262 on issue-restock-floor 03fb07c0: when green write agents/lead/pr-issue-restock-floor.md, open the PR on that head, READY line in ready.txt, '<branch> <head>' in director/verified.txt, merge. Next pearls wall after it: lane 1 of 1235 (rs-l01-b00, 'no way to the burrow' from tick 17,400 then 'no burrow site'): why+replan probe at ~17,400.
+
+### Addendum (Dec 19, 12:20 AM Denver)
+1258 and 1260 both failed on my request mistakes (minutes under cap/1200+20; missing --bin replay); replaced by 1266 (firing run) and 1263 (case cut). Read 1266 and 1263 where the earlier addenda say 1258 and 1260. Also out: 1262 (CI issue-restock-floor), 1239/1240.
