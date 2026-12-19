@@ -1,1 +1,1 @@
-lead 4:13 AM: PR #510 (travel target by dimension, off) merged, main d7e36bff; out: probe 1335 running, race 1336 queued
+lead 4:18 AM: probe 1335 green; out: race 1336 running (heal pocket six, fixed head)
