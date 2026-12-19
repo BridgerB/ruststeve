@@ -865,7 +865,7 @@ restock_to = 120
 # read again where the bot stands once it is more than this many blocks (the greater of x and
 # z) from where it was read. 8 is twice the floor dig's reach and a collect walk (ours). 0: the
 # level is kept as before.
-restock_floor_reach = 0
+restock_floor_reach = 8
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
