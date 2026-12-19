@@ -1,1 +1,1 @@
-lead 12:10 AM: waiting on 1258 (built post firing run), 1260 (blaze case cut), 1235, 1239/1240
+lead 12:15 AM: 1235 read (restock floor: 6 pearls vs 0, keep); CI 1262 on issue-restock-floor; 1258 and 1260 running; 1239/1240 queued

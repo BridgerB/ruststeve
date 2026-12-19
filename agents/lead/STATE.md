@@ -162,3 +162,6 @@ In flight: 1235 (restock floor ON, running), 1258 (built post firing run), 1260 
 - 1258 reports: count 'post nook: block' / 'post nook: built' / 'fight post refused' / 'no fight post'. Firing: request the 6x1 pair leg on issue-built-post-on (inputs in the HANDOFF; OFF = 1203). Not firing: open the deck walk for the switch.
 - 1260 reports: `gh run download <run> -n probe-<run> -D /workspace/scratch/case`; read probe.log's sim ledger. Stops as the bot did: add cases/<NNN>-blaze-fire-b11 (status fails) on issue-built-post, with costs.toml. Does not: write it as 'diverges' with the gap named, or say so and leave it out.
 - 1235, 1239/1240: as in the HANDOFF.
+
+### Addendum (Dec 19, 12:15 AM Denver)
+1235 read: KEEP restock floor (journal). CI 1262 on issue-restock-floor 03fb07c0: when green write agents/lead/pr-issue-restock-floor.md, open the PR on that head, READY line in ready.txt, '<branch> <head>' in director/verified.txt, merge. Next pearls wall after it: lane 1 of 1235 (rs-l01-b00, 'no way to the burrow' from tick 17,400 then 'no burrow site'): why+replan probe at ~17,400.
