@@ -1,1 +1,1 @@
-lead 3:31 AM: 1293 read (travel switch fires in 2 of 9, 0 stale targets, fortress 5 of 9; keep); CI 1330 on issue-travel-dimension; out: 1319 (heal pocket pair, first in the queue)
+lead 3:59 AM: 1319 read: 0 of 6, four deaths were my bug (a pocket begun under a defend froze it); fixed on issue-built-post 8ceb1e3e; out: probe 1335, six again 1336, CI 1330
