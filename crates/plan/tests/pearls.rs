@@ -955,3 +955,41 @@ fn the_restock_floor_is_read_again_away_from_where_it_was_read() {
         (69, [641, 178], false)
     );
 }
+
+/// A hole is the standing cells joined to the feet, not the feet's cell alone (config/goals.toml
+/// hole_cells; race 50452247639 lane 1: a hole of 2 cells, 2 deep, in a fungus cap, open to the
+/// sky, that the single-shaft test called no hole). The flat floor, a step out and a wider pit
+/// are no hole; 1 cell is the shaft as before.
+#[test]
+fn a_hole_two_cells_wide_is_a_hole() {
+    use plan::pearls::in_hole;
+    let mut w = floor_world(B);
+    // The flat floor: no hole at any width.
+    assert!(!in_hole(&w, B, 1));
+    assert!(!in_hole(&w, B, 4));
+    // Two cells side by side, 2 deep (the floor's top is y 63; the feet at y 62).
+    let feet = [B[0], 62, B[2]];
+    let beside = [B[0] - 1, 62, B[2]];
+    for c in [feet, beside] {
+        set(&mut w, c, BlockKind::Air);
+        set(&mut w, [c[0], 63, c[2]], BlockKind::Air);
+    }
+    assert!(!in_hole(&w, feet, 1), "the single shaft does not see it");
+    assert!(in_hole(&w, feet, 2));
+    assert!(in_hole(&w, beside, 4), "from either cell");
+    // A third cell joined: over 2, within 4.
+    let third = [B[0] - 1, 62, B[2] + 1];
+    set(&mut w, third, BlockKind::Air);
+    set(&mut w, [third[0], 63, third[2]], BlockKind::Air);
+    assert!(!in_hole(&w, feet, 2));
+    assert!(in_hole(&w, feet, 4));
+    // A side open a block up with a block at the feet's level: a step out, no hole.
+    set(&mut w, [B[0] + 1, 63, B[2]], BlockKind::Air);
+    assert!(!in_hole(&w, feet, 4));
+    set(&mut w, [B[0] + 1, 63, B[2]], BlockKind::WarpedNylium);
+    // A drop beside (no floor under the open cell): a way down, no hole.
+    for y in 61..=63 {
+        set(&mut w, [B[0], y, B[2] - 1], BlockKind::Air);
+    }
+    assert!(!in_hole(&w, feet, 4));
+}
