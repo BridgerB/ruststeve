@@ -1,1 +1,1 @@
-lead 2:00 AM: three runs in flight: 1293 (travel switch from spawn, running), 1275 (hole_cells race, running), 1294 (built post firing run 3, pending)
+lead 2:07 AM: firing run 3 read (no nook, dead at 1,640 on the heal walks); heal pocket in the fight written (9d4117b9), probe 1299 out; also out 1293 (travel switch from spawn), 1275 (hole_cells race)

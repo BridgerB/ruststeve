@@ -200,3 +200,7 @@ issue-built-post is 13b1ece4 (open side that is open, kept open). Probe 1292 out
 
 ### Addendum (Dec 19, 1:48 AM Denver)
 1289 green. 1293 out: from spawn, jungle, 14 bots, issue-travel-dimension-on c290a344. Read with: node /workspace/tools/stale-target.ts <lanes dir> (0 carried-over targets expected), grep 'travel target dropped' counts, node /workspace/tools/nether-compare.ts <lanes dir>. Firing and no harm: CI on issue-travel-dimension 1de06759 (run-request ci.yml issue-travel-dimension --priority merge-ci), PR off. Out too: 1292, 1275.
+
+### Addendum (Dec 19, 2:07 AM Denver) — CURRENT for the blaze leg (replaces the earlier one)
+issue-built-post is 9d4117b9: two switches in config/post.toml, built (the nook, unproven as a fighting place) and heal_fight (the heal pocket in the fight, new). Probe 1299 out. GREEN: make the copy issue-heal-fight-on from issue-built-post with ONLY heal_fight = true (built stays false; the copy fails post.rs's ships-off test), push, firing run: race.yml cap=6000 minutes=25 bots=1 lanes=1 start=dev-spawner-fed, the cold spawner snapshot, seed=cold. Count 'heal pocket: begun / sealed / rest over / out / given up', hits taken while sealed, swings and rods after the first 'out', and whether 'leave the spawner to heal' / 'take cover at' still walk it off. Firing: the pair leg at lanes=6 cap=24000 minutes=45 against 1203 (rods 5 over 6, 6 of 6 dead). issue-built-post-on (49f64017, built = true) is behind and parked.
+Out: 1299, 1293 (travel switch from spawn), 1275 (hole_cells race).
