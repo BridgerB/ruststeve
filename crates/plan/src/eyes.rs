@@ -67,6 +67,7 @@ pub struct EyeRules {
     pub open_walk: f64,
     pub open_walks_max: u32,
     pub max_throws: u32,
+    pub drop_behind: bool,
     pub baseline: f64,
     pub baseline_across: f64,
     pub baseline_turn_deg: f64,
@@ -119,6 +120,7 @@ impl Default for EyeRules {
             open_walk: 16.0,
             open_walks_max: 4,
             max_throws: 4,
+            drop_behind: false,
             baseline: 200.0,
             baseline_across: 140.0,
             baseline_turn_deg: 45.0,
@@ -174,6 +176,20 @@ impl Refusal {
             Refusal::Behind => "the crossing is behind a throw",
         }
     }
+}
+
+/// The oldest lines dropped while the crossing lies behind a throw: the eye flies to the nearest
+/// stronghold, and a bot that walked far from its first throw can stand nearer another one (race
+/// 50524120722 lanes 0 and 3: throw 1 pointed south, throws 2 and 3, 250 to 650 blocks north after
+/// a shore was followed, pointed north-east and agreed; no fix from 3 lines). Returns how many
+/// were dropped; the newest line always stays.
+pub fn drop_behind(lines: &mut Vec<Line>) -> usize {
+    let mut n = 0;
+    while lines.len() > 1 && fix_why(lines) == Err(Refusal::Behind) {
+        lines.remove(0);
+        n += 1;
+    }
+    n
 }
 
 /// Lines closer than this to parallel are refused (clojurecraft refused 2; the plan, 19c.5: 3).
@@ -2039,6 +2055,19 @@ impl Plan {
         }
         if let Some(line) = out.reading {
             self.throws.push(line);
+            if rules.drop_behind && self.fix.is_none() {
+                let n = drop_behind(&mut self.throws);
+                if n > 0 {
+                    self.note(
+                        tick,
+                        format!("eye lines dropped: {n} behind the newest"),
+                        format!(
+                            "the crossing lay behind a throw; {} lines kept",
+                            self.throws.len()
+                        ),
+                    );
+                }
+            }
             match fix_why(&self.throws) {
                 Ok(f) => {
                     self.fix = Some(f);
@@ -2233,6 +2262,30 @@ mod tests {
         };
         // They cross at (0, -100): behind both.
         assert_eq!(fix_why(&[a, b]), Err(Refusal::Behind));
+    }
+
+    #[test]
+    fn a_stale_line_behind_the_newest_is_dropped() {
+        // Throw 1 pointed south; two later throws far north agree on a point to the north-east.
+        let stale = Line {
+            from: [195.0, -193.0],
+            dir: unit([3.0, 11.6]).unwrap(),
+            spread: DEG,
+        };
+        let b = toward([279.0, -437.0], [1010.0, -1322.0], 0.0, 0.2);
+        let c = toward([-128.0, -581.0], [1010.0, -1322.0], 0.0, 0.2);
+        let mut lines = vec![stale, b];
+        assert_eq!(fix_why(&lines), Err(Refusal::Behind));
+        assert_eq!(drop_behind(&mut lines), 1);
+        assert_eq!(lines, vec![b]);
+        lines.push(c);
+        assert_eq!(drop_behind(&mut lines), 0);
+        let f = fix(&lines).unwrap();
+        assert!(miss(&f, [1010.0, -1322.0]) < 1.0, "{f:?}");
+        // Lines that cross ahead are all kept.
+        let mut good = vec![b, c];
+        assert_eq!(drop_behind(&mut good), 0);
+        assert_eq!(good.len(), 2);
     }
 
     #[test]
