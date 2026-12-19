@@ -60,6 +60,21 @@ export type Step = {
 	issues: Issue[];
 };
 
+/** One leg of the stage gym: bots started right before a stage, on a world the bot was not tuned on. */
+export type GymLeg = {
+	/** The stages, and the leg in plain words. */
+	from: string;
+	to: string;
+	name: string;
+	/** real: resumed from a real bot's snapshot. practice: a made-up kit on a fresh world, never evidence. */
+	kind: 'real' | 'practice';
+	tries: number;
+	passed: number;
+	worlds: number;
+	median: number | null;
+	causes: { title: string; bots: number; eg: string }[];
+};
+
 export type Progress = {
 	built: string;
 	store: string;
@@ -75,4 +90,8 @@ export type Progress = {
 	/** Nightly scoreboard (the same seeds from spawn every night): each night's share reaching key milestones. */
 	trend: { nights: string[]; lines: { name: string; values: (number | null)[] }[] };
 	agents: { name: string; issue: number | null; title: string; step: string }[];
+	/** Every step's success multiplied: the share of bots that would win if each step went as its tries say. Null while a step has no tries. */
+	projected: { rate: number | null; limit: string | null; limitPass: number | null };
+	/** The stage gym's board (the fleet branch's gym/board.json): practice races, leg by leg. */
+	gym: { races: number; waiting: number; legs: GymLeg[] };
 };
