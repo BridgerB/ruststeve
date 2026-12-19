@@ -43,6 +43,7 @@ pub struct OverlandRules {
     pub ocean_wide: i32,
     pub bridge_keep: i64,
     pub bridge_max: usize,
+    pub bridge_fits: bool,
     pub arrive: f64,
     pub hut_max: u32,
     pub heal_to: f32,
@@ -70,6 +71,7 @@ impl Default for OverlandRules {
             ocean_wide: 64,
             bridge_keep: 32,
             bridge_max: 40,
+            bridge_fits: false,
             arrive: 24.0,
             hut_max: 24,
             heal_to: 16.0,
@@ -171,6 +173,15 @@ impl OverlandState {
         self.arrived = false;
         self.wait_from = None;
     }
+}
+
+/// Whether a route's bridge can be laid to its end with `keep` blocks still held: the search
+/// bridges only while `keep` are held, so a longer bridge stops in the middle (race 50531312433:
+/// 50 held, 39 to bridge, keep 32; bridging went off at 31 held with the bot 7 over the sea on its
+/// 19th block, and every walk from there had no route to the cap).
+#[must_use]
+pub fn bridge_fits(held: i64, keep: i64, bridges: usize) -> bool {
+    held - i64::try_from(bridges).unwrap_or(i64::MAX) >= keep
 }
 
 /// What a column's top shows.
@@ -650,7 +661,22 @@ impl Plan {
         {
             return Some(t);
         }
-        if !ok || bridges > rules.bridge_max {
+        let held = crate::path::bridge_blocks(w);
+        let short = rules.bridge_fits
+            && ok
+            && bridges > 0
+            && !bridge_fits(held, rules.bridge_keep, bridges);
+        if short {
+            self.note(
+                tick,
+                format!("overland leg {} bridge refused: too few blocks", leg.n),
+                format!(
+                    "{bridges} to bridge with {held} held and {} kept back",
+                    rules.bridge_keep
+                ),
+            );
+        }
+        if !ok || short || bridges > rules.bridge_max {
             self.note(
                 tick,
                 format!("overland leg {} walk refused", leg.n),
@@ -1030,6 +1056,15 @@ fn ease(turn: f64, step: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bridge_longer_than_the_blocks_over_the_keep_does_not_fit() {
+        // Race 50531312433: 50 held, 39 to bridge, 32 kept back.
+        assert!(!bridge_fits(50, 32, 39));
+        assert!(bridge_fits(50, 32, 18));
+        assert!(!bridge_fits(50, 32, 19));
+        assert!(bridge_fits(32, 32, 0));
+    }
 
     #[test]
     fn bearings_and_ease() {
