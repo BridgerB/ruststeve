@@ -441,3 +441,8 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - OUT: 1499 = the real arm, all four switches on (issue-stronghold-practice-on 80cb59d1), jungle overworld snapshot 5 x 1 cap 72000. 1485 = open water alone on the practice seed (4 x 1, cap 24000). Probes green: 1465 stale line, 1474 bridge fits, 1480 roof v2, 1494 open water.
 - NEXT on 1485: launches (NoStart count), afloat blocks, throw 2, fix. NEXT on 1499: per-switch note counts, bots within 64 of the fix, passes. If a bot passes stronghold: CI on each branch whose switch fired in the passing bot, PRs with switches off (standing approval), then ask the manager for the gym row with the switches on, or flip in a second PR after a paired arm of 8.
 - Pearls: 1492 (site_level firing, 1 x 1) running. 13 jobs out.
+
+### Addendum (Dec 19, 3:27 PM Denver) forest > pearls_6 CURRENT (adds to the ones above)
+- 1492 read: site_level fires; 1 bot 4 provokes / 3 kills / 2 pearls in 24,000 (a provoke per 6,000 against per 21,000). Faults: the level flips as sightings grow (90 then 47), and the burrow lands on a terrace 4 over the endermen's floor.
+- NEXT when 1485 reports (room): `run-request race.yml issue-pearls-descend-on --priority proof goal=race cap=72000 until=pearls_6 minutes=85 bots=1 lanes=6 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-1.tar.zst seed=fresh-581639776401207150` (head 42e92044), against 1431. Judge: provokes, kills, pearls per bot, pearls_6 passes, deaths, pickaxes.
+- Then the second cut (latest sightings for the level; score within 2 of O's height).

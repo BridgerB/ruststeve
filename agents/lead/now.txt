@@ -1,1 +1,1 @@
-lead 3:27 PM: 1482 read (roof v2: 2 of 2 with a fix; water near the stronghold stops them); real arm with all four switches on = 1499 out (5 x 1, cap 72000); 1485 open-water and 1492 site-level firing running
+lead 3:27 PM: 1492 read (site_level fires: 1 bot 4 provokes, 3 kills, 2 pearls in 24,000); its 6 x 1 arm waits for room; out: 1485 open-water firing 3, 1499 combined stronghold arm
