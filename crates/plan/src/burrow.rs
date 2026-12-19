@@ -379,6 +379,21 @@ pub fn side_score(b: [i32; 3], dir: [i32; 2], seen: &[[f64; 3]]) -> usize {
         .count()
 }
 
+/// How many of `seen` (ticking endermen's feet) within `SIGHT_RANGE` of O a stare from O's
+/// eye reaches (`pearls::line_open`, the server's own clip). Practice race 50417537867 (6 bots,
+/// one a world): 286 of 337 waits at a burrow had a calm ticking enderman 6 to 35 off and "no
+/// line from M or O"; the site was the cheapest to build, which is the one cut into the ground.
+pub fn sight_score(w: &World, b: &Burrow, seen: &[[f64; 3]]) -> usize {
+    let eye = crate::pearls::eye_in(b.o);
+    seen.iter()
+        .filter(|p| {
+            let (dx, dz) = (p[0] - eye[0], p[2] - eye[2]);
+            (dx * dx + dz * dz).sqrt() <= SIGHT_RANGE
+                && crate::pearls::line_open(w, eye, crate::pearls::eye_of(**p))
+        })
+        .count()
+}
+
 /// `site_avoiding`, the nearest B taken with its mouth toward the side the most of `seen` lie on
 /// (endermen seen ticking lately: the mouth sees one way only, and three bots waited 3,300 to
 /// 4,000 ticks with endermen 15 to 30 off out of its line, race 45534591345); ties east, west,
@@ -391,12 +406,15 @@ pub fn site_toward(
     away: i32,
     seen: &[[f64; 3]],
 ) -> (Option<Burrow>, Vec<(&'static str, u32)>) {
-    site_toward_skipping(w, mem, feet, avoid, away, &[], seen)
+    site_toward_skipping(w, mem, feet, avoid, away, &[], seen, false)
 }
 
 /// `site_toward`, never a B within 1 of a cell of `skip` (sites refused): P4's closed loop
 /// (seed 23) found the one refused site nearest the feet every search, and the hunt stood
-/// "refused before" from tick 30,000 to the cap.
+/// "refused before" from tick 30,000 to the cap. `by_line` (`PearlRules::site_by_line`): of
+/// the nearest sites, the one whose O sees the most of `seen` (`sight_score`), the blocks to
+/// place only the tie-break.
+#[allow(clippy::too_many_arguments)]
 pub fn site_toward_skipping(
     w: &World,
     mem: &Memory,
@@ -405,6 +423,7 @@ pub fn site_toward_skipping(
     away: i32,
     skip: &[[i32; 3]],
     seen: &[[f64; 3]],
+    by_line: bool,
 ) -> (Option<Burrow>, Vec<(&'static str, u32)>) {
     let mut cand: Vec<(i32, [i32; 3])> = Vec::new();
     for dx in -SITE_RADIUS..=SITE_RADIUS {
@@ -460,6 +479,13 @@ pub fn site_toward_skipping(
             }
         }
     }
-    let best = found.iter().min_by_key(|(cost, _)| *cost).map(|(_, b)| *b);
+    let best = if by_line {
+        found
+            .iter()
+            .min_by_key(|(cost, b)| (std::cmp::Reverse(sight_score(w, b, seen)), *cost))
+            .map(|(_, b)| *b)
+    } else {
+        found.iter().min_by_key(|(cost, _)| *cost).map(|(_, b)| *b)
+    };
     (best, why)
 }

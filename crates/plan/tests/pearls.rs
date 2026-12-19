@@ -160,6 +160,44 @@ fn a_flat_floor_gives_a_site_at_the_feet() {
     assert_eq!(burrow::missing(&w, &s).len(), 38);
 }
 
+/// The site by line (`PearlRules::site_by_line`): O's eye counts an enderman it has a stare line
+/// to and not one behind a wall, and the supply score follows it.
+#[test]
+fn a_site_counts_only_the_endermen_its_mouth_sees() {
+    let mut w = floor_world(B);
+    let b = Burrow::at(B, DIR);
+    // One 12 east of O on the floor, one 12 north of it.
+    let east = [f64::from(b.o[0]) + 12.5, 64.0, f64::from(b.o[2]) + 0.5];
+    let north = [f64::from(b.o[0]) + 0.5, 64.0, f64::from(b.o[2]) - 11.5];
+    let seen = [east, north];
+    assert_eq!(
+        burrow::sight_score(&w, &b, &seen),
+        2,
+        "open floor: both in line"
+    );
+    // A wall three high across the line east, 5 off O: a stem or a rise of the floor.
+    for y in 64..=66 {
+        for dz in -1..=1 {
+            set(&mut w, [b.o[0] + 5, y, b.o[2] + dz], BlockKind::Netherrack);
+        }
+    }
+    assert_eq!(
+        burrow::sight_score(&w, &b, &seen),
+        1,
+        "the one behind the wall is not"
+    );
+    // Past the stare's reach it is not counted either.
+    let far = [f64::from(b.o[0]) + 0.5, 64.0, f64::from(b.o[2]) - 40.5];
+    assert_eq!(burrow::sight_score(&w, &b, &[far]), 0);
+    // The supply score: all within 40 as before, only those in line under the switch.
+    let all = pearls::supply_score(&w, &seen, b, false);
+    let lined = pearls::supply_score(&w, &seen, b, true);
+    assert_eq!(all - lined, 1, "{all} against {lined}");
+    // Shipped off (config/goals.toml).
+    let rules = table().pearls.clone();
+    assert!(!rules.site_by_line);
+}
+
 #[test]
 fn a_cap_over_the_mouth_moves_the_site() {
     let mut w = floor_world(B);

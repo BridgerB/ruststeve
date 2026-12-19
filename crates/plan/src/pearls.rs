@@ -83,6 +83,9 @@ pub struct PearlRules {
     // >>> gen-g4 (docs/problems/seeds.md wall 3)
     /// The hunt point from what was seen (`seen_hunt_point`) in place of `hunt_point`.
     pub hunt_point_seen: bool,
+    /// The burrow's site taken by what its O sees (`burrow::sight_score`), not by the fewest
+    /// blocks to place.
+    pub site_by_line: bool,
     // <<< gen-g4
     pub look_out_far_min: f64,
     pub look_out_near_min: f64,
@@ -139,6 +142,7 @@ impl Default for PearlRules {
             look_out_reach: 4,
             hunt_point: None,
             hunt_point_seen: false,
+            site_by_line: false,
             look_out_far_min: 24.0,
             look_out_near_min: 30.0,
             look_out_far_max: 36.0,
@@ -303,10 +307,16 @@ pub fn supply_anchors(
 }
 
 /// A site's expected supply in view: endermen seen within 40 of O, a quarter of the open floor
-/// cells round O within 8 (the full circle), less 10 with delta ground within 16.
-pub fn supply_score(w: &World, seen: &[[f64; 3]], b: Burrow) -> i64 {
+/// cells round O within 8 (the full circle), less 10 with delta ground within 16. `by_line`
+/// (`PearlRules::site_by_line`): the endermen counted are those O's eye has a line to
+/// (`burrow::sight_score`, within 36), not all within 40.
+pub fn supply_score(w: &World, seen: &[[f64; 3]], b: Burrow, by_line: bool) -> i64 {
     let o = Burrow::centre(b.o);
-    let n = i64::try_from(seen.iter().filter(|s| flat(**s, o) <= 40.0).count()).unwrap_or(0);
+    let n = if by_line {
+        i64::try_from(burrow::sight_score(w, &b, seen)).unwrap_or(0)
+    } else {
+        i64::try_from(seen.iter().filter(|s| flat(**s, o) <= 40.0).count()).unwrap_or(0)
+    };
     let mut cells = path::Cells::new(w);
     let mut open = 0i64;
     for dx in -8..=8 {
@@ -704,7 +714,7 @@ pub fn eye_in(c: [i32; 3]) -> [f64; 3] {
     [p[0], p[1] + physics::EYE_HEIGHT, p[2]]
 }
 
-fn eye_of(e: [f64; 3]) -> [f64; 3] {
+pub(crate) fn eye_of(e: [f64; 3]) -> [f64; 3] {
     [e[0], e[1] + look::ENDERMAN_EYE, e[2]]
 }
 
@@ -3491,12 +3501,13 @@ impl Plan {
                     move_dist(self.pearls.moves_no_kill, r.burrow_move),
                     &self.pearls.refused,
                     &seen,
+                    r.site_by_line,
                 );
                 if why.is_empty() {
                     why = y;
                 }
                 if let Some(b) = f {
-                    let score = supply_score(w, &seen, b);
+                    let score = supply_score(w, &seen, b, r.site_by_line);
                     // A far anchor's site counts only with a plain route to its B now: one
                     // refused for no route cost each search 100 ticks and the build came at
                     // tick 1,640 to 4,540, not 820 (race 45572123445).
@@ -3686,10 +3697,12 @@ impl Plan {
                     b.b, b.dir[0], b.dir[1]
                 ),
                 format!(
-                    "nearest the feet {feet:?} within {}; {} of {} endermen seen lately on the mouth's side; refused: {reasons}",
+                    "nearest the feet {feet:?} within {}; {} of {} endermen seen lately on the mouth's side, {} in O's line (site by line {}); refused: {reasons}",
                     burrow::SITE_RADIUS,
                     burrow::side_score(b.b, b.dir, &seen),
-                    seen.len()
+                    seen.len(),
+                    burrow::sight_score(w, &b, &seen),
+                    r.site_by_line
                 ),
             );
             if let Some(walk) = first {

@@ -840,6 +840,14 @@ hunt_point = [490, 5]
 # wall 3): the known warped-forest column with the most warped signs less basalt signs. The point
 # above is typecraft's and lies in another seed's Nether anywhere; it stays as the off arm's value.
 hunt_point_seen = true
+# The burrow's site by what its O sees (plan::burrow::sight_score: endermen seen ticking lately
+# within 36 with an open stare line from O's eye), the blocks to place only the tie-break.
+# Practice race 50417537867 (the jungle pearls_6 snapshot, 6 bots, one a world, cap 72,000):
+# 154,000 of some 310,000 bot-ticks waited at O; 286 of 337 "waiting at the burrow" notes had a
+# calm ticking enderman 6 to 35 off and "no line from M or O" (123 of them within 2 blocks of
+# O's level); one kill a 13,000 ticks. The site was the cheapest of the nearest to build, which
+# is the one cut into the ground. false: the cheapest site, as before.
+site_by_line = false
 look_out_far_min = 24.0
 # From the near look-out (look_out_reach off O, some 6 cells from B) no target nearer than this:
 # race 45615781100 lane 3 provoked one 23.8 off from 4 out and was hit at M 40 ticks later.
