@@ -1,1 +1,1 @@
-8:03 PM: gym. In flight: 1194 deaths baseline, 1201 pearls OFF arm, 1202-1204 blaze experiment (plain/fed/shield+fed), 1143. PR #503 ready. Next code: pearls burrow move on no line of sight.
+8:06 PM: gym. Pearls: site-by-line change out (probe 1207, ON arm 1208 vs 1155; OFF 2nd world 1201). Blaze: 1202-1204 (plain/fed/shield+fed). Deaths: baseline 1194. PR #503 ready.
