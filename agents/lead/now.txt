@@ -1,1 +1,1 @@
-lead 11:02 AM: stronghold leg: found the practice bot takes a boat 30+ times over a one-block inlet; fix written behind [boats] cross_min (issue-boat-cross-min 3835e2f8), probe out; running: 1431 (pearls descent ON 6 x 1), 1445 (stronghold jungle 5 x 1)
+lead 11:16 AM: stronghold leg: boat inlet fix compiles and its test passes (probe 1450); firing run 1453 out (cross_min 8, practice start, 4 x 1); running: 1431 (pearls descent ON 6 x 1), 1445 (stronghold jungle 5 x 1)
