@@ -1,0 +1,22 @@
+# The built fight post (plan::post, plan::Plan::built_post_step; docs/problems/blaze-fight.md
+# wall 10 is the open post it stands on). Read at compile time (plan::post::POST_TOML).
+#
+# A blaze stays where it spawns and shoots from there (defend::post_cells: vanilla
+# BlazeAttackGoal moves at its target only within 2 blocks), so the fight is from the spawner's
+# deck, where every spawn is within a strike. But the open deck is refused whenever more than 2
+# shooters see every cell of it (defend::POST_EYES, #219), which at a live spawner is nearly
+# always: practice races 50437596647, 50439302046 and 50440761649 (Dec 18; the cold spawner
+# snapshot, 6 bots each, one a world: plain, with 32 cooked beef, with a shield) noted "fight
+# post refused" 11, 161 and 24 times, traded at the edge of reach in the open (95 blows, 49
+# fireball hits and 192 fire ticks in the fed arm) and took 4, 5 and 4 rods over six bots, no
+# bot a second one; all six fed bots died.
+#
+# built: on the deck, before anything else at the spawner, the bot walls itself a nook from
+# held blocks (cover::nook_block: the feet's and the head's sides and the roof, the side toward
+# the spawner left open), so only what spawns on the open side sees it, and that is in reach.
+# false: the open deck as before. Off until a paired race from a spawner snapshot says so.
+built = false
+# Blocks the nook may take where the bot stands: three sides at the feet and the head and the
+# roof are 7, one more for the roof to hang on, and half again for clicks that miss or a block a
+# blaze stands in (the sealed rest's SEALED_MAX is 16 for 10 the same way).
+max_blocks = 12

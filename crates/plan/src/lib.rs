@@ -12,6 +12,7 @@
 pub mod armour; // armour after the kit (config/route.toml armour_after_kit)
 pub mod arrival;
 pub mod close_in;
+pub mod post; // the built fight post: a nook on the spawner's deck (config/post.toml)
 pub mod shield_arrival; // the Nether-arrival shield steps off its portal (config/shield.toml)
 pub mod shot; // #175: a band where arrows landed, kept clear of
 pub mod trial; // #168: leave an active trial chamber
@@ -895,6 +896,14 @@ pub struct Plan {
     pub sealed_blocks: u32,
     #[serde(default)]
     pub sealed_noted: bool,
+    /// The built fight post (`built_post_step`): the deck cell its nook goes up round, the
+    /// blocks placed there, and whether its end (built, given up, no block) was noted.
+    #[serde(default)]
+    pub post_nook_at: Option<path::Cell>,
+    #[serde(default)]
+    pub post_blocks: u32,
+    #[serde(default)]
+    pub post_noted: bool,
     /// When "no rest: nothing to heal with" may next be noted.
     #[serde(default)]
     pub unhealed_at: u64,
@@ -1585,6 +1594,9 @@ impl Plan {
             shelter_blocks: 0,
             sealed_blocks: 0,
             sealed_noted: false,
+            post_nook_at: None,
+            post_blocks: 0,
+            post_noted: false,
             unhealed_at: 0,
             floor_noted_at: 0,
             unposted_at: 0,
@@ -5647,6 +5659,89 @@ impl Plan {
         }
     }
 
+    /// The built fight post (config/post.toml, `post`): standing on the spawner's deck, the bot
+    /// walls itself a nook from held blocks (`cover::nook_block`), the side toward the spawner
+    /// left open, a block a look, `max_blocks` at most where it stands. `None` with the switch
+    /// off, off the deck, and once the nook is closed, given up or with nothing to place (noted
+    /// once a deck cell): the spawner task goes on as before.
+    fn built_post_step(&mut self, w: &World, tick: u64) -> Option<Task> {
+        let rules = post::PostRules::compiled();
+        if !rules.built {
+            return None;
+        }
+        let body = w.body.filter(|b| b.on_ground)?;
+        let sp = defend::spawner_near(w)?;
+        let feet = path::feet_cell(body.pos);
+        if !defend::on_post(feet, sp) {
+            return None;
+        }
+        if self.post_nook_at != Some(feet) {
+            self.post_nook_at = Some(feet);
+            self.post_blocks = 0;
+            self.post_noted = false;
+        }
+        let side = post::open_side(feet, sp);
+        let item = SHELTER_BLOCKS
+            .iter()
+            .copied()
+            .find(|k| craft::count(w, *k) > 0);
+        let next = cover::nook_block(w, body.pos, side);
+        let end = match (item, next) {
+            (_, None) => Some("post nook: built"),
+            (None, Some(_)) => Some("post nook: no block held"),
+            _ if self.post_blocks >= rules.max_blocks => Some("post nook: given up"),
+            _ => None,
+        };
+        if let Some(what) = end {
+            if !self.post_noted {
+                self.post_noted = true;
+                self.note(
+                    tick,
+                    what.to_owned(),
+                    format!(
+                        "{} blocks placed at {feet:?}; open toward the spawner at {sp:?}, side {side:?}; health {:?}",
+                        self.post_blocks, w.player.health
+                    ),
+                );
+            }
+            return None;
+        }
+        let (item, (cell, click, face)) = item.zip(next)?;
+        self.retry_at = tick + 1;
+        if w.window.is_some()
+            || w.click.is_some()
+            || !self.acts.is_empty()
+            || tick < self.shelter_at
+        {
+            return Some(Task::Idle);
+        }
+        match hold::toward(w, item) {
+            hold::Hold::Held => {
+                self.shelter_at = tick + SHELTER_EVERY_TICKS;
+                self.post_blocks += 1;
+                self.acts.push(world::Act::UseOn {
+                    pos: world::BlockPos::new(click.0, click.1, click.2),
+                    face,
+                });
+                self.note(
+                    tick,
+                    format!("post nook: block {} at {cell:?}", self.post_blocks),
+                    format!(
+                        "on {click:?} face {face}; open side {side:?}, the spawner at {sp:?}; health {:?}",
+                        w.player.health
+                    ),
+                );
+                Some(Task::Idle)
+            }
+            hold::Hold::Act(a) => {
+                self.acts.push(a);
+                Some(Task::Idle)
+            }
+            hold::Hold::Wait => Some(Task::Idle),
+            hold::Hold::Missing => None,
+        }
+    }
+
     /// Issue 16: from the fortress to its blaze spawner, and there until 7 rods are held. A spawner
     /// seen exposed is walked to on a found route, else tunnelled toward; with none seen, the nearest
     /// nether brick not yet stood near is (clojurecraft's `unvisited-fortress-bricks`), else explore.
@@ -5719,6 +5814,11 @@ impl Plan {
         // Hurt: out of every blaze's sight, and rest there until the health is back; the eat row
         // feeds the heal (clojurecraft's heal and rest; blaze wall 3: resumed bots at 6 health
         // walked back to the spawner and died to its fireballs, 7 of 7).
+        // The built post first (config/post.toml): on the deck, the nook goes up before cover is
+        // looked for elsewhere; three walls and a roof are the cover.
+        if let Some(t) = self.built_post_step(w, tick) {
+            return t;
+        }
         if let Some(t) = self.take_cover(w, tick) {
             return t;
         }
