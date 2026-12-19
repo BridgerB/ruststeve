@@ -315,3 +315,9 @@ Also out: 1401, 1403.
 ### Addendum (Dec 19, 9:43 AM Denver) blaze leg CURRENT (replaces the 8:01 one)
 1401 = 4 of 6 at rods_7 (three shields, unfed, per-lane blaze rolls): rods 36, blows 9.0 a 1,000 ticks. Confounded with #511. Out: 1426 (one shield fed, 1374's inputs, on main 51442cf). Read with tools/blaze-fight.ts + summary.md: passes, rods, blows a 1,000 ticks, rods a kill (blows / 4), deaths. Decision rule in the journal. The gym's own next spawner > rods_7 rows (4 x 1, cap 48,000, after 9 AM) are a second look at one shield.
 Out in all: 1403 (site by line OFF), 1423 (pearls descent firing run), 1426.
+
+### Addendum (Dec 19, 10:01 AM Denver) forest leg CURRENT (replaces the ones before)
+Firing shown (1423: enclosed -> 118-step tunnel -> ground route 3,080 -> built 4,020; pickaxe broke at 1,440). Out: 1431 (ON 6 x 1 cap 72000 vs 1383). Read with tools/pearls-leg.ts + grep 'enclosed:|forest floor|tool broke' per lane.
+ - Better (more built, pearls up) -> fix the pickaxe gap first (by-hand digs at the reserve: crates/plan/src/dig.rs prefer / stairs.rs), rename the notes ('to the forest floor', not 'down'), cut the case from 1383 lane 1 (300 to 800), CI, PR switch off.
+ - Flat on pearls but built up -> the next wall is the wait with no line (8 of 8 in 1423; 203 of 214 in the gym race): read pearls.rs provoke row: why no provoke from M/O when an enderman is 18 off at its level (line test? provoke_min/max 6 to 36?) and write that change next; keep descent parked behind its switch.
+Out in all: 1403 (site by line OFF), 1426 (blaze one shield, main), 1431.
