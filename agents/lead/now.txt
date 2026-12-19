@@ -1,1 +1,1 @@
-lead 1:46 AM: firing run 2 read (one nook, unhurt, still sealed: the open side was a brick); fix 13b1ece4, probe 1292 out; also out 1289 (travel-dimension probe), 1275 (hole_cells race)
+lead 1:48 AM: probe 1289 green; 1293 out (travel switch ON from spawn, jungle, 14 bots); also out 1292 (built post probe), 1275 (hole_cells race)
