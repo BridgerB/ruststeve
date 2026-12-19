@@ -97,3 +97,5 @@ Dec 18 6:05 PM addendum: #500 MERGED (always ladder dimensions row, off). issue-
 Dec 18 6:15 PM addendum: shield wait PASSES (11/16 vs 0/16 shields on two worlds). issue-shield-off-portal 7348c28d (main merged, switch off), CI 1176 queued, PR body written: when green open the PR, READY + verified lines. In flight too: 1143, 1155, probe 1173.
 
 Dec 18 6:30 PM addendum: probe 1173 green (aims row fixes the 6 hold-aim failures; issue-task-always-default ef599d63). The 6 race-aim failures are diagnosed (JOURNAL 6:30 PM): DigDown has no 'no walk' fact and its hold overrides the planner; Forget fires on any idle pair. Next: give DigDown a failed-walks fact (data row), probe the 6 tests, rerun the 9 stuck cases, then CI. Waiting: CI 1176 (shield wait PR), 1143, 1155.
+
+Dec 18 6:50 PM addendum: PR #502 open and READY (shield wait, off; CI 50424318122). Default-on follow-up: issue-shield-off-portal-default a0cefdd0, CI 1181; when green and #502 is merged: merge main, PR it (body: same evidence, says the next sprint is the from-spawn check). Waiting too: 1143 (shield-only row from spawn), 1155 (pearls). Ladder: DigDown fact next (JOURNAL 6:30 PM).

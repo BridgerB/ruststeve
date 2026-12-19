@@ -4,3 +4,4 @@
 2026-12-18 issue-task-always b31baa56 50362637396 agents/lead/pr-issue-task-always.md Part of #490 (switches off; CI requested via the scheduler since issue-* PR runs skip)
 2026-12-18 issue-armour-after-kit abe069ee 50398299062 agents/lead/pr-issue-armour-after-kit.md Part of #497 (switch off; CI requested via the scheduler)
 2026-12-18 issue-task-always-overworld 4e3a13e3 50420533327 agents/lead/pr-issue-task-always-overworld.md Part of #500 (switch off; CI requested via the scheduler)
+2026-12-18 issue-shield-off-portal 7348c28d 50424318122 agents/lead/pr-issue-shield-off-portal.md Part of #502 (switch off; CI requested via the scheduler)

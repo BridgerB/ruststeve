@@ -11,7 +11,7 @@ Evidence (switch on at 4, on a copy branch; 8 bots, cap 12,000, from the 9 AM sp
 - fresh-163953381857140516 (lane 3): ON run 50410782536, OFF run 50400229419. Shields made 6/8 against 0/8. Waits noted in 8 bots, clear in 8; places refused 1 against 8.
 - badlands (lane 0): ON run 50417558075, OFF run 50419288500. Shields made 5/8 against 0/8. Waits noted in 5 bots, clear in 5.
 - Together 11/16 against 0/16. Deaths 5/16 against 3/16: no lane's deaths differ beyond one event in a shared world (two magma cube deaths at one place in the badlands ON arm).
-- CI: run-request 1176 on this head.
+- CI: run 50424318122 green on 7348c28d.
 
 Unverified:
 - A from-spawn race with the switch on; whether a shield held changes the blaze fight (rods).
