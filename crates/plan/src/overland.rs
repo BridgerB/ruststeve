@@ -510,8 +510,16 @@ impl Plan {
         // No far shore seen: over open water on the line to the aim (`[boats] open_water`).
         let open_max = self.table.as_ref().map_or(0, |t| t.boats.open_water);
         let direct = bearing(here, aim);
+        // Not toward a throw's spot when the throw is already due where the feet stand (it waits
+        // on its drop's column, a foe or the night): race 50545102785 lane 0 landed 560 across,
+        // throw 2 waited on a canopy, and the boat went back over the sea to the spot behind it.
+        let due_here = self.overland.way && open_max > 0 && {
+            let rules = self.eye_rules();
+            crate::eyes::due(&rules, &self.eyes_known(w, &rules), here).is_some()
+        };
         let open = (boats_on
             && open_max > 0
+            && !due_here
             && crossing.is_none()
             && self.overland.open_trips < crate::boat_trip::OPEN_TRIPS_MAX)
             .then(|| {
