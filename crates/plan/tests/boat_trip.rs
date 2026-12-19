@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use data::{BlockKind, EntityKind, ItemKind};
-use plan::boat_trip::{Crossing, End, Phase, Trip, boat_held, crossing, open_crossing, open_far};
+use plan::boat_trip::{
+    Crossing, End, Phase, Trip, boat_held, crossing, open_crossing, open_far, place_cell,
+    place_cell_wide,
+};
 use plan::path::Cell;
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
@@ -257,4 +260,18 @@ fn open_water_is_a_start_with_no_far_shore_and_goes_on_to_land() {
     );
     assert_eq!(t.open.map(|o| o.left), Some(2000.0));
     assert_eq!(Trip::new((3, 80, 0), (4, 79, 0), (21, 80, 0), 0).open, None);
+}
+
+#[test]
+fn a_bank_along_the_bearing_still_finds_a_clear_hull() {
+    // The far point lies along the bank: every cell on the line touches it.
+    let w = lake();
+    let eye = [3.5, 81.62, 0.5];
+    assert_eq!(place_cell(&w, (4, 79, 0), (4, 79, 3), eye), (4, 79, 0));
+    assert_eq!(place_cell_wide(&w, (4, 79, 0), (4, 79, 3), eye), (5, 79, 0));
+    // Across the lake the line itself has one: the same answer either way.
+    assert_eq!(
+        place_cell_wide(&w, (4, 79, 0), (21, 80, 0), eye),
+        place_cell(&w, (4, 79, 0), (21, 80, 0), eye)
+    );
 }
