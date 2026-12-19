@@ -886,7 +886,7 @@ hole_cells = 1
 # along what it stands on to rock, down through it, the feet in the cell), held on that one
 # cell until the feet are in it or a ground route is found; walk_tries descents a run at most.
 # false: as before.
-descend = false
+descend = true
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
