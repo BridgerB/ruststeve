@@ -887,6 +887,12 @@ hole_cells = 1
 # cell until the feet are in it or a ground route is found; walk_tries descents a run at most.
 # false: as before.
 descend = false
+# Sites on the endermen's level: the search's places and each site's score count only endermen
+# seen within 3 of its height, and a chunk's place is its nylium nearest the level most sightings
+# within 40 stand on (race 50539104915: the waits with no line had a median of 3 calm endermen in
+# range, more than 5 above the burrow in 76 of 125; an eye 10 up saw one in 49%). Needs descend
+# for a site on another floor to be reached by tunnel. Off until a paired race.
+site_level = false
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).

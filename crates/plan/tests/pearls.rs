@@ -1124,3 +1124,25 @@ fn a_raised_eye_at_o_sees_over_a_ridge() {
         [1, 1, 1]
     );
 }
+
+#[test]
+fn a_site_is_scored_by_the_endermen_on_its_own_level() {
+    let (w, b) = built();
+    let o = Burrow::centre(b.o);
+    // Three seen on the burrow's floor, four on a floor 10 up, all within 40 on the plane.
+    let mut seen: Vec<[f64; 3]> = (0..3)
+        .map(|i| [o[0] + 10.0 + f64::from(i), o[1], o[2]])
+        .collect();
+    seen.extend((0..4).map(|i| [o[0] - 10.0 - f64::from(i), o[1] + 10.0, o[2]]));
+    let plane = pearls::supply_score_at(&w, &seen, b, false);
+    let level = pearls::supply_score_at(&w, &seen, b, true);
+    assert_eq!(plane - level, 4, "the four on the other floor do not count");
+    assert_eq!(pearls::supply_score(&w, &seen, b), plane);
+    // The level most of them stand on: the upper floor.
+    #[allow(clippy::cast_possible_truncation)]
+    let up = (o[1] + 10.0).floor() as i32;
+    assert_eq!(pearls::sightings_level(&seen, o), Some(up));
+    // Too few to name a level.
+    assert_eq!(pearls::sightings_level(&seen[..2], o), None);
+    assert!(!PearlRules::default().site_level);
+}
