@@ -424,3 +424,8 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - OUT: 1478 pearls count 2; 1482 roof v2 firing 2 x 1; 1485 open-water firing 3 (4 x 1, cap 24000). 13 jobs.
 - place_cell's line-only search is main's fault too (non-open trips still use it): if 1485 shows the wide search launching, propose it for all trips behind the same or its own switch.
 - (2:04 PM) issue-stronghold-practice-on re-merged with issue-boat-open-water ce78ea49: head 4bb1c26c. No longer stale. Goes out after 1485 shows a launch and a crossing.
+
+### Addendum (Dec 19, 2:47 PM Denver) forest > pearls_6 CURRENT (replaces the pearls NEXT lines above)
+- 1478 read: no-line waits have a median of 3 calm endermen in range, unseen; 10 up sees one in 49%; they stand more than 5 above the burrow in 76 of 125 waits (below in 1431). Half of all waits have 0 in range. VERDICT: the wall is the forest's two floors; no look-out, no tower.
+- NEXT (local, no runner): read burrow.rs 360 to 465 and pearls.rs site search + move_burrow; write the level rule behind [pearls] site_level (off) on top of issue-pearls-descend 2c0b6817: sightings' y, a site within 3 of the level most sightings in reach stand on, a move to their level after waits with the calm ones 5 or more off level. Unit test, plan probe, 1-lane firing run on the forest snapshot (start=snapshot!), then 6 x 1 cap 72000 against 1431.
+- OUT: 1482 roof v2 firing 2 x 1; 1485 open-water firing 3. 8 jobs. READY: issue-stronghold-practice-on 4bb1c26c after 1485.

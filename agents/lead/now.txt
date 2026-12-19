@@ -1,1 +1,1 @@
-lead 2:02 PM: 1473 read (open water fires 36x but boats turned back or never launched); both fixed on issue-boat-open-water ce78ea49; firing run 3 = 1485 out; also out 1478 pearls count 2, 1482 roof v2
+lead 2:47 PM: 1478 read: pearls wall is the forest's two floors (median 3 calm endermen in range but on the other level; 10 up sees one in 49%); writing a site-level rule next; 1482 roof v2 and 1485 open-water firing queued
