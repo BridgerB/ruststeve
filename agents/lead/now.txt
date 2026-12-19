@@ -1,1 +1,1 @@
-lead 5:01 AM: blaze leg: the post is refused 161 times a race (POST_EYES 2), sorties do not kill; out: 1359 (post never refused, 6 x 1 vs 1203), 1343 (site by line ON second arm)
+lead 5:53 AM: 1359 read: post never refused is WORSE (rods 3 vs 5, 3 dead inside 300 ticks, same blow rate): dropped; next: read the 4 of 76 gym bots that passed spawner > rods_7; out: 1343 (site by line ON)

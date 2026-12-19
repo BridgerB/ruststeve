@@ -248,3 +248,8 @@ Out: 1343 (site by line ON, 5 x 1), 1356 (OFF, main, 5 x 1). Read both with 1208
 ### Addendum (Dec 19, 5:01 AM Denver) CURRENT for the blaze leg (adds to the one before)
 Out: 1359 (issue-post-eyes-on 1dcd9ce7, POST_EYES 16, 6 x 1 vs 1203), 1343 (site by line ON). 1356 cancelled by me (OFF second arm owed again; request when under 13 jobs).
 Read 1359: node /workspace/tools/blaze-fight.ts <lanes dir> (1203's line: ticks 21,280, rods 5, strikes 118, blows 101, fireball 49, fire 192, touch 0, defends 97, 0-swing 41). Also 'fight post at' count, deaths by cause. Better -> POST_EYES to config/post.toml behind a number (default 2), unit test, CI, PR; then the same arm from dev-shield. Worse -> #219 stands; next idea is fewer blazes: kill inside the 60-tick wind-up one at a time from a cell that 1 or 2 see (count how many deck cells that is in the snapshot with why), or stop the spawner (light: check mc facts first).
+
+### Addendum (Dec 19, 5:53 AM Denver) CURRENT for the blaze leg (replaces the ones before)
+Dead: issue-post-eyes-on (1359 worse), heal_fight (1336), built nook (1350), shut-out. Parked off: issue-built-post 8ceb1e3e.
+NEXT (local): find and read the 4 bots of 76 that passed spawner > rods_7 in the gym (gym/board.md row; board.json has no race list, so find the races from the scheduler notes 'gym spawner>rods_7 <world>' in 'gh run list --workflow race.yml' or ask the manager in ask.txt for the run ids). Per passer: world, shooters at arrival, shield, blows and rods a 1,000 ticks (tools/blaze-fight.ts), where it stood, how long. Then one change from the difference to the losers. No new blaze run before that read.
+Out: 1343 (site by line ON second arm). Owed: its OFF arm (same inputs on main, 5 x 1).
