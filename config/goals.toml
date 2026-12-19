@@ -2026,4 +2026,11 @@ min_swim = 24
 crafts_max = 12
 # Failed trips in a run before the gate stops: as many as a trip's own tries (3) and one more.
 fails_max = 4
+# The overland over open water: with an ocean ahead and no far shore seen, a boat trip paddles on
+# the bearing to the fix, its far point moved on as chunks load, until land, for at most this many
+# blocks a trip. 0 is off: the shore is followed (race 50524120722, seed
+# fresh-962738373137980218: 222 "overland ocean ahead" in 4 bots, 26,000 ticks along a shore away
+# from a stronghold 1,800 off across the water). The value for the on arm is 2000: the ring's
+# strongholds lie 1,280 to 2,816 from the origin.
+open_water = 0
 # <<< boats (73c)

@@ -115,10 +115,32 @@ pub struct Trip {
     /// Issue 73c: the tick and the feet when boarded, for the speed afloat in the ashore note.
     #[serde(default)]
     pub afloat: Option<(u64, [f64; 3])>,
+    /// An open-water trip (no far shore seen at its start): the far point is moved on while afloat.
+    #[serde(default)]
+    pub open: Option<Open>,
     /// Notes for the planner's ledger, taken each tick.
     pub said: Vec<(String, String)>,
     pub acts: Vec<Act>,
 }
+
+/// An open-water trip's aim: the point on the plane it heads for, the bearing held once within
+/// `OPEN_AIM_NEAR` of it (the boat goes on to land past the aim), and the blocks of far points
+/// it may still add.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Open {
+    pub aim: [f64; 2],
+    pub deg: f64,
+    pub left: f64,
+}
+
+/// Blocks from the far point within which an open-water trip looks for the next one.
+pub const OPEN_EXTEND: f64 = 24.0;
+/// Blocks from the aim within which the bearing is held as it is.
+pub const OPEN_AIM_NEAR: f64 = 64.0;
+/// A next far point is taken only this much past the one held.
+pub const OPEN_STEP_MIN: f64 = 8.0;
+/// Open-water trips an overland may begin.
+pub const OPEN_TRIPS_MAX: u32 = 12;
 
 fn centre((x, y, z): Cell) -> [f64; 3] {
     [f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]
@@ -245,9 +267,26 @@ impl Trip {
             boat: None,
             end: None,
             afloat: None,
+            open: None,
             said: Vec::new(),
             acts: Vec::new(),
         }
+    }
+
+    /// A trip over open water: as `new`, with `far` the last water seen on the bearing `deg`
+    /// toward `aim`; the far point moves on while afloat, for `left` blocks at most.
+    pub fn new_open(
+        shore: Cell,
+        water: Cell,
+        far: Cell,
+        aim: [f64; 2],
+        deg: f64,
+        left: f64,
+        tick: u64,
+    ) -> Self {
+        let mut t = Self::new(shore, water, far, tick);
+        t.open = Some(Open { aim, deg, left });
+        t
     }
 
     fn say(&mut self, what: String, why: String) {
@@ -527,6 +566,45 @@ impl Trip {
             return self.finish(End::Thrown, "the ride ended afloat".to_owned());
         };
         let hull = riding.boat;
+        // Open water: near the far point the next one is looked for on the bearing, land or the
+        // last water seen.
+        if let Some(mut o) = self.open
+            && flat(pos, centre(self.far)) <= OPEN_EXTEND
+        {
+            let d = flat(pos, centre(self.far));
+            let here = [pos[0], pos[2]];
+            if (o.aim[0] - here[0]).hypot(o.aim[1] - here[1]) > OPEN_AIM_NEAR {
+                o.deg = crate::overland::bearing(here, o.aim);
+            }
+            let cell = path_cell(pos);
+            let next = open_far(w, (cell.0, self.water.1, cell.2), o.deg, CROSS_REACH);
+            match next {
+                Some((c, land))
+                    if land || (o.left > 0.0 && flat(pos, centre(c)) >= d + OPEN_STEP_MIN) =>
+                {
+                    let to = flat(pos, centre(c));
+                    o.left -= (to - d).max(0.0);
+                    self.say(
+                        format!("boat: open water, on to {c:?}"),
+                        format!(
+                            "{} on the bearing {:.0}, {to:.0} off; {:.0} blocks left to the trip",
+                            if land {
+                                "land seen"
+                            } else {
+                                "water as far as seen"
+                            },
+                            o.deg,
+                            o.left
+                        ),
+                    );
+                    self.far = c;
+                    self.best = to;
+                    self.best_at = tick;
+                    self.open = (!land).then_some(o);
+                }
+                Some(_) | None => self.open = Some(o),
+            }
+        }
         let far = centre(self.far);
         let d = flat(pos, far);
         if d < self.best - PROGRESS_BLOCKS {
@@ -642,6 +720,73 @@ pub fn crossing(w: &World, feet: Cell, deg: f64, reach: i32) -> Option<Crossing>
         }
     }
     None
+}
+
+/// The next far point of an open-water trip from `from` on bearing `deg`: the first land seen
+/// (true), else the last water surface seen before the view ends (false). Pure over the world.
+pub fn open_far(w: &World, from: Cell, deg: f64, reach: i32) -> Option<(Cell, bool)> {
+    let r = deg.to_radians();
+    let (ux, uz) = (r.cos(), r.sin());
+    let mut last = None;
+    for d in 1..=reach {
+        let x = from.0 + (ux * f64::from(d)).round() as i32;
+        let z = from.2 + (uz * f64::from(d)).round() as i32;
+        match crate::overland::top(w, x, z, from.1) {
+            Some(crate::overland::Top::Land(c)) => return Some((c, true)),
+            Some(crate::overland::Top::Water) => {
+                if let Some(c) = surface_water(w, x, z, from.1) {
+                    last = Some(c);
+                }
+            }
+            Some(crate::overland::Top::Lava) | None => break,
+        }
+    }
+    last.map(|c| (c, false))
+}
+
+/// An open-water start on bearing `deg`: land, then at least `min` columns of water with no
+/// land after them as far as is seen. `far` is the last water surface seen. `None` when a far
+/// shore is seen (the plain `crossing`'s case) or lava lies on the line.
+pub fn open_crossing(w: &World, feet: Cell, deg: f64, reach: i32, min: i32) -> Option<Crossing> {
+    let r = deg.to_radians();
+    let (ux, uz) = (r.cos(), r.sin());
+    let mut shore = None;
+    let mut water = None;
+    let mut far = None;
+    let mut wet = 0;
+    for d in 0..=reach {
+        let x = feet.0 + (ux * f64::from(d)).round() as i32;
+        let z = feet.2 + (uz * f64::from(d)).round() as i32;
+        match crate::overland::top(w, x, z, feet.1) {
+            Some(crate::overland::Top::Land(c)) => {
+                if water.is_some() {
+                    return None;
+                }
+                shore = Some(c);
+            }
+            Some(crate::overland::Top::Water) => {
+                shore?;
+                let s = surface_water(w, x, z, feet.1);
+                if water.is_none() {
+                    water = Some(s?);
+                }
+                if s.is_some() {
+                    far = s;
+                }
+                wet += 1;
+            }
+            Some(crate::overland::Top::Lava) => return None,
+            None => break,
+        }
+    }
+    if wet < min {
+        return None;
+    }
+    Some(Crossing {
+        shore: shore?,
+        water: water?,
+        far: far?,
+    })
 }
 
 /// Craft tasks an ocean's boat may take before the overland turns round it instead: planks from

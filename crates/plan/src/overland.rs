@@ -158,6 +158,9 @@ pub struct OverlandState {
     /// Craft tasks begun toward a boat for an ocean ahead (issue 73b), up to
     /// `boat_trip::CRAFTS_MAX`.
     pub boat_crafts: u32,
+    /// Boat trips begun over open water (`[boats] open_water`), up to
+    /// `boat_trip::OPEN_TRIPS_MAX`.
+    pub open_trips: u32,
 }
 
 impl OverlandState {
@@ -504,7 +507,24 @@ impl Plan {
         let crossing = (boats_on && wet >= rules.ocean_wide)
             .then(|| crate::boat_trip::crossing(w, feet, deg, crate::boat_trip::CROSS_REACH))
             .flatten();
-        if crossing.is_some()
+        // No far shore seen: over open water on the line to the aim (`[boats] open_water`).
+        let open_max = self.table.as_ref().map_or(0, |t| t.boats.open_water);
+        let direct = bearing(here, aim);
+        let open = (boats_on
+            && open_max > 0
+            && crossing.is_none()
+            && self.overland.open_trips < crate::boat_trip::OPEN_TRIPS_MAX)
+            .then(|| {
+                crate::boat_trip::open_crossing(
+                    w,
+                    feet,
+                    direct,
+                    crate::boat_trip::CROSS_REACH,
+                    rules.ocean_wide,
+                )
+            })
+            .flatten();
+        if (crossing.is_some() || open.is_some())
             && crate::boat_trip::boat_held(w).is_none()
             && self.overland.boat_crafts < crate::boat_trip::CRAFTS_MAX
             && let Some(t) = self.boat_craft(
@@ -532,6 +552,30 @@ impl Plan {
             );
             return Some(Task::Boat(Box::new(crate::boat_trip::Trip::new(
                 c.shore, c.water, c.far, tick,
+            ))));
+        }
+        if let Some(c) = open
+            && let Some(item) = crate::boat_trip::boat_held(w)
+        {
+            self.overland.oceans += 1;
+            self.overland.open_trips += 1;
+            self.note(
+                tick,
+                format!("overland ocean ahead: {wet} blocks of water, by boat over open water"),
+                format!(
+                    "{item:?} held; no far shore seen on the bearing {direct:.0}; shore {:?}, \
+                     water {:?}, first far point {:?}; open trip {} of the way",
+                    c.shore, c.water, c.far, self.overland.open_trips
+                ),
+            );
+            return Some(Task::Boat(Box::new(crate::boat_trip::Trip::new_open(
+                c.shore,
+                c.water,
+                c.far,
+                aim,
+                direct,
+                f64::from(open_max),
+                tick,
             ))));
         }
         if wet >= rules.ocean_wide {

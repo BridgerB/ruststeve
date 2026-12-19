@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use data::{BlockKind, EntityKind, ItemKind};
-use plan::boat_trip::{Crossing, End, Phase, Trip, boat_held, crossing};
+use plan::boat_trip::{Crossing, End, Phase, Trip, boat_held, crossing, open_crossing, open_far};
 use plan::path::Cell;
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
@@ -207,4 +207,54 @@ fn the_boat_goes_where_its_hull_is_clear_of_the_bank() {
         plan::boat_trip::place_cell(&w, (4, 79, 0), (21, 80, 0), back),
         (4, 79, 0)
     );
+}
+
+#[test]
+fn open_water_is_a_start_with_no_far_shore_and_goes_on_to_land() {
+    // The lake has a far shore: the plain crossing's case, no open start.
+    let lake = lake();
+    assert_eq!(open_crossing(&lake, (0, 80, 0), 0.0, 128, 8), None);
+    assert_eq!(
+        open_far(&lake, (10, 79, 0), 0.0, 128),
+        Some(((21, 80, 0), true))
+    );
+    // A sea: water to the edge of what is loaded (x 63).
+    let mut sea = lake;
+    for x in 21..=63 {
+        for z in -3..=3 {
+            set(&mut sea, (x, 79, z), BlockKind::Water);
+        }
+    }
+    assert_eq!(
+        open_crossing(&sea, (0, 80, 0), 0.0, 128, 8),
+        Some(Crossing {
+            shore: (3, 80, 0),
+            water: (4, 79, 0),
+            far: (63, 79, 0),
+        })
+    );
+    // Too narrow a run seen is no ocean.
+    assert_eq!(open_crossing(&sea, (0, 80, 0), 0.0, 128, 100), None);
+    // Afloat: the last water seen, then land once it is in sight.
+    assert_eq!(
+        open_far(&sea, (10, 79, 0), 0.0, 128),
+        Some(((63, 79, 0), false))
+    );
+    set(&mut sea, (50, 79, 0), BlockKind::Stone);
+    assert_eq!(
+        open_far(&sea, (10, 79, 0), 0.0, 128),
+        Some(((50, 80, 0), true))
+    );
+    // An open trip carries its aim.
+    let t = Trip::new_open(
+        (3, 80, 0),
+        (4, 79, 0),
+        (63, 79, 0),
+        [500.5, 0.5],
+        0.0,
+        2000.0,
+        0,
+    );
+    assert_eq!(t.open.map(|o| o.left), Some(2000.0));
+    assert_eq!(Trip::new((3, 80, 0), (4, 79, 0), (21, 80, 0), 0).open, None);
 }
