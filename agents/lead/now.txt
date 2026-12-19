@@ -1,1 +1,1 @@
-lead 11:57 AM: pearls descent read (1431): every bot now builds (6 of 6 vs 2 of 6) but pearls are flat (5 vs 4, 0 of 6): parked, not merged; the real wall is burrows a level away from the endermen (77% of waits no line). Out: 1458 (eyes roof ON), 1453 (boat inlet)
+lead 12:01 PM: pearls second wall counted: half of waits are a level away, but same-level waits are also 83-96% 'no line' at 13-21 blocks; probe 1461 out on one; running/queued: 1453 (boat inlet), 1458 (eyes roof ON)
