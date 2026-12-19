@@ -1,1 +1,1 @@
-lead 9:27 AM: forest leg: descent compiles and its tests pass (probe 1421); firing run 1423 out (1 bot, switch on, forest snapshot); also out: 1401 (blaze, three shields), 1403 (site by line OFF)
+lead 9:43 AM: blaze leg: 1401 = 4 of 6 at rods_7 (three shields + per-lane blaze rolls, was 0 of 6); 1426 out to split the two (one shield, same inputs as 1374, today's main); also out: 1423 (pearls descent firing run), 1403 (site by line OFF)

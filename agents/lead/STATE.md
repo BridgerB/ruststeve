@@ -311,3 +311,7 @@ Also out: 1401 (blaze three shields), 1403 (site by line OFF, running as run 505
 ### Addendum (Dec 19, 9:27 AM Denver) forest leg (adds to the 9:20 one)
 1421 green. Out: 1423 (firing run, issue-pearls-descend-on 251ae88e, 1 x 1, cap 12000). Read lane 0's ledger: does 'enclosed:' fire, does the tunnel find a route (or 'no tunnel route toward the forest floor' -> given up), does the bot reach y 48 and build. Fires and descends -> 6 x 1: same inputs with lanes=6 cap=72000 minutes=85 against 1383. No tunnel route -> read where the search ends (why/replan probe on this run's lane) before any other change.
 Also out: 1401, 1403.
+
+### Addendum (Dec 19, 9:43 AM Denver) blaze leg CURRENT (replaces the 8:01 one)
+1401 = 4 of 6 at rods_7 (three shields, unfed, per-lane blaze rolls): rods 36, blows 9.0 a 1,000 ticks. Confounded with #511. Out: 1426 (one shield fed, 1374's inputs, on main 51442cf). Read with tools/blaze-fight.ts + summary.md: passes, rods, blows a 1,000 ticks, rods a kill (blows / 4), deaths. Decision rule in the journal. The gym's own next spawner > rods_7 rows (4 x 1, cap 48,000, after 9 AM) are a second look at one shield.
+Out in all: 1403 (site by line OFF), 1423 (pearls descent firing run), 1426.
