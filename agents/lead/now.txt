@@ -1,1 +1,1 @@
-lead 1:36 AM: sprint read done: the drop is not on #503 by the batches (journal); found a stale overworld tunnel target used as the fortress in 10 of 39 Nether bots; fix next. Out: 1283, 1275
+lead 1:37 AM: sprint read done (drop not on #503 by the batches; journal); stale travel target fix f2eb3e44, probe 1286 out; also out 1283 (built post firing run 2), 1275 (hole_cells race)
