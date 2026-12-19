@@ -1,1 +1,1 @@
-lead 2:47 PM: 1478 read: pearls wall is the forest's two floors (median 3 calm endermen in range but on the other level; 10 up sees one in 49%); writing a site-level rule next; 1482 roof v2 and 1485 open-water firing queued
+lead 2:49 PM: pearls level rule written (issue-pearls-descend 52cc18c0, off); probe 1491 and firing run 1492 out; also out 1482 roof v2, 1485 open-water firing 3

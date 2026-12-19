@@ -429,3 +429,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - 1478 read: no-line waits have a median of 3 calm endermen in range, unseen; 10 up sees one in 49%; they stand more than 5 above the burrow in 76 of 125 waits (below in 1431). Half of all waits have 0 in range. VERDICT: the wall is the forest's two floors; no look-out, no tower.
 - NEXT (local, no runner): read burrow.rs 360 to 465 and pearls.rs site search + move_burrow; write the level rule behind [pearls] site_level (off) on top of issue-pearls-descend 2c0b6817: sightings' y, a site within 3 of the level most sightings in reach stand on, a move to their level after waits with the calm ones 5 or more off level. Unit test, plan probe, 1-lane firing run on the forest snapshot (start=snapshot!), then 6 x 1 cap 72000 against 1431.
 - OUT: 1482 roof v2 firing 2 x 1; 1485 open-water firing 3. 8 jobs. READY: issue-stronghold-practice-on 4bb1c26c after 1485.
+
+### Addendum (Dec 19, 2:49 PM Denver) forest > pearls_6 CURRENT (adds to the one above)
+- Level rule written: issue-pearls-descend 52cc18c0 ([pearls] site_level, off), race copy -on 42e92044 (descend + site_level on). OUT: probe 1491, firing run 1492 (1 x 1, cap 24000).
+- NEXT on 1492: bands by `node /workspace/tools/pearls-waits.ts <lanes>`, count "site search on the endermen's level", provokes with pearls-leg.ts. If the burrows land on their level and provokes rise: 6 x 1 cap 72000 against 1431 (same snapshot, descend only). If sites on the other floor are chosen but never reached: look at the take hook (pearls.rs about 3880) and the descent's give-ups.
+- Still owed on this branch before any merge: by-hand tunnel digs at the pickaxe reserve; note names ("to the forest floor").
+- OUT also: 1482 roof v2 firing 2 x 1; 1485 open-water firing 3. 11 jobs.
