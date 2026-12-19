@@ -1,1 +1,1 @@
-lead 10:26 AM: stronghold leg being read: on the jungle snapshot the bots arrive in a portal at y -51; 4 of 8 loop on a no-route step out of it, 4 spend 16,000 ticks and all pickaxes climbing; probe 1440 out on the step-out; also out: 1431 (pearls descent ON 6 x 1)
+lead 10:26 AM: stronghold leg read on both arms: real = portal at y -51 (step-out loop, 16,000-tick climb); practice = ocean between spawn and a fix 1,800 off, shore-following walks away; out: probe 1440 (the step out), 1431 (pearls descent ON 6 x 1)
