@@ -347,3 +347,11 @@ Practice arm (ocean, shore-following): why the boat row stops after 23,780 is st
 Boat inlet bug (practice arm): branch issue-boat-cross-min 3835e2f8, [boats] cross_min = 0; probe out (see the board for its id). Green -> race copy issue-boat-cross-min-on (cross_min = 8, never merge) -> run-request race.yml issue-boat-cross-min-on goal=race cap=36000 until=stronghold minutes=50 bots=1 lanes=4 start=dev-eyes-at-spawn seed=fresh-962738373137980218 (check the gym race 50423846116's inputs first: gh release download race-50423846116 -p 'race-inputs-*').
 1450 green; race copy issue-boat-cross-min-on 50357d29 (cross_min 8); firing run 1453 out (4 x 1, cap 36000). Read: grep -c 'overland boat refused', 'boat: ashore' afloat distances, 'to the fix' distances over time, vs b02 of 50423846116.
 Out in all: 1431 (pearls descent ON 6 x 1), 1445 (stronghold jungle 5 x 1), 1453.
+
+### Addendum (Dec 19, 11:42 AM Denver) stronghold leg CURRENT (replaces the ones before)
+Real arm (jungle snapshot), lone bots: climb out by 13,760, hut for the night, way home ends inside it, 'eye throw 1 waits (no open sky)' for a day -> no-progress; 5 of 5 (1445). Fix written: issue-eyes-roof ee495143, [eyes] roof_digs = 0. Out: probe 1456.
+ - 1456 green -> race copy issue-eyes-roof-on (roof_digs = 4, never merge) -> run-request race.yml issue-eyes-roof-on --priority proof goal=race cap=72000 until=stronghold minutes=85 bots=1 lanes=5 start=snapshot snapshot=race-50446019020/snapshot-overworld-50446019020-race-50446019020-lane-0.tar.zst seed=jungle. Read: 'the roof over the head opened' count, eye throws, 'fix (' lines, nearest the fix, stronghold passes; OFF = 1445 (0 throws, 0 of 5).
+ - 1456 red -> fix from the log.
+ - The row bug in home_out_of_portal (landing can be a chest) is real but did not catch a lone bot: left, noted.
+Practice arm: boat inlet fix issue-boat-cross-min 3835e2f8, firing run 1453 out (cross_min 8, 4 x 1, cap 36000).
+Out in all: 1431 (pearls descent ON 6 x 1), 1453, 1456.
