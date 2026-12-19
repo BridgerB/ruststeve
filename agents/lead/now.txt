@@ -1,1 +1,1 @@
-lead 1:16 AM: probe 1279 green; firing run 2 is 1283 (built post: anchor, hold, sally); 1275 (hole_cells race) queued
+lead 1:36 AM: sprint read done: the drop is not on #503 by the batches (journal); found a stale overworld tunnel target used as the fortress in 10 of 39 Nether bots; fix next. Out: 1283, 1275

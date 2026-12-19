@@ -190,3 +190,6 @@ Out: 1279 (probe, issue-built-post f49a1e80), 1275 (hole_cells ON race vs 1235).
 
 ### Addendum (Dec 19, 1:16 AM Denver)
 1279 green. Out: 1283 (firing run 2 on issue-built-post-on a1ab3232), 1275. 1283 reads as the CURRENT addendum says for the firing run (the release has the evidence as soon as the lane and publish jobs end, before the run reports: gh release download race-<run> -p 'batches-*').
+
+### Addendum (Dec 19, 1:36 AM Denver)
+Director's 1:30 AM read DONE (journal, five points): #503 NOT switched off. NEXT CODE: branch issue-travel-dimension from main: Travel gets '#[serde(default)] pub dimension: Option<String>' set in tunnel.rs 'fn tunnel' where travel.target is set (w.dimension name); the fortress search's 'held' (lib.rs, 'let held = self.travel.target.filter(...)' before travel_tunnel(... "the fortress" ...)) is kept only when that dimension is None (old recordings) or the current one; note 'travel target dropped: set in <dim>'; behind a switch (off); unit test; probe; pair from a nether snapshot is hard (needs a bot with a string tunnel behind it), so judge by the note's count in the next sprint or a from-spawn race. Out: 1283 (built post firing run 2), 1275 (hole_cells race).
