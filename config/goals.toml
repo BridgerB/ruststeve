@@ -1024,7 +1024,7 @@ bridge_max = 40
 # A leg's route is refused when its bridge would take the held blocks under bridge_keep: the
 # search stops bridging there, in the middle (race 50531312433: 50 held, 39 to bridge; the bot
 # stood on its 19th block 7 over the sea from tick 1,080 to the cap). Off until a paired race.
-bridge_fits = false
+bridge_fits = true
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
