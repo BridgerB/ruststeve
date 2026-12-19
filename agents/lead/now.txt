@@ -1,1 +1,1 @@
-lead 6:02 AM: found the leg's one gym passer: shield up, no food, dies of attrition; out: 1374 (same snapshot fed, 6 x 1, main), 1343 (site by line ON)
+lead 7:01 AM: forest > pearls_6 read (11 provokes in 435,360 bot-ticks, 203 of 214 waits with no line; 8 bots share 7 to 13 endermen); out: 1383 (same snapshot 6 x 1), 1374 (blaze fed), 1343 (site by line ON)
