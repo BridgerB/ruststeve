@@ -190,3 +190,4 @@ issue-task-always b31baa56
 issue-armour-after-kit abe069ee
 issue-task-always-overworld 4e3a13e3
 issue-shield-off-portal 7348c28d
+issue-shield-off-portal-default a0cefdd0

@@ -1,1 +1,1 @@
-7:01 PM: gym. #500, #502 merged. 1 PM sprint: fortress>spawner 1/17, wither skeletons 7. In flight: CI 1181 (shield wait on), 1143. Pearls wall = no line of sight at the burrow.
+7:25 PM: gym. PR #503 ready (shield wait ON). #500, #502 merged. In flight: 1143. Next reads: wither skeleton deaths at the fortress (7 of 16 stops in the 1 PM sprint), pearls line of sight, ladder dig-down.
