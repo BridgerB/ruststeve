@@ -1723,13 +1723,13 @@ pub struct Kept {
 }
 
 impl Plan {
-    fn eye_rules(&self) -> EyeRules {
+    pub(crate) fn eye_rules(&self) -> EyeRules {
         self.table
             .as_ref()
             .map_or_else(EyeRules::default, |t| t.eyes.clone())
     }
 
-    fn eyes_known<'a>(&'a self, w: &World, rules: &EyeRules) -> Known<'a> {
+    pub(crate) fn eyes_known<'a>(&'a self, w: &World, rules: &EyeRules) -> Known<'a> {
         Known {
             lines: &self.throws,
             fix: self.fix.as_ref(),
