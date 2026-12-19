@@ -1,1 +1,1 @@
-lead 10:02 AM: forest leg: 1431 out (descent ON 6 x 1 vs 1383), probe 1432 out (why the built burrow has no line to an enderman 14 off); blaze: 1426 running (one shield on today's main); pearls: 1403 running (site by line OFF)
+lead 10:09 AM: forest leg: probe 1432 read: the burrow the descent bot built has no view (wall west, fungus east, endermen on caps 4 up); waiting on 1431 (descent ON 6 x 1), 1426 (blaze one shield), 1403 (site by line OFF)
