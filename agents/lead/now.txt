@@ -1,1 +1,1 @@
-lead 12:01 PM: pearls second wall counted: half of waits are a level away, but same-level waits are also 83-96% 'no line' at 13-21 blocks; probe 1461 out on one; running/queued: 1453 (boat inlet), 1458 (eyes roof ON)
+lead 12:13 PM: probe 1461 read (enderman behind a 2-high ridge; look-out 79 for 1 provoke in 1431); wait note now measures lines from a raised eye at O (45e9df90), probe 1463 out; 1453 pending, 1458 running
