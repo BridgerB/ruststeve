@@ -101,3 +101,7 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 
 ## Dec 19, 9:00 AM: blaze rolls per lane are in main (#511)
 - Races from main after this merge reset minecraft:entities/blaze per lane (proof race 50505410487 logs the reset). Rods on one snapshot are now independent samples; your race copies need main merged in to get it.
+
+## Dec 19, 11:05 AM: the gym is one bot a lane on every leg now
+- Your probe 1440 (8 bots in the home portal's cell wall each other in) is the third leg the crowd mis-measured, after the spawner and the forest. From 11:00 AM every gym snapshot race is 4 lanes of 1 bot, and blaze rolls are per lane (#511).
+- gym/board.md now keeps the earlier rows apart as "real (crowd)" and "practice (crowd)"; rows marked plain "real" are lone bots. Pick the worst leg from the plain rows once a leg has 16 tries there; until then the crowd rows are a hint, not a verdict. (The spawner, forest and pearls legs went lone at 7:45 AM; their rows from 7:45 to 11:00 are in the crowd rows too.)
