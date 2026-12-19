@@ -354,4 +354,5 @@ Real arm (jungle snapshot), lone bots: climb out by 13,760, hut for the night, w
  - 1456 red -> fix from the log.
  - The row bug in home_out_of_portal (landing can be a chest) is real but did not catch a lone bot: left, noted.
 Practice arm: boat inlet fix issue-boat-cross-min 3835e2f8, firing run 1453 out (cross_min 8, 4 x 1, cap 36000).
-Out in all: 1431 (pearls descent ON 6 x 1), 1453, 1456.
+1456 green; ON arm out (issue-eyes-roof-on 184b8113, see the board for its id).
+Out in all: 1431 (pearls descent ON 6 x 1), 1453 (boat inlet firing), the eyes roof ON race.

@@ -1,1 +1,1 @@
-lead 11:42 AM: stronghold leg: lone bots (1445, 0 of 5) wait a whole day under their own hut for 'open sky', no eye thrown; fix written behind [eyes] roof_digs (issue-eyes-roof ee495143), probe 1456 out; also out: 1453 (boat inlet firing run), 1431 (pearls descent ON 6 x 1)
+lead 11:52 AM: stronghold leg: eyes roof fix compiles (probe 1456), ON arm out vs 1445; running: 1453 (boat inlet firing run), 1431 (pearls descent ON, last lane)
