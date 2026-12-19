@@ -1,1 +1,1 @@
-lead 7:01 AM: forest > pearls_6 read (11 provokes in 435,360 bot-ticks, 203 of 214 waits with no line; 8 bots share 7 to 13 endermen); out: 1383 (same snapshot 6 x 1), 1374 (blaze fed), 1343 (site by line ON)
+lead 7:11 AM: 1374 read: fed + shield alone is 0 of 6; about 60 blazes killed for 8 rods (rods lost or not fetched); out: probe 1388 (where the rods go), 1383 (forest 6 x 1), 1343 (site by line ON)
