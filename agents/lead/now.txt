@@ -1,1 +1,1 @@
-lead 12:46 AM: probe 1269 read (2-cell hole in a fungus cap); issue-hole-cells 1a7e8a23 written, probe 1271 out; waiting on 1266 (built post firing run), 1239/1240
+lead 12:53 AM: race 1275 out (hole_cells 4, mountain-portal, 5x1); 1266 (built post firing run) running; 1239 queued; 1240 cancelled by me, owed
