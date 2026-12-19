@@ -27,3 +27,12 @@ cast_first = true
 # [armour] clock_ticks in config/armour.toml: past it the race casts bare, as before.
 # false: the lean route as before (no armour).
 armour_after_kit = false
+# The tunnel's target is a cell of one dimension. The fortress search holds the tunnel's target
+# as "the brick held", and that field still held the overworld cell of the last tunnel toward a
+# spider for string (plan::bow_kit): the 9 PM sprint of Dec 18 (run 50441731016) began the
+# Nether leg of 10 of its 39 Nether bots with a tunnel "toward the fortress at" such a cell (6
+# of them under y 0; rs-l02-b10: (-133, -43, 64), named for a heard spider 5,880 ticks before),
+# for 460 to 5,120 ticks, and 1 of the 10 reached a fortress; the 1 PM sprint (50389769705) 2 of
+# 37 and 0. With this true the target keeps the dimension it was set in, and the fortress search
+# drops one set in another. false: held whatever it was set for, as before.
+travel_target_by_dimension = false

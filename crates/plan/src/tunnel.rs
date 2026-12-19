@@ -586,12 +586,23 @@ pub fn route_keeping(
     })
 }
 
+/// Whether a tunnel target set in the dimension `set_in` is still a target in the dimension
+/// `now`: a cell is a place in one dimension, so only there. A target with no dimension kept
+/// (set before it was recorded) is held as before, and so is every target with the switch `on`
+/// false (config/route.toml `travel_target_by_dimension`).
+pub fn target_held(set_in: Option<&str>, now: Option<&str>, on: bool) -> bool {
+    !on || set_in.is_none() || set_in == now
+}
+
 /// The planner's memory of its tunnel: the target held, the route, the cells found bad. Every
 /// field defaults: a moment written before a field was added still loads.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Travel {
     pub target: Option<Cell>,
+    /// The dimension `target` was set in, by name (`target_held`); none on a target set before
+    /// this was kept.
+    pub dimension: Option<String>,
     pub route: Vec<Cell>,
     pub blocked: BTreeSet<Cell>,
     /// The nearest the feet have come to the target on the plane, and the segments begun since.
@@ -919,6 +930,7 @@ impl Plan {
                 self.travel.blocked.clear();
             }
             self.travel.target = Some(target);
+            self.travel.dimension = w.dimension.as_ref().map(|d| d.name.clone());
             self.travel.best = flat(feet, target) + 1;
             self.travel.stalls = 0;
             self.travel.short = None;
