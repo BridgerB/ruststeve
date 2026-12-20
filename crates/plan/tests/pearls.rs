@@ -1155,3 +1155,19 @@ fn the_level_rule_gives_way_after_its_no_ways() {
     assert!(!level_asked(true, LEVEL_FAILS_MAX));
     assert!(!level_asked(false, 0));
 }
+
+#[test]
+fn the_level_is_named_by_the_latest_sightings() {
+    use plan::pearls::{LEVEL_RECENT, level_sightings, sightings_level};
+    // Twelve old sightings on a floor at y 47, four in the last two minutes on one at y 90.
+    let mut all: Vec<(u64, [f64; 3])> = (0..12).map(|i| (100, [f64::from(i), 47.0, 0.0])).collect();
+    let now = 100 + LEVEL_RECENT + 1_000;
+    all.extend((0..4).map(|i| (now - 200, [f64::from(i), 90.0, 0.0])));
+    let recent = level_sightings(&all, now);
+    assert_eq!(recent.len(), 4);
+    assert_eq!(sightings_level(&recent, [0.0, 63.0, 0.0]), Some(90));
+    // Too few recent ones: all of them name it.
+    let few = level_sightings(&all[..13], now);
+    assert_eq!(few.len(), 13);
+    assert_eq!(sightings_level(&few, [0.0, 63.0, 0.0]), Some(47));
+}
