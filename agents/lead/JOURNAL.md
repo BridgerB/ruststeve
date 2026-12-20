@@ -759,3 +759,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Read from the ledger of race 50660661931 lane 1. At the level (72,240) the first brick (95, -26, -1637) was broken, then the three under it in the same column (-27, -28, -29): all 4 of wall_breaks, by 73,000. From then to the cap: 72 "stronghold wall left" (the breaks are spent), 50 "corridor walk has no way", 15 corridor walks. The bot got into corridors only where a tunnel happened to open one.
 - So the budget of 4 a run (set from race 45689919380, one wall) ends the way in after the first wall. Data first, config only: copy issue-stronghold-practice-on b1244dce = e3f09e91 + wall_breaks = 24. Count in the next jungle race: "stronghold wall broken" (how many, and how many in one column), corridor walks after each, "wall left". If breaks stack in a column again, the change to write is a break only toward the side the tunnel faces.
 - Probe 1793 (the copy's compile and tests) is still queued and will run this head.
+
+## Dec 20, 1:12 PM: probe 1790 green (sky wait, off)
+- Run 50672976582 green on issue-eyes-sky-wait 648c3658: clippy and plan tests. The copy's races still wait on probe 1793 (queued behind the 1 PM sprint).
