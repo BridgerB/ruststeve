@@ -560,7 +560,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 7:23 AM: probe 1705 green; left-kept is in the race copy
 - Probe 50635809598 green on issue-stronghold-left-kept 714456c7. Merged into the race copy: issue-stronghold-practice-on 4991d31d. Race 1704 is still queued, so it runs this head: it counts both "stronghold search leg left" and whether a left brick is noted twice (it should not be).
 
-## Dec 20, 7:50 AM: 1691 (jungle, copy 001e18c8, 3x1): 0 of 3; every lane threw eye 1, one arrived and picked y -24
+## Dec 20, 7:41 AM: 1691 (jungle, copy 001e18c8, 3x1): 0 of 3; every lane threw eye 1, one arrived and picked y -24
 - Race 50630698473. All 3 lanes threw eye 1 after 12 walks (20,240 to 20,920); "shut in, a wall dug" fired 0 times (no lane was shut in the hut this time, so the dig-out is still uncounted).
 - Lane 2: arrived at the fix at 46,800, "stronghold search at depth y -24 (level picked: stone bricks seen at (110, -25, -1628) from the stairs begun at y 84)" at 54,660. Third jungle level from sight (-26, -38, -24). Then to the cap at 72,000: 13 "wall left", 14 "corridor walk has no way", 0 corridor walks, 8 spiral legs, a full pack of cobbled deepslate (11 drops). It never got inside the masonry.
 - Lane 1: after throw 1 it stood in a river at (-249, 62, -233) "in seagrass over dirt, water beside" from 22,040 to the end (no-progress at 40,820): 709 "overland leg walk refused ... a pocket: out of ground where it stands" (0 to 2 expansions), 316 tunnels each "stairs failed: Boxed after 0 stairs (water at (-249, 62, -234))". The pocket rule names it and does nothing. why probe 1714 out on that cell at tick 30,000.

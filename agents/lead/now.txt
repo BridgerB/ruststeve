@@ -1,1 +1,1 @@
-7:50 AM Dec 20: 1691 read (0 of 3; one arrival, level y -24; one bot stuck in a river pocket). why probe 1714 out; races 1689, 1704 running.
+7:41 AM Dec 20: 1691 read (0 of 3; one arrival, level y -24; one bot stuck in a river pocket). why probe 1714 out; races 1689, 1704 running.
