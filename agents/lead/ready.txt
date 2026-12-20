@@ -15,3 +15,4 @@
 2026-12-20 issue-stronghold-corridors 2f6f9f6c 50633554921 agents/lead/pr-issue-stronghold-corridors.md #518 (switches off: search_floor 30, corridor_walks 0; CI requested via the scheduler; merged, main 08f7729c)
 2026-12-20 issue-eyes-roof 96c948fd 50649093539 agents/lead/pr-issue-eyes-roof.md #519 (switches off: roof_digs 0, open_dry false, cap_needs_fix false; CI requested via the scheduler; merged, main ddba926e)
 2026-12-20 issue-overland-wet-plants c56c0e52 50655293295 agents/lead/pr-issue-overland-wet-plants.md #523 (switch off: wet_plants false; CI requested via the scheduler; merged, main e17c1caf)
+2026-12-20 issue-overland-filler 3162e96c 50667114081 agents/lead/pr-issue-overland-filler.md #524 (switch off: filler_min 0; CI requested via the scheduler; merged, main e21f3c7e)

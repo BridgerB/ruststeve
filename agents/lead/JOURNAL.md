@@ -737,3 +737,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Lane 2: the same fault as 1754 lane 2. In water at (-159, 62, -232) after eye 1: 127 legs refused in 560 ticks (24,740 to 25,300), each a turn, out at -150 degrees; the fix came at 29,400 (1,502 off) and the bot ended 1,392 off on mangrove leaves at (-842, 74, -592), filler 419 down to 32.
 - Change (off): issue-overland-afloat-turn a26eba0a (off main e17c1caf): [overland] afloat_no_turn, turn_held(on, afloat): a leg with no walk while the feet or head are in water is held (its try given back), the look ends and the water escape puts the bot ashore. Note "overland: no turn while afloat" (every 200 ticks at most, with the count). Test a_leg_refused_afloat_turns_no_bearing_only_when_asked. Probe request 1786.
 - Jungle tally on copies: 30 bots, 15 arrived, 11 with a level from bricks, 2 passed.
+
+## Dec 20, 12:49 PM: CI 1776 green; PR #524 merged (filler restock, off): main e21f3c7e
+- CI run 50667114081 green on issue-overland-filler 3162e96c. PR #524 opened from agents/lead/pr-issue-overland-filler.md and merged: main is e21f3c7e. filler_min = 0 ships it off.
+- New branches (bridge-air 7d6f8e8d, afloat-turn a26eba0a) are off e17c1caf: main merged in before their CI.

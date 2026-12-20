@@ -1,1 +1,1 @@
-12:36 PM Dec 20: 1762 read (0 of 3). Two overland changes (off) on probes 1784 (air bridges) and 1786 (afloat turn). CI 1776 running; races 1767 running, 1783 queued.
+12:49 PM Dec 20: PR #524 merged (filler restock off), main e21f3c7e. Out: races 1767, 1783; probes 1784, 1786.

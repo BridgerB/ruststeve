@@ -738,3 +738,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At 1776 green: PR from agents/lead/pr-issue-overland-filler.md, ready.txt, director/verified.txt, merge.
 - At 1784 and 1786 green: merge both into the copy issue-stronghold-practice-on (bridge_air_drop = 3, afloat_no_turn = true), one command a step, no markers; race mountain-portal 3x1 cap 96000 and jungle 2x1. Count: "bridge block laid at" by height, "overland: no turn while afloat", the turn at the first leg after the water, filler at each leg, arrivals.
 - Not fixed yet: the eye throw's wait with no end once its 12 walks are spent under trees (1762 lane 0, 24,000 ticks); the search inside the stronghold's level (1762 lane 1: 24,000 ticks at the level, 50 corridor walks with no way, 72 walls left).
+
+## HANDOFF Dec 20, 12:49 PM
+- main = e21f3c7e (PR #524, filler restock off).
+- Out: race 1767 (jungle, copy 98f8190b, night_push), race 1783 (mountain-portal 3x1 cap 96000, copy b7470160, hold_share 0.5), probes 1784 (issue-overland-bridge-air 7d6f8e8d) and 1786 (issue-overland-afloat-turn a26eba0a).
+- At 1784 and 1786 green: merge both into the copy (bridge_air_drop = 3, afloat_no_turn = true), one command a step, no markers; race mountain-portal 3x1 cap 96000 and jungle 2x1. Counts as in the 12:3x PM handoff.
+- Not fixed yet: the eye throw's endless wait once its walks are spent under trees (1762 lane 0); the search inside the stronghold's level (1762 lane 1).
