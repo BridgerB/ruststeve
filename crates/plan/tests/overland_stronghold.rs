@@ -976,3 +976,15 @@ fn a_spiral_leg_is_reached_at_its_level_not_over_it() {
     assert!(leg_reached((-483, -39 + SPIRAL_OVER, -2385), leg, true));
     assert!(!leg_reached((-490, -39, -2385), leg, true));
 }
+
+#[test]
+fn a_spiral_leg_asked_for_from_one_cell_is_left_for_the_next() {
+    use plan::stronghold::{LEG_ASKS, leg_left};
+    // Off (the corridor walk off): the leg is asked for as before.
+    assert!(!leg_left(LEG_ASKS + 1, false));
+    assert!(!leg_left(400, false));
+    // On: only past the asks.
+    assert!(!leg_left(1, true));
+    assert!(!leg_left(LEG_ASKS, true));
+    assert!(leg_left(LEG_ASKS + 1, true));
+}

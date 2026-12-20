@@ -97,6 +97,33 @@ pub fn restock_floor_now(
     }
 }
 
+/// Ticks between two drops for a pearl's room: a click's answer and the slot's update.
+pub const ROOM_EVERY: u64 = 40;
+
+/// The main slot a full pack drops for a pearl on the ground: the first (lowest) main slot
+/// holding a kind named in `kinds`, in the list's order (the list's first kind goes first),
+/// with its kind and count. None when the list is empty or names nothing held.
+pub fn room_slot(
+    slots: &std::collections::BTreeMap<i16, (ItemKind, i32)>,
+    kinds: &[String],
+) -> Option<(i16, ItemKind, i32)> {
+    kinds.iter().find_map(|name| {
+        let kind = ItemKind::from_name(name)?;
+        slots
+            .iter()
+            .find(|(s, (k, _))| (9..=44).contains(*s) && *k == kind)
+            .map(|(s, (k, n))| (*s, *k, *n))
+    })
+}
+
+/// Whether a planned walk is a ground route to its target: `Walk::route_now` said yes and the
+/// search found the target (`Status::Found`). `route_now` alone says yes to a route that ran out
+/// of ground (`Status::None`) with any waypoint (config/goals.toml `descend`; replan probe
+/// 50507843754: three such routes of 266 to 299 nodes from a bridge 15 over the forest floor).
+pub fn ground_route(routed: bool, status: Option<path::Status>) -> bool {
+    routed && status == Some(path::Status::Found)
+}
+
 /// `[pearls]` in `config/goals.toml`: the hunt's numbers, each with its source there.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -157,6 +184,17 @@ pub struct PearlRules {
     pub restock_floor_reach: i32,
     /// Standing cells a hole may hold for the pillar out of it (1: the single shaft).
     pub hole_cells: u32,
+    /// A site or a floor cell with no ground route is tunnelled down to (`Plan::descend_step`).
+    pub descend: bool,
+    /// Sites are searched and scored on the level the endermen seen stand on.
+    pub site_level: bool,
+    /// The line look-out (`Plan::line_spot`): on, how far out of O it goes, and the nearest a
+    /// target may stand to its spot.
+    pub look_line: bool,
+    pub look_line_reach: i32,
+    pub look_line_min: f64,
+    /// Kinds a full pack may drop at the burrow for a pearl on the ground (`room_slot`); none: off.
+    pub room_kinds: Vec<String>,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -214,6 +252,21 @@ impl Default for PearlRules {
             restock_to: 120,
             restock_floor_reach: 0,
             hole_cells: 1,
+            descend: false,
+            site_level: false,
+            look_line: false,
+            look_line_reach: 8,
+            look_line_min: 10.0,
+            room_kinds: [
+                "pointed_dripstone",
+                "dripstone_block",
+                "nether_brick_fence",
+                "ladder",
+                "furnace",
+            ]
+            .iter()
+            .map(|k| (*k).to_owned())
+            .collect(),
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -316,6 +369,76 @@ pub fn supply_anchors(
     away_from: Option<([i32; 3], i32)>,
     near_point: Option<[i32; 2]>,
 ) -> Vec<[i32; 3]> {
+    supply_anchors_at(w, seen, feet, away_from, near_point, None)
+}
+
+/// Blocks of height within which a sighting counts as on a place's level.
+pub const LEVEL_NEAR: f64 = 3.0;
+/// Sightings within reach before they name a level.
+pub const LEVEL_MIN: usize = 3;
+/// Blocks of height within which a sighting counts toward a site's score on the level rule: 2,
+/// under a terrace's lip (race 50544911589: a burrow 4 over the endermen's floor, "below 3 to 5"
+/// in 14 of 17 waits with no line, was scored as on their level at 3).
+pub const LEVEL_SCORE_NEAR: f64 = 2.0;
+/// Ticks back from now whose sightings name the level: 2,400, two minutes. The whole run's
+/// sightings flipped it (the same race: y 90 from 91 sightings, y 47 from 565 once the bot stood
+/// on the top floor and saw every floor under it).
+pub const LEVEL_RECENT: u64 = 2_400;
+
+/// The sightings that name the level: those of the last `LEVEL_RECENT` ticks when `LEVEL_MIN`
+/// or more of them are, else all of them.
+#[must_use]
+pub fn level_sightings(sightings: &[(u64, [f64; 3])], now: u64) -> Vec<[f64; 3]> {
+    let recent: Vec<[f64; 3]> = sightings
+        .iter()
+        .filter(|(t, _)| now.saturating_sub(*t) <= LEVEL_RECENT)
+        .map(|(_, p)| *p)
+        .collect();
+    if recent.len() >= LEVEL_MIN {
+        recent
+    } else {
+        sightings.iter().map(|(_, p)| *p).collect()
+    }
+}
+/// "No way to the burrow" notes on level searches, with no burrow built between, after which the
+/// search is on the feet's level again (race 50554220120 lane 3: the level 84 to 89 named 8
+/// times from y 56, 14 no-ways, no burrow ever built). 6 is two sites of 3 walk tries each.
+pub const LEVEL_FAILS_MAX: u32 = 6;
+
+/// Whether the site search still asks for the endermen's level: on, and under the fails' bound.
+pub fn level_asked(on: bool, fails: u32) -> bool {
+    on && fails < LEVEL_FAILS_MAX
+}
+
+/// The level the endermen seen within 40 of `at` on the plane stand on: the median of their
+/// feet's heights, with `LEVEL_MIN` or more of them. A warped forest has floors some 10 apart
+/// (race 50539104915: a median of 3 calm endermen in range at the waits with no line, more than 5
+/// above the burrow in 76 of 125; in 50519072165 more than 5 below in 133 of 304).
+#[must_use]
+pub fn sightings_level(seen: &[[f64; 3]], at: [f64; 3]) -> Option<i32> {
+    #[allow(clippy::cast_possible_truncation)]
+    let mut ys: Vec<i32> = seen
+        .iter()
+        .filter(|s| flat(**s, at) <= 40.0)
+        .map(|s| s[1].floor() as i32)
+        .collect();
+    if ys.len() < LEVEL_MIN {
+        return None;
+    }
+    ys.sort_unstable();
+    Some(ys[ys.len() / 2])
+}
+
+/// `supply_anchors` on a level: each chunk's place is its nylium nearest `level` (not the
+/// feet's height) and only the endermen seen within `LEVEL_NEAR` of the place's height count.
+pub fn supply_anchors_at(
+    w: &World,
+    seen: &[[f64; 3]],
+    feet: [i32; 3],
+    away_from: Option<([i32; 3], i32)>,
+    near_point: Option<[i32; 2]>,
+    level: Option<i32>,
+) -> Vec<[i32; 3]> {
     let Some(dim) = w.dimension.as_ref() else {
         return Vec::new();
     };
@@ -337,7 +460,10 @@ pub fn supply_anchors(
             if cells.len() < FOREST_NYLIUM {
                 continue;
             }
-            let Some(c) = cells.iter().min_by_key(|c| (c.1 - feet[1]).abs()) else {
+            let Some(c) = cells
+                .iter()
+                .min_by_key(|c| (c.1 + 1 - level.unwrap_or(feet[1] + 1)).abs())
+            else {
                 continue;
             };
             let at = [c.0, c.1 + 1, c.2];
@@ -361,7 +487,12 @@ pub fn supply_anchors(
                 continue;
             }
             let p = Burrow::centre(at);
-            let n = seen.iter().filter(|s| flat(**s, p) <= 40.0).count();
+            let n = seen
+                .iter()
+                .filter(|s| {
+                    flat(**s, p) <= 40.0 && (level.is_none() || (s[1] - p[1]).abs() <= LEVEL_NEAR)
+                })
+                .count();
             v.push((n, at));
         }
     }
@@ -372,8 +503,19 @@ pub fn supply_anchors(
 /// A site's expected supply in view: endermen seen within 40 of O, a quarter of the open floor
 /// cells round O within 8 (the full circle), less 10 with delta ground within 16.
 pub fn supply_score(w: &World, seen: &[[f64; 3]], b: Burrow) -> i64 {
+    supply_score_at(w, seen, b, false)
+}
+
+/// `supply_score`, with `level` counting only the endermen seen within `LEVEL_NEAR` of O's
+/// height.
+pub fn supply_score_at(w: &World, seen: &[[f64; 3]], b: Burrow, level: bool) -> i64 {
     let o = Burrow::centre(b.o);
-    let n = i64::try_from(seen.iter().filter(|s| flat(**s, o) <= 40.0).count()).unwrap_or(0);
+    let n = i64::try_from(
+        seen.iter()
+            .filter(|s| flat(**s, o) <= 40.0 && (!level || (s[1] - o[1]).abs() <= LEVEL_SCORE_NEAR))
+            .count(),
+    )
+    .unwrap_or(0);
     let mut cells = path::Cells::new(w);
     let mut open = 0i64;
     for dx in -8..=8 {
@@ -428,6 +570,41 @@ const RECLAIM_REACH: f64 = 4.4;
 const LOOK_OUT_AFTER: u64 = 600;
 const LOOK_OUT: i32 = 4;
 const LOOK_OUT_TICKS: u64 = 200;
+/// The line look-out: ticks at O with no candidate before the first, ticks between its looks
+/// (each is some hundred sight lines), and the health under which the bot stays in.
+const LOOK_LINE_AFTER: u64 = 100;
+const LOOK_LINE_EVERY: u64 = 40;
+const LOOK_LINE_HEALTH: f32 = 18.0;
+
+/// The line look-out's headings out of O: the eight compass ones and the eight between.
+pub const LINE_HEADINGS: [(i32, i32); 16] = [
+    (1, 0),
+    (2, 1),
+    (1, 1),
+    (1, 2),
+    (0, 1),
+    (-1, 2),
+    (-1, 1),
+    (-2, 1),
+    (-1, 0),
+    (-2, -1),
+    (-1, -1),
+    (-1, -2),
+    (0, -1),
+    (1, -2),
+    (1, -1),
+    (2, -1),
+];
+
+/// The cell `k` steps out of `o` on a heading, on O's floor (the look-out's own rounding).
+#[must_use]
+pub fn line_cell(o: [i32; 3], heading: (i32, i32), k: i32) -> [i32; 3] {
+    let (dx, dz) = (f64::from(heading.0), f64::from(heading.1));
+    let len = (dx * dx + dz * dz).sqrt().max(1e-6);
+    #[allow(clippy::cast_possible_truncation)]
+    let at = |d: f64| (d / len * f64::from(k)).round() as i32;
+    [o[0] + at(dx), o[1], o[2] + at(dz)]
+}
 /// Ticks of one yaw sweep at O.
 const SWEEP_TICKS: u64 = 400;
 /// Blocks within which the feet after a walk on count as not moved.
@@ -572,12 +749,28 @@ pub struct PearlState {
     /// Ticking endermen's feet seen lately, with the tick: the burrow's mouth faces the most.
     #[serde(default)]
     pub sightings: Vec<(u64, [f64; 3])>,
+    /// Site searches made on a level more than 3 off the feet's (`site_level`), and the last
+    /// one's note.
+    #[serde(default)]
+    pub level_searches: u32,
+    #[serde(default)]
+    pub level_noted: Option<u64>,
+    /// No-ways to a burrow since the last one built, while the level rule is on.
+    #[serde(default)]
+    pub level_fails: u32,
     /// The tick a provoke's creepy flag came, until the bot is back in B (noted).
     #[serde(default)]
     pub back_since: Option<u64>,
     /// Forest floor cells walked to (or tried) for a new site search.
     #[serde(default)]
     pub floor_tried: Vec<[i32; 3]>,
+    /// The cell the hunt tunnels down to (config/goals.toml `descend`): a burrow site's B or a
+    /// forest floor cell no ground route reaches, held until the feet are in it or a route is.
+    #[serde(default)]
+    pub descend: Option<[i32; 3]>,
+    /// Descents begun, and those that ended with a ground route or the feet in the cell.
+    #[serde(default)]
+    pub descents: (u32, u32),
     /// Weapon uses spent in fights, summed at each kill.
     #[serde(default)]
     pub weapon_spent: u64,
@@ -649,6 +842,14 @@ pub struct PearlState {
     pub last_cand: Option<u64>,
     #[serde(default)]
     pub look_out: Option<([i32; 3], u64)>,
+    /// The look-out begun at this tick is a line look-out (`look_line`), and those begun and
+    /// those that provoked in the run.
+    #[serde(default)]
+    pub look_line_at: Option<u64>,
+    #[serde(default)]
+    pub look_lines: u32,
+    #[serde(default)]
+    pub look_line_provokes: u32,
     #[serde(default)]
     pub look_outs: u32,
     #[serde(default)]
@@ -721,6 +922,11 @@ pub struct PearlState {
     pub collect: Option<(i32, u64)>,
     #[serde(default)]
     pub collect_refused: Vec<i32>,
+    /// The room for a pearl (`room_slot`): the next drop's tick and the drops of the run.
+    #[serde(default)]
+    pub room_at: u64,
+    #[serde(default)]
+    pub room_drops: u32,
     /// A parked target's look from M runs until this tick.
     #[serde(default)]
     pub parked_until: Option<u64>,
@@ -787,6 +993,23 @@ fn torso_of(e: [f64; 3]) -> [f64; 3] {
 /// first.
 pub fn provoke_candidates(w: &World, eye: [f64; 3], r: &PearlRules) -> Vec<Sighting> {
     provoke_candidates_from(w, eye, r.provoke_min, r)
+}
+
+/// How many provoke candidates an eye over `o` has, raised 0, 1, 2 and 3 blocks: the wait note's
+/// measure of what a pillar at O would see (race 50519072165: 79 look-outs for one provoke, 247 of
+/// 319 waits with no line; lane 0's enderman 13 off stood behind a ridge 2 high).
+#[must_use]
+pub fn raised_lines(w: &World, o: [i32; 3], r: &PearlRules) -> [usize; 4] {
+    let e = eye_in(o);
+    [0.0, 1.0, 2.0, 3.0].map(|up| provoke_candidates(w, [e[0], e[1] + up, e[2]], r).len())
+}
+
+/// As `raised_lines`, from 6, 10 and 16 blocks up: what a tower would see (race 50531092066: of 113
+/// waits with no line, an eye 2 up had one in 10 and 3 up in 11).
+#[must_use]
+pub fn raised_high(w: &World, o: [i32; 3], r: &PearlRules) -> [usize; 3] {
+    let e = eye_in(o);
+    [6.0, 10.0, 16.0].map(|up| provoke_candidates(w, [e[0], e[1] + up, e[2]], r).len())
 }
 
 /// `provoke_candidates` no nearer than `min`, eye to eye.
@@ -1358,7 +1581,11 @@ impl Plan {
         if let Some(b) = self.pearls.burrow.filter(|_| self.pearls.built)
             && !b.inside(feet)
             && flat(body.pos, Burrow::centre(b.b))
-                <= f64::from(r.look_out_reach.max(LOOK_OUT)) + 3.0
+                <= f64::from(r.look_out_reach.max(LOOK_OUT).max(if r.look_line {
+                    r.look_line_reach
+                } else {
+                    0
+                })) + 3.0
             && matches!(self.task, Task::Idle)
             && (!angry.is_empty() || (self.pearls.provoke_from.is_none() && feet != b.o))
         {
@@ -2044,6 +2271,38 @@ impl Plan {
         feet: [i32; 3],
     ) -> Option<Controls> {
         if free_slots(w) == 0 {
+            // The room for a pearl: the junk drop (`Plan::equip`) does not run while the bot
+            // stands at the burrow, and a pack of kinds the keep table has no row for never
+            // drops (race 50597271044 lane 1: 6 kills, 4 pearls on the ground at O, 0 picked).
+            let lying = w.entities.values().any(|e| {
+                e.item().is_some_and(|(k, _)| k == ItemKind::EnderPearl)
+                    && dist(e.pos, Burrow::centre(b.o)) <= r.collect_range
+            });
+            if lying
+                && w.window.is_none()
+                && w.click.is_none()
+                && w.inventory.carried.is_none()
+                && tick >= self.pearls.room_at
+                && let Some((slot, kind, n)) = room_slot(&w.inventory.slots, &r.room_kinds)
+            {
+                self.pearls.room_at = tick + ROOM_EVERY;
+                self.pearls.room_drops += 1;
+                // Mode 4 button 1: the whole stack out of its slot, as the junk drop's.
+                self.acts.push(world::Act::Click {
+                    slot,
+                    button: 1,
+                    mode: 4,
+                });
+                self.note(
+                    tick,
+                    format!("room for a pearl: drop {kind:?} from slot {slot}"),
+                    format!(
+                        "every main slot full and a pearl on the ground by O; {n} dropped, drop {} of the run",
+                        self.pearls.room_drops
+                    ),
+                );
+                return Some(Controls::default());
+            }
             self.pearl_note(
                 tick,
                 "full",
@@ -2179,6 +2438,7 @@ impl Plan {
         }
         if !self.pearls.built {
             self.pearls.built = true;
+            self.pearls.level_fails = 0;
             self.pearls.since = Some(tick);
             self.note(
                 tick,
@@ -2502,9 +2762,40 @@ impl Plan {
         let pos = w.body.map_or([0.0; 3], |x| x.pos);
         let o = Burrow::centre(b.o);
         let started = self.pearls.last_cand.or(self.pearls.since).unwrap_or(tick);
-        if tick.saturating_sub(started) < LOOK_OUT_AFTER
-            || (feet != b.o && self.pearls.look_out.is_none())
+        if feet != b.o && self.pearls.look_out.is_none() {
+            return None;
+        }
+        // The line look-out first: a calm enderman in range with no line from M or O, and a
+        // cell on a straight standable line out of O that sees it.
+        if r.look_line
+            && self.pearls.look_out.is_none()
+            && tick.saturating_sub(started) >= LOOK_LINE_AFTER
+            && tick.is_multiple_of(LOOK_LINE_EVERY)
+            && w.player.health.is_some_and(|h| h >= LOOK_LINE_HEALTH)
+            && let Some((l, id, d)) = self.line_spot(w, tick, r, b)
         {
+            self.pearls.look_out = Some((l, tick));
+            self.pearls.look_line_at = Some(tick);
+            self.pearls.provoke_from = Some(l);
+            self.pearls.look_outs += 1;
+            self.pearls.look_lines += 1;
+            self.note(
+                tick,
+                format!("line look-out at {l:?}"),
+                format!(
+                    "none in line from M or O {} ticks; calm enderman {id} {d:.1} off in line \
+                     from it; line look-out {} in the run ({} provoked)",
+                    tick.saturating_sub(started),
+                    self.pearls.look_lines,
+                    self.pearls.look_line_provokes
+                ),
+            );
+        }
+        let line = self
+            .pearls
+            .look_out
+            .is_some_and(|x| Some(x.1) == self.pearls.look_line_at);
+        if tick.saturating_sub(started) < LOOK_OUT_AFTER && self.pearls.look_out.is_none() {
             return None;
         }
         let far: Vec<[f64; 3]> = self
@@ -2514,10 +2805,11 @@ impl Plan {
             .map(|(_, p)| *p)
             .filter(|p| (25.0..=60.0).contains(&flat(*p, o)))
             .collect();
-        let c = centroid(&far)?;
+        let c = centroid(&far);
         let spot = match self.pearls.look_out {
             Some((l, _)) => l,
             None => {
+                let c = c?;
                 let (dx, dz) = (f64::from(c.0) + 0.5 - o[0], f64::from(c.2) + 0.5 - o[2]);
                 let len = (dx * dx + dz * dz).sqrt().max(1e-6);
                 let mut cells = path::Cells::new(w);
@@ -2571,7 +2863,7 @@ impl Plan {
             return Some(step_to(pos, spot).0);
         }
         let out = PearlRules {
-            provoke_max: if flat(Burrow::centre(spot), o) > f64::from(LOOK_OUT) + 0.5 {
+            provoke_max: if !line && flat(Burrow::centre(spot), o) > f64::from(LOOK_OUT) + 0.5 {
                 r.look_out_far_max
             } else {
                 r.provoke_max
@@ -2581,7 +2873,9 @@ impl Plan {
         // Out past the near look-out, a target no nearer than `look_out_far_min` to the spot: the
         // walk back is longer (the orchestrator: from 24 an angry one needs 50 ticks or more).
         let far_spot = flat(Burrow::centre(spot), o) > f64::from(LOOK_OUT) + 0.5;
-        let min = if far_spot {
+        let min = if line {
+            r.look_line_min
+        } else if far_spot {
             r.look_out_far_min
         } else {
             r.look_out_near_min
@@ -2601,6 +2895,11 @@ impl Plan {
                 self.end_look_out(tick, "none in sight from it");
                 return Some(step_to(pos, b.o).0);
             }
+            // A line look-out with its line gone, or no far ones to sweep toward: over.
+            let Some(c) = c.filter(|_| !line) else {
+                self.end_look_out(tick, "the line is gone");
+                return Some(step_to(pos, b.o).0);
+            };
             #[allow(clippy::cast_precision_loss)]
             let phase = (tick % SWEEP_TICKS) as f64 / SWEEP_TICKS as f64 * std::f64::consts::TAU;
             return Some(look(
@@ -2616,12 +2915,19 @@ impl Plan {
         self.pearls.look_out = None;
         self.pearls.provokes += 1;
         self.pearls.look_out_provokes += 1;
+        if line {
+            self.pearls.look_line_provokes += 1;
+        }
         if !self.pearls.provoked.contains(&cand.id) {
             self.pearls.provoked.push(cand.id);
         }
         self.note(
             tick,
-            format!("provoke enderman {} from the look-out", cand.id),
+            format!(
+                "provoke enderman {} from the {}look-out",
+                cand.id,
+                if line { "line " } else { "" }
+            ),
             format!(
                 "at {spot:?}, {:.1} off; {} look-out provokes of {} look-outs",
                 cand.dist, self.pearls.look_out_provokes, self.pearls.look_outs
@@ -2663,14 +2969,116 @@ impl Plan {
         } else {
             "in line (hurt, by magma or the far band)"
         };
+        let [r0, r1, r2, r3] = raised_lines(w, b.o, r);
+        let [h6, h10, h16] = raised_high(w, b.o, r);
+        let near = calm
+            .iter()
+            .filter(|c| dist(o, eye_of(c.pos)) <= r.provoke_max)
+            .count();
+        // A count for a walk-up hunt (race 50566347676: calm endermen in range at 148 of 149
+        // waits with no line): of the nearest three in range, how many a plain route from O
+        // reaches within 8, and from how many of those routes' ends the eye has a line to it.
+        let start = (b.o[0], b.o[1], b.o[2]);
+        let (mut tried, mut routed, mut lined, mut wayed) = (0u32, 0u32, 0u32, 0u32);
+        let mut way_first: Option<(usize, f64)> = None;
+        for c in calm
+            .iter()
+            .filter(|c| dist(o, eye_of(c.pos)) <= r.provoke_max)
+            .take(3)
+        {
+            tried += 1;
+            let route = path::plan(
+                w,
+                start,
+                &path::Goal::Near {
+                    pos: path::feet_cell(c.pos),
+                    range: 8.0,
+                },
+                path::Budget::Far.expansions(),
+            );
+            if route.status == path::Status::Found {
+                routed += 1;
+                let end = route.waypoints.last().copied().unwrap_or(start);
+                if line_open(w, eye_in([end.0, end.1, end.2]), eye_of(c.pos)) {
+                    lined += 1;
+                }
+                // The first cell of the way with a line to it, no nearer than `provoke_min`
+                // (race 50576303984: the end has a line 1 time in 6; a stare needs only the
+                // first cell that sees it, and the walk back from there is the cost).
+                let first = route.waypoints.iter().enumerate().find(|(_, p)| {
+                    let e = eye_in([p.0, p.1, p.2]);
+                    dist(e, eye_of(c.pos)) >= r.provoke_min && line_open(w, e, eye_of(c.pos))
+                });
+                if let Some((k, p)) = first {
+                    wayed += 1;
+                    let d = dist(o, eye_in([p.0, p.1, p.2]));
+                    if way_first.is_none_or(|(_, best)| d < best) {
+                        way_first = Some((k, d));
+                    }
+                }
+            }
+        }
+        let way = way_first.map_or_else(
+            || "none".to_owned(),
+            |(k, d)| format!("nearest after {k} waypoints, {d:.0} from O"),
+        );
         format!(
-            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up",
+            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}; raised 6 10 16: {h6} {h10} {h16}; calm within provoke_max: {near}; walk-up of {tried}: {routed} routed to within 8, {lined} with a line from the end, {wayed} with a line from the way ({way})",
             s.id,
             calm.len()
         )
     }
 
     /// The look-out given up: back to O, the wait's clock restarted.
+    /// The line look-out's spot: the nearest cell to O, on a straight line of standable cells
+    /// out of it (`LINE_HEADINGS`, up to `look_line_reach`; the look-out's own rule for a
+    /// cell), from which the eye has a line to a calm enderman `look_line_min` to
+    /// `provoke_max` off that is not skipped; with the enderman and its distance. Race
+    /// 50586088913: in 32 of 46 waits with no line from M or O a cell on the way to one in range
+    /// saw it, 25 of them within 8 of O.
+    fn line_spot(
+        &self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        b: Burrow,
+    ) -> Option<([i32; 3], i32, f64)> {
+        let mut cells = path::Cells::new(w);
+        let shell = b.shell();
+        let mut open = [true; 16];
+        for k in 1..=r.look_line_reach.max(1) {
+            for (i, h) in LINE_HEADINGS.iter().enumerate() {
+                if !open.get(i).copied().unwrap_or(false) {
+                    continue;
+                }
+                let l = line_cell(b.o, *h, k);
+                let ok = cells.standable((l[0], l[1], l[2]))
+                    && !shell.contains(&l)
+                    && !b.inside(l)
+                    && !ledge(w, (l[0], l[1], l[2]), 1);
+                if !ok {
+                    if let Some(o) = open.get_mut(i) {
+                        *o = false;
+                    }
+                    continue;
+                }
+                let seen = provoke_candidates_from(w, eye_in(l), r.look_line_min, r)
+                    .into_iter()
+                    .find(|s| {
+                        !self
+                            .pearls
+                            .tries
+                            .iter()
+                            .any(|(id, _, until)| *id == s.id && tick < *until)
+                    });
+                if let Some(s) = seen {
+                    return Some((l, s.id, s.dist));
+                }
+            }
+        }
+        None
+    }
+
     fn end_look_out(&mut self, tick: u64, why: &str) {
         self.pearls.look_out = None;
         self.pearls.provoke_from = None;
@@ -2863,6 +3271,76 @@ impl Plan {
         }
     }
 
+    /// One look of the descent to `t` (config/goals.toml `descend`): the walk there once a
+    /// ground route is found, else the next stretch of the travel tunnel (`tunnel_toward`, its
+    /// route ending with the feet in `t`): back along what the bot stands on to rock, and down
+    /// through it. `None` when the descent is over: the feet are in `t`, or there is no tunnel
+    /// (the cell is then never a target again).
+    fn descend_step(&mut self, w: &World, tick: u64, feet: [i32; 3], t: [i32; 3]) -> Option<Task> {
+        let c = (t[0], t[1], t[2]);
+        if feet == t {
+            self.pearls.descend = None;
+            self.pearls.descents.1 += 1;
+            self.note(
+                tick,
+                format!("down to the forest floor: the feet in {t:?}"),
+                format!(
+                    "descent {} of {} begun ended",
+                    self.pearls.descents.1, self.pearls.descents.0
+                ),
+            );
+            return None;
+        }
+        let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+        let routed = walk.route_now(w, tick);
+        if ground_route(routed, walk.route) {
+            self.pearls.descend = None;
+            self.pearls.descents.1 += 1;
+            self.walks += 1;
+            self.note(
+                tick,
+                format!("down to the forest floor: a ground route to {t:?}"),
+                format!("from {feet:?}; the tunnel is left"),
+            );
+            return Some(Task::Explore(walk));
+        }
+        self.expanded += walk.expanded;
+        self.travel.feet_in = Some(c);
+        let why = format!("no ground route from {feet:?}");
+        if let Some(task) = self.tunnel_toward(w, c, ("the forest floor", &why), tick) {
+            return Some(task);
+        }
+        self.pearls.descend = None;
+        if !self.pearls.refused.contains(&t) {
+            self.pearls.refused.push(t);
+        }
+        if !self.pearls.floor_tried.contains(&t) {
+            self.pearls.floor_tried.push(t);
+        }
+        self.note(
+            tick,
+            format!("down to the forest floor given up at {feet:?}"),
+            format!("no tunnel to {t:?}; the cell is no target again"),
+        );
+        None
+    }
+
+    /// The descent to `t` begun (noted and counted), and its first look.
+    fn descend_to(&mut self, w: &World, tick: u64, feet: [i32; 3], t: [i32; 3]) -> Option<Task> {
+        self.pearls.descend = Some(t);
+        self.pearls.descents.0 += 1;
+        self.note(
+            tick,
+            format!("enclosed: no ground route to {t:?}"),
+            format!(
+                "from {feet:?}, {} down; descent {} by the travel tunnel",
+                feet[1] - t[1],
+                self.pearls.descents.0
+            ),
+        );
+        self.descend_step(w, tick, feet, t)
+    }
+
     /// A walk to a seen warped nylium cell with room over it, `FLOOR_MIN` to `SITE_RADIUS` off and
     /// at least `burrow_move` from every burrow moved from, not tried before: the forest's own
     /// floor, where the next site search starts. The nearest first, two tried a call.
@@ -2915,7 +3393,8 @@ impl Plan {
             self.pearls.floor_tried.push(at);
             let c = (at[0], at[1], at[2]);
             let mut walk = Walk::new(c, Goal::Near { pos: c, range: 2.0 }, Arrive::Goal, tick);
-            if walk.route_now(w, tick) {
+            let routed = walk.route_now(w, tick);
+            if routed && (!r.descend || ground_route(routed, walk.route)) {
                 self.walks += 1;
                 self.note(
                     tick,
@@ -2923,6 +3402,9 @@ impl Plan {
                     "no burrow site here; a site is looked for from there".to_owned(),
                 );
                 return Some(Task::Explore(walk));
+            }
+            if r.descend && self.pearls.descents.0 < r.walk_tries {
+                return self.descend_to(w, tick, feet, at);
             }
         }
         None
@@ -3505,7 +3987,9 @@ impl Plan {
         }
         // Walled in where it stands (a pocket of its own from before the hunt): out by the side
         // whose floor beyond runs longest, one block at a time.
+        // Never in a descent: its staircase is shut on every side, and is the way.
         if self.pearls.burrow.is_none()
+            && !(r.descend && self.pearls.descend.is_some())
             && let Some(t) = self.unpocket(w, tick, feet)
         {
             return Some(t);
@@ -3532,6 +4016,13 @@ impl Plan {
             }
         } else {
             self.pearls.reserve_since = None;
+        }
+        if self.pearls.burrow.is_none()
+            && r.descend
+            && let Some(t) = self.pearls.descend
+            && let Some(task) = self.descend_step(w, tick, feet, t)
+        {
+            return Some(task);
         }
         if self.pearls.burrow.is_none() {
             if self.pearls.site_at.is_some_and(|t| tick < t + r.site_every) {
@@ -3563,7 +4054,35 @@ impl Plan {
                 .map(|m| (*m, move_dist(self.pearls.moves_no_kill, r.burrow_move)));
             // >>> gen-g4
             let point = self.hunt_point_now(w, &r, tick);
-            anchors.extend(supply_anchors(w, &seen, feet, away, point));
+            let level = level_asked(r.site_level, self.pearls.level_fails)
+                .then(|| {
+                    sightings_level(
+                        &level_sightings(&self.pearls.sightings, tick),
+                        Burrow::centre(feet),
+                    )
+                })
+                .flatten();
+            if let Some(l) = level
+                && (l - feet[1]).abs() > 3
+                && self
+                    .pearls
+                    .level_noted
+                    .is_none_or(|t| tick >= t + NOTE_EVERY)
+            {
+                self.pearls.level_noted = Some(tick);
+                self.pearls.level_searches += 1;
+                self.note(
+                    tick,
+                    format!("site search on the endermen's level y {l}"),
+                    format!(
+                        "the feet at y {}; {} sightings kept; search {} off the feet's level",
+                        feet[1],
+                        seen.len(),
+                        self.pearls.level_searches
+                    ),
+                );
+            }
+            anchors.extend(supply_anchors_at(w, &seen, feet, away, point, level));
             // <<< gen-g4
             let mut best: Option<(i64, Burrow)> = None;
             let mut why: Vec<(&'static str, u32)> = Vec::new();
@@ -3581,15 +4100,19 @@ impl Plan {
                     why = y;
                 }
                 if let Some(b) = f {
-                    let score = supply_score(w, &seen, b);
+                    let score = supply_score_at(w, &seen, b, level.is_some());
                     // A far anchor's site counts only with a plain route to its B now: one
                     // refused for no route cost each search 100 ticks and the build came at
                     // tick 1,640 to 4,540, not 820 (race 45572123445).
                     let reachable = a == feet || {
                         let c = (b.b[0], b.b[1], b.b[2]);
                         let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
-                        walk.route_now(w, tick)
-                    };
+                        let routed = walk.route_now(w, tick);
+                        routed && (!r.descend || ground_route(routed, walk.route))
+                    }
+                    // On the endermen's level with the tunnel to get there: the take's own
+                    // routes decide (plain, far, then the descent's tunnel).
+                    || (level.is_some() && r.descend);
                     if reachable && best.is_none_or(|(sc, _)| score > sc) {
                         best = Some((score, b));
                     }
@@ -3744,7 +4267,22 @@ impl Plan {
             if b.b != feet {
                 let c = (b.b[0], b.b[1], b.b[2]);
                 let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
-                if !walk.route_now(w, tick) {
+                let mut routed = walk.route_now(w, tick);
+                if r.descend && !ground_route(routed, walk.route) {
+                    // No ground route to B: down to it by the tunnel, the site not taken until
+                    // the feet are there (race 50500168537 lane 1: 151 sites taken on a route
+                    // that ran out of ground, each walked at three times and refused).
+                    walk = Walk::far_to(c, Goal::Block { pos: c }, tick);
+                    routed = walk.route_now(w, tick);
+                    if !ground_route(routed, walk.route) {
+                        self.pearls.site_at = None;
+                        if self.pearls.descents.0 < r.walk_tries {
+                            return self.descend_to(w, tick, feet, b.b);
+                        }
+                        routed = false;
+                    }
+                }
+                if !routed {
                     walk = Walk::far_to(c, Goal::Block { pos: c }, tick);
                     if !walk.route_now(w, tick) {
                         self.pearls.refused.push(b.b);
@@ -3805,6 +4343,16 @@ impl Plan {
                     format!("walk {} of {}", self.pearls.walks, r.walk_tries),
                 );
                 return Some(Task::Explore(walk));
+            }
+            if r.site_level {
+                self.pearls.level_fails += 1;
+                if self.pearls.level_fails == LEVEL_FAILS_MAX {
+                    self.note(
+                        tick,
+                        "site search back on the feet's level".to_owned(),
+                        format!("{LEVEL_FAILS_MAX} no-ways to a burrow with none built between"),
+                    );
+                }
             }
             self.note(
                 tick,
