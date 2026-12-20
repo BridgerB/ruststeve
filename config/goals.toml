@@ -1559,6 +1559,12 @@ roof_min_y = 60
 # there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
 # Off: the most open point, wet or dry.
 open_dry = true
+# A throw that waited this many ticks by day for open sky, its walks to open ground spent, is made
+# under the cover: an eye has no collision and flies through leaves. The wait had no end: race
+# 50660661931 lane 0 (jungle) spent its 12 walks by 21,440 and waited under the trees at
+# (-158, 63, -222) to no-progress at 44,980; race 50664773303 lane 1 the same at (-170, 63, -227).
+# 1,200 is a minute, two of the wait's notes. 0: off, the throw waits on.
+sky_wait_max = 1200
 # max_throws ends the throws only once a fix is held; with no fix, twice the cap may go. The same
 # race's lanes 1 and 3: four throws cut with no reading reached the cap with 0 lines and 13 eyes
 # held, and the planner chose nothing again (no-progress at 40,820). Off: the cap as before.
