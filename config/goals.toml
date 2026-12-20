@@ -1021,6 +1021,12 @@ ocean_wide = 64
 # at most 40 (rivers run 8 to 30 wide; a wider crossing is an ocean's).
 bridge_keep = 32
 bridge_max = 40
+# A far walk whose search ran out of ground within this many expansions counts as refused, so two
+# in a row send the leg by tunnel (TUNNEL_AFTER), which digs its own way out. Race 50596724443
+# lane 1 stood in a pocket on a peak: 288 legs "by far walk" on searches of 2 to 9 expansions,
+# every one NoPath. 0: off, until a race counts the pockets and the tunnels out. On: 64, eight
+# times the boxed-in rule's 8 and far under an open search's thousands.
+pocket_expansions = 0
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
