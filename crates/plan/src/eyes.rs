@@ -723,9 +723,30 @@ pub fn first_blocked(w: &World, feet: [f64; 3], rules: &EyeRules) -> Option<path
 /// The most open of the eight points `open_walk` out: the fewest sides of its ring blocked, then
 /// the fewest logs and leaves within `first_clear` (the first of a tie, east first).
 pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
+    open_side_untried(w, feet, rules, &[])
+}
+
+/// `open_side` over the sides whose point is not in `tried`: a walk that found no way is not
+/// asked for again. Race 50594419531 lane 0: four walks to one point 16 east of the portal in 60
+/// ticks, each NoPath, then the throw waited 20,620 ticks under the jungle's canopy. Every side
+/// tried: the feet's cell (no walk).
+pub fn open_side_untried(
+    w: &World,
+    feet: [f64; 3],
+    rules: &EyeRules,
+    tried: &[path::Cell],
+) -> path::Cell {
     let c = path::feet_cell(feet);
     sides()
         .enumerate()
+        .filter(|(_, d)| {
+            let p = path::feet_cell([
+                feet[0] + d[0] * rules.open_walk,
+                feet[1],
+                feet[2] + d[1] * rules.open_walk,
+            ]);
+            !tried.contains(&p)
+        })
         .map(|(i, d)| {
             let at = [
                 feet[0] + d[0] * rules.open_walk,
@@ -1752,6 +1773,9 @@ pub struct EyeState {
     /// Walks out from trees before the first throw (`open_side`).
     #[serde(default)]
     pub open_walks: u32,
+    /// The points the roof's walks to open sky were sent to (`open_side_untried`).
+    #[serde(default)]
+    pub open_tried: Vec<path::Cell>,
     // >>> overland and stronghold (Q4): set by `eyes_stronghold_task` once the throw spot's
     // moves are spent; the column guard then lets the throw go. Cleared at the next throw.
     #[serde(default)]
@@ -1969,7 +1993,8 @@ impl Plan {
                 && roof_over(w, path::feet_cell(feet)).is_none()
                 && self.eyes.open_walks < rules.open_walks_max
             {
-                let to = open_side(w, feet, &rules);
+                let to = open_side_untried(w, feet, &rules, &self.eyes.open_tried);
+                self.eyes.open_tried.push(to);
                 self.eyes.open_walks += 1;
                 self.note(
                     tick,
@@ -1979,8 +2004,11 @@ impl Plan {
                         why.name()
                     ),
                     format!(
-                        "no open sky over the feet by day and nothing to dig within {ROOF_REACH}; walk {} to {to:?} (walk {} of {})",
-                        rules.open_walk, self.eyes.open_walks, rules.open_walks_max
+                        "no open sky over the feet by day and nothing to dig within {ROOF_REACH}; walk {} to {to:?} (walk {} of {}; {} points tried)",
+                        rules.open_walk,
+                        self.eyes.open_walks,
+                        rules.open_walks_max,
+                        self.eyes.open_tried.len()
                     ),
                 );
                 return Some(Task::Explore(Walk::new(

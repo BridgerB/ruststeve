@@ -253,6 +253,23 @@ fn a_roof_over_the_head_is_found_for_the_dig() {
 }
 
 #[test]
+fn the_walk_to_open_sky_tries_each_side_once() {
+    use plan::eyes::open_side_untried;
+    let w = plain();
+    let r = EyeRules::default();
+    let first = open_side(&w, FEET, &r);
+    assert_eq!(open_side_untried(&w, FEET, &r, &[]), first);
+    // Each point tried is not given again: eight sides, eight points, then the feet's cell.
+    let mut tried = Vec::new();
+    for _ in 0..8 {
+        let to = open_side_untried(&w, FEET, &r, &tried);
+        assert!(!tried.contains(&to), "{to:?} twice");
+        tried.push(to);
+    }
+    assert_eq!(open_side_untried(&w, FEET, &r, &tried), (8, 64, 8));
+}
+
+#[test]
 fn the_open_side_walk_takes_a_dry_point_over_a_pool() {
     // Leaves to the east: the walk goes to a side with none near.
     let mut w = plain();
