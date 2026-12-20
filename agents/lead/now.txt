@@ -1,1 +1,1 @@
-lead 12:50 AM: restock pit fix written (dd7c5854, probe 1622; copy 13727d03 for the next races); running: 1599 jungle, 1607 mountain-portal, 1612 pearls ON, 1617 rods ON; 1618 rods OFF queued
+lead 12:49 AM: restock pit fix written (dd7c5854, probe 1620; copy 13727d03 for the next races); running: 1599 jungle, 1607 mountain-portal, 1612 pearls ON, 1617 rods ON; 1618 rods OFF queued
