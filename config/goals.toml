@@ -1116,8 +1116,10 @@ pick_tasks = 8
 # stronghold is the aim: the frontier's pack came up full (67 netherrack, 50 soul soil, warped
 # blocks and roots) and took no cobblestone from nine stair legs (race 45695074789 lane 0). 64
 # netherrack covers the overland's bridges (bridge_keep 32 and bridge_max 40).
+# RACE COPY: 256 kept. Race 50594419531 lane 1 came up with 580 netherrack, dropped nine stacks
+# of it by tick 25,120 and stood out of filler on a 42-wide lake at 45,240 (31 held, keep 32).
 junk = [
-  ["netherrack", 64], ["soul_soil", 0], ["soul_sand", 0], ["warped_roots", 0],
+  ["netherrack", 256], ["soul_soil", 0], ["soul_sand", 0], ["warped_roots", 0],
   ["crimson_roots", 0], ["warped_wart_block", 0], ["nether_wart_block", 0],
   ["warped_nylium", 0], ["crimson_nylium", 0], ["warped_fungus", 0], ["crimson_fungus", 0],
   ["gold_nugget", 0], ["quartz", 0], ["basalt", 0], ["magma_cream", 0],
