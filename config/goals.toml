@@ -1066,6 +1066,11 @@ bridge_max = 40
 # one at (-249, 62, -233) and stood there 19,660 ticks (probe 50638996941: water on every side
 # at y 62 over dirt). false: off, as before.
 wet_plants = false
+# No night hut is begun with the eyes' fix within this many blocks (a hurt bot still huts): the
+# search at the fix is underground. Race 50652761986 lane 1 (jungle) stood 150 blocks from its
+# fix at dusk, waited 11,900 ticks in a hut and met the cap two levels into the search. 192 is
+# a leg and a half. 0.0: off, a hut every night as before.
+night_push = 0.0
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0

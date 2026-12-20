@@ -28,6 +28,15 @@ use crate::path::{self, Cell, Class, Goal};
 use crate::walk::Walk;
 use crate::{Plan, Task};
 
+/// Whether a night's hut is passed over: the fix is within `push` blocks (over 0) and the bot
+/// is not hurt. The search at the fix is underground, where the night is no danger. Race
+/// 50652761986 lane 1 (jungle) stood 150 blocks from its fix at dusk (31,380), waited 11,900
+/// ticks in a hut, arrived at 44,820 and was two levels into the search at the cap.
+#[must_use]
+pub fn night_push(off: f64, push: f64, hurt: bool) -> bool {
+    push > 0.0 && off <= push && !hurt
+}
+
 /// `[overland]` in `config/goals.toml`: every number has its source there.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -56,6 +65,9 @@ pub struct OverlandRules {
     pub dev_fix: Option<[f64; 2]>,
     /// A leg's walk reads seagrass and kelp as water (`path::Cells::wet_plants`). Off: as before.
     pub wet_plants: bool,
+    /// No night hut is begun with the fix within this many blocks: the legs go on to it
+    /// (`night_push`). A hurt bot still huts. 0: off, a hut every night as before.
+    pub night_push: f64,
 }
 
 impl Default for OverlandRules {
@@ -80,6 +92,7 @@ impl Default for OverlandRules {
             around: Vec::new(),
             dev_fix: None,
             wet_plants: false,
+            night_push: 0.0,
         }
     }
 }
@@ -127,6 +140,10 @@ pub struct Hut {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct OverlandState {
+    /// The last tick a night's hut was passed over for a fix near by (`night_push`), and how
+    /// many times in the run.
+    pub pushed_at: u64,
+    pub pushes: u32,
     /// The fix walked to: its point on the plane and its error (the larger of along and across);
     /// set from `Plan.fix` (the eyes', Q3) by the caller.
     pub fix: Option<([f64; 2], f64)>,
@@ -789,6 +806,23 @@ impl Plan {
             if !night && !hurt {
                 return None;
             }
+            let off = (f64::from(feet.0) - fix[0]).hypot(f64::from(feet.2) - fix[1]);
+            if night_push(off, rules.night_push, hurt) && !self.overland.way {
+                if self.overland.pushed_at == 0 || tick >= self.overland.pushed_at + 2400 {
+                    self.overland.pushed_at = tick;
+                    self.overland.pushes += 1;
+                    self.note(
+                        tick,
+                        "overland: no hut tonight, the fix is near".to_owned(),
+                        format!(
+                            "{off:.0} blocks to the fix, within {:.0}; health {health:.1}; {} \
+                             in the run",
+                            rules.night_push, self.overland.pushes
+                        ),
+                    );
+                }
+                return None;
+            }
             let why = if night { HutWhy::Night } else { HutWhy::Hurt };
             self.overland.huts += 1;
             self.overland.leg = None;
@@ -1033,6 +1067,18 @@ fn ease(turn: f64, step: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_night_near_the_fix_is_walked_through_only_when_asked() {
+        // Ships off.
+        assert!(OverlandRules::default().night_push <= 0.0);
+        assert!(!night_push(150.0, 0.0, false));
+        // On: within the reach and not hurt.
+        assert!(night_push(150.0, 192.0, false));
+        assert!(night_push(192.0, 192.0, false));
+        assert!(!night_push(193.0, 192.0, false));
+        assert!(!night_push(150.0, 192.0, true));
+    }
+
     use super::*;
 
     #[test]
