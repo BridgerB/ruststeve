@@ -824,3 +824,10 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 4:01 PM
 - As the 3:4x PM handoff, plus: probe 1825 (why, 1798 lane 1 at 61,200) out. Output: gh run download <run> -R BridgerB/ruststeve -D <dir> -> probe-<run>/probe.log. Read what blocks the stairs at (-511, 14, -2404) and the tunnel at (-511, 14, -2403); then write the change (the plain log walk's stairs up held off during the search; the stall by what the blocks show).
 - Out: races 1804, 1817, 1821; probe 1825. 13 jobs.
+
+## HANDOFF Dec 20, 4:10 PM
+- main = e21f3c7e. Copy issue-stronghold-practice-on = 7f20d27b. OFF arm issue-stronghold-practice-wall4 = e4da0b80.
+- Out: races 1804 (main, lone bots from spawn, food), 1817 (pair ON: jungle 6x1), 1821 (pair OFF first half: jungle 4x1); probe 1828 (issue-stronghold-left-kept 372a776e: search_sidestep, off). 12 jobs.
+- At 1828 green: merge issue-stronghold-left-kept into the copy with search_sidestep = 12 (after 1817 has started: a queued race runs the head at its start, and the pair's arms must stay the same head but for wall_breaks; check 1817's head_sha first).
+- When jobs free, in order: (1) OFF arm second half (4 lanes, same as 1821); (2) run-request ci.yml issue-overland-restock-mark --priority merge-ci; (3) mountain-portal 3x1 cap 96000 on the copy.
+- Pair verdict and the branch list: as the 3:4x PM handoff.
