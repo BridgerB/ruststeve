@@ -548,3 +548,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (1:30 AM Dec 20) pearls copy 77b55b2a (room on); 1629 out. Read: room notes, pearls picked vs dropped, 'no slot for a pearl' count.
 - (1:34 AM Dec 20) probe 1627 green; 1630 = mountain-portal 2x1 on cf4c457b out.
 - (1:40 AM Dec 20) copy head eca5e283 (adds pocket_expansions 64). 1607 read: 0 of 2. Probe 1634 out. Open worry: the filler restock digs beside/under the feet on a slope and helped make lane 1's pocket; watch restock + pocket notes in 1622/1630 and drop the restock if pockets follow it.
+- (1:52 AM Dec 20) probe 1634 green.
