@@ -1066,7 +1066,7 @@ search_y = 30
 # (probes 50567922643, 50568679968). The eye's point is over the stronghold's start, so the
 # shaft at the fix is the likeliest hit. 30 (search_y or over): off, the search as before.
 # -40 keeps the stairs over the deep lava lakes (y -54 and under).
-search_floor = 30
+search_floor = -40
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
@@ -1393,7 +1393,7 @@ ring_from = 10
 ring_to = 14
 ring_up = 10.0
 open_walk = 16.0
-open_walks_max = 12
+open_walks_max = 4
 # At most 4 throws (the plan, 19c.6: 0.8 eyes lost at one in five).
 max_throws = 4
 # With no fix yet and the lines' crossing behind a throw, the oldest lines are dropped (the newest
@@ -1436,7 +1436,7 @@ roof_min_y = 60
 # lanes 1 and 3: the most open point 16 out lay in a pool at (-93, 63, -166); each throw begun
 # there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
 # Off: the most open point, wet or dry.
-open_dry = false
+open_dry = true
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to
