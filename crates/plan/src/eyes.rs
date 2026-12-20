@@ -84,6 +84,9 @@ pub struct EyeRules {
     /// cells under them).
     #[serde(default)]
     pub open_dry: bool,
+    /// `max_throws` ends the throws only once a fix is held; with none, twice as many may go.
+    #[serde(default)]
+    pub cap_needs_fix: bool,
 }
 
 impl Default for EyeRules {
@@ -139,6 +142,7 @@ impl Default for EyeRules {
             roof_digs: 0,
             roof_min_y: 60,
             open_dry: false,
+            cap_needs_fix: false,
         }
     }
 }
@@ -454,7 +458,7 @@ pub struct Known<'a> {
 /// line's throw and `baseline_across` off it; with a fix, within `refine_from` of it from a spot
 /// `respot` from every earlier one, once out there and once more within `final_within`.
 pub fn due(rules: &EyeRules, k: &Known<'_>, feet: [f64; 2]) -> Option<Why> {
-    if k.thrown >= rules.max_throws || k.frames_seen {
+    if throws_capped(rules, k.thrown, k.fix.is_some()) || k.frames_seen {
         return None;
     }
     let Some(fix) = k.fix else {
@@ -479,6 +483,19 @@ pub fn due(rules: &EyeRules, k: &Known<'_>, feet: [f64; 2]) -> Option<Why> {
         (false, _) => Some(Why::Refine),
         (true, true) => Some(Why::Final),
         (true, false) => None,
+    }
+}
+
+/// Whether the throws are over: `max_throws` used; with `cap_needs_fix`, only once a fix is
+/// held, and with none at twice the cap. Race 50560223331 lanes 1 and 3: four throws begun afloat
+/// were cut with no reading, the cap was reached with 0 lines and 13 eyes held, and nothing was
+/// chosen again to no-progress.
+#[must_use]
+pub fn throws_capped(rules: &EyeRules, thrown: u32, fix: bool) -> bool {
+    if rules.cap_needs_fix && !fix {
+        thrown >= rules.max_throws.saturating_mul(2)
+    } else {
+        thrown >= rules.max_throws
     }
 }
 
