@@ -766,3 +766,10 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At 1793 green (and 1790 green): race the copy: jungle 3x1 cap 72000 and mountain-portal 3x1 cap 96000. Counts: "bridge block laid at" by height, "overland: no turn while afloat", "under cover, the wait for open sky is over" (and whether that throw gives a line), "stronghold wall broken" (and columns), corridor walks, arrivals, levels.
 - 1793 red: fix the merge on the copy, push, probe again.
 - night_push: flat on 1 bot; one more jungle count, then drop.
+
+## HANDOFF Dec 20, 1:28 PM
+- main = e21f3c7e. Copy issue-stronghold-practice-on = b1244dce.
+- Out: races 1783 (mountain-portal, copy b7470160: hold_share only), 1797 (jungle 3x1 cap 72000, copy b1244dce), 1798 (mountain-portal 3x1 cap 96000, copy b1244dce).
+- Counts for 1797/1798: "bridge block laid at" by height, "overland: no turn while afloat", "under cover, the wait for open sky is over" (and whether that throw gives a line), "stronghold wall broken" (and columns), corridor walks, arrivals, levels, "no hut tonight".
+- Branches green on probes, off, waiting on a race count before CI: issue-overland-bridge-air 7d6f8e8d, issue-overland-afloat-turn a26eba0a, issue-eyes-sky-wait 648c3658, issue-overland-hold-near e3533330 (all need main e21f3c7e merged in before CI).
+- A probe on the copy fails 2 keep tests by design (its keep.toml numbers): read clippy's result only.

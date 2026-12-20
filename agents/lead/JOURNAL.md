@@ -762,3 +762,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 1:12 PM: probe 1790 green (sky wait, off)
 - Run 50672976582 green on issue-eyes-sky-wait 648c3658: clippy and plan tests. The copy's races still wait on probe 1793 (queued behind the 1 PM sprint).
+
+## Dec 20, 1:28 PM: probe 1793 on the copy: it compiles; 2 keep tests fail on the copy's own numbers; races 1797 and 1798
+- Run 50674925330: clippy over plan and results passed (the three merges compile). Tests: 193 of 195; the two failures are keep::tests::a_legs_need_is_the_largest_count_in_its_span (256, not 192) and keep::tests::the_contexts_keep_the_old_gates (Some(256), not Some(64)): both assert main's keep.toml numbers, and the copy sets netherrack to 256 under stronghold_aim on purpose. Not a merge fault; the copy is never merged.
+- Race requests on copy b1244dce: 1797 jungle 3x1 cap 72000, 1798 mountain-portal 3x1 cap 96000. With 1783 that is 9 jobs.

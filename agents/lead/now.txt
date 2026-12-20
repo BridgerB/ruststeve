@@ -1,1 +1,1 @@
-1:12 PM Dec 20: probe 1790 green. Out: race 1783; probe 1793 (the copy b1244dce). Copy races after 1793 green.
+1:28 PM Dec 20: copy b1244dce compiles. Out: races 1783, 1797 (jungle), 1798 (mountain-portal).
