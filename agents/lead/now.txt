@@ -1,1 +1,1 @@
-lead 10:03 PM: 13 jobs queued, none started (1576 jungle, 1577 mountain-portal, 1582 pearls count); local: no-iron cause read, no new iron row (dropped Dec 18); rods second pair when jobs free
+lead 11:04 PM: 1576 jungle in flight: new level note fired (bound, no brick seen: stairs drifted 43 off the fix); corridor walk x-ray fault fixed (08b003ae); 1577, 1582 running; rods ON arm 1589 queued
