@@ -587,3 +587,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Probe 50639831597 green on issue-overland-wet-plants 31f7e004. Merged into the race copy with `wet_plants = true` there only (goals.toml conflict resolved by script, no markers left): issue-stronghold-practice-on 897b5607.
 - Request 1721: jungle 3x1 on the copy (cap 72000). Count: bots ending a walk in seagrass (senses "in seagrass"), "a pocket: out of ground" notes, arrivals at the fix, "leg left" and "wall left" notes.
 - Probe 1717 (restock reach) still running; merged into the copy when green.
+
+## Dec 20, 8:03 AM: probe 1717 green, restock reach in the copy; stairs edge step written
+- Probe 50639633635 green on issue-overland-filler 2b482f9d. Merged into the race copy: issue-stronghold-practice-on e9733912. Race 1721 (jungle 3x1) is queued and runs this head.
+- New branch issue-stairs-edge-step d1b9070a (off main 08f7729c): `stairs::edge_step(on, on_ground, floor_under)`; a step whose walk fails with the body on the ground and nothing solid under the feet's own cell is steered straight (the direct step a routed tunnel already uses). Switch `[home] stairs_edge_step = false` (ships off), set on each Stairs task by the plan; note "stairs: a step steered straight from an edge", counted in `edge_steps`. Test `a_stairs_step_from_an_edge_is_steered_only_when_asked`. Probe 1723 out. Not in the copy yet.

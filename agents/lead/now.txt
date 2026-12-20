@@ -1,1 +1,1 @@
-8:00 AM Dec 20: wet_plants on in copy 897b5607; jungle race 1721 out; 1704 running; probe 1717 running.
+8:03 AM Dec 20: restock reach in the copy; stairs edge step on issue-stairs-edge-step d1b9070a, probe 1723. Out: 1704, 1721, 1723.
