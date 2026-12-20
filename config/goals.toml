@@ -912,7 +912,7 @@ look_line_min = 10.0
 # brick fences and a ladder in a full pack, killed 6 endermen and picked up 0 of the 4 pearls that
 # lay 0.0 to 0.6 from O. No stage after the forest uses any of them. Empty: off, until a race
 # counts the drops and the pearls picked.
-room_kinds = []
+room_kinds = ["pointed_dripstone", "dripstone_block", "nether_brick_fence", "ladder", "furnace"]
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
