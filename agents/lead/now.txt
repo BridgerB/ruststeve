@@ -1,1 +1,1 @@
-lead 11:04 PM: 1576 jungle in flight: new level note fired (bound, no brick seen: stairs drifted 43 off the fix); corridor walk x-ray fault fixed (08b003ae); 1577, 1582 running; rods ON arm 1589 queued
+lead 11:02 PM: search stairs now hold within 12 of the fix (febb2d94) + corridor sight gate, merged b3a9bef0, probe 1590 queued; running 1576 jungle, 1577 mountain-portal, 1582 pearls count; 1589 rods ON arm queued
