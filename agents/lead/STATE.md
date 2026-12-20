@@ -674,5 +674,5 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods leg: portal_back written (off); its race needs a prewall snapshot start (asked in ask.txt). Next read on that leg: the food stock before the descent (3 of 8 idle bots starving underground).
 
 ## HANDOFF Dec 20, 10:09 AM
-- main ddba926e. Race copy a2006ea4. Runs out: 1743 (jungle 3x1, copy 64be9d9b), 1750 (CI issue-overland-wet-plants c56c0e52), 1752 (probe issue-portal-way-back 6ace72c5), 1753 (mountain-portal 3x1, copy a2006ea4).
+- main ddba926e. Race copy a2006ea4. Runs out: 1743 (jungle 3x1, copy 64be9d9b), 1750 (CI issue-overland-wet-plants c56c0e52), 1752 (probe issue-portal-way-back 6ace72c5), 1754 (mountain-portal 3x1, copy a2006ea4).
 - To do on issue-overland-filler before its CI: the dirt keep row (keep.toml, when stronghold_aim, to filler_to) so the restock's dirt is not dropped.

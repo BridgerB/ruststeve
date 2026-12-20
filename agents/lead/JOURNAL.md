@@ -658,5 +658,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Lane 0: "overland arrived at the fix" at 34,540 (the earliest on this world; 49,420 to 51,280 before), then 1,038 "stronghold search stairs down" legs from one cell (-504, 35, -2419), standing in its own bed, to no-progress at 60,040. The stairs_stalled fix (c9099a78) was not in this head; it is in the copy now.
 - Lane 1: never arrived: 260 blocks off at 56,760, then turned away (415 at 77,060), cap at (13, 67, -2166). Its restocks took about 17,000 ticks and kept little: 41 digs for +17 and 41 for +38, because the keep table dropped dirt 38 times as surplus over 16 while the restock dug it. Copy only: config/keep.toml dirt kept to 160 while the stronghold is the aim (a2006ea4). For main this belongs in the filler branch with the restock.
 - The edge step fired 0 times (neither lane stood on an edge at the start cave this time).
-- Request 1753: mountain-portal 3x1 on copy a2006ea4 (stalled stairs, step down 8, dirt kept).
+- Request 1754: mountain-portal 3x1 on copy a2006ea4 (stalled stairs, step down 8, dirt kept).
 - Mountain-portal on copies: 16 bots, 4 arrived, 1 level picked, 0 passed.
