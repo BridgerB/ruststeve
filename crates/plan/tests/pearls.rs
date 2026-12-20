@@ -1173,8 +1173,9 @@ fn the_level_is_named_by_the_latest_sightings() {
 }
 
 #[test]
-fn the_room_for_a_pearl_ships_off_and_drops_only_listed_main_stacks() {
+fn the_room_for_a_pearl_drops_only_listed_main_stacks() {
     use plan::pearls::room_slot;
+    // The compiled default is off; config/goals.toml names the kinds.
     assert!(PearlRules::default().room_kinds.is_empty());
     let mut slots = std::collections::BTreeMap::new();
     // A furnace on the hotbar's armour side (slot 5 is no main slot), a sword, dripstone, furnaces.
