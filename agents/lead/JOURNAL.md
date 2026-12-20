@@ -785,3 +785,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 2:31 PM: probe 1808 red (my compile error), fixed, probe 1810
 - Run 50682317629: error E0063, missing field sky_from in the one Shaft initializer (arrival.rs:686): I added the field and not its initializer. Fixed on issue-arrival-shaft-sky 5e7d1ab5 (sky_from: None). Probe request 1810.
+
+## Dec 20, 2:37 PM: probe 1806 green (restock ticks are not walking); copy 24155f8f
+- Run 50681896997 green on issue-overland-restock-mark b16b1eff. Merged into the copy (clean): issue-stronghold-practice-on 24155f8f. Races 1797 and 1798 began on b1244dce and do not have it.
+- Its CI (7 jobs) waits: I hold 11 jobs with the sprint running, 13 is the bound. Request it when 1797 or 1798 ends.

@@ -788,3 +788,11 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1797/1798 counts as before; in 1798 also read whether a restock's dig was cut by a turn (this copy has not the fix) before reading hold_share.
 - Branches green on probes, off, waiting on a race count before CI: issue-overland-bridge-air 7d6f8e8d, issue-overland-afloat-turn a26eba0a, issue-eyes-sky-wait 648c3658, issue-overland-hold-near e3533330.
 - Time sinks seen and not touched: three night huts of about 11,900 ticks a run on mountain-portal; restocks before every leg with filler_min 104.
+
+## HANDOFF Dec 20, 2:37 PM
+- main = e21f3c7e. Copy issue-stronghold-practice-on = 24155f8f (b1244dce + restock-mark).
+- Out: races 1797 (jungle 3x1, ran b1244dce), 1798 (mountain-portal 3x1 cap 96000, ran b1244dce), 1804 (main, 4 lone bots from spawn, seed fresh-133717247670192304, cap 60000: food); probe 1810 (issue-arrival-shaft-sky 5e7d1ab5). 11 jobs.
+- When a race ends (jobs free): run-request ci.yml issue-overland-restock-mark --priority merge-ci; green: PR (body to agents/lead/pr-issue-overland-restock-mark.md), ready.txt, director/verified.txt, merge.
+- At 1810 green: merge issue-arrival-shaft-sky into the copy with shaft_sky_rises = 4.
+- 1797/1798 counts as before; in 1798 check for turns that cut a restock's dig before reading hold_share.
+- Branches green on probes, off, waiting on a race count before CI: issue-overland-bridge-air 7d6f8e8d, issue-overland-afloat-turn a26eba0a, issue-eyes-sky-wait 648c3658, issue-overland-hold-near e3533330.

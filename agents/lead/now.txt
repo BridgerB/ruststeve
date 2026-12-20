@@ -1,1 +1,1 @@
-2:31 PM Dec 20: probe 1808 red (missing initializer), fixed 5e7d1ab5, probe 1810. Out: races 1797, 1798, 1804; probes 1806, 1810.
+2:37 PM Dec 20: probe 1806 green; copy 24155f8f. Out: races 1797, 1798, 1804; probe 1810. restock-mark CI when jobs free.
