@@ -602,3 +602,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 7:23 AM
 - main 08f7729c. Race copy 4991d31d (leg left + left bricks kept). Runs out: 1689, 1691 (older copies), 1704 (mountain-portal 3x1, queued, will run 4991d31d; check head_sha when read).
 - Next: read 1689/1691/1704; then CI for issue-stronghold-left-kept (merge main first) once a race counts it and my jobs fit under 13.
+
+## HANDOFF Dec 20, 7:50 AM
+- main 08f7729c. Race copy 4991d31d. Runs out: 1689 (mountain-portal 2x1, older copy), 1704 (mountain-portal 3x1, running, run 50637112185), 1714 (why probe: 1691 lane 1 at (-249,62,-233), tick 30000).
+- 1691 read. Next fixes: (a) the pocket in a river (seagrass cell): act on the pocket, from the why probe's view; (b) lane 0's fix with err 61 after a lost eye 2 (read the eyes code: is a 2-line fix with one lost eye trusted?); (c) lane 2 never entered the masonry: 14 corridor walks with no way.
