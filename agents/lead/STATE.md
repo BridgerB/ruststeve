@@ -481,4 +481,4 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - 1520 read: lane 2 ARRIVED at the fix at 51,040 (shore followed with ocean_wide 41) and searched 21,000 ticks with no stone brick seen; lanes 1 and 3 idled after 12 open-ground walks into a pool; lane 0 shore loop. 0 of 4 pass.
 - NEXT (local): on issue-eyes-roof: open-ground/open-sky walk target must be dry (no swum cells on its route) and a spent walk budget must not idle (throw where it stands / go on). Then a why probe on 1520 lane 2: `gh run download 50560223331 -n race-50560223331-lane-2 -D lane && cargo build -q --release -p replay --bin why && ./target/release/why lane/rs-l02-b00.rsr --at 71000 --blocks 96,30,-1632 --radius 48 --ys 0,60 --force` to see where the stone bricks are against the spiral at y 30.
 - The copy for the next arm: ocean_wide 41 kept, open_walks_max back to 4, bridge_fits off.
-- OUT now: 1534 pearls arm 2 (running), 1527 kit budget firing run 2 (running). 12 jobs.
+- OUT now: 1534 pearls arm 2 (running), 1527 kit budget firing run 2 (running), 1541 why probe on 1520 lane 2 (requested already; do not request again). 13 jobs.
