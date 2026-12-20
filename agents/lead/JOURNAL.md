@@ -792,3 +792,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 2:43 PM: probe 1810 green (shaft into the sky, off); copy 7f20d27b
 - Run 50682749899 green on issue-arrival-shaft-sky 5e7d1ab5. Merged into the copy (clean) with shaft_sky_rises = 4: issue-stronghold-practice-on 7f20d27b. Not compiled as a merge; the next copy race's build is its check (both merges since b1244dce were clean).
+
+## Dec 20, 3:00 PM: 1797 while it runs (jungle, copy b1244dce, 3x1): 2 of 3 in the portal room by 59,200
+- Read from the release's evidence at tick 60,000 (race 50679514287 still running; the final read follows its message).
+- Lane 0: arrived 32,340 (the earliest jungle arrival yet; before: 44,820 to 69,520). Level y -44 from bricks seen at (88, -41, -1622), at 40,840. 24 walls broken (the whole new budget). "end portal frame seen at 101,-38,-1581" at 54,340: stage stronghold; "portal room found: ring centre [99, -38, -1580] (8 frames seen...)" 54,440; stage portal_room 55,000; "end kit: begun".
+- Lane 1: arrived 33,960. Level y -36 (bricks at (94, -37, -1618)) at 43,000, steps down to -40 at 52,220, 24 walls broken; frame seen 58,500, stage portal_room 59,200.
+- Lane 2: arrived 50,220, level y -24 at 58,400, 10 walls broken so far, still searching.
+- So with wall_breaks 24 the search finds the room from a level picked off the bricks, in about 14,000 ticks after the level, on both bots that had the time. Jungle on copies before this race: 2 passes in 32 bots.
+- Not yet counted (final read): bridge heights, "no turn while afloat", "under cover", why the arrivals came 12,000 ticks sooner.

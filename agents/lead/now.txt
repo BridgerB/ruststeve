@@ -1,1 +1,1 @@
-2:43 PM Dec 20: probe 1810 green; copy 7f20d27b. Out: races 1797, 1798, 1804. restock-mark CI when jobs free.
+3:00 PM Dec 20: 1797 at tick 60,000: 2 of 3 in the portal room (wall_breaks 24). Out: races 1797, 1798, 1804.
