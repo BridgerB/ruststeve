@@ -1,1 +1,1 @@
-4:40 AM Dec 20: probe 1674 green. Out: 1662, 1669 (jungle), 1675 (mountain, copy e0b4a4b3).
+4:58 AM Dec 20: 1662: second stronghold + portal_room pass, and two brick-picked levels on jungle (y -26, y -38; bound -40 not used). Mountain proof pending in 1675. Out: 1669 (jungle), 1675 (mountain).
