@@ -698,6 +698,7 @@ impl Plan {
                     sides: 0,
                     sides_all: 0,
                     cursor_at: None,
+                    sky_from: None,
                     stop_at,
                 });
                 self.note(
