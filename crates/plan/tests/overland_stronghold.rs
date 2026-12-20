@@ -867,6 +867,20 @@ fn the_search_level_comes_from_the_bricks_the_stairs_expose() {
 }
 
 #[test]
+fn the_search_reaches_further_for_wood_only_while_it_wants_pickaxes() {
+    use plan::stronghold::{StrongholdRules, wood_reach};
+    assert_eq!(
+        StrongholdRules::default().tools_wood_reach,
+        24,
+        "ships as before"
+    );
+    assert_eq!(wood_reach(0, 24, 64), 24, "the trip home is not changed");
+    assert_eq!(wood_reach(270, 24, 64), 64);
+    assert_eq!(wood_reach(270, 24, 24), 24);
+    assert_eq!(wood_reach(270, 24, 8), 24, "never under the trip's reach");
+}
+
+#[test]
 fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
     use plan::stronghold::tools_step;
     // As before: only before the first leg, only under the open sky.
