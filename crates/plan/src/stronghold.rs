@@ -375,6 +375,19 @@ pub fn descent_dir(feet: Cell, target: Cell, centre: Cell, approach: i32) -> (i3
     }
 }
 
+/// A spiral leg's tunnel may rise this far over the spiral's level (a portal room's cap is its
+/// floor + 6, `tunnel_toward_capped`), and a leg is reached no farther than this from it in height.
+pub const SPIRAL_OVER: i32 = 6;
+
+/// Whether a spiral leg toward `t` is reached at `feet`: within 4 on the plane; with `level`
+/// (the level read from sight) also within `SPIRAL_OVER` of its height. Race 50584521107 lane 3
+/// (mountain-portal): the level was y -39, the first leg's tunnel climbed to the surface and
+/// legs 2 to 8 were "reached" at y 62 to 72, 100 over the level, with nothing seen.
+#[must_use]
+pub fn leg_reached(feet: Cell, t: Cell, level: bool) -> bool {
+    path::octile(feet, t) <= 4.0 && (!level || (feet.1 - t.1).abs() <= SPIRAL_OVER)
+}
+
 /// The search's stairs stay within this of the fix on the plane (`stairs_dir`): the look for
 /// bricks reaches `SEARCH_RADIUS` 24, so half of it keeps the fix's column in sight.
 pub const STAIRS_HOLD: i32 = 12;
@@ -1300,7 +1313,11 @@ impl Plan {
             return None;
         }
         let target = match self.stronghold.spiral_target {
-            Some(t) if path::octile(feet, t) > 4.0 && !self.refused_now(t, tick) => t,
+            Some(t)
+                if !leg_reached(feet, t, floor < rules.search_y) && !self.refused_now(t, tick) =>
+            {
+                t
+            }
             Some(_) | None => {
                 let n = self.stronghold.spiral;
                 self.stronghold.spiral += 1;
@@ -1320,7 +1337,20 @@ impl Plan {
             }
         };
         let why = "the stronghold search's spiral".to_owned();
-        if let Some(t) = self.tunnel_toward(w, target, ("the search", &why), tick) {
+        // With the level read from sight the leg's tunnel is topped `SPIRAL_OVER` over it: a
+        // free route climbed to the surface and the legs were walked there.
+        let tunnel = if floor < rules.search_y {
+            self.tunnel_toward_capped(
+                w,
+                target,
+                centre.1 + SPIRAL_OVER,
+                ("the search", &why),
+                tick,
+            )
+        } else {
+            self.tunnel_toward(w, target, ("the search", &why), tick)
+        };
+        if let Some(t) = tunnel {
             return Some(t);
         }
         self.stronghold.spiral_target = None;
