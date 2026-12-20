@@ -571,3 +571,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (4:58 AM Dec 20) 1662 read: brick-picked levels shown on jungle twice; 2 passes of 14 jungle bots. Merge of search-floor + corridors waits only on a mountain-portal level note (1675). Next walls on jungle: the canopy wait (1 of 3 bots each race), frames not seen from the corridors (lane 0), portal_room > armed needs time (cap).
 - (5:00 AM Dec 20) 1681 = mountain-portal 3x1 on e0b4a4b3 out.
 - (5:39 AM Dec 20) copy head ca2ad643. why probe 1686 out: read its block view of (-189,64,-188) before touching the open-sky walk again. Output: gh run download <run> -R BridgerB/ruststeve -D <dir> (probe.log).
+- (5:44 AM Dec 20) copy head 5e6f9edd; corridors 9bfb75fa (probe 1688 out). 1681 runs head e0b4a4b3 (without the stairs turn). If 1681 shows no level note either, race mountain-portal again on 5e6f9edd with a longer cap (the arrival is at ~50,000 of 72,000; minutes >= cap/1200 + 20).

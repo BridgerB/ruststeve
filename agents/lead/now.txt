@@ -1,1 +1,1 @@
-5:39 AM Dec 20: 1669 read 0 of 2 (filler short with long bridges; one bot boxed at the portal). why probe 1686 out for the boxed bot; copy ca2ad643 (bigger restock). Out: 1675, 1681 (mountain), probe 1686.
+5:44 AM Dec 20: 1675 read: mountain bot got wood and stone pickaxes, went down to y 9, then repeated one blocked stairs heading to the cap (fixed 9bfb75fa). Still no level note on mountain-portal. Out: 1681 (mountain, head e0b4a4b3), probes 1686 (why), 1688.
