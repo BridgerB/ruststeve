@@ -121,8 +121,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_kit_switches_ship_off_and_gate_their_rules() {
-        let off = KitRules::parse(SHIELD_TOML).unwrap();
+    fn the_kit_switches_ship_on_and_gate_their_rules() {
+        let shipped = KitRules::parse(SHIELD_TOML).unwrap();
+        assert!(shipped.press_free && shipped.table_stays);
+        // A file with no [kit] is the kit as before.
+        let off = KitRules::parse("[arrival]\nportal_clear = 4\n").unwrap();
         assert_eq!(off, KitRules::default());
         assert!(!press_free(&off, true));
         assert!(!table_stays(&off, true, true, true, true));
