@@ -14,3 +14,4 @@
 2026-12-20 issue-pearls-room de81e1ff 50614225102 agents/lead/pr-issue-pearls-room.md #517 (room_kinds ON; descend, site_level, look_line off; CI requested via the scheduler; merged, main c2928940)
 2026-12-20 issue-stronghold-corridors 2f6f9f6c 50633554921 agents/lead/pr-issue-stronghold-corridors.md #518 (switches off: search_floor 30, corridor_walks 0; CI requested via the scheduler; merged, main 08f7729c)
 2026-12-20 issue-eyes-roof 96c948fd 50649093539 agents/lead/pr-issue-eyes-roof.md #519 (switches off: roof_digs 0, open_dry false, cap_needs_fix false; CI requested via the scheduler; merged, main ddba926e)
+2026-12-20 issue-overland-wet-plants c56c0e52 50655293295 agents/lead/pr-issue-overland-wet-plants.md #523 (switch off: wet_plants false; CI requested via the scheduler; merged, main e17c1caf)

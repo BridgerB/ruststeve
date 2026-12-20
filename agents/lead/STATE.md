@@ -681,3 +681,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main ddba926e. Race copy a2006ea4 (its dirt keep row is dead, see journal). Runs out: 1743 (jungle 3x1), 1750 (CI issue-overland-wet-plants c56c0e52), 1754 (mountain-portal 3x1), 1756 (probe issue-overland-filler 0a61c70d).
 - At 1756 green: on the copy delete the "RACE COPY ... dirt" row in config/keep.toml, merge issue-overland-filler in (grep conflict markers), next race counts dirt drops against restock digs.
 - issue-portal-way-back 6ace72c5: probe green; waits on the manager (prewall snapshot start).
+
+## HANDOFF Dec 20, 10:26 AM
+- main e17c1caf (PR #523 merged). Race copy a2006ea4. Runs out: 1743 (jungle 3x1), 1754 (mountain-portal 3x1), 1756 (probe issue-overland-filler 0a61c70d).
+- Next toward main (each: merge main e17c1caf in, CI, off): left-kept 23caabfc (after 1743), filler 0a61c70d (after 1756 and a race), edge-step d1b9070a, pocket d18886d8, portal-way-back 6ace72c5 (waits on a snapshot start).
