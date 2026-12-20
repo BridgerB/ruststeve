@@ -1,1 +1,1 @@
-lead 7:32 PM: probe 1545 green; throw cap fix 1e27e799 (probe 1552), copy 8bb067c3; queued: 1548 stronghold arm 3; running: 1534 pearls arm 2, 1527 kit budget run 2
+lead 7:34 PM: 1527 read: 2 of 3 Nether entrants carry a shield with the kit fix on (main: 0 of 41); CI 1553 out toward a PR; running: 1548 stronghold arm 3, 1534 pearls arm 2, 1552 probe
