@@ -57,6 +57,8 @@ pub struct OverlandRules {
     /// Development only (a dev start's race before the eyes' fix exists): a fix (x, z) used
     /// while none is held, noted as such. Never set on a merged branch.
     pub dev_fix: Option<[f64; 2]>,
+    /// A leg's walk reads seagrass and kelp as water (`path::Cells::wet_plants`). Off: as before.
+    pub wet_plants: bool,
 }
 
 impl Default for OverlandRules {
@@ -81,6 +83,7 @@ impl Default for OverlandRules {
             scan_step: 8,
             around: Vec::new(),
             dev_fix: None,
+            wet_plants: false,
         }
     }
 }
@@ -701,6 +704,7 @@ impl Plan {
         let mut walk = Walk::far_to(leg.target, goal, tick);
         walk.more.keep = Some(rules.bridge_keep);
         walk.more.water = true;
+        walk.more.wet_plants = rules.wet_plants;
         let ok = walk.route_now(w, tick);
         self.expanded += walk.expanded;
         let bridges = walk.bridges_ahead();
@@ -1047,7 +1051,7 @@ impl Plan {
     /// One wall cell dug out of an enclosure: on the axis toward `to` first, then the other three,
     /// the head's cell before the feet's; never a block a silverfish hides in, a liquid's
     /// neighbour or the furnace. `None` with none to dig (noted).
-    fn overland_dig_out(&mut self, w: &World, to: Cell, tick: u64) -> Option<Task> {
+    pub(crate) fn overland_dig_out(&mut self, w: &World, to: Cell, tick: u64) -> Option<Task> {
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
         let first = crate::stronghold::axis_toward(feet, to);
