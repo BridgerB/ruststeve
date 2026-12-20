@@ -563,3 +563,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (3:33 AM Dec 20) pearls copy head 94768471.
 - (3:48 AM Dec 20) main = c2928940 (#517). Pearls NEXT: the kill rate (3.75 a bot); lane 3's late first burrow (site search no-way); branches issue-pearls-descend / look-line are on main as code (off), their remote branches are stale.
 - (Dec 20) 1662 = jungle 3x1 on copy 67393c7f out.
+- (4:02 AM Dec 20) copy head fa2cde2a; issue-stronghold-corridors 4dc8fd35 (probe 1666 out). READ FIRST at 1651's finish: lane 1's 'stronghold search at depth' note (level picked: bricks or bottom) on mountain-portal.

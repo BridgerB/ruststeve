@@ -1,1 +1,1 @@
-3:48 AM Dec 20: PR #517 merged (main c2928940): pearls room ON. Out: 1647 (jungle, last lane), 1651 (mountain).
+4:02 AM Dec 20: mountain-portal bot ARRIVED at the fix in 1651 (bridges up to 26); level pick pending. Jungle 1647: a bot out of pickaxes at the surface (fixed 4dc8fd35, probe 1666). Copy fa2cde2a. Out: 1647, 1651, 1662.
