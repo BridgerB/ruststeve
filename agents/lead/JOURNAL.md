@@ -707,3 +707,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - issue-overland-filler: main e17c1caf merged in (goals.toml conflict, both blocks kept by script, no markers): head 3162e96c. CI request 1776. PR body drafted: agents/lead/pr-issue-overland-filler.md (ships off).
 - A mistake to note: I chained merge, push and the CI request in one command; the merge conflicted, the chain went on and CI was requested on the unmerged head 0a61c70d as request 1775. Cancelled it before it ran (tools/run-mine cancel 1775), then did the steps one at a time. One command a step for merges.
 - Jungle tally on copies: 27 bots, 14 arrived, 10 with a level from bricks, 2 passed.
+
+## Dec 20, 12:05 PM: the hold tightens near the fix (off), probe 1778
+- From 1754 lane 0 (race 50656613726, mountain-portal): 183 blocks off its fix, turned by the progress rule out to 457 off before the hold of 256 dropped the turn; 25,000 ticks from 185 off to arrival.
+- issue-overland-hold-near e3533330 (main e17c1caf merged in): `[overland] hold_share` (0.0 = off) and `hold_for(hold, share, nearest, leg_min)`: the hold is at most that share of the nearest the way came, never under leg_min, never over hold_near. Test lines in the_way_holds_the_nearest_it_came. Probe request 1778 (clippy + plan tests).
+- CI 1776 on issue-overland-filler 3162e96c started as run 50667114081.

@@ -713,3 +713,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main e17c1caf. Race copy 98f8190b. Runs out: 1762 (jungle 3x1 at cap 96000), 1767 (jungle 2x1, night push), 1776 (CI issue-overland-filler 3162e96c). 15 jobs until CI ends: nothing more before then; the sprint is at 1 PM.
 - At 1776 green: PR from agents/lead/pr-issue-overland-filler.md, ready.txt, verified.txt `issue-overland-filler 3162e96c`, merge.
 - Merges: one command a step (merge, read the result, then push, then request).
+
+## HANDOFF Dec 20, 12:05 PM
+- Out: races 1762 (jungle 3x1 cap 96000, copy 5395f9a7), 1767 (jungle 2x1, copy 98f8190b, night_push count); CI 1776 (issue-overland-filler 3162e96c, run 50667114081); probe 1778 (issue-overland-hold-near e3533330, hold_share off).
+- At 1776 green: PR from agents/lead/pr-issue-overland-filler.md, ready.txt, director/verified.txt, merge.
+- At 1778 green: merge issue-overland-hold-near into the copy issue-stronghold-practice-on with hold_share = 0.5, race mountain-portal 3x1 cap 96000; count turns dropped by the hold and the ticks from 512 off to arrival (1754 lane 0: about 49,000).
+- Then: lane 2's start country on mountain-portal (286 walks refused).
