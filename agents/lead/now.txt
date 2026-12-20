@@ -1,1 +1,1 @@
-lead 7:01 PM: eyes open_dry fix ac9de21e, probe 1542 out; running: 1534 pearls arm 2, 1527 kit budget firing run 2; queued: 1541 why probe (stronghold search)
+lead 7:07 PM: why 1541 read: no stone brick within 48 of the fix at y 0-60, the search level is wrong; why 1543 (below y 0) out; running: 1534 pearls arm 2, 1527 kit budget firing run 2, 1542 probe

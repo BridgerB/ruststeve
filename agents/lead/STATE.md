@@ -485,4 +485,5 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 
 ### Addendum (Dec 19, 7:01 PM Denver) stronghold (adds to 6:59 PM)
 - issue-eyes-roof ac9de21e: [eyes] open_dry (off). Probe 1542 out. Still to read: why the planner chooses nothing after a cut first throw with open_walks spent (1520 lanes 1, 3 from 21,520): eyes.rs eyes_task / throw_step around the blocked branch and `eyes.thrown` vs eyes lost.
+- 1541 read: no stone brick within 48 of the fix at y 0 to 60 (search_y 30 is the wrong depth here); 1543 (why, y -60 to 0) out. If bricks are under y 0: write [stronghold] search levels (stairs down 30 more and spiral again) before the next arm.
 - Next copy for an arm: merge issue-eyes-roof into issue-stronghold-practice-on, open_dry true, open_walks_max 4, ocean_wide 41, bridge_fits off. Wait for 1541 (why) and 1542 first. 14 jobs out until 1527/1534 end (before 9 PM).
