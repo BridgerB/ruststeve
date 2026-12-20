@@ -28,3 +28,8 @@ press_free = true
 # While a shield row is still to make and a placed table is at hand, the kit makes no new table
 # and takes none up; the entry's own table step carries it after. Off: as before.
 table_stays = true
+# With a lit portal known and no walk to it, the bot tunnels back to it instead of choosing
+# nothing. Sprint 50622495641 lane 4 (rs-l04-b01): portal lit at y -54 at tick 64,340, the kit's
+# wood taken on the surface at y 68 by 100,640, then "idle: nothing chosen" for 23,000 ticks.
+# Off until a race counts "portal: the tunnel back".
+portal_back = false

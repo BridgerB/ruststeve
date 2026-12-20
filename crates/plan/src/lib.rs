@@ -1126,6 +1126,9 @@ pub struct Plan {
     /// #258: the kit tasks not counted for a rise.
     #[serde(default)]
     pub kit_rises: u64,
+    /// Tunnel tasks begun back to a lit portal with no walk to it (`shield_arrival::portal_back`).
+    #[serde(default)]
+    pub portal_backs: u64,
     /// #258: the kit's stairs tasks not counted.
     #[serde(default)]
     pub kit_stairs: u64,
@@ -1644,6 +1647,7 @@ impl Plan {
             kit_tick: None,
             kit_top: None,
             kit_rises: 0,
+            portal_backs: 0,
             kit_stairs: 0,
             sparing: false,
             spares_retry_at: 0,
@@ -5181,6 +5185,7 @@ impl Plan {
         {
             return t;
         }
+        let back = cells.first().copied();
         for c in cells {
             let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
@@ -5198,6 +5203,29 @@ impl Plan {
                 }));
             }
             self.refuse(c, tick);
+        }
+        // No walk to a portal that is known (lit below, the kit's wood far above it): the
+        // tunnel's own way back, in the race only.
+        if self.aim == Aim::Race
+            && shield_arrival::portal_back(
+                &shield_arrival::KitRules::compiled(),
+                back.is_some(),
+                false,
+            )
+            && let Some(c) = back
+        {
+            let why = format!("a lit portal known at {c:?} with no walk to it");
+            if let Some(t) = self.tunnel_toward(w, c, ("the lit portal", &why), tick) {
+                self.portal_backs += 1;
+                if self.portal_backs == 1 || self.portal_backs.is_multiple_of(50) {
+                    self.note(
+                        tick,
+                        format!("portal: the tunnel back to {c:?}"),
+                        format!("{why}; {} tunnel tasks so far", self.portal_backs),
+                    );
+                }
+                return t;
+            }
         }
         self.decide(w, origin, tick)
     }

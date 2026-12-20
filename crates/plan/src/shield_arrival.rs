@@ -35,6 +35,9 @@ pub struct KitRules {
     /// No new table is made or the placed one taken up while a shield row waits to be made.
     #[serde(default)]
     pub table_stays: bool,
+    /// With a lit portal known and no walk to it, the bot tunnels back to it (`portal_back`).
+    #[serde(default)]
+    pub portal_back: bool,
 }
 
 #[derive(Deserialize)]
@@ -55,6 +58,15 @@ impl KitRules {
     pub fn compiled() -> Self {
         Self::parse(SHIELD_TOML).unwrap_or_default()
     }
+}
+
+/// Whether the bot tunnels back to its lit portal: the switch on, a portal cell known, and no
+/// walk to any of them. Sprint 50622495641 lane 4's rs-l04-b01 lit its portal at about
+/// (-53, -54, -176) at tick 64,340, climbed to the surface for the kit's wood, held the kit at
+/// 100,640 at (-87, 68, -180), and with no walk down chose nothing for 23,000 ticks, fed and
+/// unhurt, to its no-progress end.
+pub fn portal_back(r: &KitRules, known: bool, walked: bool) -> bool {
+    r.portal_back && known && !walked
 }
 
 /// Whether a kit task is spared the count: it is a stone press (sprint 50533496081: 20 of 28
@@ -128,6 +140,13 @@ mod tests {
         let off = KitRules::parse("[arrival]\nportal_clear = 4\n").unwrap();
         assert_eq!(off, KitRules::default());
         assert!(!press_free(&off, true));
+        // The way back to the portal ships off, and asks only with a portal known and no walk.
+        assert!(!shipped.portal_back);
+        assert!(!portal_back(&shipped, true, false));
+        let back = KitRules::parse("[kit]\nportal_back = true\n").unwrap();
+        assert!(portal_back(&back, true, false));
+        assert!(!portal_back(&back, false, false));
+        assert!(!portal_back(&back, true, true));
         assert!(!table_stays(&off, true, true, true, true));
         let on = KitRules::parse(
             "[arrival]\nportal_clear = 4\n[kit]\npress_free = true\ntable_stays = true\n",
