@@ -432,11 +432,18 @@ pub const STAIRS_HOLD: i32 = 12;
 /// with `hold` (the level read from sight), straight back toward the fix once the feet are
 /// more than `STAIRS_HOLD` off it on the plane. Race 50583617050 lane 0 went down 27 legs from
 /// y 87, ended 43 off the fix and saw no brick; race 50570884587 lane 2 saw them near the fix.
+/// `again` is how many times in a row the leg was asked for from this same cell (1 the first).
 #[must_use]
-pub fn stairs_dir(feet: Cell, centre: Cell, legs: u32, hold: bool) -> (i32, i32) {
+pub fn stairs_dir(feet: Cell, centre: Cell, legs: u32, hold: bool, again: u32) -> (i32, i32) {
     let mut dir = axis_toward(feet, centre);
     let off = (feet.0 - centre.0).abs().max((feet.2 - centre.2).abs());
     if hold && off > STAIRS_HOLD {
+        // Asked again from the same cell (the leg toward the fix cut nothing): a quarter turn
+        // for each time. Race 50619402035 lane 0 (mountain-portal) stood at (-512, 9, -2412) in
+        // a dripstone cave, 16 off the fix, and asked for the leg on (1, 0) 180 times to the cap.
+        for _ in 0..(again.saturating_sub(1) % 4) {
+            dir = quarter(dir);
+        }
         return dir;
     }
     for _ in 0..(legs % 4) {
@@ -1255,7 +1262,13 @@ impl Plan {
             };
             self.stronghold.leg_from = Some((feet, again));
             self.stronghold.legs += 1;
-            let dir = stairs_dir(feet, centre, self.stronghold.legs, floor < rules.search_y);
+            let dir = stairs_dir(
+                feet,
+                centre,
+                self.stronghold.legs,
+                floor < rules.search_y,
+                again,
+            );
             let mut st = Stairs::new(dir, tick);
             st.dry = true;
             self.note(
