@@ -782,3 +782,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Fix 1: issue-overland-restock-mark b16b1eff (off main e21f3c7e): mark_walking: no progress mark is held while a restock is in hand. No switch: the restock itself is off in main (filler_min 0). Probe request 1806.
 - Fix 2 (off): issue-arrival-shaft-sky e4d56e39: [home] shaft_sky_rises (0 = off), sky_risen(from, y, max): a shaft that rose that many since the sky was first open over the head ends, said in its "shaft over" note. Probe request 1808. Unknown: SKY_CHECK is 48 cells, so a cave room over 48 high would read as sky too.
 - Mountain-portal tally on copies: 22 bots, 6 arrived, 2 with a level from bricks, 0 passed.
+
+## Dec 20, 2:31 PM: probe 1808 red (my compile error), fixed, probe 1810
+- Run 50682317629: error E0063, missing field sky_from in the one Shaft initializer (arrival.rs:686): I added the field and not its initializer. Fixed on issue-arrival-shaft-sky 5e7d1ab5 (sky_from: None). Probe request 1810.
