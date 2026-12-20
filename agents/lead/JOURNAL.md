@@ -660,3 +660,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - The edge step fired 0 times (neither lane stood on an edge at the start cave this time).
 - Request 1754: mountain-portal 3x1 on copy a2006ea4 (stalled stairs, step down 8, dirt kept).
 - Mountain-portal on copies: 16 bots, 4 arrived, 1 level picked, 0 passed.
+
+## Dec 20, 10:16 AM: probe 1752 green; the copy's dirt row does nothing; the real fix is a keep context
+- Probe 50654241230 green on issue-portal-way-back 6ace72c5. Its race waits on the manager's answer about a prewall snapshot start (ask.txt, 10:02 AM).
+- Correction to the last entry: the copy's keep.toml dirt row under stronghold_aim (a2006ea4) is dead. `Keep::row` takes the first context in `Context::ALL` order that has a row for the kind, and the always list's dirt row (16) comes first. Netherrack's 256 works only because the always list has no netherrack row. Race 1754 will run a2006ea4, so its restocks still lose their dirt; it still tests the stalled stairs and the step down.
+- The fix, on issue-overland-filler 0a61c70d (main ddba926e merged in first, head 8d6cd607 before it): a new keep context `filler_restock` (the stronghold the aim and `[overland] filler_min` over 0), first in the order, with one row: dirt 160. With the restock off the 16 counts as before. Test `the_restock_keeps_its_dirt_only_while_it_is_on`. Probe 1756 out (plan and results: crates/results reads Context::ALL).

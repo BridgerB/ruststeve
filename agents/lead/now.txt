@@ -1,1 +1,1 @@
-10:09 AM Dec 20: 1728 read (restock reach fix holds; 1 arrival stalled on search stairs, fix already in copy). Mountain race 1754 out. Running: 1743, CI 1750, probe 1752.
+10:16 AM Dec 20: copy's dirt row found dead (keep order); real fix on issue-overland-filler 0a61c70d, probe 1756. Probe 1752 green. Running: 1743, CI 1750; 1754 queued.

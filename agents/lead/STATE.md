@@ -676,3 +676,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 10:09 AM
 - main ddba926e. Race copy a2006ea4. Runs out: 1743 (jungle 3x1, copy 64be9d9b), 1750 (CI issue-overland-wet-plants c56c0e52), 1752 (probe issue-portal-way-back 6ace72c5), 1754 (mountain-portal 3x1, copy a2006ea4).
 - To do on issue-overland-filler before its CI: the dirt keep row (keep.toml, when stronghold_aim, to filler_to) so the restock's dirt is not dropped.
+
+## HANDOFF Dec 20, 10:16 AM
+- main ddba926e. Race copy a2006ea4 (its dirt keep row is dead, see journal). Runs out: 1743 (jungle 3x1), 1750 (CI issue-overland-wet-plants c56c0e52), 1754 (mountain-portal 3x1), 1756 (probe issue-overland-filler 0a61c70d).
+- At 1756 green: on the copy delete the "RACE COPY ... dirt" row in config/keep.toml, merge issue-overland-filler in (grep conflict markers), next race counts dirt drops against restock digs.
+- issue-portal-way-back 6ace72c5: probe green; waits on the manager (prewall snapshot start).
