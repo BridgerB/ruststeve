@@ -186,6 +186,8 @@ pub struct StrongholdState {
     pub walls_left: u32,
     /// The bricks left (`wall_left`), kept for the run: at most `LEFT_KEPT`, the oldest out.
     pub left_at: Vec<Cell>,
+    /// Times the search's stairs stalled at one cell and the tunnel took the way down.
+    pub stairs_stalls: u32,
     /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
@@ -419,6 +421,16 @@ pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
 #[must_use]
 pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
     on && broken >= breaks
+}
+
+/// Whether the search's stairs down are stalled where the feet are: more legs asked for from
+/// one cell than `stalls` (`descent_stalls`, a full round of headings) with the corridor walk on
+/// (`on`). The tunnel then routes its own way down. Race 50641114749 lane 2 (jungle) arrived at
+/// the fix on a hilltop at (101, 87, -1620) and asked for 698 stairs legs from that cell, each
+/// "StepFailed ... onto (101, 86, -1619) failed NoPath (its floor Some(Air))", for 23,000 ticks.
+#[must_use]
+pub fn stairs_stalled(again: u32, stalls: u32, on: bool) -> bool {
+    on && again > stalls
 }
 
 /// Bricks left that are kept (never aimed at again), the oldest forgotten first.
@@ -1295,6 +1307,25 @@ impl Plan {
                 Some(_) | None => 1,
             };
             self.stronghold.leg_from = Some((feet, again));
+            if stairs_stalled(again, rules.descent_stalls, rules.corridor_walks > 0) {
+                let down = (fx, floor, fz);
+                let why = format!(
+                    "{} stairs legs from {feet:?} cut nothing: the tunnel's own way down",
+                    again - 1
+                );
+                if let Some(t) = self.tunnel_toward(w, down, ("the search's depth", &why), tick) {
+                    self.stronghold.stairs_stalls += 1;
+                    self.note(
+                        tick,
+                        format!("stronghold search stairs stalled at {feet:?}"),
+                        format!(
+                            "{why}; toward {down:?}; {} in the run",
+                            self.stronghold.stairs_stalls
+                        ),
+                    );
+                    return Some(t);
+                }
+            }
             self.stronghold.legs += 1;
             let dir = stairs_dir(
                 feet,

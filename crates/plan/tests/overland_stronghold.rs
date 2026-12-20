@@ -1004,3 +1004,16 @@ fn a_brick_left_is_kept_once_and_the_oldest_forgotten() {
     assert!(!left.contains(&(1, -16, 2)));
     assert!(left.contains(&(100, -16, 2)));
 }
+
+#[test]
+fn the_search_stairs_stalled_at_one_cell_hand_over_to_the_tunnel() {
+    use plan::stronghold::{StrongholdRules, stairs_stalled};
+    let stalls = StrongholdRules::default().descent_stalls;
+    // Off (the corridor walk off): the stairs are asked for as before.
+    assert!(!stairs_stalled(stalls + 1, stalls, false));
+    assert!(!stairs_stalled(700, stalls, false));
+    // On: only past a full round of headings from the one cell.
+    assert!(!stairs_stalled(1, stalls, true));
+    assert!(!stairs_stalled(stalls, stalls, true));
+    assert!(stairs_stalled(stalls + 1, stalls, true));
+}
