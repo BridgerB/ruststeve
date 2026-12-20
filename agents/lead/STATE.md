@@ -557,3 +557,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (3:02 AM Dec 20) copy head 242eea60; issue-eyes-roof ebcc6073 (probe 1650 out). Probes 1645, 1646 green. Mountain-portal's wall is the overland (ridge at z -1400, water 48-88 wide treated as ocean, turns of 150 walking away); next local step there: read why the 48-88 wide water is not bridged/boated (boat craft began at 26,980) and whether hold_near should cap the turn at 90.
 - (3:02 AM Dec 20) copy head 67393c7f (bridge_max 96, ocean_wide 97, bridge_fits on). Read 1651 for bridges over 40 laid, arrival, and a brick-picked level.
 - (3:03 AM Dec 20) 1630, 1645, 1646 closed.
+- (3:17 AM Dec 20) NEXT on CI 1656 green: gh pr create for issue-pearls-room (body agents/lead/pr-issue-pearls-room.md), merge, ready.txt + verified.txt (issue-pearls-room 0ba749cc). Pearls leg's wall after that: kill rate (3.75 a bot); lane 3's late burrow (site search no-way) is the next read.
