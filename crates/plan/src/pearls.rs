@@ -2810,7 +2810,8 @@ impl Plan {
         // waits with no line): of the nearest three in range, how many a plain route from O
         // reaches within 8, and from how many of those routes' ends the eye has a line to it.
         let start = (b.o[0], b.o[1], b.o[2]);
-        let (mut tried, mut routed, mut lined) = (0u32, 0u32, 0u32);
+        let (mut tried, mut routed, mut lined, mut wayed) = (0u32, 0u32, 0u32, 0u32);
+        let mut way_first: Option<(usize, f64)> = None;
         for c in calm
             .iter()
             .filter(|c| dist(o, eye_of(c.pos)) <= r.provoke_max)
@@ -2832,10 +2833,28 @@ impl Plan {
                 if line_open(w, eye_in([end.0, end.1, end.2]), eye_of(c.pos)) {
                     lined += 1;
                 }
+                // The first cell of the way with a line to it, no nearer than `provoke_min`
+                // (race 50576303984: the end has a line 1 time in 6; a stare needs only the
+                // first cell that sees it, and the walk back from there is the cost).
+                let first = route.waypoints.iter().enumerate().find(|(_, p)| {
+                    let e = eye_in([p.0, p.1, p.2]);
+                    dist(e, eye_of(c.pos)) >= r.provoke_min && line_open(w, e, eye_of(c.pos))
+                });
+                if let Some((k, p)) = first {
+                    wayed += 1;
+                    let d = dist(o, eye_in([p.0, p.1, p.2]));
+                    if way_first.is_none_or(|(_, best)| d < best) {
+                        way_first = Some((k, d));
+                    }
+                }
             }
         }
+        let way = way_first.map_or_else(
+            || "none".to_owned(),
+            |(k, d)| format!("nearest after {k} waypoints, {d:.0} from O"),
+        );
         format!(
-            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}; raised 6 10 16: {h6} {h10} {h16}; calm within provoke_max: {near}; walk-up of {tried}: {routed} routed to within 8, {lined} with a line from the end",
+            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}; raised 6 10 16: {h6} {h10} {h16}; calm within provoke_max: {near}; walk-up of {tried}: {routed} routed to within 8, {lined} with a line from the end, {wayed} with a line from the way ({way})",
             s.id,
             calm.len()
         )
