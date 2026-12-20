@@ -1,1 +1,1 @@
-lead 7:34 PM: 1527 read: 2 of 3 Nether entrants carry a shield with the kit fix on (main: 0 of 41); CI 1553 out toward a PR; running: 1548 stronghold arm 3, 1534 pearls arm 2, 1552 probe
+lead 7:44 PM: probe 1552 green; running: CI 1553 (kit budget PR), 1548 stronghold arm 3, 1534 pearls arm 2
