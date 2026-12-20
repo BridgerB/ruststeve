@@ -12,7 +12,7 @@
 
 ### What comes along, off
 
-The branch stands on the hunt's earlier unmerged work, all behind switches that stay off: `descend`, `site_level` and `look_line`. The line look-out fires and provokes (21 of 24 look-outs across three races) but was flat on pearls at 8 bots against 6 (1.0 a bot both ways), so it is not turned on here.
+The branch stands on the hunt's earlier unmerged work, all behind switches that stay off: `descend`, `site_level` and `look_line`. The line look-out fires and provokes (21 of 27 look-outs in races 50591810550 and 50597271044) but was flat on pearls at 8 bots against 6 (1.0 a bot both ways), so it is not turned on here.
 
 ### Unverified
 
