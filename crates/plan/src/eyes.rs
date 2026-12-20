@@ -76,6 +76,17 @@ pub struct EyeRules {
     pub respot: f64,
     pub frame_chunks: i32,
     pub note_every: u64,
+    /// Blocks dug from over the head in a run for a throw that waits on the open sky by day (0:
+    /// none).
+    pub roof_digs: u32,
+    pub roof_min_y: i32,
+    /// The open-side walk takes a dry point over a wet one (water at the point's feet or the two
+    /// cells under them).
+    #[serde(default)]
+    pub open_dry: bool,
+    /// `max_throws` ends the throws only once a fix is held; with none, twice as many may go.
+    #[serde(default)]
+    pub cap_needs_fix: bool,
 }
 
 impl Default for EyeRules {
@@ -128,6 +139,10 @@ impl Default for EyeRules {
             respot: 150.0,
             frame_chunks: 8,
             note_every: 600,
+            roof_digs: 0,
+            roof_min_y: 60,
+            open_dry: false,
+            cap_needs_fix: false,
         }
     }
 }
@@ -443,7 +458,7 @@ pub struct Known<'a> {
 /// line's throw and `baseline_across` off it; with a fix, within `refine_from` of it from a spot
 /// `respot` from every earlier one, once out there and once more within `final_within`.
 pub fn due(rules: &EyeRules, k: &Known<'_>, feet: [f64; 2]) -> Option<Why> {
-    if k.thrown >= rules.max_throws || k.frames_seen {
+    if throws_capped(rules, k.thrown, k.fix.is_some()) || k.frames_seen {
         return None;
     }
     let Some(fix) = k.fix else {
@@ -468,6 +483,19 @@ pub fn due(rules: &EyeRules, k: &Known<'_>, feet: [f64; 2]) -> Option<Why> {
         (false, _) => Some(Why::Refine),
         (true, true) => Some(Why::Final),
         (true, false) => None,
+    }
+}
+
+/// Whether the throws are over: `max_throws` used; with `cap_needs_fix`, only once a fix is
+/// held, and with none at twice the cap. Race 50560223331 lanes 1 and 3: four throws begun afloat
+/// were cut with no reading, the cap was reached with 0 lines and 13 eyes held, and nothing was
+/// chosen again to no-progress.
+#[must_use]
+pub fn throws_capped(rules: &EyeRules, thrown: u32, fix: bool) -> bool {
+    if rules.cap_needs_fix && !fix {
+        thrown >= rules.max_throws.saturating_mul(2)
+    } else {
+        thrown >= rules.max_throws
     }
 }
 
@@ -544,6 +572,32 @@ pub fn in_overworld(w: &World) -> bool {
     w.dimension
         .as_ref()
         .is_some_and(|d| d.name == "minecraft:overworld")
+}
+
+/// Cells over the head a standing bot digs: the head is at the feet + 1, so the feet + 2 to + 4.
+pub const ROOF_REACH: i32 = 3;
+
+/// The lowest block over the head within `ROOF_REACH` that is not air or a tree (what
+/// `world::stage::open_sky` counts as closed): a roof the bot can open from where it stands.
+/// `None` with those cells open (the sky is closed higher up, or not at all).
+pub fn roof_over(w: &World, feet: (i32, i32, i32)) -> Option<(i32, i32, i32)> {
+    let tree = |k: data::BlockKind| {
+        ["leaves", "logs"]
+            .iter()
+            .filter_map(|t| data::generated::tags::block_tag(t))
+            .any(|ks| ks.contains(&k))
+    };
+    (feet.1 + 2..feet.1 + 2 + ROOF_REACH)
+        .map(|y| (feet.0, y, feet.2))
+        .find(|c| {
+            w.block_at(world::BlockPos::new(c.0, c.1, c.2))
+                .is_some_and(|k| {
+                    !matches!(
+                        k,
+                        data::BlockKind::Air | data::BlockKind::CaveAir | data::BlockKind::Vine
+                    ) && !tree(k)
+                })
+        })
 }
 
 /// Why a throw due cannot be made here and now, or `None` when it can.
@@ -669,9 +723,48 @@ pub fn first_blocked(w: &World, feet: [f64; 3], rules: &EyeRules) -> Option<path
 /// The most open of the eight points `open_walk` out: the fewest sides of its ring blocked, then
 /// the fewest logs and leaves within `first_clear` (the first of a tie, east first).
 pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
+    open_side_untried(w, feet, rules, &[])
+}
+
+/// Wall blocks dug a throw to get out from under a roof with no way out: a hut's wall is two
+/// (head and feet), leaves behind it two more.
+pub const DIG_OUTS: u32 = 8;
+
+/// Whether a walk to open sky is a way out: the route check passed and the search did not run
+/// out of ground (`Status::None`: every cell it can stand on from here was tried, so the route
+/// is the inside of an enclosure; `route_now` says yes to it for an explore).
+#[must_use]
+pub fn walk_out(routed: bool, status: Option<path::Status>) -> bool {
+    routed && status != Some(path::Status::None)
+}
+
+/// Whether a throw just made gives the next one its walks and roof digs back: any were spent.
+#[must_use]
+pub fn throw_resets(walks: u32, digs: u32) -> bool {
+    walks > 0 || digs > 0
+}
+
+/// `open_side` over the sides whose point is not in `tried`: a walk that found no way is not
+/// asked for again. Race 50594419531 lane 0: four walks to one point 16 east of the portal in 60
+/// ticks, each NoPath, then the throw waited 20,620 ticks under the jungle's canopy. Every side
+/// tried: the feet's cell (no walk).
+pub fn open_side_untried(
+    w: &World,
+    feet: [f64; 3],
+    rules: &EyeRules,
+    tried: &[path::Cell],
+) -> path::Cell {
     let c = path::feet_cell(feet);
     sides()
         .enumerate()
+        .filter(|(_, d)| {
+            let p = path::feet_cell([
+                feet[0] + d[0] * rules.open_walk,
+                feet[1],
+                feet[2] + d[1] * rules.open_walk,
+            ]);
+            !tried.contains(&p)
+        })
         .map(|(i, d)| {
             let at = [
                 feet[0] + d[0] * rules.open_walk,
@@ -680,6 +773,7 @@ pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
             ];
             let p = path::feet_cell(at);
             (
+                rules.open_dry && open_wet(w, p),
                 ring_blocked(w, at, rules).len(),
                 trees_around(w, p, rules.first_clear, rules).len(),
                 i,
@@ -687,7 +781,16 @@ pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
             )
         })
         .min()
-        .map_or(c, |(_, _, _, p)| p)
+        .map_or(c, |(_, _, _, _, p)| p)
+}
+
+/// Whether a walk's point stands in or on water: its feet cell or one of the two under it is
+/// water. Race 50560223331 lanes 1 and 3: the most open point 16 out was a pool, every throw was
+/// begun afloat and cut by the swim out, twelve walks over.
+pub fn open_wet(w: &World, p: path::Cell) -> bool {
+    (0..=2).any(|d| {
+        w.block_at(world::BlockPos::new(p.0, p.1 - d, p.2)) == Some(data::BlockKind::Water)
+    })
 }
 
 /// Where a throw stands.
@@ -1688,11 +1791,20 @@ pub struct EyeState {
     /// Walks out from trees before the first throw (`open_side`).
     #[serde(default)]
     pub open_walks: u32,
+    /// The points the roof's walks to open sky were sent to (`open_side_untried`).
+    #[serde(default)]
+    pub open_tried: Vec<path::Cell>,
+    /// Wall blocks dug to get out from under a roof with no way out (`DIG_OUTS` a throw).
+    #[serde(default)]
+    pub dig_outs: u32,
     // >>> overland and stronghold (Q4): set by `eyes_stronghold_task` once the throw spot's
     // moves are spent; the column guard then lets the throw go. Cleared at the next throw.
     #[serde(default)]
     pub force_throw: bool,
     // <<< overland and stronghold
+    /// Blocks dug from over the head for a throw that waited on the open sky (`roof_digs`).
+    #[serde(default)]
+    pub roof_digs: u32,
     // >>> fx-late: the wait on a foe bounded (`FOE_WAIT_TICKS`). Entity ids are the session's,
     // so neither survives a resume.
     /// The foes a due throw waits on: each id, since when, and the nearest it has come.
@@ -1887,8 +1999,111 @@ impl Plan {
         let why = due(&rules, &self.eyes_known(w, &rules), flat)?;
         self.eyes_foe_wait(w, &rules, tick);
         if let Some(block) = blocked_except(w, &rules, &self.eyes.foes_passed) {
+            // Under a roof by day with an eye held (the night's hut, never left: race
+            // 50520294133): the block over the head is dug, `roof_digs` in a run at most.
+            let under = rules.roof_digs > 0
+                && in_overworld(w)
+                && craft::count(w, ItemKind::EnderEye) > 0
+                && w.is_night() == Some(false)
+                && !world::stage::open_sky(w)
+                && path::feet_cell(feet).1 >= rules.roof_min_y;
+            // Nothing in reach to dig (vines or a canopy higher up: race 50528246690 lane 3 spent
+            // its digs on vines under a jungle tree and waited on to no-progress): out from under
+            // it, as the first throw's walk to open ground goes.
+            if under
+                && roof_over(w, path::feet_cell(feet)).is_none()
+                && self.eyes.open_walks < rules.open_walks_max
+            {
+                // A point with no route is tried and passed over without spending a walk (race
+                // 50601961264 lane 1: four points 16 out on the feet's level, each NoPath within
+                // 20 ticks, then 20,760 ticks waiting); the goal is the point's column, the
+                // ground there at its own height.
+                let mut routed = None;
+                for _ in 0..8 {
+                    let to = open_side_untried(w, feet, &rules, &self.eyes.open_tried);
+                    if to == path::feet_cell(feet) || self.eyes.open_tried.contains(&to) {
+                        break;
+                    }
+                    self.eyes.open_tried.push(to);
+                    let mut walk = Walk::new(
+                        to,
+                        Goal::Plane {
+                            pos: to,
+                            range: 3.0,
+                        },
+                        Arrive::Goal,
+                        tick,
+                    );
+                    if walk_out(walk.route_now(w, tick), walk.route) {
+                        routed = Some((to, walk));
+                        break;
+                    }
+                }
+                if let Some((to, walk)) = routed {
+                    self.eyes.open_walks += 1;
+                    self.note(
+                        tick,
+                        format!(
+                            "eye throw {} ({}): walk to open sky",
+                            self.eyes.thrown + 1,
+                            why.name()
+                        ),
+                        format!(
+                            "no open sky over the feet by day and nothing to dig within {ROOF_REACH}; walk {} to {to:?} (walk {} of {}; {} points tried)",
+                            rules.open_walk,
+                            self.eyes.open_walks,
+                            rules.open_walks_max,
+                            self.eyes.open_tried.len()
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
+                // No side has a way out: shut in (probe 50626407522: race 50618470417 lane 1
+                // stood in its night hut at (-188, 64, -189), netherrack and nether bricks on
+                // three sides and leaves on the fourth, under a trunk cut up to y 67; ten walks
+                // each NoPath at once). One wall block toward the most open side, the head's
+                // first, `DIG_OUTS` a throw at most.
+                if self.eyes.dig_outs < DIG_OUTS
+                    && let Some(t) = self.overland_dig_out(w, open_side(w, feet, &rules), tick)
+                {
+                    self.eyes.dig_outs += 1;
+                    self.note(
+                        tick,
+                        format!(
+                            "eye throw {} ({}): shut in, a wall dug",
+                            self.eyes.thrown + 1,
+                            why.name()
+                        ),
+                        format!(
+                            "no open sky over the feet and no side with a way out; dig {} of {DIG_OUTS}",
+                            self.eyes.dig_outs
+                        ),
+                    );
+                    return Some(t);
+                }
+            }
+            if under
+                && self.eyes.roof_digs < rules.roof_digs
+                && let Some(roof) = roof_over(w, path::feet_cell(feet))
+            {
+                self.eyes.roof_digs += 1;
+                self.note(
+                    tick,
+                    format!("eye throw: the roof over the head opened at {roof:?}"),
+                    format!(
+                        "throw {} ({}) waits on the open sky by day; dig {} of {}",
+                        self.eyes.thrown + 1,
+                        why.name(),
+                        self.eyes.roof_digs,
+                        rules.roof_digs
+                    ),
+                );
+                return Some(Task::Dig(crate::dig::Dig::new(w, roof, tick)));
+            }
             if self.eyes_note_due(tick, rules.note_every) {
                 self.eyes.noted_at = Some(tick);
+                // The points are asked again at the next note: chunks load and night ends.
+                self.eyes.open_tried.clear();
                 self.note(
                     tick,
                     format!("eye throw {} ({}) waits", self.eyes.thrown + 1, why.name()),
@@ -2036,6 +2251,25 @@ impl Plan {
         if used {
             self.eyes.thrown += 1;
             self.eyes.spots.push([from[0], from[2]]);
+            // Each throw has its own walks and roof digs (the roof rule on): race 50604551487
+            // lane 0 spent its four walks before throw 1 and its four digs at throw 2, then
+            // waited 11,280 ticks (12,780 to 24,060) under a tree for throw 2.
+            if self.eye_rules().roof_digs > 0
+                && throw_resets(self.eyes.open_walks, self.eyes.roof_digs)
+            {
+                self.note(
+                    tick,
+                    "eye throw: the walks and roof digs begin again".to_owned(),
+                    format!(
+                        "{} walks and {} roof digs were spent before throw {}",
+                        self.eyes.open_walks, self.eyes.roof_digs, self.eyes.thrown
+                    ),
+                );
+                self.eyes.open_walks = 0;
+                self.eyes.roof_digs = 0;
+                self.eyes.dig_outs = 0;
+                self.eyes.open_tried.clear();
+            }
         }
         if let Some(line) = out.reading {
             self.throws.push(line);
