@@ -476,3 +476,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 ### Addendum (Dec 19, 5:55 PM Denver) pearls CURRENT (replaces the 5:50 PM pearls NEXT)
 - Second cut written: issue-pearls-descend 84c3cebd, copy -on c84a357e. OUT: probe 1530 (and 1526 on the guard).
 - NEXT when 1530 is green: `run-request race.yml issue-pearls-descend-on --priority proof goal=race cap=72000 until=pearls_6 minutes=85 bots=1 lanes=6 start=snapshot snapshot=race-48481289227/snapshot-forest-48481289227-race-48481289227-lane-1.tar.zst seed=fresh-581639776401207150`, against 1500 and 1431; watch the 13-job limit at the 9 PM sprint. Read with pearls-leg.ts and pearls-waits.ts (bands: "level +-2" should grow from 54 of 270), "site search back on the feet's level" count.
+
+### Addendum (Dec 19, 6:59 PM Denver) overworld > stronghold CURRENT (replaces the 5:01 PM lines)
+- 1520 read: lane 2 ARRIVED at the fix at 51,040 (shore followed with ocean_wide 41) and searched 21,000 ticks with no stone brick seen; lanes 1 and 3 idled after 12 open-ground walks into a pool; lane 0 shore loop. 0 of 4 pass.
+- NEXT (local): on issue-eyes-roof: open-ground/open-sky walk target must be dry (no swum cells on its route) and a spent walk budget must not idle (throw where it stands / go on). Then a why probe on 1520 lane 2: `gh run download 50560223331 -n race-50560223331-lane-2 -D lane && cargo build -q --release -p replay --bin why && ./target/release/why lane/rs-l02-b00.rsr --at 71000 --blocks 96,30,-1632 --radius 48 --ys 0,60 --force` to see where the stone bricks are against the spiral at y 30.
+- The copy for the next arm: ocean_wide 41 kept, open_walks_max back to 4, bridge_fits off.
+- OUT now: 1534 pearls arm 2 (running), 1527 kit budget firing run 2 (running). 12 jobs.
