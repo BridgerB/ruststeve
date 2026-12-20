@@ -1,1 +1,1 @@
-3:43 PM Dec 20: 1798: first mountain-portal pass (1 of 3). Out: 1804, 1817 (pair ON), 1821 (pair OFF, first half).
+4:01 PM Dec 20: 1798 lane 1 read: 19,000 ticks on a climb back up for a log. Why probe 1825. Out: 1804, 1817 (pair ON), 1821 (pair OFF), 1825.

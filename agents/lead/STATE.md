@@ -818,5 +818,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: races 1804 (main, lone bots from spawn, food), 1817 (pair ON: jungle 6x1, copy 7f20d27b), 1821 (pair OFF first half: jungle 4x1, e4da0b80). 13 jobs.
 - When jobs free, in order: (1) OFF arm second half: same request as 1821 (4 lanes); (2) run-request ci.yml issue-overland-restock-mark --priority merge-ci; (3) mountain-portal 3x1 cap 96000 on copy 7f20d27b (restock-mark, shaft_sky_rises).
 - Pair verdict: passes overworld > stronghold an arm (ON has 2 of 3 from 1797 on b1244dce), wall breaks, ticks level to frame.
-- To read: 1798 lane 1's 29,500 ticks from the arrival to the level.
+- 1798 lane 1 read (journal): why probe 1825 out for the stall at (-511, 14, -2404), tick 61,200.
 - Toward main after counts: bridge-air 7d6f8e8d (counted on mountain-portal in 1798: no pier), night-push 1b651888 (2 of 3 no hut in 1797), hold-near e3533330, shaft-sky 5e7d1ab5, afloat-turn a26eba0a and sky-wait 648c3658 (0 firings so far).
+
+## HANDOFF Dec 20, 4:01 PM
+- As the 3:4x PM handoff, plus: probe 1825 (why, 1798 lane 1 at 61,200) out. Output: gh run download <run> -R BridgerB/ruststeve -D <dir> -> probe-<run>/probe.log. Read what blocks the stairs at (-511, 14, -2404) and the tunnel at (-511, 14, -2403); then write the change (the plain log walk's stairs up held off during the search; the stall by what the blocks show).
+- Out: races 1804, 1817, 1821; probe 1825. 13 jobs.

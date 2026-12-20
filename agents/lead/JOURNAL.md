@@ -818,3 +818,12 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - "no turn while afloat" 0, "under cover" 0 on all three: not met again.
 - Mountain-portal tally on copies: 25 bots, 8 arrived, 4 with a level from bricks, 1 passed.
 - Pair's OFF arm, first half: request 1821, jungle 4x1 on issue-stronghold-practice-wall4 e4da0b80 (13 jobs held with 1804 and 1817). The other 4 lanes when jobs free.
+
+## Dec 20, 4:01 PM: 1798 lane 1's 29,500 ticks from the arrival to the level: a creeper, a stall at y 14, and a climb back to the surface for a log; why probe 1825
+- Read from the ledger (race 50679958333 lane 1), arrival 50,920 to the level at 80,400:
+  - 53,800 to 59,340: the stairs opened a cave at y 32 with a creeper; the never-fight retreat (walls laid, "retreat path: straight" and "routed" by turns) held the bot 5,500 ticks.
+  - 59,360 to 61,200: down to y 14, then "stronghold search stairs stalled at (-511, 14, -2404) (25 stairs legs ... cut nothing ...)" and the tunnel's route "ends short (the nearest found) at (-496, 16, -2401) ... 3 cells blocked", "tunnel step to (-511, 14, -2403) refused (the step ended short there 2 times; blocked, 10 so far)".
+  - 61,260: with nothing from the search, the planner's plain log walk took over: "log walk refused: enclosed short of (-537, 90, -2382)", then "stairs up toward the log at (-537, 90, -2382) (a log over the feet with no walk to it)": 76 blocks up, on the surface at 72,460 (11,200 ticks). There: pickaxes made, and "stronghold search stairs down leg 33" from y 92 at 73,060; the level at 80,400.
+- So about 19,000 ticks went to a trip up for a log that the search never asked for; it happened to end well (a new staircase from the surface missed whatever stopped the first at y 14).
+- What stopped the stairs and the tunnel at y 14 is not in the ledger: why probe request 1825 (the lane's recording at 61,200, blocks round (-511, 14, -2404), radius 5, y 10 to 19).
+- Candidate once the probe is read: the plain log walk's stairs up do not run while the stronghold search is on and the log is far over the feet; and the stall itself, by what the blocks show.
