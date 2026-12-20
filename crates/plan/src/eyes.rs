@@ -742,6 +742,18 @@ pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
     open_side_untried(w, feet, rules, &[])
 }
 
+/// Wall blocks dug a throw to get out from under a roof with no way out: a hut's wall is two
+/// (head and feet), leaves behind it two more.
+pub const DIG_OUTS: u32 = 8;
+
+/// Whether a walk to open sky is a way out: the route check passed and the search did not run
+/// out of ground (`Status::None`: every cell it can stand on from here was tried, so the route
+/// is the inside of an enclosure; `route_now` says yes to it for an explore).
+#[must_use]
+pub fn walk_out(routed: bool, status: Option<path::Status>) -> bool {
+    routed && status != Some(path::Status::None)
+}
+
 /// Whether a throw just made gives the next one its walks and roof digs back: any were spent.
 #[must_use]
 pub fn throw_resets(walks: u32, digs: u32) -> bool {
@@ -1798,6 +1810,9 @@ pub struct EyeState {
     /// The points the roof's walks to open sky were sent to (`open_side_untried`).
     #[serde(default)]
     pub open_tried: Vec<path::Cell>,
+    /// Wall blocks dug to get out from under a roof with no way out (`DIG_OUTS` a throw).
+    #[serde(default)]
+    pub dig_outs: u32,
     // >>> overland and stronghold (Q4): set by `eyes_stronghold_task` once the throw spot's
     // moves are spent; the column guard then lets the throw go. Cleared at the next throw.
     #[serde(default)]
@@ -2035,7 +2050,7 @@ impl Plan {
                         Arrive::Goal,
                         tick,
                     );
-                    if walk.route_now(w, tick) {
+                    if walk_out(walk.route_now(w, tick), walk.route) {
                         routed = Some((to, walk));
                         break;
                     }
@@ -2058,6 +2073,29 @@ impl Plan {
                         ),
                     );
                     return Some(Task::Explore(walk));
+                }
+                // No side has a way out: shut in (probe 50626407522: race 50618470417 lane 1
+                // stood in its night hut at (-188, 64, -189), netherrack and nether bricks on
+                // three sides and leaves on the fourth, under a trunk cut up to y 67; ten walks
+                // each NoPath at once). One wall block toward the most open side, the head's
+                // first, `DIG_OUTS` a throw at most.
+                if self.eyes.dig_outs < DIG_OUTS
+                    && let Some(t) = self.overland_dig_out(w, open_side(w, feet, &rules), tick)
+                {
+                    self.eyes.dig_outs += 1;
+                    self.note(
+                        tick,
+                        format!(
+                            "eye throw {} ({}): shut in, a wall dug",
+                            self.eyes.thrown + 1,
+                            why.name()
+                        ),
+                        format!(
+                            "no open sky over the feet and no side with a way out; dig {} of {DIG_OUTS}",
+                            self.eyes.dig_outs
+                        ),
+                    );
+                    return Some(t);
                 }
             }
             if under
@@ -2245,6 +2283,7 @@ impl Plan {
                 );
                 self.eyes.open_walks = 0;
                 self.eyes.roof_digs = 0;
+                self.eyes.dig_outs = 0;
                 self.eyes.open_tried.clear();
             }
         }

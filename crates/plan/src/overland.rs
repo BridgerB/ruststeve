@@ -1342,7 +1342,7 @@ impl Plan {
     /// One wall cell dug out of an enclosure: on the axis toward `to` first, then the other three,
     /// the head's cell before the feet's; never a block a silverfish hides in, a liquid's
     /// neighbour or the furnace. `None` with none to dig (noted).
-    fn overland_dig_out(&mut self, w: &World, to: Cell, tick: u64) -> Option<Task> {
+    pub(crate) fn overland_dig_out(&mut self, w: &World, to: Cell, tick: u64) -> Option<Task> {
         let body = w.body?;
         let feet = path::stand_cell(w, body.pos);
         let first = crate::stronghold::axis_toward(feet, to);
