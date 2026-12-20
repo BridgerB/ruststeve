@@ -606,3 +606,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 7:41 AM
 - main 08f7729c. Race copy 4991d31d. Runs out: 1689 (mountain-portal 2x1, older copy), 1704 (mountain-portal 3x1, running, run 50637112185), 1714 (why probe: 1691 lane 1 at (-249,62,-233), tick 30000).
 - 1691 read. Next fixes: (a) the pocket in a river (seagrass cell): act on the pocket, from the why probe's view; (b) lane 0's fix with err 61 after a lost eye 2 (read the eyes code: is a 2-line fix with one lost eye trusted?); (c) lane 2 never entered the masonry: 14 corridor walks with no way.
+
+## HANDOFF Dec 20, 7:48 AM
+- main 08f7729c. Race copy 4991d31d (does not hold the restock reach fix yet). Runs out: 1704 (mountain-portal 3x1, running), 1714 (why: river pocket, 1691 lane 1), 1716 (why: no stairs up, 1689 lane 1), 1717 (probe issue-overland-filler 2b482f9d).
+- At 1717 green: merge issue-overland-filler into the copy (grep conflict markers).
+- Next fixes from the why probes: the river pocket (act, not only note); Home's stairs up from a cave ledge at y -30.
+- Also open: 1691 lane 0's fix with err 61 after a lost eye; corridor walk with no way (1691 lane 2).

@@ -1,1 +1,1 @@
-7:41 AM Dec 20: 1691 read (0 of 3; one arrival, level y -24; one bot stuck in a river pocket). why probe 1714 out; races 1689, 1704 running.
+7:48 AM Dec 20: 1689 read (0 of 2; restock dig out of reach fixed on issue-overland-filler 2b482f9d, probe 1717). why probes 1714, 1716 and race 1704 out.
