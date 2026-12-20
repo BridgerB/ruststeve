@@ -749,3 +749,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - night_push: 1 bot, flat. Not toward main; it stays in the copy for the next jungle race's count and is dropped if flat again.
 - Change (off): issue-eyes-sky-wait 648c3658 (off main e21f3c7e): [eyes] sky_wait_max (0 = off), sky_waived(max, waited, walks_left, day): by day, on the surface, the walks spent and that long waited, the throw is made under the cover (an eye has no collision). Note "under cover, the wait for open sky is over". Test lines in eyes_drop.rs. Probe request 1790.
 - Jungle tally on copies: 32 bots, 16 arrived, 11 with a level from bricks, 2 passed.
+
+## Dec 20, 12:56 PM: probes 1784 and 1786 green; the copy is e3f09e91 with three new switches on; probe 1793 on the copy
+- Probe runs 50670976509 (issue-overland-bridge-air 7d6f8e8d) and 50671352122 (issue-overland-afloat-turn a26eba0a): both success (read by one request each; their messages are still to come).
+- Copy issue-stronghold-practice-on e3f09e91 = b7470160 + bridge-air (bridge_air_drop = 3) + afloat-turn (afloat_no_turn = true) + sky-wait 648c3658 (sky_wait_max = 1200, its own probe 1790 still out) + main e21f3c7e. Three merges, one a step; conflicts in goals.toml and overland.rs resolved by script (tools/resolve-afloat.ts, tools/resolve-ours-plus.ts), no markers, cargo fmt parses it.
+- The copy's merges are not compiled: probe request 1793 (clippy and tests over plan and results on the copy) before any race on it.
