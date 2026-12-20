@@ -1,1 +1,1 @@
-4:10 PM Dec 20: why probe read (a cavern under the stairs); sidestep (off) on issue-stronghold-left-kept 372a776e, probe 1828. Out: 1804, 1817, 1821, 1828.
+4:24 PM Dec 20: probe 1828 green (sidestep). Copy held at 7f20d27b until the pair's arms start. Out: 1804, 1817, 1821.
