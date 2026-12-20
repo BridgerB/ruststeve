@@ -74,6 +74,8 @@ pub struct StrongholdRules {
     pub frame_chunks: i32,
     pub look_every: u64,
     pub search_y: i32,
+    /// The lowest the search's stairs go with no stone brick seen; `search_y` or over is off.
+    pub search_floor: i32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -107,6 +109,7 @@ impl Default for StrongholdRules {
             frame_chunks: 8,
             look_every: 100,
             search_y: 30,
+            search_floor: 30,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -139,6 +142,8 @@ pub struct StrongholdState {
     pub spiral_target: Option<Cell>,
     /// The search reached its depth once (the stairs down are never begun again after it).
     pub descended: bool,
+    /// The height the descent ended at (the spiral's level); `None` is `search_y`.
+    pub search_at: Option<i32>,
     /// The way to a known room reached the floor's height once (the tunnel's from there).
     pub at_floor: bool,
     /// Surface walks toward a known room before the stairs.
@@ -357,6 +362,19 @@ pub fn descent_dir(feet: Cell, target: Cell, centre: Cell, approach: i32) -> (i3
     }
 }
 
+/// The lowest the search's stairs go: `search_floor`, never over `search_y`.
+#[must_use]
+pub fn search_floor(rules: &StrongholdRules) -> i32 {
+    rules.search_floor.min(rules.search_y)
+}
+
+/// Whether the search's descent ends at `y`: at the floor, or under `search_y` with a stone
+/// brick seen exposed (with the floor off, at `search_y` as before, bricks or none).
+#[must_use]
+pub fn descent_ends(y: i32, search_y: i32, floor: i32, bricks: bool) -> bool {
+    y <= floor + 1 || (y <= search_y + 1 && bricks)
+}
+
 /// The search spiral's leg `n` from `centre` at height `y`: a square spiral east, south, west,
 /// north, each pair of legs `step` longer. Pure.
 pub fn spiral_point(centre: Cell, n: u32, first: i32, step: i32) -> Cell {
@@ -431,7 +449,7 @@ impl Plan {
             self.stronghold.tools_want = 0;
             return None;
         }
-        let want = search_uses(feet.1, rules.search_y);
+        let want = search_uses(feet.1, search_floor(rules));
         self.stronghold.tools_want = want;
         let uses = crate::endermen::pickaxe_uses_left(w);
         let t = self.home_surface_tools(w, tick);
@@ -443,7 +461,7 @@ impl Plan {
                 format!(
                     "the stairs down from y {} to {} on the surface by the fix; {}",
                     feet.1,
-                    rules.search_y,
+                    search_floor(rules),
                     self.stronghold_state(w)
                 ),
             );
@@ -900,11 +918,29 @@ impl Plan {
         tick: u64,
     ) -> Option<Task> {
         let [fx, fz] = self.stronghold.at_fix?;
-        let centre = (fx, rules.search_y, fz);
+        let floor = search_floor(rules);
+        // Under `search_y` the stairs go on only while no stone brick is seen exposed: the
+        // first one seen ends the descent there (`search_floor`).
+        let bricks_on_the_way = !self.stronghold.descended
+            && descent_ends(
+                feet.1,
+                rules.search_y,
+                floor,
+                !crate::exposed_near(
+                    w,
+                    &[
+                        BlockKind::StoneBricks,
+                        BlockKind::MossyStoneBricks,
+                        BlockKind::CrackedStoneBricks,
+                    ],
+                )
+                .is_empty(),
+            );
         // Down once: a spiral leg's tunnel may climb a few blocks over the search's depth, and
         // stairs down again from there went down and up at the wall (race 45689919380 lane 0).
-        if feet.1 <= rules.search_y + 1 && !self.stronghold.descended {
+        if bricks_on_the_way {
             self.stronghold.descended = true;
+            self.stronghold.search_at = (floor < rules.search_y).then_some(feet.1);
             self.note(
                 tick,
                 format!("stronghold search at depth y {}", feet.1),
@@ -914,6 +950,7 @@ impl Plan {
                 ),
             );
         }
+        let centre = (fx, self.stronghold.search_at.unwrap_or(rules.search_y), fz);
         if !self.stronghold.descended {
             if let Some(t) = self.search_tools(w, rules, feet, tick) {
                 return Some(t);
@@ -939,7 +976,7 @@ impl Plan {
                 ),
                 format!(
                     "no frame seen at the fix ({fx}, {fz}); down to y {}; {}",
-                    rules.search_y,
+                    floor,
                     self.stronghold_state(w)
                 ),
             );
