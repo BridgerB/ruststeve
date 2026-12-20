@@ -1,1 +1,1 @@
-lead 7:44 PM: probe 1552 green; running: CI 1553 (kit budget PR), 1548 stronghold arm 3, 1534 pearls arm 2
+lead 7:57 PM: PR #514 merged (kit budget switches, off), main c689f060; running: 1548 stronghold arm 3, 1534 pearls arm 2; next: paired arm for the flip after the 9 PM sprint

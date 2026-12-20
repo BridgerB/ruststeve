@@ -496,5 +496,5 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 
 ### Addendum (Dec 19, 7:34 PM Denver) rods leg CURRENT (replaces the 5:50 PM rods lines)
 - 1527 read: 2 of 3 Nether entrants carry a shield with the switches on (sprint on main: 0 of 41); 0 kits given up.
-- OUT: 1553 CI on issue-shield-table-stays ca4dcec0. NEXT when green: write agents/lead/pr-issue-shield-table-stays.md (what changed, evidence 1511 + 1527 + the sprint's 0 of 41, switches off, unverified: the paired arm), `<branch> <head>` in director/verified.txt, READY line in ready.txt, open and merge the PR (standing approval, director Dec 18 4:30 AM). If CI is red on brain-check: add the brain note line it names, push, CI again.
+- DONE: PR #514 merged (main c689f060), switches off. verified.txt and ready.txt written.
 - After the 9 PM sprint: paired arm 8 x 1 ON (issue-shield-table-stays-on) vs main on iron_kit snapshots of sprint 50533496081 (lanes 2 and 3), until nether, cap 72000. Then the iron want for the shield.

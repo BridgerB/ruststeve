@@ -18,7 +18,7 @@ The 1 PM sprint of Dec 19 (run 50533496081, main 51442cfa, 84 bots from spawn): 
 - Probe 1510 (run 50551690043): plan clippy and tests green on ca4dcec0.
 - Firing run 50554606957 (switches on, the sprint's lane 3 iron_kit snapshot, 2 x 1): the press was spared 10 times and the kit ended whole ("nether kit held (4 pickaxes and 1 tables held before the portal)"); no shield, the bot held no iron at the portal.
 - Firing run 50564894003 (switches on, the sprint's lane 2 iron_kit snapshot, 4 x 1): 3 bots reached the Nether, 2 of them with a shield (1 and 2 held); "the table stays for the shield" fired 2 and 5 times; 0 kits given up.
-- CI: see the run on the head.
+- CI green on ca4dcec0 (run 50571574231).
 
 ## Unverified
 
