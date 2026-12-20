@@ -1015,6 +1015,13 @@ turn_deg = 30.0
 # about 4 blocks a second, 80 a minute; 32 a minute leaves room for detours and bridges).
 progress_blocks = 32.0
 progress_ticks = 1200
+# The way holds the nearest it came to the fix: this many blocks over it, the turn is dropped
+# (straight to the fix again, once an excursion), and a leg turned past 90 degrees is leg_min long
+# at most. Race 50583617050 (jungle overworld snapshot): 3 of 4 bots never arrived; lane 1 came
+# to 542 off, had its walks refused, then took six legs of 128 at turns of 90 to 150 degrees
+# (584, 652, 724, 823, 932, 1,040 off) and ended 1,146 off; race 50584521107 (mountain-portal):
+# 3 of 4, 1,461 and 1,965 off at the cap. 256 is two legs. 0: off, the turns as before.
+hold_near = 256.0
 # Water 64 or wider on the bearing is an ocean, gone round (plan 19e.2); narrower is bridged.
 ocean_wide = 41
 # A leg's bridge keeps 32 held blocks back (the heading's KEEP, docs/problems/heading.md) and lays
