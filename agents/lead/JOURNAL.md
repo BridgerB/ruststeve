@@ -687,3 +687,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - The second night's hut cost 11,900 ticks with the fix 150 blocks off, and the search is underground. New branch issue-overland-night-push 1b651888 (off main e17c1caf): `night_push(off, push, hurt)`: within `[overland] night_push` blocks of the eyes' fix (not a throw's walk point) and not hurt, the night's hut is not begun and the legs go on; note "overland: no hut tonight, the fix is near", counted in `pushes`. Ships 0.0 (off); the copy will run 192. Test `a_night_near_the_fix_is_walked_through_only_when_asked`. Probe 1765 out.
 - Unknown until a race: whether the legs walk at night at all (other night gates), and what the night's mobs cost a bot on the surface for 150 blocks.
 - The other large cost is Home's climb, 13,700 ticks for 124 blocks up; not read yet.
+
+## Dec 20, 11:14 AM: probe 1765 green; night push on in the copy; jungle race out
+- Probe 50660880823 green on issue-overland-night-push 1b651888. Merged into the race copy with `night_push = 192.0` there only (goals.toml conflict resolved by script, no markers left): issue-stronghold-practice-on 98f8190b.
+- Requested a jungle 2x1 on the copy (cap 72000; the id is in STATE). Count: "overland: no hut tonight, the fix is near", the arrival tick against 44,820 to 52,800, deaths at night on the surface, and how far the search gets by the cap.

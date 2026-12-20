@@ -1,1 +1,1 @@
-11:06 AM Dec 20: night-push switch written (issue-overland-night-push 1b651888, probe 1765): a hut 150 blocks from the fix cost 11,900 ticks. Running: 1754, 1759, 1762.
+11:15 AM Dec 20: night push on in copy 98f8190b; jungle race 1767 out. Running: 1754, 1759, 1762.

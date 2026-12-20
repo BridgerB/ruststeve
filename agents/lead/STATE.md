@@ -699,3 +699,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main e17c1caf. Race copy 5395f9a7. Runs out: 1754 (mountain-portal 3x1), 1759 (jungle 2x1), 1762 (jungle 3x1 at cap 96000), 1765 (probe issue-overland-night-push 1b651888).
 - At 1765 green: merge into the copy with night_push = 192.0 there only; the next jungle race counts "no hut tonight" notes and arrival ticks (44,820 to 52,800 now).
 - Next read: Home's climb (13,700 ticks from y -51 to the surface on the jungle snapshot).
+
+## HANDOFF Dec 20, 11:15 AM
+- main e17c1caf. Race copy 98f8190b (night_push 192 + everything before). Runs out: 1754 (mountain-portal 3x1, copy a2006ea4), 1759 (jungle 2x1, copy 5395f9a7), 1762 (jungle 3x1 at cap 96000, copy 5395f9a7), 1767 (jungle 2x1, copy 98f8190b; check head_sha when read). 13 jobs: nothing more before one finishes; the sprint is at 1 PM.
+- Next read (local): Home's climb, 13,700 ticks from y -51 to the surface on the jungle snapshot.
