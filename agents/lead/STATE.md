@@ -467,3 +467,8 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - OUT: 1520 = copy f063d665 (ocean_wide 41, bridge_fits off, open_walks_max 12; lanes 0 and 3 of 1499 read, JOURNAL 5:09 PM), same jungle snapshot, 4 x 1, cap 72000. NEXT on it: boats at the band, bots within 64 of the fix, passes; lane-1-style shore loops by the portal. If boats cross the band: make it a real switch on issue-boat-open-water (a boats-own minimum width instead of ocean_wide), unit test, probe, paired arm.
 - Unread: 1499 lane 3 (61 eye-throw notes, no fix, ended at y 2) and lane 0 (no open sky after 3 walks). Read them when 1520 is in: scratch is wiped, re-download race-50550106866.
 - Also OUT: 1500 pearls arm (running), 1511 kit budget firing run (running). 15 jobs; the 9 PM sprint needs me at 13 or under.
+
+### Addendum (Dec 19, 5:50 PM Denver) CURRENT for pearls and rods (adds to the ones above)
+- Pearls: 1500 read: 25 provokes / 16 kills / 7 pearls in 6 bots, 0 passes; a lean (1.7 times 1431's provoke rate), one bot lost to an unreachable level. Guard bb879fd3 on issue-pearls-descend (copy 22e52d51), probe 1526 out. NEXT (local): the second cut: level from the latest sightings (PearlState.sightings is Vec<(tick, pos)>), score counting endermen within 2 of O's height; unit tests; probe; then one 6 x 1 arm against 1500.
+- Rods: 1511 read: press_free fires (10) and the kit ends whole; no shield because no iron was held. OUT: 1527 (jungle iron_kit snapshot, 4 x 1, until nether). NEXT on it: `node /workspace/tools/nether-kit.ts <lanes>`; count both notes and "shields skipped"; if a bot with iron makes none, read why; if bots lack iron, write the iron want for the shield.
+- Stronghold: 1520 running (copy f063d665). 11 jobs out.
