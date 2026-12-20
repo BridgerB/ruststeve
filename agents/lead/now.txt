@@ -1,1 +1,1 @@
-1:34 AM Dec 20: probe 1627 green. Out: 1607, 1622, 1630 (stronghold; 1622 jungle and 1630 mountain on copy cf4c457b), 1629 (pearls room ON), 1617/1618 (rods kit pair).
+1:40 AM Dec 20: 1607 read (0 of 2; a bot pocketed on a peak 16,820 ticks). Wrote issue-overland-pocket d18886d8 (off), probe 1634 queued; copy eca5e283. Out: 1622 (jungle), 1630 (mountain, queued), 1629 (pearls room, queued), 1617/1618 (rods).
