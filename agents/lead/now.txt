@@ -1,1 +1,1 @@
-1:20 AM Dec 20: 1599 read (0 of 3; one bot stuck under canopy on a repeated unroutable walk, fixed on issue-eyes-roof ecc88d27, probe 1627 queued). Copy cf4c457b; 1622 queued on it. Out: 1607, 1617, 1618, probes 1625 (pearls room), 1627.
+1:30 AM Dec 20: probe 1625 green; pearls room ON race 1629 queued (copy 77b55b2a). Out: 1607, 1622 (stronghold), 1617/1618 (rods), probe 1627 (eyes-roof).
