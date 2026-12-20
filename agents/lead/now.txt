@@ -1,1 +1,1 @@
-lead 9:20 PM: two-world stronghold races queued (1576 jungle, 1577 mountain-portal) on copy 3a5785c1; probe 1574 running; pearls: line-from-the-way count written (d626d815), probe when a job frees; 1557 running
+lead 9:21 PM: probe 1574 green (sighted level + corridor walk); races 1576 jungle and 1577 mountain-portal queued; pearls count probe 1579 queued; 1557 running
