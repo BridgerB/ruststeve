@@ -209,6 +209,14 @@ const ICE: &[BlockKind] = &[
     BlockKind::BlueIce,
 ];
 
+/// Plants that only stand in water (always waterlogged in 26.1.2): `Cells::wet_plants`.
+pub const WET_PLANTS: &[BlockKind] = &[
+    BlockKind::Seagrass,
+    BlockKind::TallSeagrass,
+    BlockKind::Kelp,
+    BlockKind::KelpPlant,
+];
+
 /// What a block state is to a route (clojurecraft's `classify-id`).
 pub fn classify(state: Option<u32>) -> Class {
     let Some(state) = state else {
@@ -278,6 +286,8 @@ pub struct Cells<'a> {
     // <<< overland
     /// May a route wade and swim (issue 71, `Cells::wading`): the walker's own searches.
     wade: bool,
+    /// Seagrass and kelp read as the water they stand in (`Cells::wet_plants`).
+    wet_plants: bool,
     /// Ladders a route may lay up a wall (72b, `MoveKind::Ladder`): the walker's own searches,
     /// with `LADDER_MIN` or more held; 0 lays none.
     ladders: i32,
@@ -300,6 +310,7 @@ impl<'a> Cells<'a> {
             blocked: BTreeSet::new(),
             water: false,
             wade: false,
+            wet_plants: false,
             ladders: 0,
             no_ladder: BTreeSet::new(),
             hang_refused: BTreeSet::new(),
@@ -362,6 +373,15 @@ impl<'a> Cells<'a> {
     /// Plain `plan` stays clojurecraft's (liquids are walls); the walker turns this on.
     pub fn wading(mut self) -> Self {
         self.wade = true;
+        self
+    }
+
+    /// The same cells, and seagrass and kelp are water (`WET_PLANTS`): they have no collision
+    /// and class clear, so a seagrass cell over a river's floor read as dry ground to stand
+    /// on. Race 50630698473 lane 1 ended a walk in one at (-249, 62, -233), water all round,
+    /// and stood there 19,660 ticks with every leg's walk refused in 0 to 6 expansions.
+    pub fn wet_plants(mut self, on: bool) -> Self {
+        self.wet_plants = on;
         self
     }
 
@@ -582,6 +602,13 @@ impl<'a> Cells<'a> {
         }
         let state = self.world.state_at(BlockPos::new(c.0, c.1, c.2));
         let mut k = classify(state);
+        if self.wet_plants
+            && state
+                .and_then(data::block_of_state)
+                .is_some_and(|b| WET_PLANTS.contains(&b))
+        {
+            k = Class::Water;
+        }
         if self.ice
             && k == Class::Awkward
             && state

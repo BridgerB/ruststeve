@@ -298,3 +298,26 @@ fn a_water_door_needs_water_open_to_the_air_over_it() {
     // No water over any side: none.
     assert_eq!(water_door((8, 52, 8), full, |_| false, |_| true), None);
 }
+
+/// Race 50630698473 lane 1 (probe 50638996941): a seagrass cell on a river's floor, water on
+/// every side, read as dry ground and a leg's walk ended in it. With `wet_plants` it is water.
+#[test]
+fn seagrass_is_water_to_a_walk_that_asks() {
+    use plan::path::{Cells, Class};
+    let mut w = world([8.5, 64.0, 8.5]);
+    set(&mut w, (10, 64, 8), state(BlockKind::Seagrass));
+    set(&mut w, (11, 64, 8), state(BlockKind::Kelp));
+    // Off (as before): no collision, so clear and a cell to stand in.
+    let mut off = Cells::new(&w);
+    assert_eq!(off.at((10, 64, 8)), Class::Clear);
+    assert!(off.standable((10, 64, 8)));
+    let mut same = Cells::new(&w).wet_plants(false);
+    assert!(same.standable((10, 64, 8)));
+    // On: water, never a dry cell to end a walk in.
+    let mut on = Cells::new(&w).wet_plants(true);
+    assert_eq!(on.at((10, 64, 8)), Class::Water);
+    assert_eq!(on.at((11, 64, 8)), Class::Water);
+    assert!(!on.standable((10, 64, 8)));
+    // Plain ground beside it is unchanged.
+    assert!(on.standable((8, 64, 8)));
+}
