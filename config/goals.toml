@@ -1062,6 +1062,11 @@ search_y = 30
 # (probes 50567922643, 50568679968). The eye's point is over the stronghold's start, so the
 # shaft at the fix is the likeliest hit. 30 (search_y or over): off, the search as before.
 # -40 keeps the stairs over the deep lava lakes (y -54 and under).
+# The number is only the bound (the lowest safe level), never the stronghold's depth: with it on,
+# a stone brick seen 8 or more under where the stairs began ends the descent at any height (a
+# stronghold sits anywhere from about y -50 to y 40), and with none seen to the bound the spiral
+# is made there, then 24 higher each round (twice the search's sight in height) while that stays
+# under the surface. Each choice is a ledger note ("level picked: ...").
 search_floor = 30
 # Inside the stronghold the search walks the open corridors before it tunnels: to the nearest
 # standing cell on stone-brick masonry not yet stood at or aimed for, with a route, this many
