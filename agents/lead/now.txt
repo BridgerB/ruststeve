@@ -1,1 +1,1 @@
-5:44 AM Dec 20: 1675 read: mountain bot got wood and stone pickaxes, went down to y 9, then repeated one blocked stairs heading to the cap (fixed 9bfb75fa). Still no level note on mountain-portal. Out: 1681 (mountain, head e0b4a4b3), probes 1686 (why), 1688.
+5:48 AM Dec 20: why probe read: the 'canopy' stall is the bot shut in its own night hut. Fix 568d4008 (dig out), copy 001e18c8. Out: 1681, 1689 (mountain), 1691 (jungle), probes 1688, 1690.
