@@ -1,1 +1,1 @@
-12:56 PM Dec 20: copy e3f09e91 (air bridges, afloat turn, sky wait on). Out: race 1783; probes 1790, 1793.
+1:01 PM Dec 20: copy b1244dce (wall_breaks 24 added). Out: race 1783; probes 1790, 1793. Copy races after 1793 green.

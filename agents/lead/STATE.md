@@ -759,3 +759,10 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1793 red: fix the merge on the copy, push, probe again.
 - night_push: flat on 1 bot (1767 lane 0); one more jungle count, then drop.
 - Not fixed yet: the search inside the stronghold's level (1762 lane 1).
+
+## HANDOFF Dec 20, 1:01 PM
+- main = e21f3c7e. Copy issue-stronghold-practice-on = b1244dce (e3f09e91 + wall_breaks 24).
+- Out: race 1783 (mountain-portal 3x1 cap 96000, copy b7470160: hold_share only); probes 1790 (issue-eyes-sky-wait 648c3658), 1793 (the copy, runs its head at start: b1244dce).
+- At 1793 green (and 1790 green): race the copy: jungle 3x1 cap 72000 and mountain-portal 3x1 cap 96000. Counts: "bridge block laid at" by height, "overland: no turn while afloat", "under cover, the wait for open sky is over" (and whether that throw gives a line), "stronghold wall broken" (and columns), corridor walks, arrivals, levels.
+- 1793 red: fix the merge on the copy, push, probe again.
+- night_push: flat on 1 bot; one more jungle count, then drop.
