@@ -1032,6 +1032,15 @@ bridge_max = 40
 # search stops bridging there, in the middle (race 50531312433: 50 held, 39 to bridge; the bot
 # stood on its 19th block 7 over the sea from tick 1,080 to the cap). Off until a paired race.
 bridge_fits = false
+# The filler restock before a new leg: with fewer than filler_min bridge blocks held, grass and
+# dirt are dug by hand from the ground 1 to 3 beside the feet (open over, solid under, dry
+# beside; 96 digs and 12 restocks a run at most) up to filler_to. Race 50583617050 lane 1
+# (jungle overworld snapshot): leg 12 began with 45 held, 13 were laid over a lake from a cliff
+# (probe 50592355897), and with 31 held under the keep of 32 every walk after was refused
+# "0 to bridge (at most 40)" to the cap, 1,146 blocks off the fix. 72 is the keep and one full
+# bridge (32 + 40); 96 leaves a second river's worth. 0: off, no restock.
+filler_min = 72
+filler_to = 96
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
