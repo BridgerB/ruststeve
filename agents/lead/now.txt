@@ -1,1 +1,1 @@
-lead 12:49 AM: restock pit fix written (dd7c5854, probe 1620; copy 13727d03 for the next races); running: 1599 jungle, 1607 mountain-portal, 1612 pearls ON, 1617 rods ON; 1618 rods OFF queued
+1:03 AM Dec 20: 6 runs out (1599, 1607 stronghold; 1612 pearls look-line ON arm 2; 1617/1618 rods kit pair; probe 1620). Found the junk rule drops the stronghold bot's netherrack (580 -> 64); copy b259770b keeps 256. Reading each run at its finish.
