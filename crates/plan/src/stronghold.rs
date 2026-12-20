@@ -174,6 +174,8 @@ pub struct StrongholdState {
     pub junk_places: u32,
     /// Stone bricks broken in reach of the tunnel's end.
     pub wall_breaks: u32,
+    /// Bricks left with the breaks spent (`wall_left`).
+    pub walls_left: u32,
     /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
@@ -378,6 +380,16 @@ pub fn descent_dir(feet: Cell, target: Cell, centre: Cell, approach: i32) -> (i3
 /// A spiral leg's tunnel may rise this far over the spiral's level (a portal room's cap is its
 /// floor + 6, `tunnel_toward_capped`), and a leg is reached no farther than this from it in height.
 pub const SPIRAL_OVER: i32 = 6;
+
+/// Whether a brick the tunnel ends at is left (refused) instead of aimed at again: the wall
+/// breaks are spent and the corridor walk is on (`on`). Race 50601961264 lane 0 (jungle): with
+/// 4 of 4 broken the search tunnelled 3 steps to a brick at (89, -41, -1629), found it in reach
+/// and unbreakable, tunnelled 3 steps back toward the spiral's leg, and so on: 1,081 tunnel
+/// routes in 12,500 ticks, to the cap.
+#[must_use]
+pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
+    on && broken >= breaks
+}
 
 /// Whether a spiral leg toward `t` is reached at `feet`: within 4 on the plane; with `level`
 /// (the level read from sight) also within `SPIRAL_OVER` of its height. Race 50584521107 lane 3
@@ -1276,6 +1288,25 @@ impl Plan {
                     ),
                 );
                 return Some(Task::Dig(crate::dig::Dig::new(w, b, tick)));
+            }
+            // The breaks spent and the tunnel with no step further: the brick is left, so the
+            // next one or the spiral's leg is not undone by a tunnel back to it.
+            if wall_left(
+                self.stronghold.wall_breaks,
+                rules.wall_breaks,
+                rules.corridor_walks > 0,
+            ) {
+                self.refuse(b, tick);
+                self.stronghold.walls_left += 1;
+                self.note(
+                    tick,
+                    format!("stronghold wall left at {b:?}"),
+                    format!(
+                        "the {} wall breaks are spent and the tunnel ends at it; {} left in the \
+                         run; the next brick or the spiral",
+                        rules.wall_breaks, self.stronghold.walls_left
+                    ),
+                );
             }
         }
         // A round at the bottom with no brick seen: the next level up, a new round.
