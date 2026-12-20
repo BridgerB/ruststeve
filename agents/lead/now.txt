@@ -1,1 +1,1 @@
-3:33 AM Dec 20: CI 1656 failed (a config/default mismatch test and a missing serde default); fixed de81e1ff, CI 1658 requested. Out: 1647 (jungle), 1651 (mountain).
+3:48 AM Dec 20: PR #517 merged (main c2928940): pearls room ON. Out: 1647 (jungle, last lane), 1651 (mountain).
