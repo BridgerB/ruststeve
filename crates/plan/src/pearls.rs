@@ -2806,8 +2806,36 @@ impl Plan {
             .iter()
             .filter(|c| dist(o, eye_of(c.pos)) <= r.provoke_max)
             .count();
+        // A count for a walk-up hunt (race 50566347676: calm endermen in range at 148 of 149
+        // waits with no line): of the nearest three in range, how many a plain route from O
+        // reaches within 8, and from how many of those routes' ends the eye has a line to it.
+        let start = (b.o[0], b.o[1], b.o[2]);
+        let (mut tried, mut routed, mut lined) = (0u32, 0u32, 0u32);
+        for c in calm
+            .iter()
+            .filter(|c| dist(o, eye_of(c.pos)) <= r.provoke_max)
+            .take(3)
+        {
+            tried += 1;
+            let route = path::plan(
+                w,
+                start,
+                &path::Goal::Near {
+                    pos: path::feet_cell(c.pos),
+                    range: 8.0,
+                },
+                path::Budget::Far.expansions(),
+            );
+            if route.status == path::Status::Found {
+                routed += 1;
+                let end = route.waypoints.last().copied().unwrap_or(start);
+                if line_open(w, eye_in([end.0, end.1, end.2]), eye_of(c.pos)) {
+                    lined += 1;
+                }
+            }
+        }
         format!(
-            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}; raised 6 10 16: {h6} {h10} {h16}; calm within provoke_max: {near}",
+            "calm {} ({} in all): {why}, {dm:.1} from M, {d_o:.1} from O, {up:+.0} up; in line from O raised 0 to 3: {r0} {r1} {r2} {r3}; raised 6 10 16: {h6} {h10} {h16}; calm within provoke_max: {near}; walk-up of {tried}: {routed} routed to within 8, {lined} with a line from the end",
             s.id,
             calm.len()
         )
