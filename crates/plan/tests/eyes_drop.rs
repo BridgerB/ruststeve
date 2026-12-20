@@ -253,6 +253,15 @@ fn a_roof_over_the_head_is_found_for_the_dig() {
 }
 
 #[test]
+fn a_throw_gives_the_next_its_walks_and_roof_digs_back() {
+    use plan::eyes::throw_resets;
+    assert!(!throw_resets(0, 0), "nothing spent, nothing to note");
+    assert!(throw_resets(4, 0));
+    assert!(throw_resets(0, 4));
+    assert_eq!(EyeRules::default().roof_digs, 0, "the roof rule ships off");
+}
+
+#[test]
 fn the_walk_to_open_sky_tries_each_side_once() {
     use plan::eyes::open_side_untried;
     let w = plain();
