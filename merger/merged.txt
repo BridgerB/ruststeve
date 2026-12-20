@@ -209,3 +209,4 @@ issue-gym-loot fe9b76c7
 issue-shield-table-stays ca4dcec0
 issue-shield-kit-on 6d04b8a5
 issue-pearls-room de81e1ff
+issue-stronghold-corridors 2f6f9f6c
