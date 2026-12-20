@@ -1087,6 +1087,11 @@ filler_to = 160
 # every one NoPath. 0: off, until a race counts the pockets and the tunnels out. On: 64, eight
 # times the boxed-in rule's 8 and far under an open search's thousands.
 pocket_expansions = 64
+# A leg's walk reads seagrass and kelp as the water they stand in (they have no collision, so a
+# seagrass cell on a river's floor read as dry ground). Race 50630698473 lane 1 ended a walk in
+# one at (-249, 62, -233) and stood there 19,660 ticks (probe 50638996941: water on every side
+# at y 62 over dirt). false: off, as before.
+wet_plants = true
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
