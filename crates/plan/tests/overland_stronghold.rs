@@ -941,20 +941,27 @@ fn the_search_stairs_head_back_to_the_fix_when_they_drift() {
     let fix = (96, 30, -1632);
     // Near the fix: the spiral's quarter turns, with the hold or without.
     let near = (90, 60, -1630);
-    assert_eq!(stairs_dir(near, fix, 4, true), (1, 0));
-    assert_ne!(stairs_dir(near, fix, 1, true), (1, 0));
+    assert_eq!(stairs_dir(near, fix, 4, true, 1), (1, 0));
+    assert_ne!(stairs_dir(near, fix, 1, true, 1), (1, 0));
     assert_eq!(
-        stairs_dir(near, fix, 1, true),
-        stairs_dir(near, fix, 1, false)
+        stairs_dir(near, fix, 1, true, 1),
+        stairs_dir(near, fix, 1, false, 1)
     );
     // Drifted (race 50583617050 lane 0 at (67, -39, -1600)): straight back, whatever the leg.
     let far = (67, -39, -1600);
     assert!((far.0 - fix.0).abs() > STAIRS_HOLD);
     for legs in 0..4 {
-        assert_eq!(stairs_dir(far, fix, legs, true), (0, -1));
+        assert_eq!(stairs_dir(far, fix, legs, true, 1), (0, -1));
     }
     // Without the hold the spiral turns on, as before.
-    assert_ne!(stairs_dir(far, fix, 1, false), (0, -1));
+    assert_ne!(stairs_dir(far, fix, 1, false, 1), (0, -1));
+    // Asked again from the same cell, the held leg turns a quarter each time and comes round.
+    assert_ne!(stairs_dir(far, fix, 1, true, 2), (0, -1));
+    assert_ne!(
+        stairs_dir(far, fix, 1, true, 3),
+        stairs_dir(far, fix, 1, true, 2)
+    );
+    assert_eq!(stairs_dir(far, fix, 1, true, 5), (0, -1));
 }
 
 #[test]
