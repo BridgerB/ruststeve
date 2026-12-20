@@ -562,3 +562,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (3:33 AM Dec 20) issue-pearls-room head de81e1ff; CI 1658 out; on green PR + merge, ready.txt/verified.txt with de81e1ff. Rule: new state fields need serde(default); run the bot cases in the probe when state changes.
 - (3:33 AM Dec 20) pearls copy head 94768471.
 - (3:48 AM Dec 20) main = c2928940 (#517). Pearls NEXT: the kill rate (3.75 a bot); lane 3's late first burrow (site search no-way); branches issue-pearls-descend / look-line are on main as code (off), their remote branches are stale.
+- (Dec 20) 1662 = jungle 3x1 on copy 67393c7f out.
