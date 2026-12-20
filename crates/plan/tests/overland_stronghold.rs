@@ -867,6 +867,22 @@ fn the_search_level_comes_from_the_bricks_the_stairs_expose() {
 }
 
 #[test]
+fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
+    use plan::stronghold::tools_step;
+    // As before: only before the first leg, only under the open sky.
+    assert!(tools_step(0, 17, true, false));
+    assert!(!tools_step(0, 17, false, false));
+    assert!(
+        !tools_step(12, 0, true, false),
+        "off: never after the stairs began"
+    );
+    // On: after the stairs began too, once no use is left.
+    assert!(tools_step(12, 0, true, true));
+    assert!(!tools_step(12, 5, true, true));
+    assert!(!tools_step(12, 0, false, true), "never under ground");
+}
+
+#[test]
 fn a_brick_is_left_once_the_wall_breaks_are_spent() {
     use plan::stronghold::wall_left;
     // Off (the corridor walk off): the search as before.

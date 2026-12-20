@@ -381,6 +381,16 @@ pub fn descent_dir(feet: Cell, target: Cell, centre: Cell, approach: i32) -> (i3
 /// floor + 6, `tunnel_toward_capped`), and a leg is reached no farther than this from it in height.
 pub const SPIRAL_OVER: i32 = 6;
 
+/// Whether the search makes pickaxes on the surface before its stairs: under the open sky, and
+/// before the first leg; with `on` (the corridor walk on) also after it once no pickaxe use is
+/// left. Race 50609765561 lane 0 (jungle): the pickaxes wore out at y 41 with no table and no
+/// planks, the bot climbed out for wood to (96, 83, -1623) with 0 uses, and the search asked for
+/// stairs down 455 times there (legs begun, so no pickaxes), each held back, to the cap.
+#[must_use]
+pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
+    open_sky && (legs == 0 || (on && uses <= 0))
+}
+
 /// Whether a brick the tunnel ends at is left (refused) instead of aimed at again: the wall
 /// breaks are spent and the corridor walk is on (`on`). Race 50601961264 lane 0 (jungle): with
 /// 4 of 4 broken the search tunnelled 3 steps to a brick at (89, -41, -1629), found it in reach
@@ -615,13 +625,18 @@ impl Plan {
         feet: Cell,
         tick: u64,
     ) -> Option<Task> {
-        if self.stronghold.legs > 0 || !world::stage::open_sky(w) {
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        if !tools_step(
+            self.stronghold.legs,
+            uses,
+            world::stage::open_sky(w),
+            rules.corridor_walks > 0,
+        ) {
             self.stronghold.tools_want = 0;
             return None;
         }
         let want = search_uses(feet.1, search_floor(rules));
         self.stronghold.tools_want = want;
-        let uses = crate::endermen::pickaxe_uses_left(w);
         let t = self.home_surface_tools(w, tick);
         if t.is_some() && !self.stronghold.tools_noted {
             self.stronghold.tools_noted = true;
