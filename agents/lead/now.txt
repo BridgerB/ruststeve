@@ -1,1 +1,1 @@
-lead 11:18 PM: pearls count read (a line from the way in 32 of 46 no-line waits) -> line look-out written (ef4acdf6, off); probe 1593, ON race 1594, rods OFF arm 1595 requested; 1576 last lane, 1589 running
+lead 11:20 PM: 1577 mountain-portal read: 0 of 4; stairs drift again + spiral walked on the surface -> fixed (a2d96d61), copy e98d8df2; probe 1598, jungle race 1599 queued; pearls 1593/1594, rods 1589/1595 out
