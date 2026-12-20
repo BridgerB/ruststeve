@@ -1,1 +1,1 @@
-1:28 PM Dec 20: copy b1244dce compiles. Out: races 1783, 1797 (jungle), 1798 (mountain-portal).
+2:01 PM Dec 20: rods leg food read; race 1804 (lone bots from spawn, lane 3's seed). Out: 1783, 1797, 1798, 1804.
