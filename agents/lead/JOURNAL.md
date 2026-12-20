@@ -595,3 +595,12 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 8:28 AM: probe 1723 green; edge step on in the copy; mountain-portal race 1728 out
 - Probe 50642650123 green on issue-stairs-edge-step d1b9070a. Merged into the race copy with `stairs_edge_step = true` there only: issue-stronghold-practice-on 4c83c5d1 (no conflict).
 - Request 1728: mountain-portal 2x1 on the copy (cap 96000). Count: "a step steered straight from an edge", "overland filler restock over" after a retreat, arrivals, "leg left".
+
+## Dec 20, 8:49 AM: 1704 (mountain-portal, copy 4991d31d, 3x1): 0 of 3, none arrived; all three ended on the restock's out-of-reach dig
+- Race 50637112185 (insight cancelled; batches and report are on the release). Every lane ended no-progress on digs "failed: Refused" asked from too far, the bug fixed in 2b482f9d, which this head did not hold:
+  - lane 0: 32 refused digs at (-57, 90, -1660) from feet (-66.5, 88, -1673.9), 16 blocks off, from the hut of night 3; ended 72,040, 856 blocks from the fix at its last leg.
+  - lane 1: 54 at (-13, 79, -1703) from (-10.9, 79, -1687.8), 15 off; ended 76,840, 950 from the fix.
+  - lane 2: 25 at (-413, 70, -2198) from (-415.7, 70, -2202.8), 5.5 off (just past a hand's reach); ended 72,040, 339 from the fix.
+- So the restock, on in the copy since filler_min 104, cost 4 of the last 5 mountain-portal bots their run (with 1689 lane 0). The restock is interrupted (a retreat, the night hut) and resumes at the cells round where it began. No lane reached the stronghold, so "leg left" and the kept left bricks are still uncounted on this world.
+- Race 1728 (mountain-portal 2x1, run 50644162901) carries the reach fix; it is the test.
+- Mountain-portal on copies: 14 bots, 3 arrived, 1 level picked, 0 passed.

@@ -1,1 +1,1 @@
-8:28 AM Dec 20: edge step on in copy 4c83c5d1; mountain-portal race 1728 out; 1704 and 1721 running.
+8:49 AM Dec 20: 1704 read (0 of 3, all three ended on the restock's out-of-reach dig, already fixed in the copy). 1721 and 1728 running.

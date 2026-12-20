@@ -634,3 +634,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 8:28 AM
 - main 08f7729c. Race copy 4c83c5d1 (edge step on, wet_plants on, restock reach, leg left, left kept). Runs out: 1704 (mountain-portal 3x1, copy 4991d31d), 1721 (jungle 3x1, copy 897b5607), 1728 (mountain-portal 2x1, queued; check head_sha when read).
 - Next when read: branches toward main with their counts (each its own CI, off): left-kept 714456c7, filler 2b482f9d, wet-plants 31f7e004, edge-step d1b9070a, eyes-roof 568d4008, pocket d18886d8.
+
+## HANDOFF Dec 20, 8:49 AM
+- main 08f7729c. Race copy 4c83c5d1. Runs out: 1721 (jungle 3x1, copy 897b5607, no reach fix: expect the same restock stalls), 1728 (mountain-portal 2x1, run 50644162901, has the reach fix).
+- 1704 read: 3 of 3 ended on the restock's out-of-reach dig (fixed in 2b482f9d). Read 1728 for "overland filler restock over" counts and no "failed: Refused" runs.
