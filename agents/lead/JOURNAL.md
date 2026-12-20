@@ -681,3 +681,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - No frame seen by any lane. Each ring of 4 legs takes 3,000 to 7,000 ticks and the bots arrive with 19,000 to 27,000 left, so two steps down use the rest. The search is not shown wrong; it is not shown finished either.
 - Request 1762: jungle 3x1 at cap 96000 (minutes 100) on copy 5395f9a7, to see whether the search finds the room given the time. The gym judges this leg at 72,000, so a pass past 72,000 is evidence for the search, not a leg pass.
 - Jungle tally on copies: 25 bots, 12 arrived, 9 with a level from bricks, 2 passed.
+
+## Dec 20, 11:06 AM: where a jungle bot's 72,000 ticks go before the search; the night-push switch
+- 1743 lane 1's clock (the fastest arrival of the race): Home's climb from the portal at y -51 to the surface took to 13,740; a hut for the night to 19,280; eye 1 at 19,560 and eye 2 at 22,440; legs to (77, 65, -1478), 150 blocks from the fix, by 31,380; "overland hut 1 (night)" from 31,380 to 43,280 (11,884 ticks); eye 3 at 44,640; "arrived at the fix" at 44,820. The search then had 27,000 ticks and was two levels down at the cap.
+- The second night's hut cost 11,900 ticks with the fix 150 blocks off, and the search is underground. New branch issue-overland-night-push 1b651888 (off main e17c1caf): `night_push(off, push, hurt)`: within `[overland] night_push` blocks of the eyes' fix (not a throw's walk point) and not hurt, the night's hut is not begun and the legs go on; note "overland: no hut tonight, the fix is near", counted in `pushes`. Ships 0.0 (off); the copy will run 192. Test `a_night_near_the_fix_is_walked_through_only_when_asked`. Probe 1765 out.
+- Unknown until a race: whether the legs walk at night at all (other night gates), and what the night's mobs cost a bot on the surface for 150 blocks.
+- The other large cost is Home's climb, 13,700 ticks for 124 blocks up; not read yet.

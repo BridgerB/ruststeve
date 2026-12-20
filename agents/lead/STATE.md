@@ -694,3 +694,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 11:01 AM
 - main e17c1caf. Race copy 5395f9a7. Runs out: 1754 (mountain-portal 3x1, copy a2006ea4), 1759 (jungle 2x1, cap 72000), 1762 (jungle 3x1, cap 96000). 1743 is read (its finish message may still come: nothing more to do on it).
 - The time question for the jungle leg: arrival takes 45,000 to 53,000 of 72,000. Where it goes (the night in Home's hut to about 19,000, the throws, 1,450 blocks of legs) is the next read if 1762 shows the search finishing after 72,000.
+
+## HANDOFF Dec 20, 11:06 AM
+- main e17c1caf. Race copy 5395f9a7. Runs out: 1754 (mountain-portal 3x1), 1759 (jungle 2x1), 1762 (jungle 3x1 at cap 96000), 1765 (probe issue-overland-night-push 1b651888).
+- At 1765 green: merge into the copy with night_push = 192.0 there only; the next jungle race counts "no hut tonight" notes and arrival ticks (44,820 to 52,800 now).
+- Next read: Home's climb (13,700 ticks from y -51 to the surface on the jungle snapshot).
