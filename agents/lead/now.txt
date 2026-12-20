@@ -1,1 +1,1 @@
-lead 9:00 PM: corridor walk for inside the stronghold written (issue-stronghold-corridors eeec8d41, off), probe 1570 queued; 1557 kit budget OFF arm and 1559 pearls walk-up count still running
+lead 9:04 PM: search level now read from bricks the stairs expose (7c5cb9d4, director 9:00 PM), corridor walk merged on top (4bd31876); probes 1570, 1574; two-world races (jungle, mountain-portal) next on copy 3a5785c1
