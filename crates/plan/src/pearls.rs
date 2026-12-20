@@ -337,6 +337,30 @@ pub fn supply_anchors(
 pub const LEVEL_NEAR: f64 = 3.0;
 /// Sightings within reach before they name a level.
 pub const LEVEL_MIN: usize = 3;
+/// Blocks of height within which a sighting counts toward a site's score on the level rule: 2,
+/// under a terrace's lip (race 50544911589: a burrow 4 over the endermen's floor, "below 3 to 5"
+/// in 14 of 17 waits with no line, was scored as on their level at 3).
+pub const LEVEL_SCORE_NEAR: f64 = 2.0;
+/// Ticks back from now whose sightings name the level: 2,400, two minutes. The whole run's
+/// sightings flipped it (the same race: y 90 from 91 sightings, y 47 from 565 once the bot stood
+/// on the top floor and saw every floor under it).
+pub const LEVEL_RECENT: u64 = 2_400;
+
+/// The sightings that name the level: those of the last `LEVEL_RECENT` ticks when `LEVEL_MIN`
+/// or more of them are, else all of them.
+#[must_use]
+pub fn level_sightings(sightings: &[(u64, [f64; 3])], now: u64) -> Vec<[f64; 3]> {
+    let recent: Vec<[f64; 3]> = sightings
+        .iter()
+        .filter(|(t, _)| now.saturating_sub(*t) <= LEVEL_RECENT)
+        .map(|(_, p)| *p)
+        .collect();
+    if recent.len() >= LEVEL_MIN {
+        recent
+    } else {
+        sightings.iter().map(|(_, p)| *p).collect()
+    }
+}
 /// "No way to the burrow" notes on level searches, with no burrow built between, after which the
 /// search is on the feet's level again (race 50554220120 lane 3: the level 84 to 89 named 8
 /// times from y 56, 14 no-ways, no burrow ever built). 6 is two sites of 3 walk tries each.
@@ -449,7 +473,7 @@ pub fn supply_score_at(w: &World, seen: &[[f64; 3]], b: Burrow, level: bool) -> 
     let o = Burrow::centre(b.o);
     let n = i64::try_from(
         seen.iter()
-            .filter(|s| flat(**s, o) <= 40.0 && (!level || (s[1] - o[1]).abs() <= LEVEL_NEAR))
+            .filter(|s| flat(**s, o) <= 40.0 && (!level || (s[1] - o[1]).abs() <= LEVEL_SCORE_NEAR))
             .count(),
     )
     .unwrap_or(0);
@@ -3766,7 +3790,12 @@ impl Plan {
             // >>> gen-g4
             let point = self.hunt_point_now(w, &r, tick);
             let level = level_asked(r.site_level, self.pearls.level_fails)
-                .then(|| sightings_level(&seen, Burrow::centre(feet)))
+                .then(|| {
+                    sightings_level(
+                        &level_sightings(&self.pearls.sightings, tick),
+                        Burrow::centre(feet),
+                    )
+                })
                 .flatten();
             if let Some(l) = level
                 && (l - feet[1]).abs() > 3
