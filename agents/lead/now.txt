@@ -1,1 +1,1 @@
-1:52 AM Dec 20: probe 1634 green. Out: 1622 (jungle), 1630 (mountain, pocket rule on), 1629 (pearls room ON), 1617/1618 (rods kit pair).
+1:55 AM Dec 20: rods kit pair holds at 8 an arm (ON 4 shields / 0 given up; OFF 0 / 3). Branch issue-shield-kit-on 6d04b8a5, CI 1637 requested; PR + merge on green. Out: 1622, 1630 (stronghold), 1629 (pearls room ON).
