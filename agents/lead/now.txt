@@ -1,1 +1,1 @@
-7:03 AM Dec 20: PR #518 merged (main 08f7729c), stronghold search level from bricks + corridors, off. Races 1689, 1691, 1704 and probe 1705 out.
+7:23 AM Dec 20: probe 1705 green, left-kept merged into copy 4991d31d. Races 1689, 1691 running, 1704 queued.

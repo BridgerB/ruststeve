@@ -598,3 +598,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main 08f7729c (PR #518 merged; stronghold search level from bricks + corridors, off).
 - Runs out: 1689, 1691, 1704 (races on the copy), 1705 (probe left-kept 714456c7).
 - Next: read 1689/1691/1704 at their messages; at 1705 green merge left-kept into the copy; next branches toward main, each with its own CI: issue-stronghold-left-kept, issue-eyes-roof 568d4008, issue-overland-pocket d18886d8 (all off).
+
+## HANDOFF Dec 20, 7:23 AM
+- main 08f7729c. Race copy 4991d31d (leg left + left bricks kept). Runs out: 1689, 1691 (older copies), 1704 (mountain-portal 3x1, queued, will run 4991d31d; check head_sha when read).
+- Next: read 1689/1691/1704; then CI for issue-stronghold-left-kept (merge main first) once a race counts it and my jobs fit under 13.

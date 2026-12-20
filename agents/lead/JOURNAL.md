@@ -556,3 +556,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - CI 1701 (run 50633554921) green on issue-stronghold-corridors 2f6f9f6c. PR #518 opened and merged: main 08f7729c. Ships off (search_floor 30, corridor_walks 0, tools_wood_reach 24).
 - The level is picked from bricks on two worlds (jungle y -26 and y -38 in 50615546019, mountain-portal y -16 in 50623928562). Not turned on: no paired on/off race yet, and the copies carried other config.
 - Next for this leg: a paired race for turning it on needs the arrivals first (overland), so the pair is run on the copy's other branches as they merge.
+
+## Dec 20, 7:23 AM: probe 1705 green; left-kept is in the race copy
+- Probe 50635809598 green on issue-stronghold-left-kept 714456c7. Merged into the race copy: issue-stronghold-practice-on 4991d31d. Race 1704 is still queued, so it runs this head: it counts both "stronghold search leg left" and whether a left brick is noted twice (it should not be).
