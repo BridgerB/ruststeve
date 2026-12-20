@@ -1466,6 +1466,30 @@ respot = 150.0
 frame_chunks = 8
 # A due throw that waits, or a craft that cannot go on, is noted at most every 600 ticks.
 note_every = 600
+# A throw waits for the open sky over the feet, and nothing opened a roof the bot built itself
+# unless the way home ended by day through its hand-over (arrival.rs ROOF_DIGS). Race 50520294133
+# (main, the jungle overworld snapshot race-50446019020, 5 lanes of 1 bot, cap 72,000): each bot
+# reached the surface at 13,740 to 15,300, built "home: a hut for the night" (8 blocks, "hut
+# closed"), 40 ticks later "home: over, fed on the surface" ended the way home inside it by
+# night, and "eye throw 1 (first) waits (no open sky over the feet)" was noted 40 times a bot
+# over the next 23,400 ticks, through the whole day, to no-progress; 5 of 5, no eye thrown. With
+# this over 0, a due throw that waits on the sky by day digs the lowest block over the head
+# within 3 (not air, not a tree), this many in a run at most. 4 is a hut's roof twice over
+# (ours). 0: none, as before.
+roof_digs = 0
+# The roof rule holds only with the feet at this height or over it (sea level 63 less 3): race
+# 50528246690 lane 2 dug the "roof" of its own shaft at y 43 to 45, 35 from the fix. With nothing
+# to dig in reach (vines, a canopy: lane 3 of that race) the bot walks to open sky instead.
+roof_min_y = 60
+# The first throw's walk to the open side takes a dry point over a wet one. Race 50560223331
+# lanes 1 and 3: the most open point 16 out lay in a pool at (-93, 63, -166); each throw begun
+# there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
+# Off: the most open point, wet or dry.
+open_dry = false
+# max_throws ends the throws only once a fix is held; with no fix, twice the cap may go. The same
+# race's lanes 1 and 3: four throws cut with no reading reached the cap with 0 lines and 13 eyes
+# held, and the planner chose nothing again (no-progress at 40,820). Off: the cap as before.
+cap_needs_fix = false
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to

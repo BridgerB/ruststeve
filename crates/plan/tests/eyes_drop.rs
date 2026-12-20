@@ -5,7 +5,9 @@
 use std::sync::Arc;
 
 use data::BlockKind;
-use plan::eyes::{EyeRules, apex_blocked, first_blocked, open_side, ring_blocked, trees_near};
+use plan::eyes::{
+    EyeRules, apex_blocked, first_blocked, open_side, ring_blocked, roof_over, trees_near,
+};
 use protocol::S2c;
 use protocol::chunk::{Column, Paletted, Section};
 use world::{Event, World};
@@ -220,4 +222,114 @@ fn a_foe_that_never_comes_is_passed_over() {
         assert!(p.eyes_task(&w, t).is_none());
     }
     assert_eq!(passed(&p), 0);
+}
+
+/// The roof a hut puts over the head is found for the dig; leaves are no roof, and rock out of
+/// reach is none the bot can open (config/goals.toml [eyes] roof_digs; race 50520294133: five
+/// bots waited a day for the open sky under their own hut). The switch ships at 0.
+#[test]
+fn a_roof_over_the_head_is_found_for_the_dig() {
+    let feet = (8, 64, 8);
+    let mut w = plain();
+    assert_eq!(roof_over(&w, feet), None, "the open sky");
+    // A hut's roof one over the head.
+    set(&mut w, (8, 66, 8), BlockKind::Netherrack);
+    assert_eq!(roof_over(&w, feet), Some((8, 66, 8)));
+    // Two blocks: the lowest first.
+    set(&mut w, (8, 67, 8), BlockKind::Cobblestone);
+    assert_eq!(roof_over(&w, feet), Some((8, 66, 8)));
+    set(&mut w, (8, 66, 8), BlockKind::Air);
+    assert_eq!(roof_over(&w, feet), Some((8, 67, 8)));
+    // Leaves are a tree, not a roof.
+    set(&mut w, (8, 67, 8), BlockKind::OakLeaves);
+    assert_eq!(roof_over(&w, feet), None);
+    // A vine is no roof to dig (race 50528246690 lane 3: four digs spent on vines).
+    set(&mut w, (8, 66, 8), BlockKind::Vine);
+    assert_eq!(roof_over(&w, feet), None);
+    // Rock 6 over the feet: out of reach.
+    set(&mut w, (8, 70, 8), BlockKind::Stone);
+    assert_eq!(roof_over(&w, feet), None);
+    assert_eq!(EyeRules::default().roof_digs, 0);
+}
+
+#[test]
+fn a_walk_inside_an_enclosure_is_no_way_out() {
+    use plan::eyes::walk_out;
+    use plan::path::Status;
+    assert!(walk_out(true, Some(Status::Found)));
+    assert!(
+        walk_out(true, Some(Status::Partial)),
+        "ended on its budget: ground to cover"
+    );
+    assert!(
+        !walk_out(true, Some(Status::None)),
+        "out of ground: shut in"
+    );
+    assert!(!walk_out(false, Some(Status::Found)));
+    assert!(!walk_out(false, None));
+}
+
+#[test]
+fn a_throw_gives_the_next_its_walks_and_roof_digs_back() {
+    use plan::eyes::throw_resets;
+    assert!(!throw_resets(0, 0), "nothing spent, nothing to note");
+    assert!(throw_resets(4, 0));
+    assert!(throw_resets(0, 4));
+    assert_eq!(EyeRules::default().roof_digs, 0, "the roof rule ships off");
+}
+
+#[test]
+fn the_walk_to_open_sky_tries_each_side_once() {
+    use plan::eyes::open_side_untried;
+    let w = plain();
+    let r = EyeRules::default();
+    let first = open_side(&w, FEET, &r);
+    assert_eq!(open_side_untried(&w, FEET, &r, &[]), first);
+    // Each point tried is not given again: eight sides, eight points, then the feet's cell.
+    let mut tried = Vec::new();
+    for _ in 0..8 {
+        let to = open_side_untried(&w, FEET, &r, &tried);
+        assert!(!tried.contains(&to), "{to:?} twice");
+        tried.push(to);
+    }
+    assert_eq!(open_side_untried(&w, FEET, &r, &tried), (8, 64, 8));
+}
+
+#[test]
+fn the_open_side_walk_takes_a_dry_point_over_a_pool() {
+    // Leaves to the east: the walk goes to a side with none near.
+    let mut w = plain();
+    for (x, z) in [(12, 8), (13, 9), (14, 12), (12, 12), (20, 8), (22, 14)] {
+        set(&mut w, (x, 67, z), BlockKind::OakLeaves);
+    }
+    let off = EyeRules::default();
+    let to = open_side(&w, FEET, &off);
+    // That point becomes a pool: off, it is still taken; on, another, dry one is.
+    set(&mut w, (to.0, to.1 - 1, to.2), BlockKind::Water);
+    assert!(plan::eyes::open_wet(&w, to));
+    assert_eq!(open_side(&w, FEET, &off), to);
+    let on = EyeRules {
+        open_dry: true,
+        ..EyeRules::default()
+    };
+    let dry = open_side(&w, FEET, &on);
+    assert_ne!(dry, to);
+    assert!(!plan::eyes::open_wet(&w, dry), "{dry:?}");
+}
+
+#[test]
+fn the_throw_cap_waits_for_a_fix_when_asked() {
+    use plan::eyes::throws_capped;
+    let off = EyeRules::default();
+    assert!(throws_capped(&off, off.max_throws, false));
+    assert!(!throws_capped(&off, off.max_throws - 1, false));
+    let on = EyeRules {
+        cap_needs_fix: true,
+        ..EyeRules::default()
+    };
+    // No fix: the cap is not the end; twice the cap is.
+    assert!(!throws_capped(&on, on.max_throws, false));
+    assert!(throws_capped(&on, on.max_throws * 2, false));
+    // A fix held: the cap as before.
+    assert!(throws_capped(&on, on.max_throws, true));
 }
