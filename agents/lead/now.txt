@@ -1,1 +1,1 @@
-11:57 AM Dec 20: 1754 read (mountain 0 of 3; one arrival at 83,320; turns and three night huts are the cost). Running: 1759, 1762, 1767.
+12:01 PM Dec 20: 1759 read (2 of 2 arrived, restock keeps its dirt). CI 1776 out on issue-overland-filler. Running: 1762, 1767.

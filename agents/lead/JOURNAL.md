@@ -699,3 +699,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Lane 2: never left the start country: 286 leg walks refused, 245 "no tunnel route", 48 "bridge refused: too few blocks", 410 bridge blocks laid; at the cap at (-322, 63, -831), about 1,580 off.
 - Reading: on mountain-portal the stronghold code is hardly reached (4 arrivals in 19 bots, 1 level picked). Two things to try here, both data first: (a) the turn rule near the fix: within about 512 of the fix a "came under 32 nearer" turn sends the bot round ridges and out again; the hold (256 over the nearest) is too loose there; (b) the night huts: 36,000 of 96,000 ticks; night_push 192 (in the copy since 98f8190b) would have skipped none of lane 0's three (471, 250 and 1,465 off at dusk).
 - Mountain-portal on copies: 19 bots, 5 arrived, 1 level picked, 0 passed.
+
+## Dec 20, 12:01 PM: 1759 (jungle, copy 5395f9a7, 2x1): 0 of 2; 2 of 2 arrived; the restock keeps its dirt; CI out on the filler branch
+- Race 50658523963. Both reached the fix (69,520 and 53,660): 8 of 8 jungle arrivals since wet_plants went on in the copy.
+- The keep context works: 0 dirt drops on both lanes; restocks 43 digs for +42 blocks (56 to 98), 38 for +34 (98 to 132), 14 for +13 (99 to 112). In 1728 it was 41 digs for +17. They are slow: 3,078 and 4,171 ticks; lane 0 arrived at 69,520 and met the cap on the stairs.
+- Lane 1: level y -24 at 60,980, "steps down to y -32" at 67,920, 13 corridor walks, the cap.
+- issue-overland-filler: main e17c1caf merged in (goals.toml conflict, both blocks kept by script, no markers): head 3162e96c. CI request 1776. PR body drafted: agents/lead/pr-issue-overland-filler.md (ships off).
+- A mistake to note: I chained merge, push and the CI request in one command; the merge conflicted, the chain went on and CI was requested on the unmerged head 0a61c70d as request 1775. Cancelled it before it ran (tools/run-mine cancel 1775), then did the steps one at a time. One command a step for merges.
+- Jungle tally on copies: 27 bots, 14 arrived, 10 with a level from bricks, 2 passed.

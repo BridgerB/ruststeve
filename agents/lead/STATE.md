@@ -708,3 +708,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main e17c1caf. Race copy 98f8190b. Runs out: 1759 (jungle 2x1, copy 5395f9a7, finishing), 1762 (jungle 3x1 at cap 96000), 1767 (jungle 2x1, night push). 1754 read.
 - Mountain-portal next (data first): read OverlandRules hold_near and the progress turn in crates/plan/src/overland.rs ("the fix came N nearer in 1200 walking ticks (under 32)"); candidate: a tighter hold inside ~512 of the fix. Then lane 2's start country (286 walks refused).
 - Keep under 13 jobs through the 1 PM sprint.
+
+## HANDOFF Dec 20, 12:01 PM
+- main e17c1caf. Race copy 98f8190b. Runs out: 1762 (jungle 3x1 at cap 96000), 1767 (jungle 2x1, night push), 1776 (CI issue-overland-filler 3162e96c). 15 jobs until CI ends: nothing more before then; the sprint is at 1 PM.
+- At 1776 green: PR from agents/lead/pr-issue-overland-filler.md, ready.txt, verified.txt `issue-overland-filler 3162e96c`, merge.
+- Merges: one command a step (merge, read the result, then push, then request).
