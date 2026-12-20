@@ -893,3 +893,25 @@ fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
     let all = [(0, -40, 0), (5, -40, 0), (10, -40, 0), (14, -40, 0)];
     assert!(corridor_targets(&cells, feet, &all).is_empty());
 }
+
+#[test]
+fn the_search_stairs_head_back_to_the_fix_when_they_drift() {
+    use plan::stronghold::{STAIRS_HOLD, stairs_dir};
+    let fix = (96, 30, -1632);
+    // Near the fix: the spiral's quarter turns, with the hold or without.
+    let near = (90, 60, -1630);
+    assert_eq!(stairs_dir(near, fix, 4, true), (1, 0));
+    assert_ne!(stairs_dir(near, fix, 1, true), (1, 0));
+    assert_eq!(
+        stairs_dir(near, fix, 1, true),
+        stairs_dir(near, fix, 1, false)
+    );
+    // Drifted (race 50583617050 lane 0 at (67, -39, -1600)): straight back, whatever the leg.
+    let far = (67, -39, -1600);
+    assert!((far.0 - fix.0).abs() > STAIRS_HOLD);
+    for legs in 0..4 {
+        assert_eq!(stairs_dir(far, fix, legs, true), (0, -1));
+    }
+    // Without the hold the spiral turns on, as before.
+    assert_ne!(stairs_dir(far, fix, 1, false), (0, -1));
+}
