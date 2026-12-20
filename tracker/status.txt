@@ -1,7 +1,4 @@
-# tracker status, 2026-12-20 13:06 Denver
-2026-12-18 16:45 insight: run 50400265327 at 2026-12-18T23:38:48Z, newest run 2026-12-18T23:33:55Z
-2026-12-18 16:46 canary: fresh seeds from spawn today: 321 bots, 10 worlds, best spawner (37 bots, fresh-129451545369766248, race-50241337631); wins today: 10 (from spawn 0, on unseen worlds 0)
-2026-12-18 17:05 scheduler: 19 of 20 jobs running, 7 queued; tracker running 3 jobs, queued 0 requests ()
+# tracker status, 2026-12-20 13:26 Denver
 2026-12-18 17:05 insight: run 50411332199 at 2026-12-19T00:00:20Z, newest run 2026-12-18T23:51:47Z
 2026-12-18 17:06 canary: fresh seeds from spawn today: 321 bots, 10 worlds, best spawner (37 bots, fresh-129451545369766248, race-50241337631); wins today: 10 (from spawn 0, on unseen worlds 0)
 2026-12-18 17:25 scheduler: 17 of 20 jobs running, 5 queued; tracker running 3 jobs, queued 0 requests ()
@@ -399,3 +396,6 @@
 2026-12-20 13:05 scheduler: 20 of 20 jobs running, 5 queued; tracker running 0 jobs, queued 1 requests (sprint 1)
 2026-12-20 13:06 insight: run 50668838691 at 2026-12-20T19:58:52Z, newest run 2026-12-20T19:50:39Z
 2026-12-20 13:06 canary: fresh seeds from spawn today: 84 bots, 6 worlds, best rods_7 (1 bots, fresh-992822366970389747, race-50579698528); wins today: 0 (from spawn 0, on unseen worlds 0)
+2026-12-20 13:25 scheduler: 18 of 20 jobs running, 3 queued; tracker running 6 jobs, queued 0 requests ()
+2026-12-20 13:25 insight: run 50671182077 at 2026-12-20T20:22:19Z, newest run 2026-12-20T20:14:16Z
+2026-12-20 13:26 canary: fresh seeds from spawn today: 84 bots, 6 worlds, best rods_7 (1 bots, fresh-992822366970389747, race-50579698528); wins today: 0 (from spawn 0, on unseen worlds 0)
