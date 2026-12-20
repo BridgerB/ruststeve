@@ -502,3 +502,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 ### Addendum (Dec 19, 7:55 PM Denver) pearls CURRENT (replaces all earlier pearls NEXT lines)
 - 1534 read: second cut FLAT (17 provokes, 12 kills, 5 pearls, 0 passes in 6 bots). site_level dropped: off, not merged, no more arms. issue-pearls-descend 84c3cebd stays parked.
 - OUT: probe 1558 and count race 1559 (issue-pearls-descend-on f638005a; the wait note now ends "; walk-up of T: R routed to within 8, L with a line from the end"). NEXT on 1559: share of no-line waits with R >= 1 and L >= 1 (extend tools/pearls-waits.ts to parse it). Then the walk-up provoke behind a switch, or drop the idea.
+
+### Addendum (Dec 19, 8:52 PM Denver) overworld > stronghold CURRENT (replaces earlier stronghold NEXT lines)
+- 1548 read: 4 of 4 hold the fix; lane 2 is INSIDE the stronghold (search floor works) and never sees a frame; lanes 0, 1, 3 turned away by the shore rule (3,066, 689, 363 off).
+- NEXT 1 (merge, after the sprint frees runners): CI on issue-stronghold-search-floor c863574a and on issue-eyes-roof 1e27e799 (both off by default; merge main c689f060 into each first if CI needs it), PR bodies agents/lead/pr-<branch>.md, verified.txt, ready.txt, merge (standing approval).
+- NEXT 2 (local): inside the stronghold: read stronghold.rs after the wall breaks (what "seen exposed" needs, why "none with a way or in reach") and write the corridor walk: toward the nearest unexplored open cell inside brick walls, frames looked for every 100 ticks as now. Data first: a why at 1548 lane 2 tick 60,600 round (92, -41, -1615) radius 24 ys -48,-30 to see the corridor it broke into and where the bot stood.
+- NEXT 3 (local): the overland's turns by water: read overland.rs "overland turned" and the shore rule; lane 0 of 1548 (1,704 turns) is the case. A bound: never a turn that loses more than N blocks to the fix; a failed heading remembered.

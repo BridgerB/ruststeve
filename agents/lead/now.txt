@@ -1,1 +1,1 @@
-lead 8:02 PM: pearls walk-up count written (f72c6910), probe 1558 + count race 1559 out; running: 1548 stronghold arm 3; queued: 1557 kit budget OFF arm
+lead 8:52 PM: 1548 read: first bot inside the stronghold (search floor works), 4 of 4 hold a fix; walls now: no walk inside the stronghold, shore turns send bots away; queued: 1557 kit budget OFF arm, 1559 pearls walk-up count
