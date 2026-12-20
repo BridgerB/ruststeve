@@ -1,1 +1,1 @@
-lead 12:48 AM: 1599 jungle in flight: filler restock fires (58->67 in 9 digs) but half its drops stay in the pit (Uncollected, 320 ticks each) -> fix after the read; rods third-world pair 1617/1618 queued; 1607, 1612 running
+lead 12:50 AM: restock pit fix written (dd7c5854, probe 1622; copy 13727d03 for the next races); running: 1599 jungle, 1607 mountain-portal, 1612 pearls ON, 1617 rods ON; 1618 rods OFF queued
