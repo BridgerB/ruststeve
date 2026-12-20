@@ -501,4 +501,4 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 
 ### Addendum (Dec 19, 7:55 PM Denver) pearls CURRENT (replaces all earlier pearls NEXT lines)
 - 1534 read: second cut FLAT (17 provokes, 12 kills, 5 pearls, 0 passes in 6 bots). site_level dropped: off, not merged, no more arms. issue-pearls-descend 84c3cebd stays parked.
-- NEXT (local, data first): the count for a walk-up hunt: at the no-line waits (tools/pearls-waits.ts has the calm endermen in range per wait), how many have a walkable route to within 8 of one; from the wait notes if they carry positions, else one why probe at a wait tick of 1534 lane 2 or 4. Then decide the smallest hunt change.
+- OUT: probe 1558 and count race 1559 (issue-pearls-descend-on f638005a; the wait note now ends "; walk-up of T: R routed to within 8, L with a line from the end"). NEXT on 1559: share of no-line waits with R >= 1 and L >= 1 (extend tools/pearls-waits.ts to parse it). Then the walk-up provoke behind a switch, or drop the idea.
