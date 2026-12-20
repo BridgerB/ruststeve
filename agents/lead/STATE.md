@@ -464,6 +464,6 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 
 ### Addendum (Dec 19, 5:01 PM Denver) overworld > stronghold CURRENT (replaces the 3:34 PM stronghold lines)
 - 1499 read: 0 of 5, 3 with a fix; wall = water 41 to 60 wide about 200 to 240 off the fix: over bridge_max 40, under ocean_wide 64, so neither bridge nor boat. bridge_fits is off in the copy (worse without a filler restock).
-- OUT: 1520 = copy 1c5009be (ocean_wide 41, bridge_fits off), same jungle snapshot, 4 x 1, cap 72000. NEXT on it: boats at the band, bots within 64 of the fix, passes; lane-1-style shore loops by the portal. If boats cross the band: make it a real switch on issue-boat-open-water (a boats-own minimum width instead of ocean_wide), unit test, probe, paired arm.
+- OUT: 1520 = copy f063d665 (ocean_wide 41, bridge_fits off, open_walks_max 12; lanes 0 and 3 of 1499 read, JOURNAL 5:10 PM), same jungle snapshot, 4 x 1, cap 72000. NEXT on it: boats at the band, bots within 64 of the fix, passes; lane-1-style shore loops by the portal. If boats cross the band: make it a real switch on issue-boat-open-water (a boats-own minimum width instead of ocean_wide), unit test, probe, paired arm.
 - Unread: 1499 lane 3 (61 eye-throw notes, no fix, ended at y 2) and lane 0 (no open sky after 3 walks). Read them when 1520 is in: scratch is wiped, re-download race-50550106866.
 - Also OUT: 1500 pearls arm (running), 1511 kit budget firing run (running). 15 jobs; the 9 PM sprint needs me at 13 or under.
