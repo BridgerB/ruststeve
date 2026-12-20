@@ -26,6 +26,16 @@
 # both together. This file is compiled into the planner (include_str!, commit-pinned): an edit
 # needs a rebuild, unlike goals.toml.
 
+# --- filler_restock: the overland's restock on ([overland] filler_min over 0), first in order ---
+
+# The restock digs dirt up to filler_to; kept to 160 (two and a half stacks, the most a restock
+# is set to) so the drop rule does not throw it out as it is dug. Race 50644162901 lane 1: 11
+# restocks, 41 digs for 17 blocks kept, dirt dropped 38 times as surplus over the 16 below.
+[[item]]
+name = "dirt"
+when = ["filler_restock"]
+needs = [["win", 160]]
+
 # --- always: the [survival] junk list (goals.toml) ---
 
 # 64 cover stone tools, stairs' floors, seals and the cast's placed blocks (blaze wall 13: the

@@ -26,6 +26,9 @@ pub const KEEP_TOML: &str = include_str!("../../../config/keep.toml");
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Context {
+    /// The overland's filler restock is on (`[overland] filler_min` over 0) with the stronghold
+    /// the aim: first in the order, so its dirt row counts over the [survival] list's.
+    FillerRestock,
     /// The [survival] junk list: everywhere but in the overland hut.
     Always,
     /// The [stronghold] junk list: the overworld with the stronghold the aim.
@@ -41,7 +44,8 @@ pub enum Context {
 
 impl Context {
     /// Every context, in the find-first order.
-    pub const ALL: [Context; 5] = [
+    pub const ALL: [Context; 6] = [
+        Context::FillerRestock,
         Context::Always,
         Context::StrongholdAim,
         Context::FortressTunnel,
@@ -52,6 +56,7 @@ impl Context {
     /// The name keep.toml and the ledger use.
     pub fn name(self) -> &'static str {
         match self {
+            Context::FillerRestock => "filler_restock",
             Context::Always => "always",
             Context::StrongholdAim => "stronghold_aim",
             Context::FortressTunnel => "fortress_tunnel",
@@ -443,7 +448,11 @@ impl Plan {
             && w.dimension
                 .as_ref()
                 .is_some_and(|d| d.name == crate::home::NETHER);
+        // The restock's own dirt is not junk while the restock is on (race 50644162901 lane 1:
+        // 11 restocks, 41 digs for 17 blocks kept, dirt dropped 38 times as surplus over 16).
+        let filler_restock = stronghold_aim && self.overland_rules().filler_min > 0;
         [
+            (Context::FillerRestock, filler_restock),
             // The [survival] list came with the goal table: a planner without one dropped none.
             (Context::Always, self.table.is_some()),
             (Context::StrongholdAim, stronghold_aim),
@@ -789,6 +798,33 @@ mod tests {
             ),
             Some(192)
         );
+    }
+
+    /// The filler restock's dirt: kept to 160 only while the restock's context holds, where its
+    /// row counts over the [survival] list's 16; without it, the 16 as before.
+    #[test]
+    fn the_restock_keeps_its_dirt_only_while_it_is_on() {
+        let k = table();
+        let count = |ctx: &[Context], kind| {
+            k.junk(None, ctx)
+                .iter()
+                .find(|(j, _)| *j == kind)
+                .map(|(_, n)| *n)
+        };
+        let off = [Context::Always, Context::StrongholdAim];
+        assert_eq!(count(&off, Dirt), Some(16));
+        assert_eq!(k.rank(Dirt, 73, None, &off), Rank::Surplus);
+        let on = [
+            Context::FillerRestock,
+            Context::Always,
+            Context::StrongholdAim,
+        ];
+        assert_eq!(count(&on, Dirt), Some(160));
+        assert_ne!(k.rank(Dirt, 73, None, &on), Rank::Surplus);
+        assert_eq!(k.rank(Dirt, 161, None, &on), Rank::Surplus);
+        // Nothing else changes with it.
+        assert_eq!(count(&on, Cobblestone), count(&off, Cobblestone));
+        assert_eq!(count(&on, Netherrack), count(&off, Netherrack));
     }
 
     /// The gates are the old ones: the Nether's leftovers drop only where their list did, and

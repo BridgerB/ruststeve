@@ -48,6 +48,10 @@ pub struct OverlandRules {
     pub heal_to: f32,
     pub heal_ticks: u64,
     pub scan_step: i32,
+    /// The filler restock: under `filler_min` bridge blocks held before a new leg, dirt is dug
+    /// from the ground beside the feet up to `filler_to`. `filler_min` 0: off.
+    pub filler_min: i64,
+    pub filler_to: i64,
     /// Travel points (x, z) round a known ocean, in order (Bridger's geography ruling; each
     /// with its source in the config). Empty: none.
     pub around: Vec<[i32; 2]>,
@@ -67,6 +71,8 @@ impl Default for OverlandRules {
             leg_stall_ticks: 600,
             leg_tries: 3,
             turn_deg: 30.0,
+            filler_min: 0,
+            filler_to: 96,
             progress_blocks: 32.0,
             progress_ticks: 1200,
             ocean_wide: 64,
@@ -161,6 +167,80 @@ pub struct OverlandState {
     /// Craft tasks begun toward a boat for an ocean ahead (issue 73b), up to
     /// `boat_trip::CRAFTS_MAX`.
     pub boat_crafts: u32,
+    /// The filler restock in hand (its first tick, digs made, filler held at its start), and
+    /// restocks begun in the run (`RESTOCKS_MAX` at most).
+    pub restock: Option<(u64, u32, i64)>,
+    pub restocks: u32,
+    /// Where the restock in hand began (its cells are those round this one), and its first pit
+    /// with whether the walk into it was begun.
+    pub restock_base: Option<Cell>,
+    pub restock_pit: Option<(Cell, bool)>,
+}
+
+/// Digs of one filler restock at most, and restocks a run.
+pub const RESTOCK_DIGS: u32 = 96;
+pub const RESTOCKS_MAX: u32 = 12;
+/// How far on the plane a restock's dig may be from the feet (a hand's reach is 4.5).
+pub const RESTOCK_REACH: i32 = 4;
+
+/// Whether a ground cell may be dug for filler: grass or dirt (dug by hand, a dirt each) with
+/// nothing solid or wet over it, a solid block under it (no hole opened into a cave) and no
+/// water or lava beside it (`wet`).
+#[must_use]
+pub fn restock_ok(cell: Option<BlockKind>, over: Class, under: Class, wet: bool) -> bool {
+    matches!(cell, Some(BlockKind::GrassBlock | BlockKind::Dirt))
+        && over == Class::Clear
+        && under == Class::Solid
+        && !wet
+}
+
+/// The restock's next cell from `cells` (`restock_ground` round where it began): the nearest
+/// to the feet on the plane. From inside the first pit these are walls on the feet's level, so
+/// each drop lies where the feet can take it (race 50594419531 lane 1: three of six digs from
+/// above ended "Uncollected", the dirt in a pit one under the feet, 320 ticks each).
+/// Only a cell within `RESTOCK_REACH` of the feet on the plane and 2 in height: race
+/// 50630269640 lane 0 was driven 54 blocks off its pit by a creeper and asked for the dig at
+/// (-198, 93, -1657) from (-224, 74, -1610) 38 times, each refused after 300 ticks, to its end.
+/// None in reach ends the restock.
+#[must_use]
+pub fn restock_next(cells: &[Cell], feet: Cell) -> Option<Cell> {
+    cells
+        .iter()
+        .copied()
+        .filter(|c| {
+            (c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2) <= RESTOCK_REACH.pow(2)
+                && (c.1 - feet.1).abs() <= 2
+        })
+        .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c))
+}
+
+/// Ground cells to dig for filler: on the floor's level (one under the feet), 1 to 3 out on the
+/// plane (never the block the feet stand on), `restock_ok`, nearest first.
+pub fn restock_ground(w: &World, feet: Cell) -> Vec<Cell> {
+    let class = |c: Cell| path::classify(w.state_at(BlockPos::new(c.0, c.1, c.2)));
+    let kind = |c: Cell| w.block_at(BlockPos::new(c.0, c.1, c.2));
+    let mut out: Vec<(i32, Cell)> = Vec::new();
+    for dx in -3i32..=3 {
+        for dz in -3i32..=3 {
+            if dx == 0 && dz == 0 {
+                continue;
+            }
+            let c = (feet.0 + dx, feet.1 - 1, feet.2 + dz);
+            let wet = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|(x, z)| matches!(class((c.0 + x, c.1, c.2 + z)), Class::Water | Class::Lava));
+            if restock_ok(
+                kind(c),
+                class((c.0, c.1 + 1, c.2)),
+                class((c.0, c.1 - 1, c.2)),
+                wet,
+            ) {
+                out.push((dx * dx + dz * dz, c));
+            }
+        }
+    }
+    out.sort_unstable();
+    out.into_iter().map(|(_, c)| c).collect()
 }
 
 impl OverlandState {
@@ -475,6 +555,12 @@ impl Plan {
                 );
             }
         }
+        // The filler restock before a new leg (`filler_min`): race 50583617050 lane 1 began
+        // leg 12 with 45 filler, laid 13 on a bridge over a lake (the keep is 32), and every
+        // walk after was refused "0 to bridge" with 31 held, to the cap.
+        if let Some(t) = self.overland_restock(w, &rules, feet, tick) {
+            return Some(t);
+        }
         // A new leg: a target on seen ground on the bearing (or the next travel point round an
         // ocean), the bearing turned for an ocean ahead.
         let (aim, aim_why) = match rules.around.get(self.overland.around_done) {
@@ -742,6 +828,89 @@ impl Plan {
         };
         self.note(tick, format!("{what}: {how}"), why);
         Some(task)
+    }
+
+    /// The filler restock (`[overland] filler_min`): begun before a new leg with fewer bridge
+    /// blocks held; a ground cell dug a call until `filler_to` are held, `RESTOCK_DIGS` are
+    /// made or no cell is left; its start and its end are noted.
+    fn overland_restock(
+        &mut self,
+        w: &World,
+        rules: &OverlandRules,
+        feet: Cell,
+        tick: u64,
+    ) -> Option<Task> {
+        let filler = path::bridge_blocks(w);
+        let (began, digs, from) = match self.overland.restock {
+            Some(r) => r,
+            None => {
+                if rules.filler_min <= 0
+                    || filler >= rules.filler_min
+                    || self.overland.restocks >= RESTOCKS_MAX
+                    || restock_ground(w, feet).is_empty()
+                {
+                    return None;
+                }
+                self.overland.restocks += 1;
+                self.overland.restock_base = Some(feet);
+                self.overland.restock_pit = None;
+                self.note(
+                    tick,
+                    format!("overland filler restock {} begun", self.overland.restocks),
+                    format!(
+                        "{filler} bridge blocks held, under {}; dirt from the ground at {feet:?} \
+                         up to {}",
+                        rules.filler_min, rules.filler_to
+                    ),
+                );
+                (tick, 0, filler)
+            }
+        };
+        let base = self.overland.restock_base.unwrap_or(feet);
+        // Into the first pit before the second dig: from there the rest are on the feet's level.
+        if let Some((pit, false)) = self.overland.restock_pit
+            && feet != pit
+            && filler < rules.filler_to
+        {
+            self.overland.restock_pit = Some((pit, true));
+            let mut walk = Walk::new(
+                pit,
+                Goal::Block { pos: pit },
+                crate::walk::Arrive::Goal,
+                tick,
+            );
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("overland filler restock: into the pit at {pit:?}"),
+                    "the next digs are on the feet's level, their drops in reach".to_owned(),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        let cell = (filler < rules.filler_to && digs < RESTOCK_DIGS)
+            .then(|| restock_next(&restock_ground(w, base), feet))
+            .flatten();
+        let Some(c) = cell else {
+            self.overland.restock = None;
+            self.overland.restock_base = None;
+            self.overland.restock_pit = None;
+            self.note(
+                tick,
+                "overland filler restock over".to_owned(),
+                format!(
+                    "{filler} bridge blocks held (from {from}), {digs} digs in {} ticks",
+                    tick.saturating_sub(began)
+                ),
+            );
+            return None;
+        };
+        self.overland.restock = Some((began, digs + 1, from));
+        if self.overland.restock_pit.is_none() {
+            self.overland.restock_pit = Some((c, false));
+        }
+        Some(Task::Dig(crate::dig::Dig::new(w, c, tick)))
     }
 
     fn overland_turn(&mut self, rules: &OverlandRules, feet: Cell, tick: u64, why: &str) {
@@ -1041,5 +1210,44 @@ mod tests {
         assert!((bearing([0.0, 0.0], [0.0, 10.0]) - 90.0).abs() < 1e-9);
         assert!((ease(60.0, 30.0) - 30.0).abs() < 1e-9);
         assert!((ease(-20.0, 30.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_filler_restock_ships_off_and_digs_only_safe_ground() {
+        let r = OverlandRules::default();
+        assert_eq!(r.filler_min, 0);
+        assert!(r.filler_to > 0);
+        let (grass, dirt) = (Some(BlockKind::GrassBlock), Some(BlockKind::Dirt));
+        // Grass or dirt, open over it, solid under it, dry beside it.
+        assert!(restock_ok(grass, Class::Clear, Class::Solid, false));
+        assert!(restock_ok(dirt, Class::Clear, Class::Solid, false));
+        // Not stone (a pickaxe's use), not sand, not an unloaded cell.
+        assert!(!restock_ok(
+            Some(BlockKind::Stone),
+            Class::Clear,
+            Class::Solid,
+            false
+        ));
+        assert!(!restock_ok(
+            Some(BlockKind::Sand),
+            Class::Clear,
+            Class::Solid,
+            false
+        ));
+        assert!(!restock_ok(None, Class::Clear, Class::Solid, false));
+        // Not under a block or water, not over a cave, not beside water or lava.
+        assert!(!restock_ok(grass, Class::Solid, Class::Solid, false));
+        assert!(!restock_ok(dirt, Class::Water, Class::Solid, false));
+        assert!(!restock_ok(dirt, Class::Clear, Class::Clear, false));
+        assert!(!restock_ok(grass, Class::Clear, Class::Solid, true));
+        // The next cell is the nearest to the feet, wherever the restock began.
+        let cells = [(3, 63, 0), (1, 63, 0), (-2, 63, 1)];
+        assert_eq!(restock_next(&cells, (0, 64, 0)), Some((1, 63, 0)));
+        assert_eq!(restock_next(&cells, (-1, 63, 1)), Some((-2, 63, 1)));
+        assert_eq!(restock_next(&[], (0, 64, 0)), None);
+        // Driven off the pit: no cell in reach, the restock ends.
+        assert_eq!(restock_next(&[(-198, 93, -1657)], (-224, 74, -1610)), None);
+        assert_eq!(restock_next(&cells, (0, 70, 0)), None);
+        assert_eq!(restock_next(&cells, (9, 64, 0)), None);
     }
 }
