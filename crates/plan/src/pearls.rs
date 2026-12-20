@@ -2702,7 +2702,7 @@ impl Plan {
         if r.look_line
             && self.pearls.look_out.is_none()
             && tick.saturating_sub(started) >= LOOK_LINE_AFTER
-            && tick % LOOK_LINE_EVERY == 0
+            && tick.is_multiple_of(LOOK_LINE_EVERY)
             && w.player.health.is_some_and(|h| h >= LOOK_LINE_HEALTH)
             && let Some((l, id, d)) = self.line_spot(w, tick, r, b)
         {
