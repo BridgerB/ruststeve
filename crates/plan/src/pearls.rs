@@ -257,7 +257,16 @@ impl Default for PearlRules {
             look_line: false,
             look_line_reach: 8,
             look_line_min: 10.0,
-            room_kinds: Vec::new(),
+            room_kinds: [
+                "pointed_dripstone",
+                "dripstone_block",
+                "nether_brick_fence",
+                "ladder",
+                "furnace",
+            ]
+            .iter()
+            .map(|k| (*k).to_owned())
+            .collect(),
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -914,7 +923,9 @@ pub struct PearlState {
     #[serde(default)]
     pub collect_refused: Vec<i32>,
     /// The room for a pearl (`room_slot`): the next drop's tick and the drops of the run.
+    #[serde(default)]
     pub room_at: u64,
+    #[serde(default)]
     pub room_drops: u32,
     /// A parked target's look from M runs until this tick.
     #[serde(default)]
