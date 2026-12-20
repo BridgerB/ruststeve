@@ -672,3 +672,12 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 10:42 AM: probe 1756 green; the restock's dirt keep is in the copy; jungle race 1759 out
 - Probe 50656621341 green on issue-overland-filler 0a61c70d (plan and results: clippy and tests). On the copy the dead dirt row is deleted and the branch merged in: issue-stronghold-practice-on 5395f9a7 (no conflict; filler_min 104, filler_to 160, so the filler_restock context holds while the stronghold is the aim).
 - Request 1759: jungle 2x1 on the copy (cap 72000). Count: "drop Dirt" against restock digs, and blocks kept a restock ("restock over (N held (from M), D digs ...)"); in 1728 lane 1 it was 41 digs for +17.
+
+## Dec 20, 11:01 AM: 1743 (jungle, copy 64be9d9b, 3x1): 0 of 3 passed; 3 of 3 arrived again; the step down fires and the cap ends all three in the search
+- Race 50652761986 (read from the release; the run still read pending, the lanes were done). Arrivals at 47,120, 44,820 and 52,800: with 1721 that is 6 of 6 since wet_plants went on in the copy (6 of 19 before).
+- Lane 0: level y -26 at 55,960; "steps down to y -34" at 61,160 and "to y -40" at 63,960; 35 corridor walks (39 with no way), 47 walls left; the cap at 72,000 in a spiral leg at y -35.
+- Lane 1: level y -29 at 52,320; down to -37 at 55,820 and -40 at 59,860; 22 corridor walks, 78 walls left; at the cap it stood on mossy stone bricks at (109, -40, -1621) walking corridors ("2 standing cells on masonry not walked yet, 192 marks").
+- Lane 2: on a hilltop again; "stronghold search stairs stalled at (99, 91, -1625) (4 stairs legs ... cut nothing: the tunnel's own way down)" at 54,280, the rule's first count: it got down (1721's lane 2 never did). Level y -20 at 61,480, down to -28 at 68,820, the cap.
+- No frame seen by any lane. Each ring of 4 legs takes 3,000 to 7,000 ticks and the bots arrive with 19,000 to 27,000 left, so two steps down use the rest. The search is not shown wrong; it is not shown finished either.
+- Request 1762: jungle 3x1 at cap 96000 (minutes 100) on copy 5395f9a7, to see whether the search finds the room given the time. The gym judges this leg at 72,000, so a pass past 72,000 is evidence for the search, not a leg pass.
+- Jungle tally on copies: 25 bots, 12 arrived, 9 with a level from bricks, 2 passed.
