@@ -584,17 +584,17 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Next: at probe 1699 green, merge 1bdb5151 into the copy (grep conflict markers), then merge main c2928940 into issue-stronghold-corridors, CI (merge-ci), PR body agents/lead/pr-issue-stronghold-corridors.md (ships off; evidence 50615546019 and 50623928562).
 - Then: wall breaks "Uncollected" inside the stronghold; wall-left refusals that expire; read 1689 and 1691 (shut in dig-out notes, eye 1 on every lane).
 
-## HANDOFF Dec 20, 6:55 AM
+## HANDOFF Dec 20, 6:45 AM
 - Runs out: 1689 (mountain-portal 2x1, copy 5e6f9edd), 1691 (jungle 3x1, copy 001e18c8), 1701 (CI, issue-stronghold-corridors 2f6f9f6c).
 - At CI 1701 green: open the PR from agents/lead/pr-issue-stronghold-corridors.md (standing approval, director Dec 18 4:30 AM), ready.txt line, director/verified.txt `issue-stronghold-corridors 2f6f9f6c`, merge.
 - At 1689 or 1691 finishing: read them, then one mountain-portal race on copy 2dd307ab (cap 96000, minutes 100, 2 or 3 lanes) to count "stronghold search leg left" notes.
 - Open: wall-left refusals expire and repeat; "corridor walk has no way" on mountain-portal; wall break waits 300 ticks for its drop; hut_exit open-side test; pearls kill rate; rods: read the 5 AM sprint.
 
-## HANDOFF Dec 20, 7:10 AM
+## HANDOFF Dec 20, 7:01 AM
 - Runs out: 1689, 1691 (races on older copies), 1701 (CI corridors 2f6f9f6c), 1704 (mountain-portal 3x1, copy 2dd307ab), 1705 (probe issue-stronghold-left-kept 714456c7).
 - At 1701 green: PR for issue-stronghold-corridors (body drafted), ready.txt, verified.txt, merge. At 1705 green: merge left-kept into the copy for the next race; it goes to main with its own CI after a race counts it.
 
-## HANDOFF Dec 20, 7:15 AM
+## HANDOFF Dec 20, 7:02 AM
 - main 08f7729c (PR #518 merged; stronghold search level from bricks + corridors, off).
 - Runs out: 1689, 1691, 1704 (races on the copy), 1705 (probe left-kept 714456c7).
 - Next: read 1689/1691/1704 at their messages; at 1705 green merge left-kept into the copy; next branches toward main, each with its own CI: issue-stronghold-left-kept, issue-eyes-roof 568d4008, issue-overland-pocket d18886d8 (all off).
