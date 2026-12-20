@@ -831,3 +831,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At 1828 green: merge issue-stronghold-left-kept into the copy with search_sidestep = 12 (after 1817 has started: a queued race runs the head at its start, and the pair's arms must stay the same head but for wall_breaks; check 1817's head_sha first).
 - When jobs free, in order: (1) OFF arm second half (4 lanes, same as 1821); (2) run-request ci.yml issue-overland-restock-mark --priority merge-ci; (3) mountain-portal 3x1 cap 96000 on the copy.
 - Pair verdict and the branch list: as the 3:4x PM handoff.
+
+## HANDOFF Dec 20, 4:29 PM
+- 1804 read (JOURNAL): 4 lone bots from spawn on fresh-133717247670192304 all held food; the food stock row is dropped for rods_7. Next for that leg: count in the sprint's bots (a) "furnace left behind" loops (39 furnaces on 1804 lane 2), (b) "no scoop routes ... stands round them unreachable or blind" and scoop NoWay, (c) pickaxes broken on "stairs up toward the log".
+- Out: 1817 (pair ON, jungle 6x1, copy 7f20d27b) and 1821 (pair OFF first 4, wall4 e4da0b80), both queued: 10 jobs held. The copy stays 7f20d27b until both have started.
+- ci.yml holds 8 jobs (1832 asked and cancelled: 18 with the pair while the sprint runs). Order when jobs free: (1) once 1817 has finished (4 held): run-request ci.yml issue-overland-restock-mark --priority merge-ci, then PR, ready.txt, verified.txt, merge; (2) OFF arm second half (same as 1821); (3) mountain-portal 3x1 cap 96000 on the copy.
+- After 1817 and 1821 have started: merge issue-stronghold-left-kept 372a776e into the copy with search_sidestep = 12.

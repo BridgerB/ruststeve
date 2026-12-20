@@ -1,1 +1,1 @@
-4:24 PM Dec 20: probe 1828 green (sidestep). Copy held at 7f20d27b until the pair's arms start. Out: 1804, 1817, 1821.
+4:29 PM Dec 20: 1804 read: lone bots hold food, food stock row dropped; lane 2's furnace loop and scoop NoWay are the next reads for rods_7. Out: 1817, 1821 (queued, 10 jobs). CI for restock-mark waits for 1817 to finish (ci is 8 jobs).

@@ -835,3 +835,21 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 4:24 PM: probe 1828 green (search sidestep, off)
 - Run 50693189573 green on issue-stronghold-left-kept 372a776e. Not merged into the copy yet: 1817 (the pair's ON arm) is still queued and would run the copy's head at its start; the copy stays 7f20d27b until 1817 and 1821 have both started.
+
+## Dec 20, 4:28 PM: 1804 read (main e21f3c7e, 4 lone bots from spawn, seed fresh-133717247670192304, cap 60000): lone bots feed themselves; the food stock row has nothing to fix from this
+- Race 50688029749. The question set when it was requested: sprint 50622495641's lane on this seed had 6 of 14 bots hungry in over 40% of rows and 5 that gained no food; do lone bots on the same seed starve too?
+- Lane 0: stage gear (11,560); food gained 44.0 (cook 31.2, hunt 12.8); under hungry_below 14 in 0 of 599 rows; killed by a skeleton's arrow at 12,000 at (-26, 28, 39), health 2.9, task defend.
+- Lane 1: nether at 32,320; gained 169.2; hungry 1 of 2104 rows; killed by a ghast's fireball at 42,280 on the fortress stairs.
+- Lane 2: iron_kit at 18,940; gained 357.2; hungry 15 of 2985 rows (0.5%); the cap at 59,980 underground at (85, 26, -18), "stairs (no heading has 2 open cells to throw along)", stone pickaxe with 8 uses: 41,000 ticks after iron_kit with no nether. Not read yet.
+- Lane 3: nether at 44,520; gained 302.4; hungry 0 of 2277 rows; killed by a piglin at 45,620.
+- Verdict: 4 of 4 lone bots held food (hungry rows 0.0% to 0.5%) where the 14-bot lane had 6 starving. The sprint's starving on this seed is the crowd's (14 bots on one world's animals), so the food stock row is dropped as a candidate for rods_7 from spawn. 4 tries, one seed.
+- What the 4 did end on instead: 3 deaths to mobs (skeleton underground at gear, ghast, piglin) and one bot stuck underground with no nether for 41,000 ticks. Next read for this leg: lane 2's ledger from 18,940 on.
+- CI for issue-overland-restock-mark asked as 1832: it holds 8 jobs, 18 with the pair's 10 while the 1 PM sprint is still on the board, so cancelled at once. It goes in after 1817 has finished.
+
+## Dec 20, 4:29 PM: 1804 lane 2 read (iron_kit at 18,940, no nether by the cap): no water scooped, tools worn on stairs, 39 furnaces
+- From the case and ledger of race 50688029749 lane 2 after 18,940: tasks ended: stairs 67, craft 56, dig 29, walk-to-log 17, scoop 13 (12 "scoop failed: NoWay"), smelt 6. Failures in the run: NoPath 29, StepFailed 19, DropUnreachable 13, ScoopNoWay 12.
+- 21,720 to 24,820: "no scoop routes: 2 sources within 24, first (52, 62, 36) (the stands round them unreachable or blind)" 5 times, then 9 scoops of 200 ticks each ending NoWay: the bucket never got its water at a surface pool 2 sources wide.
+- After that the iron pickaxe broke at 28,020 on "stairs down", three stone pickaxes and a wooden one broke by 36,940, mostly on "stairs up toward the log at (74, 64, -1)" (a log over the feet with no walk to it, 13 such notes) and on own stairs down toward lava.
+- "furnace left behind (the one at ... is far and a furnace is held: placed here)" 42 times, 30 of them between 49,360 and 57,540; items gained: furnace 39. The note repeats in one tick (37,400 three times, 49,680 three times), so it is a loop of place and craft, not 39 smelts.
+- The cast-site was seen only at 56,560 ("lava (25, 63, 2), pool 39": a surface lava pool 60 blocks from the bot's cave) and the descent was on at the cap.
+- Candidates for rods_7 from spawn, in the order I would read them: (1) the furnace loop (39 furnaces is 312 cobblestone and many crafts; cheap to see in the ledger and likely a plain fault); (2) the scoop at a 2-source pool ("stands unreachable or blind"); (3) pickaxes spent on stairs up toward a log. One bot each so far: none is a cause until a second bot's lines show it. The sprint's bots are the place to count them.
