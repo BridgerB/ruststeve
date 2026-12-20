@@ -273,3 +273,20 @@ fn the_open_side_walk_takes_a_dry_point_over_a_pool() {
     assert_ne!(dry, to);
     assert!(!plan::eyes::open_wet(&w, dry), "{dry:?}");
 }
+
+#[test]
+fn the_throw_cap_waits_for_a_fix_when_asked() {
+    use plan::eyes::throws_capped;
+    let off = EyeRules::default();
+    assert!(throws_capped(&off, off.max_throws, false));
+    assert!(!throws_capped(&off, off.max_throws - 1, false));
+    let on = EyeRules {
+        cap_needs_fix: true,
+        ..EyeRules::default()
+    };
+    // No fix: the cap is not the end; twice the cap is.
+    assert!(!throws_capped(&on, on.max_throws, false));
+    assert!(throws_capped(&on, on.max_throws * 2, false));
+    // A fix held: the cap as before.
+    assert!(throws_capped(&on, on.max_throws, true));
+}

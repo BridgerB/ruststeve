@@ -1437,6 +1437,10 @@ roof_min_y = 60
 # there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
 # Off: the most open point, wet or dry.
 open_dry = true
+# max_throws ends the throws only once a fix is held; with no fix, twice the cap may go. The same
+# race's lanes 1 and 3: four throws cut with no reading reached the cap with 0 lines and 13 eyes
+# held, and the planner chose nothing again (no-progress at 40,820). Off: the cap as before.
+cap_needs_fix = true
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to
