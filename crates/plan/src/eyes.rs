@@ -1993,33 +1993,50 @@ impl Plan {
                 && roof_over(w, path::feet_cell(feet)).is_none()
                 && self.eyes.open_walks < rules.open_walks_max
             {
-                let to = open_side_untried(w, feet, &rules, &self.eyes.open_tried);
-                self.eyes.open_tried.push(to);
-                self.eyes.open_walks += 1;
-                self.note(
-                    tick,
-                    format!(
-                        "eye throw {} ({}): walk to open sky",
-                        self.eyes.thrown + 1,
-                        why.name()
-                    ),
-                    format!(
-                        "no open sky over the feet by day and nothing to dig within {ROOF_REACH}; walk {} to {to:?} (walk {} of {}; {} points tried)",
-                        rules.open_walk,
-                        self.eyes.open_walks,
-                        rules.open_walks_max,
-                        self.eyes.open_tried.len()
-                    ),
-                );
-                return Some(Task::Explore(Walk::new(
-                    to,
-                    Goal::Near {
-                        pos: to,
-                        range: 3.0,
-                    },
-                    Arrive::Goal,
-                    tick,
-                )));
+                // A point with no route is tried and passed over without spending a walk (race
+                // 50601961264 lane 1: four points 16 out on the feet's level, each NoPath within
+                // 20 ticks, then 20,760 ticks waiting); the goal is the point's column, the
+                // ground there at its own height.
+                let mut routed = None;
+                for _ in 0..8 {
+                    let to = open_side_untried(w, feet, &rules, &self.eyes.open_tried);
+                    if to == path::feet_cell(feet) || self.eyes.open_tried.contains(&to) {
+                        break;
+                    }
+                    self.eyes.open_tried.push(to);
+                    let mut walk = Walk::new(
+                        to,
+                        Goal::Plane {
+                            pos: to,
+                            range: 3.0,
+                        },
+                        Arrive::Goal,
+                        tick,
+                    );
+                    if walk.route_now(w, tick) {
+                        routed = Some((to, walk));
+                        break;
+                    }
+                }
+                if let Some((to, walk)) = routed {
+                    self.eyes.open_walks += 1;
+                    self.note(
+                        tick,
+                        format!(
+                            "eye throw {} ({}): walk to open sky",
+                            self.eyes.thrown + 1,
+                            why.name()
+                        ),
+                        format!(
+                            "no open sky over the feet by day and nothing to dig within {ROOF_REACH}; walk {} to {to:?} (walk {} of {}; {} points tried)",
+                            rules.open_walk,
+                            self.eyes.open_walks,
+                            rules.open_walks_max,
+                            self.eyes.open_tried.len()
+                        ),
+                    );
+                    return Some(Task::Explore(walk));
+                }
             }
             if under
                 && self.eyes.roof_digs < rules.roof_digs
@@ -2041,6 +2058,8 @@ impl Plan {
             }
             if self.eyes_note_due(tick, rules.note_every) {
                 self.eyes.noted_at = Some(tick);
+                // The points are asked again at the next note: chunks load and night ends.
+                self.eyes.open_tried.clear();
                 self.note(
                     tick,
                     format!("eye throw {} ({}) waits", self.eyes.thrown + 1, why.name()),
