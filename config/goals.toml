@@ -1191,7 +1191,7 @@ nook_max = 24
 descent_stalls = 4
 # Stone bricks broken where the tunnel ends in reach of the wall (race 45689919380 lane 0 stood at
 # the wall at (1646, 29, -8) and turned away): four opens a corridor's side, then the spiral.
-wall_breaks = 24
+wall_breaks = 4
 # Wall steps no nearer their brick before the step is left for the stairs (two digs and a walk gain a
 # block, with each tried twice and two spare: ours; docs/problems/end-kit-down.md wall 3).
 wall_stalls = 8
