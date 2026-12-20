@@ -184,6 +184,8 @@ pub struct StrongholdState {
     pub wall_breaks: u32,
     /// Bricks left with the breaks spent (`wall_left`).
     pub walls_left: u32,
+    /// The bricks left (`wall_left`), kept for the run: at most `LEFT_KEPT`, the oldest out.
+    pub left_at: Vec<Cell>,
     /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
@@ -417,6 +419,22 @@ pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
 #[must_use]
 pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
     on && broken >= breaks
+}
+
+/// Bricks left that are kept (never aimed at again), the oldest forgotten first.
+pub const LEFT_KEPT: usize = 64;
+
+/// A brick left is kept in `left`: once each, at most `LEFT_KEPT`, the oldest out. Race
+/// 50623928562 lane 1 (mountain-portal) left about 12 bricks 35 times each, 423 notes: the
+/// refusal that left a brick ran out and the search aimed at it again.
+pub fn keep_left(left: &mut Vec<Cell>, b: Cell) {
+    if left.contains(&b) {
+        return;
+    }
+    if left.len() >= LEFT_KEPT {
+        left.remove(0);
+    }
+    left.push(b);
 }
 
 /// Asks for one spiral leg's tunnel from the same feet cell before the leg is left.
@@ -1318,7 +1336,10 @@ impl Plan {
         {
             return Some(t);
         }
-        if let Some(b) = bricks.into_iter().find(|b| !self.refused_now(*b, tick)) {
+        if let Some(b) = bricks
+            .into_iter()
+            .find(|b| !self.refused_now(*b, tick) && !self.stronghold.left_at.contains(b))
+        {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
             if let Some(t) = self.tunnel_toward(w, b, ("stone bricks", &why), tick) {
                 return Some(t);
@@ -1355,6 +1376,7 @@ impl Plan {
                 rules.corridor_walks > 0,
             ) {
                 self.refuse(b, tick);
+                keep_left(&mut self.stronghold.left_at, b);
                 self.stronghold.walls_left += 1;
                 self.note(
                     tick,
