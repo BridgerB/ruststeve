@@ -663,3 +663,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 9:40 AM
 - main ddba926e. Race copy 64be9d9b. Runs out: 1728 (mountain-portal 2x1), 1743 (jungle 3x1, queued).
 - Rods leg: the 32 stops at iron_kit > nether are read (journal). Next: why rs-l04-b01 (sprint 50622495641 lane 4) chose nothing from tick 100,640 with the kit held: read the planner's idle path for kit_done bots in crates/plan/src/lib.rs ("chosen before the reserve gate idle"); a why probe on that bot at tick 101,000 if the code does not say.
+
+## HANDOFF Dec 20, 9:41 AM
+- main ddba926e. Race copy 64be9d9b. Runs out: 1728 (mountain-portal 2x1), 1743 (jungle 3x1).
+- Rods leg next: the dead idle after "nether kit held" on the surface (rs-l04-b01, sprint 50622495641 lane 4, from tick 100,640): read lib.rs near "chosen before the reserve gate" and the cast's site choice; a why probe on that bot at tick 101,000 if needed (`gh run download 50622495641 -n race-50622495641-lane-4`).
