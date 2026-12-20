@@ -1066,6 +1066,12 @@ bridge_max = 40
 # one at (-249, 62, -233) and stood there 19,660 ticks (probe 50638996941: water on every side
 # at y 62 over dirt). false: off, as before.
 wet_plants = false
+# A leg's bridge is laid in air only with ground or a fluid within this many cells under the laid
+# block: a bridge is for a river or a gap, not a pier through the sky. Race 50656613726 lane 2
+# (mountain-portal) laid 65 blocks at y 110 off a ridge at y 121 (283 of its 410 above the water's
+# level), stood on the pier's end with 97 held and had every leg refused; lane 0 laid 58 at y 67
+# and 42 at y 88. 3 is a safe fall (physics: no damage up to 3). 0: off, at any height.
+bridge_air_drop = 0
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0

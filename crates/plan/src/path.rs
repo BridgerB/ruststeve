@@ -288,6 +288,9 @@ pub struct Cells<'a> {
     wade: bool,
     /// Seagrass and kelp read as the water they stand in (`Cells::wet_plants`).
     wet_plants: bool,
+    /// A bridge block is laid in air only with something that is not air within this many
+    /// cells under it (`Cells::air_drop`); 0: at any height.
+    air_drop: i32,
     /// Ladders a route may lay up a wall (72b, `MoveKind::Ladder`): the walker's own searches,
     /// with `LADDER_MIN` or more held; 0 lays none.
     ladders: i32,
@@ -311,6 +314,7 @@ impl<'a> Cells<'a> {
             water: false,
             wade: false,
             wet_plants: false,
+            air_drop: 0,
             ladders: 0,
             no_ladder: BTreeSet::new(),
             hang_refused: BTreeSet::new(),
@@ -383,6 +387,25 @@ impl<'a> Cells<'a> {
     pub fn wet_plants(mut self, on: bool) -> Self {
         self.wet_plants = on;
         self
+    }
+
+    /// The same cells, and a bridge block is laid in air only with ground or a fluid within
+    /// `drop` cells under it (0: at any height, as before). A bridge is for a river or a gap,
+    /// not a pier through the sky: race 50656613726 lane 2 (mountain-portal) laid 65 blocks at
+    /// y 110 from a ridge at y 121, 283 of its 410 above the water's level, stood on the
+    /// pier's end with 97 held and had every leg refused for the 138 to 176 more it asked.
+    pub fn air_drop(mut self, drop: i32) -> Self {
+        self.air_drop = drop;
+        self
+    }
+
+    /// Is there something under the air cell `c` for a laid block to span to: a cell that is
+    /// not clear within `air_drop` under it. Always with `air_drop` 0.
+    pub fn air_held(&mut self, (x, y, z): Cell) -> bool {
+        air_floor(
+            self.air_drop,
+            (1..=self.air_drop.max(0)).map(|k| self.at((x, y - k, z))),
+        )
     }
 
     /// The same cells, and a route may lay up to `held` ladders up a wall (72b,
@@ -551,10 +574,12 @@ impl<'a> Cells<'a> {
     fn replaceable(&mut self, c: Cell) -> bool {
         match self.at(c) {
             Class::Lava => true,
-            Class::Clear => matches!(
-                self.world.block_at(BlockPos::new(c.0, c.1, c.2)),
-                Some(BlockKind::Air | BlockKind::CaveAir | BlockKind::VoidAir)
-            ),
+            Class::Clear => {
+                matches!(
+                    self.world.block_at(BlockPos::new(c.0, c.1, c.2)),
+                    Some(BlockKind::Air | BlockKind::CaveAir | BlockKind::VoidAir)
+                ) && self.air_held(c)
+            }
             // A block replaces water too: an overland leg's bridge over a river (issue 19e).
             Class::Water => self.water,
             Class::Solid | Class::Awkward | Class::Unknown => false,
@@ -668,6 +693,16 @@ pub const BRIDGE_BLOCKS: &[data::ItemKind] = &[
     data::ItemKind::Basalt,
     data::ItemKind::Blackstone,
 ];
+/// May a bridge block be laid in air with `under` the cells beneath it, nearest first:
+/// with `max` over 0 only when one of the first `max` is not clear (ground, a fluid, a cell
+/// not loaded). `max` 0: always.
+pub fn air_floor(max: i32, under: impl Iterator<Item = Class>) -> bool {
+    let Ok(n) = usize::try_from(max) else {
+        return true;
+    };
+    n == 0 || under.take(n).any(|c| c != Class::Clear)
+}
+
 /// Blocks held before a search may bridge: fewer is not a crossing.
 pub const BRIDGE_RESERVE: i64 = 16;
 /// Added to a walk's cost for a cell bridged: a route takes ground up to four times as long

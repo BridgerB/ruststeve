@@ -56,6 +56,9 @@ pub struct OverlandRules {
     pub dev_fix: Option<[f64; 2]>,
     /// A leg's walk reads seagrass and kelp as water (`path::Cells::wet_plants`). Off: as before.
     pub wet_plants: bool,
+    /// A leg's bridge is laid in air only with ground or a fluid within this many cells under
+    /// the laid block (`path::Cells::air_drop`). 0: off, at any height.
+    pub bridge_air_drop: i32,
 }
 
 impl Default for OverlandRules {
@@ -80,6 +83,7 @@ impl Default for OverlandRules {
             around: Vec::new(),
             dev_fix: None,
             wet_plants: false,
+            bridge_air_drop: 0,
         }
     }
 }
@@ -642,6 +646,7 @@ impl Plan {
         walk.more.keep = Some(rules.bridge_keep);
         walk.more.water = true;
         walk.more.wet_plants = rules.wet_plants;
+        walk.more.air_drop = rules.bridge_air_drop;
         let ok = walk.route_now(w, tick);
         self.expanded += walk.expanded;
         let bridges = walk.bridges_ahead();
