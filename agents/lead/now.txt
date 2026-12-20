@@ -1,1 +1,1 @@
-6:00 AM Dec 20: the hut is Home's night hut; its exit test is fooled by a 2-wide inside (journalled). Out: 1681 (mountain), probe 1690, queued 1689 (mountain, cap 96000), 1691 (jungle).
+6:06 AM Dec 20: probe 1690 green. Out: 1681 (mountain), queued 1689 (mountain, cap 96000), 1691 (jungle).

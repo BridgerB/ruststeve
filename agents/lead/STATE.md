@@ -576,3 +576,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (5:48 AM Dec 20) copy head 001e18c8; eyes-roof 568d4008 (probe 1690 out). Read in 1691: 'shut in, a wall dug' notes and eye 1 thrown on every lane. Open: which rule builds the hut at the portal and why it is not opened at dawn.
 - (5:54 AM Dec 20) probe 1688 green (corridors 9bfb75fa).
 - (6:00 AM Dec 20) hut cause read (Home's hut_step; hut_exit's open-side test). Follow-up candidate after 1691: tighten hut_exit.
+- (6:06 AM Dec 20) probe 1690 green (eyes-roof 568d4008).
