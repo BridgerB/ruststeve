@@ -1,1 +1,1 @@
-lead 11:27 PM: overland hold_near written (12e01113, off; in the copy a6708495 at 256); out: 1598, 1600 probes, 1599 jungle (hold + stairs hold + spiral level), 1594 pearls ON, 1589/1595 rods pair
+lead 11:29 PM: probe 1593 failed on one clippy lint (fixed e460e994, probe 1601); out: 1598, 1600, 1601 probes, 1599 jungle, 1594 pearls ON, 1589/1595 rods pair
