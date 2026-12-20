@@ -824,3 +824,31 @@ fn a_walk_point_is_reached_at_a_legs_reach() {
     );
     assert_eq!(p.stronghold.at_fix, None);
 }
+
+#[test]
+fn the_search_descent_goes_on_under_its_level_until_bricks_or_the_floor() {
+    use plan::stronghold::{StrongholdRules, descent_ends, search_floor};
+    let off = StrongholdRules::default();
+    assert_eq!(search_floor(&off), off.search_y);
+    // Off: the descent ends at search_y, bricks or none, as before.
+    assert!(!descent_ends(40, 30, 30, true));
+    assert!(descent_ends(31, 30, 30, false));
+    let on = StrongholdRules {
+        search_floor: -40,
+        ..StrongholdRules::default()
+    };
+    let floor = search_floor(&on);
+    assert_eq!(floor, -40);
+    // On: past search_y with none seen the stairs go on; a brick seen ends them; so does the floor.
+    assert!(!descent_ends(31, 30, floor, false));
+    assert!(!descent_ends(-10, 30, floor, false));
+    assert!(descent_ends(-10, 30, floor, true));
+    assert!(!descent_ends(50, 30, floor, true));
+    assert!(descent_ends(-39, 30, floor, false));
+    // A floor over search_y is search_y.
+    let high = StrongholdRules {
+        search_floor: 50,
+        ..StrongholdRules::default()
+    };
+    assert_eq!(search_floor(&high), 30);
+}

@@ -1054,6 +1054,15 @@ look_every = 100
 # No frame seen at the fix: down to y 30 (Q1's jar read; the first ring's strongholds start at
 # y 10 to 40 in this world's measures), then a spiral of 12 tunnel legs from 16, 8 longer a pair.
 search_y = 30
+# The stairs at the fix go on under search_y, as far as this, while no stone brick is seen
+# exposed; the first seen ends the descent and the spiral is made at that height. Race
+# 50560223331 lane 2 arrived at the fix (96, -1632), went down to y 30 and tunnelled 11 spiral
+# legs in 21,000 ticks with "0 stone bricks seen": its recording holds no stone brick within 48
+# of the fix from y 0 to 60 and 22,000 of them, with the 12 portal frames, within 64 under y 0
+# (probes 50567922643, 50568679968). The eye's point is over the stronghold's start, so the
+# shaft at the fix is the likeliest hit. 30 (search_y or over): off, the search as before.
+# -40 keeps the stairs over the deep lava lakes (y -54 and under).
+search_floor = 30
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
