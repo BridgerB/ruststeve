@@ -1,1 +1,1 @@
-1:06 AM Dec 20: probe 1620 green. Out: 1599, 1607, 1622 (stronghold; 1622 is the keep-256 copy), 1612 (pearls look-line ON arm 2), 1617/1618 (rods kit pair). Reading each at its finish.
+1:15 AM Dec 20: read pearls 1612 (look-line flat on pearls at 8 vs 6 bots; one bot lost 4 pearls to a full pack). Wrote the room-for-a-pearl switch (issue-pearls-room 65c262da, off), probe 1625 queued. Stronghold copy fixed to de8308b8 (keep.toml netherrack 256), 1622 queued on it. Out: 1599, 1607, 1617, 1618.
