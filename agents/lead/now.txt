@@ -1,1 +1,1 @@
-lead 9:21 PM: probe 1574 green (sighted level + corridor walk); races 1576 jungle and 1577 mountain-portal queued; pearls count probe 1579 queued; 1557 running
+lead 9:35 PM: kit OFF arm so far 0 shields of 2 in the Nether (ON 2 of 3); 1579 failed only on the copy's ship-off tests (by design); stronghold races 1576, 1577 queued; pearls count race next when a job frees
