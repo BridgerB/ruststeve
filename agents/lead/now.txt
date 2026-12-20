@@ -1,1 +1,1 @@
-9:01 AM Dec 20: CI 1736 out on issue-eyes-roof; 5 AM sprint read (20 of 32 with a shield at Nether entry, 1 kit given up; nether 32 of 64). Races 1721, 1728 running.
+9:25 AM Dec 20: 1721 read (jungle 3 of 3 arrived, 0 passed; levels -28 and -25 are the stronghold's top). Step-down and stalled-stairs fixes on issue-stronghold-left-kept 23caabfc, probes 1737/1738. CI 1736 and race 1728 running.

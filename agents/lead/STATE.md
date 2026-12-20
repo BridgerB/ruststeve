@@ -643,3 +643,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main 08f7729c. Race copy 4c83c5d1. Runs out: 1721 (jungle 3x1, copy 897b5607), 1728 (mountain-portal 2x1, copy 4c83c5d1), 1736 (CI issue-eyes-roof 96c948fd).
 - At 1736 green: open the PR from agents/lead/pr-issue-eyes-roof.md, ready.txt, director/verified.txt `issue-eyes-roof 96c948fd`, merge.
 - Rods leg, next local read: the 8 "no progress in idle" bots at iron_kit > nether in sprint 50622495641 (does the shield kit's time or the food look strand them), and the 11 bots with no kit task.
+
+## HANDOFF Dec 20, 9:25 AM
+- main 08f7729c. Race copy 4c83c5d1. Runs out: 1728 (mountain-portal 2x1, copy 4c83c5d1), 1736 (CI issue-eyes-roof 96c948fd), 1737 and 1738 (probes issue-stronghold-left-kept, head 23caabfc).
+- At 1738 green: merge issue-stronghold-left-kept into the copy, set search_down = 8 in the copy's goals.toml only, jungle race 3x1 (cap 72000 minutes 85). Count: "steps down to y", "stairs stalled at", portal room notes, stronghold passes.
+- At 1736 green: PR for issue-eyes-roof (body drafted), ready.txt, verified.txt, merge.
+- Rods leg next local read: the 8 idle bots at iron_kit > nether in sprint 50622495641.
