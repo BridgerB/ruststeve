@@ -1,1 +1,1 @@
-10:02 AM Dec 20: dead idle traced (lit portal, no walk back); fix on issue-portal-way-back 6ace72c5, probe 1752. CI 1750 out on wet-plants. Races 1728, 1743 running.
+10:09 AM Dec 20: 1728 read (restock reach fix holds; 1 arrival stalled on search stairs, fix already in copy). Mountain race 1753 out. Running: 1743, CI 1750, probe 1752.

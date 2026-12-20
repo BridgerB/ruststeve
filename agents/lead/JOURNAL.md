@@ -652,3 +652,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Fix on new branch issue-portal-way-back 6ace72c5 (off main ddba926e): `shield_arrival::portal_back(rules, known, walked)`; in the race, with a portal cell known and no walk to any, `tunnel_toward` the first cell; count `portal_backs`, note "portal: the tunnel back to" on the first and every 50th task. Switch `config/shield.toml [kit] portal_back = false` (ships off). Test lines in `the_kit_switches_ship_on_and_gate_their_rules`. Probe 1752 out.
 - No snapshot race for it yet: the proof needs a start with a lit portal far below the bot. rs-l04-b01's prewall snapshot (race-50622495641, lane 4) is that start; ask the manager whether race.yml can start from a prewall snapshot at the iron_kit stage (ask.txt).
 - issue-overland-wet-plants: main merged in, head c56c0e52, CI request 1750 (merge-ci). PR body drafted: agents/lead/pr-issue-overland-wet-plants.md (ships off).
+
+## Dec 20, 10:09 AM: 1728 (mountain-portal, copy 4c83c5d1, 2x1): 0 of 2; the restock reach fix holds; one arrival, stalled on the search stairs
+- Race 50644162901. "failed: Refused" digs: 0 on both lanes (1704, without the fix: 32, 54 and 25, all three runs ended by it). Lane 1 began 11 restocks and ended 10 with "overland filler restock over".
+- Lane 0: "overland arrived at the fix" at 34,540 (the earliest on this world; 49,420 to 51,280 before), then 1,038 "stronghold search stairs down" legs from one cell (-504, 35, -2419), standing in its own bed, to no-progress at 60,040. The stairs_stalled fix (c9099a78) was not in this head; it is in the copy now.
+- Lane 1: never arrived: 260 blocks off at 56,760, then turned away (415 at 77,060), cap at (13, 67, -2166). Its restocks took about 17,000 ticks and kept little: 41 digs for +17 and 41 for +38, because the keep table dropped dirt 38 times as surplus over 16 while the restock dug it. Copy only: config/keep.toml dirt kept to 160 while the stronghold is the aim (a2006ea4). For main this belongs in the filler branch with the restock.
+- The edge step fired 0 times (neither lane stood on an edge at the start cave this time).
+- Request 1753: mountain-portal 3x1 on copy a2006ea4 (stalled stairs, step down 8, dirt kept).
+- Mountain-portal on copies: 16 bots, 4 arrived, 1 level picked, 0 passed.
