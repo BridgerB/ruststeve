@@ -867,6 +867,17 @@ fn the_search_level_comes_from_the_bricks_the_stairs_expose() {
 }
 
 #[test]
+fn a_brick_is_left_once_the_wall_breaks_are_spent() {
+    use plan::stronghold::wall_left;
+    // Off (the corridor walk off): the search as before.
+    assert!(!wall_left(4, 4, false));
+    // On: only with every break spent.
+    assert!(!wall_left(3, 4, true));
+    assert!(wall_left(4, 4, true));
+    assert!(wall_left(5, 4, true));
+}
+
+#[test]
 fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
     use plan::stronghold::{StrongholdRules, corridor_floor, corridor_targets};
     // Ships off.
