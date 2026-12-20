@@ -206,3 +206,4 @@ issue-restock-floor 03fb07c0
 issue-hole-cells 1a7e8a23
 issue-travel-dimension 1de06759
 issue-gym-loot fe9b76c7
+issue-shield-table-stays ca4dcec0
