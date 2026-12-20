@@ -654,3 +654,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main ddba926e (PR #519 merged). Race copy 4c83c5d1. Runs out: 1728 (mountain-portal 2x1), 1737 and 1738 (probes issue-stronghold-left-kept 23caabfc).
 - At 1738 green: merge left-kept into the copy with search_down = 8 there only; jungle race 3x1.
 - Next toward main (each its own CI, off): left-kept 23caabfc after its race, filler 2b482f9d, wet-plants 31f7e004, edge-step d1b9070a, pocket d18886d8.
+
+## HANDOFF Dec 20, 9:39 AM
+- main ddba926e. Race copy 64be9d9b (search_down 8, stalled stairs, edge step, wet_plants, restock reach, leg left, left kept). Runs out: 1728 (mountain-portal 2x1, copy 4c83c5d1), 1743 (jungle 3x1, queued; check head_sha when read).
+- Next toward main (each its own CI, off): left-kept 23caabfc after 1743, filler 2b482f9d, wet-plants 31f7e004 (1721: 3 of 3 arrived), edge-step d1b9070a, pocket d18886d8. Each needs main ddba926e merged in first.
+- Rods leg next local read: the 8 idle bots at iron_kit > nether in sprint 50622495641.

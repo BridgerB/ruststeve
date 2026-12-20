@@ -1,1 +1,1 @@
-9:28 AM Dec 20: PR #519 merged (main ddba926e), eyes-roof, off. Race 1728 running; probes 1737/1738 out.
+9:39 AM Dec 20: step-down on in copy 64be9d9b; jungle race 1743 out; mountain-portal race 1728 running.

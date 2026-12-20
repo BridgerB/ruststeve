@@ -626,3 +626,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 9:28 AM: PR #519 merged (eye throw out from under a roof or canopy, off)
 - CI 1736 (run 50649093539) green on issue-eyes-roof 96c948fd. PR #519 opened and merged: main ddba926e. Ships off (roof_digs 0, open_dry false, cap_needs_fix false). Not turned on: no paired race at 8 bots an arm, and the copies needed open_walks_max 12 where main has 4.
+
+## Dec 20, 9:39 AM: probes 1737 and 1738 green; step-down on in the copy; jungle race 1743 out
+- Probes 50650407481 and 50650414922 both ran issue-stronghold-left-kept 23caabfc and are green. Merged into the race copy with `search_down = 8` there only (goals.toml conflict resolved by script, no markers left): issue-stronghold-practice-on 64be9d9b.
+- Request 1743: jungle 3x1 on the copy (cap 72000). Count: "stronghold search steps down to y", "stairs stalled at", "portal room" notes, stronghold passes; arrivals again (3 of 3 in 1721).
