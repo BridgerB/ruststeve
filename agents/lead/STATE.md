@@ -616,3 +616,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 7:50 AM
 - main 08f7729c. Race copy 4991d31d. Runs out: 1704 (mountain-portal 3x1), 1716 (why: 1689 lane 1 no stairs up), 1717 (probe issue-overland-filler 2b482f9d, restock reach), 1719 (probe issue-overland-wet-plants 31f7e004).
 - At 1717 and 1719 green: merge both into the copy (grep conflict markers), set wet_plants = true on the copy only, then a jungle race 3x1 (cap 72000 minutes 85) when jobs fit.
+
+## HANDOFF Dec 20, 7:53 AM
+- main 08f7729c. Race copy 4991d31d. Runs out: 1704 (mountain-portal 3x1), 1717 (probe issue-overland-filler 2b482f9d), 1719 (probe issue-overland-wet-plants 31f7e004).
+- At 1717 and 1719 green: merge both into the copy, wet_plants = true on the copy only, jungle race 3x1.
+- Queued fix (not written): stairs direct step from an edge (why 1716; stairs.rs near "the walk from ... failed", `direct` is only used with a route).

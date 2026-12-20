@@ -1,1 +1,1 @@
-7:50 AM Dec 20: river pocket is a seagrass cell (probe 1714); wet_plants switch on issue-overland-wet-plants 31f7e004, probe 1719. Out: 1704, 1716, 1717, 1719.
+7:53 AM Dec 20: why 1716 read (bot on a block edge, stairs' step walk has no start; fix queued). Out: 1704, 1717, 1719.
