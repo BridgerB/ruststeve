@@ -1,1 +1,1 @@
-2:01 PM Dec 20: rods leg food read; race 1804 (lone bots from spawn, lane 3's seed). Out: 1783, 1797, 1798, 1804.
+2:17 PM Dec 20: 1783 read (0 of 3). Fixes on probes: 1806 (restock ticks not walking), 1808 (shaft into the sky, off). Out: races 1797, 1798, 1804.
