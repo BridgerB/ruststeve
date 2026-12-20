@@ -1,1 +1,1 @@
-lead 11:29 PM: probe 1593 failed on one clippy lint (fixed e460e994, probe 1601); out: 1598, 1600, 1601 probes, 1599 jungle, 1594 pearls ON, 1589/1595 rods pair
+lead 11:33 PM: probe 1598 green (stronghold fixes 65699082); out: 1600, 1601 probes, 1599 jungle (copy a6708495), 1594 pearls ON, 1589/1595 rods pair
