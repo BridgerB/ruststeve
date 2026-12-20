@@ -69,6 +69,9 @@ pub struct HomeRules {
     /// from the cobblestone it dug, at most `pick_runs` times.
     pub climb_pick_uses: i32,
     pub pick_runs: u32,
+    /// A shaft that rose this many blocks with the sky over the head and no side to walk out
+    /// by ends there (`arrival::sky_risen`). 0: off, it rises while it holds blocks.
+    pub shaft_sky_rises: u32,
 }
 
 impl Default for HomeRules {
@@ -91,6 +94,7 @@ impl Default for HomeRules {
             animal_walks: 12,
             climb_pick_uses: 30,
             pick_runs: 24,
+            shaft_sky_rises: 0,
         }
     }
 }

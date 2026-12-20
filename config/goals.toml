@@ -1244,6 +1244,12 @@ animal_walks = 12
 # pickaxes from stems gathered by hand count too (Q10's race 45768707240 lane 2 spent all 8).
 climb_pick_uses = 30
 pick_runs = 24
+# A shaft that rose this many blocks with the sky open over the head and still no side to walk out
+# by ends there. With none (a ledge, a tree's side) it rose on its held blocks into the sky: race
+# 50671188841 lane 2 (mountain-portal) placed 300 from y 4, stood at (112, 304, -706) and ended
+# no-progress with "no seen ground on the bearing" 594 times. 4 is over the 2 a shaft rises from
+# first seeing the sky to standing level with the ground. 0: off.
+shaft_sky_rises = 0
 # <<< home
 
 # >>> Q6 (issue 19, docs/problems/eyes-portal.md): the way home's last leg, by rock to the entry

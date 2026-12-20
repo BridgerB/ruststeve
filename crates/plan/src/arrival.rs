@@ -352,6 +352,9 @@ pub struct Shaft {
     /// Since when a stack has been on the cursor.
     #[serde(default)]
     pub cursor_at: Option<u64>,
+    /// The feet's y when the sky was first open over the head (`sky_risen`).
+    #[serde(default)]
+    pub sky_from: Option<i32>,
     // >>> E2 (issue 20c): a shaft that ends once the feet stand at this y (`arrival_rise_to`).
     #[serde(default)]
     pub stop_at: Option<i32>,
@@ -430,6 +433,16 @@ pub fn sky_over(w: &World, c: Cell) -> bool {
         Some(k) => tree(k),
         None => y > 319,
     })
+}
+
+/// Has a shaft risen `max` blocks or more since the sky was first open over the head (`from`,
+/// the feet's y then)? Never with `max` 0. `step` is out only with a side to walk off by; with
+/// none (a ledge, a tree's side) the shaft rose on its held blocks into the sky: race
+/// 50671188841 lane 2 (mountain-portal) placed 300 from y 4 and stood at (112, 304, -706) with
+/// "no seen ground on the bearing" for 594 turns to its no-progress end.
+#[must_use]
+pub fn sky_risen(from: Option<i32>, y: i32, max: u32) -> bool {
+    max > 0 && from.is_some_and(|f| i64::from(y) - i64::from(f) >= i64::from(max))
 }
 
 const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
@@ -1177,6 +1190,20 @@ impl Plan {
                     ..down
                 });
             }
+        }
+        let sky_rises = self.table.as_ref().map_or(0, |t| t.home.shaft_sky_rises);
+        if s.sky_from.is_none() && sky_over(w, (feet.0, feet.1 + 2, feet.2)) {
+            s.sky_from = Some(feet.1);
+        }
+        if sky_risen(s.sky_from, feet.1, sky_rises) {
+            let why = format!(
+                "out: the sky over the head since y {}, {} risen under it and no side to walk \
+                 out by ({sky_rises} at most)",
+                s.sky_from.unwrap_or(feet.1),
+                feet.1 - s.sky_from.unwrap_or(feet.1)
+            );
+            self.shaft_end(tick, s, feet, &why, false);
+            return None;
         }
         match step(w, feet, s.opened, &items(w)) {
             Step::Out => {
