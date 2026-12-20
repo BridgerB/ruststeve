@@ -1,1 +1,1 @@
-7:53 AM Dec 20: why 1716 read (bot on a block edge, stairs' step walk has no start; fix queued). Out: 1704, 1717, 1719.
+8:00 AM Dec 20: wet_plants on in copy 897b5607; jungle race 1720 out; 1704 running; probe 1717 running.
