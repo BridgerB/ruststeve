@@ -1,1 +1,1 @@
-lead 9:13 PM: probe 1570 green; jungle race 1576 queued on copy 3a5785c1, probe 1574 running; pearls walk-up count read (line from 8 off in 19% of waits: too small, not written; hit-provoke is the next read); 1557 still running
+lead 9:16 PM: 1559 fights read (6 of 7 fights won at full health; the gap is anger: hit-provoke is next to size); jungle race 1576 and probe 1574 out, 1557 running
