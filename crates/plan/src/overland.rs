@@ -82,6 +82,9 @@ pub struct OverlandRules {
     /// No night hut is begun with the fix within this many blocks: the legs go on to it
     /// (`night_push`). A hurt bot still huts. 0: off, a hut every night as before.
     pub night_push: f64,
+    /// A leg's bridge is laid in air only with ground or a fluid within this many cells under
+    /// the laid block (`path::Cells::air_drop`). 0: off, at any height.
+    pub bridge_air_drop: i32,
 }
 
 impl Default for OverlandRules {
@@ -113,6 +116,7 @@ impl Default for OverlandRules {
             dev_fix: None,
             wet_plants: false,
             night_push: 0.0,
+            bridge_air_drop: 0,
         }
     }
 }
@@ -927,6 +931,7 @@ impl Plan {
         walk.more.keep = Some(rules.bridge_keep);
         walk.more.water = true;
         walk.more.wet_plants = rules.wet_plants;
+        walk.more.air_drop = rules.bridge_air_drop;
         let ok = walk.route_now(w, tick);
         self.expanded += walk.expanded;
         let bridges = walk.bridges_ahead();

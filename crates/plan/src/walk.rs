@@ -201,6 +201,10 @@ pub struct More {
     /// Seagrass and kelp are water to this walk's searches (`path::Cells::wet_plants`).
     #[serde(default)]
     pub wet_plants: bool,
+    /// This walk's bridge is laid in air only this far over ground or a fluid
+    /// (`path::Cells::air_drop`); 0: at any height.
+    #[serde(default)]
+    pub air_drop: i32,
     // <<< overland
     /// Ticks this walk held sneak at a lava edge (`lava_edge`), and whether it said so.
     #[serde(default)]
@@ -730,7 +734,9 @@ impl Walk {
         };
         // Issue 71: every walk may wade and swim (docs/problems/swim.md), but an overland leg
         // that bridges a river, which lays its way over the water as it always has.
-        let cells = cells.wet_plants(self.more.wet_plants);
+        let cells = cells
+            .wet_plants(self.more.wet_plants)
+            .air_drop(self.more.air_drop);
         if self.more.water {
             cells
         } else {

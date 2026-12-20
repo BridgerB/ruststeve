@@ -321,3 +321,31 @@ fn seagrass_is_water_to_a_walk_that_asks() {
     // Plain ground beside it is unchanged.
     assert!(on.standable((8, 64, 8)));
 }
+
+/// `[overland] bridge_air_drop`: a bridge block goes into air only with something within
+/// that many cells under it (race 50656613726 lane 2's pier at y 110).
+#[test]
+fn a_bridge_in_the_air_needs_ground_near_under_it_when_asked() {
+    use plan::path::{Cells, Class, air_floor};
+    let clear = [Class::Clear; 8];
+    assert!(air_floor(0, clear.into_iter()), "off: at any height");
+    assert!(!air_floor(3, clear.into_iter()));
+    assert!(air_floor(
+        3,
+        [Class::Clear, Class::Clear, Class::Solid].into_iter()
+    ));
+    assert!(air_floor(3, [Class::Water].into_iter()));
+    assert!(!air_floor(
+        3,
+        [Class::Clear, Class::Clear, Class::Clear, Class::Solid].into_iter()
+    ));
+    // Stone to y 63: a block laid at y 66 has it 3 under, one at y 67 has not.
+    let w = world([8.5, 64.0, 8.5]);
+    let mut off = Cells::new(&w);
+    assert!(off.air_held((8, 90, 8)));
+    let mut on = Cells::new(&w).air_drop(3);
+    assert!(on.air_held((8, 64, 8)));
+    assert!(on.air_held((8, 66, 8)));
+    assert!(!on.air_held((8, 67, 8)));
+    assert!(!on.air_held((8, 90, 8)));
+}

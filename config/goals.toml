@@ -1103,6 +1103,12 @@ wet_plants = true
 # fix at dusk, waited 11,900 ticks in a hut and met the cap two levels into the search. 192 is
 # a leg and a half. 0.0: off, a hut every night as before.
 night_push = 192.0
+# A leg's bridge is laid in air only with ground or a fluid within this many cells under the laid
+# block: a bridge is for a river or a gap, not a pier through the sky. Race 50656613726 lane 2
+# (mountain-portal) laid 65 blocks at y 110 off a ridge at y 121 (283 of its 410 above the water's
+# level), stood on the pier's end with 97 held and had every leg refused; lane 0 laid 58 at y 67
+# and 42 at y 88. 3 is a safe fall (physics: no damage up to 3). 0: off, at any height.
+bridge_air_drop = 3
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
