@@ -1,1 +1,1 @@
-lead 12:00 AM: pearls line look-out fires in flight (lane 1: 8 look-outs, 9 provokes, 5 kills by 23,740, health 20); out: 1594, 1589/1595, 1606 running; 1599 jungle, 1607 mountain-portal queued
+lead 12:07 AM: probe 1606 green (overland filler restock); running 1594 pearls ON, 1589/1595 rods; 1599 jungle, 1607 mountain-portal on copy bb7fdd61
