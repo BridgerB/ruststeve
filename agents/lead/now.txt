@@ -1,1 +1,1 @@
-lead 9:04 PM: search level now read from bricks the stairs expose (7c5cb9d4, director 9:00 PM), corridor walk merged on top (4bd31876); probes 1570, 1574; two-world races (jungle, mountain-portal) next on copy 3a5785c1
+lead 9:13 PM: probe 1570 green; jungle race 1576 queued on copy 3a5785c1, probe 1574 running; pearls walk-up count read (line from 8 off in 19% of waits: too small, not written; hit-provoke is the next read); 1557 still running
