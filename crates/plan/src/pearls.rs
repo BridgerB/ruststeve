@@ -97,6 +97,25 @@ pub fn restock_floor_now(
     }
 }
 
+/// Ticks between two drops for a pearl's room: a click's answer and the slot's update.
+pub const ROOM_EVERY: u64 = 40;
+
+/// The main slot a full pack drops for a pearl on the ground: the first (lowest) main slot
+/// holding a kind named in `kinds`, in the list's order (the list's first kind goes first),
+/// with its kind and count. None when the list is empty or names nothing held.
+pub fn room_slot(
+    slots: &std::collections::BTreeMap<i16, (ItemKind, i32)>,
+    kinds: &[String],
+) -> Option<(i16, ItemKind, i32)> {
+    kinds.iter().find_map(|name| {
+        let kind = ItemKind::from_name(name)?;
+        slots
+            .iter()
+            .find(|(s, (k, _))| (9..=44).contains(*s) && *k == kind)
+            .map(|(s, (k, n))| (*s, *k, *n))
+    })
+}
+
 /// Whether a planned walk is a ground route to its target: `Walk::route_now` said yes and the
 /// search found the target (`Status::Found`). `route_now` alone says yes to a route that ran out
 /// of ground (`Status::None`) with any waypoint (config/goals.toml `descend`; replan probe
@@ -174,6 +193,8 @@ pub struct PearlRules {
     pub look_line: bool,
     pub look_line_reach: i32,
     pub look_line_min: f64,
+    /// Kinds a full pack may drop at the burrow for a pearl on the ground (`room_slot`); none: off.
+    pub room_kinds: Vec<String>,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -236,6 +257,7 @@ impl Default for PearlRules {
             look_line: false,
             look_line_reach: 8,
             look_line_min: 10.0,
+            room_kinds: Vec::new(),
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -891,6 +913,9 @@ pub struct PearlState {
     pub collect: Option<(i32, u64)>,
     #[serde(default)]
     pub collect_refused: Vec<i32>,
+    /// The room for a pearl (`room_slot`): the next drop's tick and the drops of the run.
+    pub room_at: u64,
+    pub room_drops: u32,
     /// A parked target's look from M runs until this tick.
     #[serde(default)]
     pub parked_until: Option<u64>,
@@ -2235,6 +2260,38 @@ impl Plan {
         feet: [i32; 3],
     ) -> Option<Controls> {
         if free_slots(w) == 0 {
+            // The room for a pearl: the junk drop (`Plan::equip`) does not run while the bot
+            // stands at the burrow, and a pack of kinds the keep table has no row for never
+            // drops (race 50597271044 lane 1: 6 kills, 4 pearls on the ground at O, 0 picked).
+            let lying = w.entities.values().any(|e| {
+                e.item().is_some_and(|(k, _)| k == ItemKind::EnderPearl)
+                    && dist(e.pos, Burrow::centre(b.o)) <= r.collect_range
+            });
+            if lying
+                && w.window.is_none()
+                && w.click.is_none()
+                && w.inventory.carried.is_none()
+                && tick >= self.pearls.room_at
+                && let Some((slot, kind, n)) = room_slot(&w.inventory.slots, &r.room_kinds)
+            {
+                self.pearls.room_at = tick + ROOM_EVERY;
+                self.pearls.room_drops += 1;
+                // Mode 4 button 1: the whole stack out of its slot, as the junk drop's.
+                self.acts.push(world::Act::Click {
+                    slot,
+                    button: 1,
+                    mode: 4,
+                });
+                self.note(
+                    tick,
+                    format!("room for a pearl: drop {kind:?} from slot {slot}"),
+                    format!(
+                        "every main slot full and a pearl on the ground by O; {n} dropped, drop {} of the run",
+                        self.pearls.room_drops
+                    ),
+                );
+                return Some(Controls::default());
+            }
             self.pearl_note(
                 tick,
                 "full",
