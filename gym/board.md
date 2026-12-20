@@ -1,6 +1,6 @@
 # The stage gym's board
 
-Updated Dec 20, 12:55 PM Denver by hal's tracker (no model). 331 gym races read, 8 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 20, 1:02 PM Denver by hal's tracker (no model). 332 gym races read, 8 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
@@ -29,7 +29,7 @@ Updated Dec 20, 12:55 PM Denver by hal's tracker (no model). 331 gym races read,
 | overworld > stronghold | real | 0/32 | 0% | 2 | - | Bot stops at stronghold: no progress in idle (14; rs-l00-b00 on jungle, race 50547150550); Bot stops at stronghold: the cap in explore (9; rs-l01-b00 on mountain-portal, race 50582795891); Bot stops at stronghold: the cap in place (2; rs-l03-b00 on mountain-portal, race 50556823485) |
 | overworld > stronghold | real (crowd) | 0/64 | 0% | 2 | - | Bot stops at stronghold: no progress in idle (45; rs-l00-b04 on jungle, race 50455969384); Bot stops at stronghold: the cap in dig (4; rs-l00-b06 on jungle, race 50470845120); Bot stops at stronghold: the cap in craft (3; rs-l00-b00 on jungle, race 50455969384) |
 | stronghold > portal_room | practice | 1/1 | 100% | 1 | 0 | - |
-| stronghold > portal_room | real | 3/12 | 25% | 1 | 20640 | Bot stops at portal_room: the cap in stairs (6; rs-l03-b00 on jungle, race 50595131924); Bot stops at portal_room: the cap in craft (3; rs-l00-b00 on jungle, race 50595131924) |
+| stronghold > portal_room | real | 3/16 | 19% | 1 | 20640 | Bot stops at portal_room: the cap in stairs (10; rs-l03-b00 on jungle, race 50595131924); Bot stops at portal_room: the cap in craft (3; rs-l00-b00 on jungle, race 50595131924) |
 | portal_room > armed | practice | 1/1 | 100% | 1 | 0 | - |
 | portal_room > armed | real | 0/16 | 0% | 1 | - | Bot stops at armed: the cap in craft (7; rs-l00-b00 on jungle, race 50594773394); Bot stops at armed: the cap in explore (7; rs-l00-b00 on jungle, race 50609566843); Bot stops at armed: the cap in stairs (1; rs-l01-b00 on jungle, race 50597089421) |
 | armed > bow_armed | practice | 0/1 | 0% | 1 | - | Bot stops at bow_armed: the cap in explore (1; rs-l02-b00 on fresh-927802501005887060, race 50620571628) |
