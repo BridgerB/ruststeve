@@ -1200,9 +1200,6 @@ impl Plan {
             );
             return Some(Task::Stairs(Box::new(st)));
         }
-        if let Some(t) = self.corridor_walk(w, rules, feet, tick) {
-            return Some(t);
-        }
         // Stone bricks seen exposed: the stronghold's walls; tunnel to the nearest.
         let bricks = crate::exposed_near(
             w,
@@ -1213,6 +1210,13 @@ impl Plan {
             ],
         );
         let seen = bricks.len();
+        // The corridors are walked only with masonry in sight (no X-ray: race 50583617050 lane 0
+        // counted 22 standing cells on masonry behind rock with "0 stone bricks seen exposed").
+        if seen > 0
+            && let Some(t) = self.corridor_walk(w, rules, feet, tick)
+        {
+            return Some(t);
+        }
         if let Some(b) = bricks.into_iter().find(|b| !self.refused_now(*b, tick)) {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
             if let Some(t) = self.tunnel_toward(w, b, ("stone bricks", &why), tick) {
