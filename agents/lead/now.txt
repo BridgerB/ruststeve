@@ -1,1 +1,1 @@
-lead 7:25 PM: clippy 1546 green; stronghold arm 3 out as 1548; running: 1534 pearls arm 2, 1527 kit budget run 2 (no bot at the Nether yet), 1545 probe
+lead 7:32 PM: probe 1545 green; throw cap fix 1e27e799 (probe 1552), copy 8bb067c3; queued: 1548 stronghold arm 3; running: 1534 pearls arm 2, 1527 kit budget run 2
