@@ -1205,6 +1205,11 @@ doc = "a crafting table to carry home (four warped planks), held, not placed"
 provides = [["item:crafting_table", 1]]
 
 [home]
+# A staircase's step whose walk fails while the body stands on a block's edge (on the ground,
+# nothing solid under the feet's own cell) is steered straight instead of failing. Race
+# 50630269640 lane 1 (probe 50639627485) asked for one such step 367 times in a cave at y -29
+# and never left it. false: off, as before.
+stairs_edge_step = false
 # Pearls the top-up hunts to before the trip, and its clock from Home's start (Bridger,
 # 2026-11-25: 14 pearls so the 7 rods make 14 eyes, every throw spending issue 20's margin;
 # bounded at 6,000 ticks, five game minutes, as the plan's 19d.1).

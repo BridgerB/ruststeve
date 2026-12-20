@@ -38,6 +38,9 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct HomeRules {
+    /// Any staircase: a step whose walk fails from a block's edge is steered straight
+    /// (`stairs::edge_step`). Off: the stairs fail as before.
+    pub stairs_edge_step: bool,
     /// Pearls the top-up hunts to in Home.
     pub pearls_wanted: i32,
     /// Ticks from Home's start the top-up may run.
@@ -74,6 +77,7 @@ pub struct HomeRules {
 impl Default for HomeRules {
     fn default() -> Self {
         Self {
+            stairs_edge_step: false,
             pearls_wanted: 14,
             top_up_ticks: 6000,
             // gen-g4 (docs/problems/seeds.md wall 4): no typecraft route or bridges; the portal is
