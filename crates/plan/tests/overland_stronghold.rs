@@ -887,3 +887,16 @@ fn the_search_stairs_head_back_to_the_fix_when_they_drift() {
     // Without the hold the spiral turns on, as before.
     assert_ne!(stairs_dir(far, fix, 1, false), (0, -1));
 }
+
+#[test]
+fn a_spiral_leg_is_reached_at_its_level_not_over_it() {
+    use plan::stronghold::{SPIRAL_OVER, leg_reached};
+    let leg = (-481, -39, -2385);
+    // Race 50584521107 lane 3: on the surface over the leg's point.
+    let over = (-481, 68, -2386);
+    assert!(leg_reached(over, leg, false), "as before, the plane alone");
+    assert!(!leg_reached(over, leg, true));
+    // At the level, within 4 on the plane.
+    assert!(leg_reached((-483, -39 + SPIRAL_OVER, -2385), leg, true));
+    assert!(!leg_reached((-490, -39, -2385), leg, true));
+}
