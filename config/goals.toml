@@ -1062,6 +1062,12 @@ progress_ticks = 1200
 # (584, 652, 724, 823, 932, 1,040 off) and ended 1,146 off; race 50584521107 (mountain-portal):
 # 3 of 4, 1,461 and 1,965 off at the cap. 256 is two legs. 0: off, the turns as before.
 hold_near = 0.0
+# The hold is at most this share of the nearest the way came to the fix, never under leg_min:
+# near the fix a turn is dropped sooner. Race 50656613726 lane 0 (mountain-portal) came to 183
+# off, was turned away by the progress rule and went out to 457 off before the hold of 256
+# dropped the turn, 25,000 ticks from 185 off to its arrival. 0.5 holds it at 92 over.
+# 0.0: off, hold_near at any distance.
+hold_share = 0.0
 # Water 64 or wider on the bearing is an ocean, gone round (plan 19e.2); narrower is bridged.
 ocean_wide = 64
 # A leg's bridge keeps 32 held blocks back (the heading's KEEP, docs/problems/heading.md) and lays
