@@ -48,6 +48,9 @@ pub struct OverlandRules {
     pub heal_to: f32,
     pub heal_ticks: u64,
     pub scan_step: i32,
+    /// The way holds the nearest it came to the fix: this many blocks over it and the turn is
+    /// dropped, and a leg turned past 90 degrees is `leg_min` long at most. 0: off.
+    pub hold_near: f64,
     /// Travel points (x, z) round a known ocean, in order (Bridger's geography ruling; each
     /// with its source in the config). Empty: none.
     pub around: Vec<[i32; 2]>,
@@ -65,6 +68,7 @@ impl Default for OverlandRules {
             leg_stall_ticks: 600,
             leg_tries: 3,
             turn_deg: 30.0,
+            hold_near: 0.0,
             progress_blocks: 32.0,
             progress_ticks: 1200,
             ocean_wide: 64,
@@ -158,6 +162,39 @@ pub struct OverlandState {
     /// Craft tasks begun toward a boat for an ocean ahead (issue 73b), up to
     /// `boat_trip::CRAFTS_MAX`.
     pub boat_crafts: u32,
+    /// The nearest the way came to its fix, and whether the turn was dropped for the distance
+    /// held now (`hold_near`; once an excursion).
+    pub nearest: Option<f64>,
+    pub held: bool,
+}
+
+/// What `hold_near` asks at `d` from the fix with the nearest `nearest`: the turn dropped when
+/// the way is `hold` or more over the nearest and was not yet (`held`); `held` is given up
+/// again once the way is back within half of it. Returns (drop the turn, the new `held`).
+#[must_use]
+pub fn hold_step(d: f64, nearest: f64, hold: f64, held: bool) -> (bool, bool) {
+    if hold <= 0.0 {
+        return (false, false);
+    }
+    let over = d - nearest;
+    if over >= hold && !held {
+        (true, true)
+    } else if over <= hold / 2.0 {
+        (false, false)
+    } else {
+        (false, held)
+    }
+}
+
+/// A leg's length under `hold_near`: a leg turned past 90 degrees walks away from the fix, so
+/// it is a sidestep of `leg_min` at most; else `len`.
+#[must_use]
+pub fn held_len(len: i32, turn: f64, leg_min: i32, hold: f64) -> i32 {
+    if hold > 0.0 && turn.abs() > 90.0 {
+        len.min(leg_min)
+    } else {
+        len
+    }
 }
 
 impl OverlandState {
@@ -168,6 +205,8 @@ impl OverlandState {
         self.way = way;
         self.leg = None;
         self.mark = None;
+        self.nearest = None;
+        self.held = false;
         self.arrived = false;
         self.wait_from = None;
     }
@@ -428,6 +467,29 @@ impl Plan {
             }
             Some(_) => {}
         }
+        // The nearest held (`hold_near`): race 50583617050 lane 1 came to 542 off the fix,
+        // had its walks refused there, and took six legs of 128 at turns of 90 to 150 degrees:
+        // 584, 652, 724, 823, 932, 1,040 off, and stayed over 1,000 off to the cap.
+        let nearest = self.overland.nearest.map_or(d, |n| n.min(d));
+        self.overland.nearest = Some(nearest);
+        let (drop, held) = hold_step(d, nearest, rules.hold_near, self.overland.held);
+        self.overland.held = held;
+        if drop {
+            let was = self.overland.turn;
+            self.overland.turn = 0.0;
+            self.overland.turns = 0;
+            self.overland.leg = None;
+            self.note(
+                tick,
+                "overland held: the turn dropped".to_owned(),
+                format!(
+                    "{d:.0} blocks to the fix, {:.0} over the nearest {nearest:.0} (hold {:.0}); \
+                     turned {was:.0} before; straight to the fix again from {feet:?}",
+                    d - nearest,
+                    rules.hold_near
+                ),
+            );
+        }
         // The leg in hand.
         if let Some(mut leg) = self.overland.leg.take() {
             let to = flat_d(feet, leg.target);
@@ -497,6 +559,7 @@ impl Plan {
             .leg_max
             .min(aim_d.round() as i32)
             .max(rules.leg_min.min(aim_d as i32));
+        let len = held_len(len, self.overland.turn, rules.leg_min, rules.hold_near);
         let wet = water_run(w, feet, deg, len, rules.scan_step);
         // The far shore seen: across by boat instead of round (issue 73b), one made first from
         // the wood held when none is.
@@ -1037,5 +1100,25 @@ mod tests {
         assert!((bearing([0.0, 0.0], [0.0, 10.0]) - 90.0).abs() < 1e-9);
         assert!((ease(60.0, 30.0) - 30.0).abs() < 1e-9);
         assert!((ease(-20.0, 30.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_way_holds_the_nearest_it_came() {
+        // Ships off: nothing dropped, every leg its length.
+        assert!(OverlandRules::default().hold_near <= 0.0);
+        assert_eq!(hold_step(1040.0, 542.0, 0.0, false), (false, false));
+        assert_eq!(held_len(128, 150.0, 64, 0.0), 128);
+        // On (race 50583617050 lane 1: nearest 542): within the hold nothing; 256 over it the
+        // turn is dropped once; not again while still out; given up within half the hold.
+        assert_eq!(hold_step(724.0, 542.0, 256.0, false), (false, false));
+        assert_eq!(hold_step(823.0, 542.0, 256.0, false), (true, true));
+        assert_eq!(hold_step(932.0, 542.0, 256.0, true), (false, true));
+        assert_eq!(hold_step(700.0, 542.0, 256.0, true), (false, true));
+        assert_eq!(hold_step(660.0, 542.0, 256.0, true), (false, false));
+        // A leg turned past 90 degrees is a sidestep; one turned less keeps its length.
+        assert_eq!(held_len(128, 120.0, 64, 256.0), 64);
+        assert_eq!(held_len(128, -150.0, 64, 256.0), 64);
+        assert_eq!(held_len(128, 90.0, 64, 256.0), 128);
+        assert_eq!(held_len(40, 150.0, 64, 256.0), 40);
     }
 }
