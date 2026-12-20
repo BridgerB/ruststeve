@@ -80,6 +80,9 @@ pub struct StrongholdRules {
     pub search_floor: i32,
     /// Walks along the stronghold's open corridors before the tunnels, at most; 0 is off.
     pub corridor_walks: u32,
+    /// How far a log may be for the search's pickaxes on the surface (`wood_reach`); 24 is
+    /// the trip home's `WOOD_REACH`, as before.
+    pub tools_wood_reach: i32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -115,6 +118,7 @@ impl Default for StrongholdRules {
             search_y: 30,
             search_floor: 30,
             corridor_walks: 0,
+            tools_wood_reach: 24,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -380,6 +384,16 @@ pub fn descent_dir(feet: Cell, target: Cell, centre: Cell, approach: i32) -> (i3
 /// A spiral leg's tunnel may rise this far over the spiral's level (a portal room's cap is its
 /// floor + 6, `tunnel_toward_capped`), and a leg is reached no farther than this from it in height.
 pub const SPIRAL_OVER: i32 = 6;
+
+/// How far off a log is walked to for wood by hand: the trip home's reach, or the search's own
+/// (`tools_wood_reach`) while the search wants pickaxes (`want` over 0). Races 50611492555 lane
+/// 1 (mountain-portal) and 50609765561 lane 0 (jungle) began the stairs at the fix with 168 and
+/// 175 wooden uses of 270 wanted, no log within 24, no table and under 4 planks; the pickaxes
+/// wore out at y 35 and 41 and neither bot saw the search's level.
+#[must_use]
+pub fn wood_reach(want: i32, trip: i32, search: i32) -> i32 {
+    if want > 0 { trip.max(search) } else { trip }
+}
 
 /// Whether the search makes pickaxes on the surface before its stairs: under the open sky, and
 /// before the first leg; with `on` (the corridor walk on) also after it once no pickaxe use is

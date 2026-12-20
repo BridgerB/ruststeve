@@ -2398,7 +2398,12 @@ impl Plan {
         let log = self.nearest_log(w, body.pos, 0.0, tick)?;
         let feet = path::feet_cell(body.pos);
         let d = flat(feet, log);
-        if d > WOOD_REACH {
+        let reach = crate::stronghold::wood_reach(
+            self.stronghold.tools_want,
+            WOOD_REACH,
+            self.stronghold_rules().tools_wood_reach,
+        );
+        if d > reach {
             self.ender.home.wood_gathering = false;
             return None;
         }
