@@ -559,3 +559,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (3:03 AM Dec 20) 1630, 1645, 1646 closed.
 - (3:17 AM Dec 20) NEXT on CI 1656 green: gh pr create for issue-pearls-room (body agents/lead/pr-issue-pearls-room.md), merge, ready.txt + verified.txt (issue-pearls-room 0ba749cc). Pearls leg's wall after that: kill rate (3.75 a bot); lane 3's late burrow (site search no-way) is the next read.
 - (3:18 AM Dec 20) probe 1650 green (eyes-roof ebcc6073).
+- (3:33 AM Dec 20) issue-pearls-room head de81e1ff; CI 1658 out; on green PR + merge, ready.txt/verified.txt with de81e1ff. Rule: new state fields need serde(default); run the bot cases in the probe when state changes.

@@ -19,3 +19,4 @@ The branch stands on the hunt's earlier unmerged work, all behind switches that 
 - forest > pearls_6 is still 0 passes: the best bot holds 2 or 3 pearls of 6 at the cap. This PR stops pearls being lost on the ground; it does not raise the kill rate, which is the leg's wall.
 - One world (the forest snapshot). The drop is rare (3 bots of 12 met a full pack with a pearl down), so the count is small.
 - A dropped stack lands near the burrow and could be picked up again later; in the two firings it was not.
+- Race 50607462851 ran the head before `room_at` and `room_drops` were `serde(default)`. A plan state saved without them did not load on that head (CI's cases failed "missing field room_at"), so that race's bots may have begun from a fresh plan state rather than the snapshot's. The pearls counted are real; the comparison with earlier races is weaker for it.
