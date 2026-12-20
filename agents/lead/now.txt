@@ -1,1 +1,1 @@
-1:15 AM Dec 20: read pearls 1612 (look-line flat on pearls at 8 vs 6 bots; one bot lost 4 pearls to a full pack). Wrote the room-for-a-pearl switch (issue-pearls-room 65c262da, off), probe 1625 queued. Stronghold copy fixed to de8308b8 (keep.toml netherrack 256), 1622 queued on it. Out: 1599, 1607, 1617, 1618.
+1:20 AM Dec 20: 1599 read (0 of 3; one bot stuck under canopy on a repeated unroutable walk, fixed on issue-eyes-roof ecc88d27, probe 1627 queued). Copy cf4c457b; 1622 queued on it. Out: 1607, 1617, 1618, probes 1625 (pearls room), 1627.
