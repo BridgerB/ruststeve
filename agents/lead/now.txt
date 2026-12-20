@@ -1,1 +1,1 @@
-lead 7:16 PM: stronghold is under y 0 (why 1543); search floor written (c863574a, probe 1545), copy 385e5c5a (clippy 1546); arm when both green; running: 1534 pearls arm 2, 1527 kit budget firing run 2
+lead 7:25 PM: clippy 1546 green; stronghold arm 3 out as 1548; running: 1534 pearls arm 2, 1527 kit budget run 2 (no bot at the Nether yet), 1545 probe
