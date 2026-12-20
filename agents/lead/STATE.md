@@ -623,5 +623,5 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Queued fix (not written): stairs direct step from an edge (why 1716; stairs.rs near "the walk from ... failed", `direct` is only used with a route).
 
 ## HANDOFF Dec 20, 8:00 AM
-- main 08f7729c. Race copy 897b5607 (wet_plants on). Runs out: 1704 (mountain-portal 3x1), 1717 (probe issue-overland-filler 2b482f9d), 1720 (jungle 3x1 on the copy).
+- main 08f7729c. Race copy 897b5607 (wet_plants on). Runs out: 1704 (mountain-portal 3x1), 1717 (probe issue-overland-filler 2b482f9d), 1721 (jungle 3x1 on the copy).
 - At 1717 green: merge issue-overland-filler into the copy. Queued fix: stairs direct step from an edge (why 1716).

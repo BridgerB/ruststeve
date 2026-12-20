@@ -583,7 +583,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Cause: `crates/plan/src/stairs.rs` falls back to its direct step (forward and jump at the next cell's middle) only when it holds a route; with none, a walk's NoPath ends the stairs StepFailed. A body on an edge needs the direct step too.
 - Not fixed this turn: 1 of 11 mountain-portal bots, behind the arrival fixes in the queue. The change is a Stairs switch (direct step when the feet's cell has no floor), set by Home's climb from a config key, with a test on a hand-built ledge.
 
-## Dec 20, 8:00 AM: probe 1719 green; wet_plants on in the race copy; jungle race 1720 out
+## Dec 20, 8:00 AM: probe 1719 green; wet_plants on in the race copy; jungle race 1721 out
 - Probe 50639831597 green on issue-overland-wet-plants 31f7e004. Merged into the race copy with `wet_plants = true` there only (goals.toml conflict resolved by script, no markers left): issue-stronghold-practice-on 897b5607.
-- Request 1720: jungle 3x1 on the copy (cap 72000). Count: bots ending a walk in seagrass (senses "in seagrass"), "a pocket: out of ground" notes, arrivals at the fix, "leg left" and "wall left" notes.
+- Request 1721: jungle 3x1 on the copy (cap 72000). Count: bots ending a walk in seagrass (senses "in seagrass"), "a pocket: out of ground" notes, arrivals at the fix, "leg left" and "wall left" notes.
 - Probe 1717 (restock reach) still running; merged into the copy when green.
