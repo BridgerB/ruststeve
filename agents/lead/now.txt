@@ -1,1 +1,1 @@
-4:06 AM Dec 20: 1647 final 0 of 2 (as read). Out: 1651 (mountain, a bot at the fix), 1662 (jungle 3x1), probe 1666.
+4:12 AM Dec 20: probe 1666 green; 1669 (jungle 2x1, copy fa2cde2a) requested. Out: 1651 (mountain, a bot at the fix), 1662 (jungle 3x1), 1669.

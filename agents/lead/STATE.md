@@ -565,3 +565,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (Dec 20) 1662 = jungle 3x1 on copy 67393c7f out.
 - (4:02 AM Dec 20) copy head fa2cde2a; issue-stronghold-corridors 4dc8fd35 (probe 1666 out). READ FIRST at 1651's finish: lane 1's 'stronghold search at depth' note (level picked: bricks or bottom) on mountain-portal.
 - (4:06 AM Dec 20) 1647 closed.
+- (4:12 AM Dec 20) probe 1666 green; 1669 out on fa2cde2a.
