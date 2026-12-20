@@ -12,3 +12,15 @@
 # On since Dec 18: from the 9 AM sprint's nether snapshots, 8 bots a lane, shields made 6/8
 # against 0/8 (runs 50410782536, 50400229419) and 5/8 against 0/8 (50417558075, 50419288500).
 portal_clear = 4
+
+# The Nether kit at the lit portal (plan::shield_arrival::KitRules). The kit ends after 16 counted
+# tasks (plan KIT_TASKS). The 1 PM sprint of Dec 19 (50533496081, 84 bots from spawn): 0 of 41
+# bots entered the Nether with a shield; 28 kits were given up, 20 of them with 4 to 15 of the
+# last 17 tasks stone presses ("press stone past a stack of furnaces"), 6 with the table placed
+# for the shield and taken up for the kit's "table held" five and six times.
+[kit]
+# A stone press begun in the kit's choice is not counted against the kit's tasks. Off: counted.
+press_free = false
+# While a shield row is still to make and a placed table is at hand, the kit makes no new table
+# and takes none up; the entry's own table step carries it after. Off: as before.
+table_stays = false

@@ -5149,6 +5149,15 @@ impl Plan {
                             self.kit_tasks, self.kit_stairs
                         ),
                     );
+                } else if shield_arrival::press_free(
+                    &shield_arrival::KitRules::compiled(),
+                    self.press_task,
+                ) {
+                    self.note(
+                        tick,
+                        "nether kit: a stone press, not counted".to_owned(),
+                        format!("{} counted", self.kit_tasks),
+                    );
                 } else {
                     self.kit_tasks += 1;
                 }
@@ -7220,6 +7229,32 @@ impl Plan {
         self.goal_wants(&goal.id, &short, tick); // keep (issue 77): the want lines
         // fx-ready (#167, docs/problems/lean-gate.md wall 5): on the descent no new table is
         // made while one placed stands at hand: it is taken up (or walked to and taken up).
+        // The kit's held table waits for the shields (config/shield.toml [kit] table_stays): the
+        // shield row put the table down and this step took it up again, until the kit's tasks
+        // were spent with the shield one craft away (sprint 50533496081).
+        let new_table = matches!(
+            &choice,
+            make::Choice::Act(r)
+                if matches!(r.act, Some(make::Act::Craft(rec)) if rec.id == "crafting_table")
+        );
+        let choice = if new_table
+            && shield_arrival::table_stays(
+                &shield_arrival::KitRules::compiled(),
+                self.kit_row,
+                shield::kit_row(&counts).is_some(),
+                new_table,
+                self.at_hand(w, data::BlockKind::CraftingTable, tick)
+                    .is_some(),
+            ) {
+            self.note(
+                tick,
+                "nether kit: the table stays for the shield".to_owned(),
+                "a shield row is still to make at the table at hand; the table is taken along after".to_owned(),
+            );
+            make::Choice::Done
+        } else {
+            choice
+        };
         if let Some(t) = self.table_remake_refused(w, &choice, tick) {
             return t;
         }

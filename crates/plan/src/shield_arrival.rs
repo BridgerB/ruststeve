@@ -25,6 +25,59 @@ struct File {
     arrival: ArrivalRules,
 }
 
+/// config/shield.toml [kit]: the Nether kit's budget at the lit portal, each switch with its
+/// source there. Both off is the kit as before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct KitRules {
+    /// A stone press begun in the kit's choice is not counted against the kit's tasks.
+    #[serde(default)]
+    pub press_free: bool,
+    /// No new table is made or the placed one taken up while a shield row waits to be made.
+    #[serde(default)]
+    pub table_stays: bool,
+}
+
+#[derive(Deserialize)]
+struct KitFile {
+    #[serde(default)]
+    kit: KitRules,
+}
+
+impl KitRules {
+    /// Parses config/shield.toml's text.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        toml::from_str::<KitFile>(text)
+            .map(|f| f.kit)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The compiled-in rules; a file that does not parse is off.
+    pub fn compiled() -> Self {
+        Self::parse(SHIELD_TOML).unwrap_or_default()
+    }
+}
+
+/// Whether a kit task is spared the count: it is a stone press (sprint 50533496081: 20 of 28
+/// kits given up had 4 to 15 of their 16 tasks spent on presses, and 0 of 41 bots carried a
+/// shield into the Nether).
+pub fn press_free(r: &KitRules, press: bool) -> bool {
+    r.press_free && press
+}
+
+/// Whether the kit's "a table held" step yields to the shield row: the kit's choice is a new
+/// table, a shield row is still to make, and a placed table stands at hand. The same sprint: the
+/// shield row placed the table, the kit row took it up again, five and six times over (6 kits
+/// given up on it, the shield one craft away).
+pub fn table_stays(
+    r: &KitRules,
+    kit_row: bool,
+    shield_row: bool,
+    new_table: bool,
+    at_hand: bool,
+) -> bool {
+    r.table_stays && kit_row && shield_row && new_table && at_hand
+}
+
 impl ArrivalRules {
     /// Parses config/shield.toml's text.
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -66,6 +119,28 @@ pub fn portal_near(w: &World, feet: (i32, i32, i32), reach: i32) -> Option<(i32,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_kit_switches_ship_off_and_gate_their_rules() {
+        let off = KitRules::parse(SHIELD_TOML).unwrap();
+        assert_eq!(off, KitRules::default());
+        assert!(!press_free(&off, true));
+        assert!(!table_stays(&off, true, true, true, true));
+        let on = KitRules::parse(
+            "[arrival]\nportal_clear = 4\n[kit]\npress_free = true\ntable_stays = true\n",
+        )
+        .unwrap();
+        // A press is spared; any other task is counted.
+        assert!(press_free(&on, true));
+        assert!(!press_free(&on, false));
+        // The table stays only in the kit's choice, with a shield row to make, a new table
+        // chosen and a placed one at hand.
+        assert!(table_stays(&on, true, true, true, true));
+        assert!(!table_stays(&on, false, true, true, true));
+        assert!(!table_stays(&on, true, false, true, true));
+        assert!(!table_stays(&on, true, true, false, true));
+        assert!(!table_stays(&on, true, true, true, false));
+    }
 
     #[test]
     fn the_compiled_rules_parse_and_ship_on() {
