@@ -1,1 +1,1 @@
-lead 9:16 PM: 1559 fights read (6 of 7 fights won at full health; the gap is anger: hit-provoke is next to size); jungle race 1576 and probe 1574 out, 1557 running
+lead 9:22 PM: two-world stronghold races queued (1576 jungle, 1577 mountain-portal) on copy 3a5785c1; probe 1574 running; pearls: line-from-the-way count written (d626d815), probe when a job frees; 1557 running
