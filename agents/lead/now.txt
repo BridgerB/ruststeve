@@ -1,1 +1,1 @@
-lead 7:12 PM: probe 1542 green (eyes open_dry); waiting on why 1543 (stronghold under y 0?) to write the deeper search; running: 1534 pearls arm 2, 1527 kit budget firing run 2
+lead 7:18 PM: stronghold is under y 0 (why 1543); search floor written (c863574a, probe 1545), copy 385e5c5a (clippy 1546); arm when both green; running: 1534 pearls arm 2, 1527 kit budget firing run 2

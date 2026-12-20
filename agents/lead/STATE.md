@@ -487,3 +487,9 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - issue-eyes-roof ac9de21e: [eyes] open_dry (off). Probe 1542 out. Still to read: why the planner chooses nothing after a cut first throw with open_walks spent (1520 lanes 1, 3 from 21,520): eyes.rs eyes_task / throw_step around the blocked branch and `eyes.thrown` vs eyes lost.
 - 1541 read: no stone brick within 48 of the fix at y 0 to 60 (search_y 30 is the wrong depth here); 1543 (why, y -60 to 0) out. If bricks are under y 0: write [stronghold] search levels (stairs down 30 more and spiral again) before the next arm.
 - Next copy for an arm: merge issue-eyes-roof into issue-stronghold-practice-on, open_dry true, open_walks_max 4, ocean_wide 41, bridge_fits off. Wait for 1541 (why) and 1542 first. 14 jobs out until 1527/1534 end (before 9 PM).
+
+### Addendum (Dec 19, 7:18 PM Denver) overworld > stronghold CURRENT (replaces 6:59 and 7:01 PM NEXT lines)
+- 1541 + 1543 read: the stronghold (with its 12 frames) is under y 0 within 64 of the fix; the search at y 30 could not see it.
+- Branches: issue-stronghold-search-floor c863574a ([stronghold] search_floor, off; probe 1545 out); issue-eyes-roof ac9de21e (open_dry, off; probe 1542 green). Copy issue-stronghold-practice-on 385e5c5a (open_dry on, walks 4, search_floor -40, ocean_wide 41, bridge_fits off; clippy 1546 out).
+- NEXT when 1545 and 1546 are green: `run-request race.yml issue-stronghold-practice-on --priority proof goal=race cap=72000 until=stronghold minutes=85 bots=1 lanes=4 start=snapshot snapshot=race-50446019020/snapshot-overworld-50446019020-race-50446019020-lane-0.tar.zst seed=jungle` (5 jobs). Read: lanes that throw twice (no pool loop), arrivals at the fix, "stronghold search stairs down ... down to y -40", "stronghold search at depth y N", "stone bricks seen", stage stronghold passes.
+- Still unexplained: the dead idle after a cut first throw with the walk budget spent (1520 lanes 1, 3).
