@@ -1,1 +1,1 @@
-2:26 AM Dec 20: PR #515 merged (main cad0ecfd): kit switches ON. Running: 1622 (jungle), 1630 (mountain). Queued: 1629 (pearls room).
+2:49 AM Dec 20: 1622 read: second bot inside the jungle stronghold (28 corridor walks), ended in a brick/spiral loop (fixed 08ab0c80); other bot stuck under canopy (fixed a67598c7). Copy be4b0987. Out: 1629 (pearls room), 1630 (mountain), 1647 (jungle), probes 1645, 1646.

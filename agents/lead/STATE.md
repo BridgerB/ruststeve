@@ -553,3 +553,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (2:00 AM Dec 20) 1622 in flight read; at its finish read lane 1's open-sky walks first.
 - (2:02 AM Dec 20) 1618 final confirmed; 1630 running as run 50604551487.
 - (2:26 AM Dec 20) main = cad0ecfd (#515, kit switches on). Rods leg NEXT: read the 5 AM sprint's shield-at-entry and kit-given-up counts; next rods candidate is the food stock row.
+- (2:49 AM Dec 20) copy head be4b0987. Branch heads: issue-stronghold-corridors 08ab0c80, issue-eyes-roof a67598c7, issue-overland-pocket d18886d8, issue-pearls-room 65c262da. Depth proof still open: both jungle arrivals ended at the bound; read 1630 for a brick-picked level, else bound -50 on the copy.
