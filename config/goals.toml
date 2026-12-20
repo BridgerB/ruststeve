@@ -1061,6 +1061,11 @@ ocean_wide = 64
 # at most 40 (rivers run 8 to 30 wide; a wider crossing is an ocean's).
 bridge_keep = 32
 bridge_max = 40
+# A leg's walk reads seagrass and kelp as the water they stand in (they have no collision, so a
+# seagrass cell on a river's floor read as dry ground). Race 50630698473 lane 1 ended a walk in
+# one at (-249, 62, -233) and stood there 19,660 ticks (probe 50638996941: water on every side
+# at y 62 over dirt). false: off, as before.
+wet_plants = false
 # Within 24 of the fix with no frame seen the stronghold's search starts (Q5's probe 45685968956:
 # the eye heads exactly at the stronghold, so the fix is expected within tens of blocks).
 arrive = 24.0
