@@ -826,29 +826,70 @@ fn a_walk_point_is_reached_at_a_legs_reach() {
 }
 
 #[test]
-fn the_search_descent_goes_on_under_its_level_until_bricks_or_the_floor() {
-    use plan::stronghold::{StrongholdRules, descent_ends, search_floor};
+fn the_search_level_comes_from_the_bricks_the_stairs_expose() {
+    use plan::stronghold::{
+        LevelWhy, SIGHT_UNDER, StrongholdRules, brick_under, descent_ends, level_up, search_floor,
+    };
     let off = StrongholdRules::default();
     assert_eq!(search_floor(&off), off.search_y);
     // Off: the descent ends at search_y, bricks or none, as before.
-    assert!(!descent_ends(40, 30, 30, true));
-    assert!(descent_ends(31, 30, 30, false));
+    assert_eq!(descent_ends(40, 30, 30, true), None);
+    assert_eq!(descent_ends(31, 30, 30, false), Some(LevelWhy::Fixed));
     let on = StrongholdRules {
         search_floor: -40,
         ..StrongholdRules::default()
     };
     let floor = search_floor(&on);
     assert_eq!(floor, -40);
-    // On: past search_y with none seen the stairs go on; a brick seen ends them; so does the floor.
-    assert!(!descent_ends(31, 30, floor, false));
-    assert!(!descent_ends(-10, 30, floor, false));
-    assert!(descent_ends(-10, 30, floor, true));
-    assert!(!descent_ends(50, 30, floor, true));
-    assert!(descent_ends(-39, 30, floor, false));
-    // A floor over search_y is search_y.
+    // On: with none seen the stairs go on to the bound, whatever search_y says.
+    assert_eq!(descent_ends(31, 30, floor, false), None);
+    assert_eq!(descent_ends(-10, 30, floor, false), None);
+    assert_eq!(descent_ends(-39, 30, floor, false), Some(LevelWhy::Bottom));
+    // A stronghold brick seen ends them where they are: a deep world and a shallow one.
+    assert_eq!(descent_ends(-10, 30, floor, true), Some(LevelWhy::Bricks));
+    assert_eq!(descent_ends(38, 30, floor, true), Some(LevelWhy::Bricks));
+    // A brick near the surface (a ruined portal) is not the stronghold's; one under it is.
+    let from = 70;
+    let bricks = [(4, 68, 2), (5, 70 - SIGHT_UNDER, 9), (0, 20, 0)];
+    assert_eq!(brick_under(&bricks[..1], from), None);
+    assert_eq!(brick_under(&bricks, from), Some((5, 62, 9)));
+    // Nothing at the bottom: a level up each round, twice the sight, never back to the surface.
+    assert_eq!(level_up(-39, 70), Some(-15));
+    assert_eq!(level_up(-15, 70), Some(9));
+    assert_eq!(level_up(33, 70), Some(57));
+    assert_eq!(level_up(57, 70), None);
+    // A bound over search_y is search_y.
     let high = StrongholdRules {
         search_floor: 50,
         ..StrongholdRules::default()
     };
     assert_eq!(search_floor(&high), 30);
+}
+
+#[test]
+fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
+    use plan::stronghold::{StrongholdRules, corridor_floor, corridor_targets};
+    // Ships off.
+    assert_eq!(StrongholdRules::default().corridor_walks, 0);
+    assert!(corridor_floor(Some(BlockKind::CrackedStoneBricks)));
+    assert!(corridor_floor(Some(BlockKind::StoneBrickStairs)));
+    assert!(!corridor_floor(Some(BlockKind::Stone)));
+    assert!(!corridor_floor(None));
+    // A corridor east from the feet, a cell every block.
+    let feet = (0, -40, 0);
+    let cells: Vec<(i32, i32, i32)> = (0..=14).map(|x| (x, -40, 0)).collect();
+    // Nothing walked: the nearest cell far enough from the feet.
+    assert_eq!(
+        corridor_targets(&cells, feet, &[]).first(),
+        Some(&(5, -40, 0))
+    );
+    // The feet and that target marked: the next is past the mark, never back at it.
+    let marks = [(0, -40, 0), (5, -40, 0)];
+    assert_eq!(
+        corridor_targets(&cells, feet, &marks).first(),
+        Some(&(10, -40, 0))
+    );
+    // All of it marked: nothing left to walk.
+    let all = [(0, -40, 0), (5, -40, 0), (10, -40, 0), (14, -40, 0)];
+    assert!(corridor_targets(&cells, feet, &all).is_empty());
 }
