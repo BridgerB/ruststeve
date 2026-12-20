@@ -498,3 +498,7 @@ Out: 1453 (boat inlet firing run), 1458 (eyes roof ON vs 1445), 1461.
 - 1527 read: 2 of 3 Nether entrants carry a shield with the switches on (sprint on main: 0 of 41); 0 kits given up.
 - DONE: PR #514 merged (main c689f060), switches off. verified.txt and ready.txt written.
 - After the 9 PM sprint: paired arm 8 x 1 ON (issue-shield-table-stays-on) vs main on iron_kit snapshots of sprint 50533496081 (lanes 2 and 3), until nether, cap 72000. Then the iron want for the shield.
+
+### Addendum (Dec 19, 7:56 PM Denver) pearls CURRENT (replaces all earlier pearls NEXT lines)
+- 1534 read: second cut FLAT (17 provokes, 12 kills, 5 pearls, 0 passes in 6 bots). site_level dropped: off, not merged, no more arms. issue-pearls-descend 84c3cebd stays parked.
+- NEXT (local, data first): the count for a walk-up hunt: at the no-line waits (tools/pearls-waits.ts has the calm endermen in range per wait), how many have a walkable route to within 8 of one; from the wait notes if they carry positions, else one why probe at a wait tick of 1534 lane 2 or 4. Then decide the smallest hunt change.
