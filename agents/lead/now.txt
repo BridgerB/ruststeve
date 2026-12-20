@@ -1,1 +1,1 @@
-lead 8:51 PM: 1548 read: first bot inside the stronghold (search floor works), 4 of 4 hold a fix; walls now: no walk inside the stronghold, shore turns send bots away; queued: 1557 kit budget OFF arm, 1559 pearls walk-up count
+lead 9:00 PM: corridor walk for inside the stronghold written (issue-stronghold-corridors eeec8d41, off), probe 1570 queued; 1557 kit budget OFF arm and 1559 pearls walk-up count still running
