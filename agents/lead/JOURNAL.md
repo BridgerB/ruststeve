@@ -604,3 +604,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - So the restock, on in the copy since filler_min 104, cost 4 of the last 5 mountain-portal bots their run (with 1689 lane 0). The restock is interrupted (a retreat, the night hut) and resumes at the cells round where it began. No lane reached the stronghold, so "leg left" and the kept left bricks are still uncounted on this world.
 - Race 1728 (mountain-portal 2x1, run 50644162901) carries the reach fix; it is the test.
 - Mountain-portal on copies: 14 bots, 3 arrived, 1 level picked, 0 passed.
+
+## Dec 20, 9:01 AM: CI out on issue-eyes-roof; the 5 AM sprint read for the rods leg (first sprint with the kit switches on)
+- issue-eyes-roof: main 08f7729c merged in, head 96c948fd, no conflict. CI request 1736 (merge-ci). PR body drafted: agents/lead/pr-issue-eyes-roof.md (ships off: roof_digs 0, open_dry false, cap_needs_fix false).
+- Sprint 50622495641 (main c2928940, kit switches on by #515, 84 bots from spawn; the run reads cancelled, its report and batches are on the release): log 82, table 81, stone_pickaxe 78, gear 70, ready 64, iron_kit 64, nether 32, fortress 13, spawner 4, rods_7 0. 0 wins.
+- The kit, by tools/nether-kit.ts over its lanes: of the 32 in the Nether, 20 held a shield at entry and 1 kit was given up. The sprints before #515 read 0 of 41 with a shield and 28 kits given up. 11 of the 32 had no kit task at all (all 12 shieldless bots but one are these): the next thing to read on this row.
+- iron_kit > nether fell to 32 of 64 (41 of 66 in the 1 PM sprint of Dec 19). Its causes in the report: no progress in idle 8, killed by zombie 4, no progress in escape 3. The named idle bot rs-l01-b13 (cold) ended underground at 105,580 in "up for food: look for food", 4 walks NoPath, "food look over ... again after 6000 ticks". Not read yet whether the kit's time plays a part; the 8 idle bots are the next local read for this leg, with the food stock row.
+- spawner > rods_7: 0 of 4 (blaze fireball, on fire, magma cube; 1 more not named). Two of the four held a shield.

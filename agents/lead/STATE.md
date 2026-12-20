@@ -638,3 +638,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 8:49 AM
 - main 08f7729c. Race copy 4c83c5d1. Runs out: 1721 (jungle 3x1, copy 897b5607, no reach fix: expect the same restock stalls), 1728 (mountain-portal 2x1, run 50644162901, has the reach fix).
 - 1704 read: 3 of 3 ended on the restock's out-of-reach dig (fixed in 2b482f9d). Read 1728 for "overland filler restock over" counts and no "failed: Refused" runs.
+
+## HANDOFF Dec 20, 9:01 AM
+- main 08f7729c. Race copy 4c83c5d1. Runs out: 1721 (jungle 3x1, copy 897b5607), 1728 (mountain-portal 2x1, copy 4c83c5d1), 1736 (CI issue-eyes-roof 96c948fd).
+- At 1736 green: open the PR from agents/lead/pr-issue-eyes-roof.md, ready.txt, director/verified.txt `issue-eyes-roof 96c948fd`, merge.
+- Rods leg, next local read: the 8 "no progress in idle" bots at iron_kit > nether in sprint 50622495641 (does the shield kit's time or the food look strand them), and the 11 bots with no kit task.
