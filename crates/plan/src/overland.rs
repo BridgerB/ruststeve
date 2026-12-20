@@ -168,6 +168,10 @@ pub struct OverlandState {
     /// restocks begun in the run (`RESTOCKS_MAX` at most).
     pub restock: Option<(u64, u32, i64)>,
     pub restocks: u32,
+    /// Where the restock in hand began (its cells are those round this one), and its first pit
+    /// with whether the walk into it was begun.
+    pub restock_base: Option<Cell>,
+    pub restock_pit: Option<(Cell, bool)>,
 }
 
 /// Digs of one filler restock at most, and restocks a run.
@@ -183,6 +187,18 @@ pub fn restock_ok(cell: Option<BlockKind>, over: Class, under: Class, wet: bool)
         && over == Class::Clear
         && under == Class::Solid
         && !wet
+}
+
+/// The restock's next cell from `cells` (`restock_ground` round where it began): the nearest
+/// to the feet on the plane. From inside the first pit these are walls on the feet's level, so
+/// each drop lies where the feet can take it (race 50594419531 lane 1: three of six digs from
+/// above ended "Uncollected", the dirt in a pit one under the feet, 320 ticks each).
+#[must_use]
+pub fn restock_next(cells: &[Cell], feet: Cell) -> Option<Cell> {
+    cells
+        .iter()
+        .copied()
+        .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c))
 }
 
 /// Ground cells to dig for filler: on the floor's level (one under the feet), 1 to 3 out on the
@@ -822,6 +838,8 @@ impl Plan {
                     return None;
                 }
                 self.overland.restocks += 1;
+                self.overland.restock_base = Some(feet);
+                self.overland.restock_pit = None;
                 self.note(
                     tick,
                     format!("overland filler restock {} begun", self.overland.restocks),
@@ -834,11 +852,36 @@ impl Plan {
                 (tick, 0, filler)
             }
         };
+        let base = self.overland.restock_base.unwrap_or(feet);
+        // Into the first pit before the second dig: from there the rest are on the feet's level.
+        if let Some((pit, false)) = self.overland.restock_pit
+            && feet != pit
+            && filler < rules.filler_to
+        {
+            self.overland.restock_pit = Some((pit, true));
+            let mut walk = Walk::new(
+                pit,
+                Goal::Block { pos: pit },
+                crate::walk::Arrive::Goal,
+                tick,
+            );
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.note(
+                    tick,
+                    format!("overland filler restock: into the pit at {pit:?}"),
+                    "the next digs are on the feet's level, their drops in reach".to_owned(),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
         let cell = (filler < rules.filler_to && digs < RESTOCK_DIGS)
-            .then(|| restock_ground(w, feet).into_iter().next())
+            .then(|| restock_next(&restock_ground(w, base), feet))
             .flatten();
         let Some(c) = cell else {
             self.overland.restock = None;
+            self.overland.restock_base = None;
+            self.overland.restock_pit = None;
             self.note(
                 tick,
                 "overland filler restock over".to_owned(),
@@ -850,6 +893,9 @@ impl Plan {
             return None;
         };
         self.overland.restock = Some((began, digs + 1, from));
+        if self.overland.restock_pit.is_none() {
+            self.overland.restock_pit = Some((c, false));
+        }
         Some(Task::Dig(crate::dig::Dig::new(w, c, tick)))
     }
 
@@ -1180,5 +1226,10 @@ mod tests {
         assert!(!restock_ok(dirt, Class::Water, Class::Solid, false));
         assert!(!restock_ok(dirt, Class::Clear, Class::Clear, false));
         assert!(!restock_ok(grass, Class::Clear, Class::Solid, true));
+        // The next cell is the nearest to the feet, wherever the restock began.
+        let cells = [(3, 63, 0), (1, 63, 0), (-2, 63, 1)];
+        assert_eq!(restock_next(&cells, (0, 64, 0)), Some((1, 63, 0)));
+        assert_eq!(restock_next(&cells, (-1, 63, 1)), Some((-2, 63, 1)));
+        assert_eq!(restock_next(&[], (0, 64, 0)), None);
     }
 }
