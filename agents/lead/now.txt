@@ -1,1 +1,1 @@
-lead 5:10 PM: 1499 fully read (0 of 5: water band 41-60 wide, and 2 bots stuck under the canopy with walk/dig budgets spent); queued: 1520 arm 2 on f063d665 (ocean_wide 41, bridge_fits off, open_walks_max 12); running: 1500 pearls arm, 1511 kit budget firing run
+lead 5:09 PM: 1499 fully read (0 of 5: water band 41-60 wide, and 2 bots stuck under the canopy with walk/dig budgets spent); queued: 1520 arm 2 on f063d665 (ocean_wide 41, bridge_fits off, open_walks_max 12); running: 1500 pearls arm, 1511 kit budget firing run
