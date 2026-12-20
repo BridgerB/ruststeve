@@ -1,1 +1,1 @@
-lead 6:59 PM: 1520 read: first real-arm bot at the stronghold's fix (lane 2, shore followed), searched 21,000 ticks with no stone brick; 2 lanes idled after eye walks into a pool; running: 1534 pearls arm 2, 1527 kit budget firing run 2
+lead 7:01 PM: eyes open_dry fix ac9de21e, probe 1542 out; running: 1534 pearls arm 2, 1527 kit budget firing run 2; queued: 1541 why probe (stronghold search)
