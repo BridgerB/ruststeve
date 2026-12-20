@@ -1,1 +1,1 @@
-lead 11:43 PM: probe 1601 green (line look-out); running: 1594 pearls ON, 1589/1595 rods pair, why 1604; queued 1599 jungle on the copy
+lead 11:49 PM: cause under the overland turns found (why 1604): out of bridge filler (31 held, keep 32); filler restock written (2e1fe2c2, off; probe 1606); copy bb7fdd61 races both worlds (1599 jungle, 1607 mountain-portal); pearls 1594, rods 1589/1595 running
