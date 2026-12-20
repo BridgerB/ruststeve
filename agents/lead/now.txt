@@ -1,1 +1,1 @@
-lead 4:16 PM: probe 1510 green (kit budget fix); running: 1499 stronghold arm (tick 16,800, pre-dawn); queued: 1500 pearls arm, 1511 kit budget firing run
+lead 5:01 PM: 1499 read (0 of 5; water 41-60 wide near the stronghold has neither bridge nor boat); out: 1520 stronghold arm 2 (ocean_wide 41), 1500 pearls arm, 1511 kit budget firing run
