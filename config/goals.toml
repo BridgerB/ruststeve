@@ -1039,8 +1039,8 @@ bridge_fits = true
 # (probe 50592355897), and with 31 held under the keep of 32 every walk after was refused
 # "0 to bridge (at most 40)" to the cap, 1,146 blocks off the fix. 72 is the keep and one full
 # bridge (32 + 40); 96 leaves a second river's worth. 0: off, no restock.
-filler_min = 72
-filler_to = 96
+filler_min = 104
+filler_to = 160
 # A far walk whose search ran out of ground within this many expansions counts as refused, so two
 # in a row send the leg by tunnel (TUNNEL_AFTER), which digs its own way out. Race 50596724443
 # lane 1 stood in a pocket on a peak: 288 legs "by far walk" on searches of 2 to 9 expansions,
