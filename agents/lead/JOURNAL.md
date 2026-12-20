@@ -542,3 +542,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Lanes 0 and 2 never arrived: lane 0 ended at (-398, 71, -1904), lane 2 had no progress for 16,780 ticks at (-93, 91, -493), its leg refused.
 - Fix on issue-stronghold-corridors 1bdb5151: `leg_left(asks, on)`, a spiral leg asked for more than 6 times in a row from one feet cell is left and the next begun; note "stronghold search leg left at", counted in `legs_left`; test `a_spiral_leg_asked_for_from_one_cell_is_left_for_the_next`. Probe 1699 out.
 - Not fixed yet: the wall breaks failing Uncollected (300 ticks each), and the wall-left refusals expiring.
+
+## Dec 20, 6:55 AM: probe 1699 green; CI out on the corridors branch
+- Probe 50631717713 green on 1bdb5151 (leg left). Main c2928940 merged into issue-stronghold-corridors: head 2f6f9f6c, no conflicts. CI request 1701 out (merge-ci). PR body drafted: agents/lead/pr-issue-stronghold-corridors.md (ships off; evidence 50615546019 jungle and 50623928562 mountain-portal).
+- Race copy issue-stronghold-practice-on now 2dd307ab (leg left in, main in). No race on it yet: 1689 and 1691 hold 5 jobs and CI 8.
+- Read the "Uncollected" wall breaks of 1681: the brick is broken each time; the dig then waits about 300 ticks for a drop that lies inside the wall and ends Uncollected. Cost 1,200 ticks for 4 breaks, not a blocker. A wall break that does not wait for its drop is a small later change in dig.rs.

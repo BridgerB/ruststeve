@@ -1,1 +1,1 @@
-6:40 AM Dec 20: 1681 read (mountain-portal level picked from bricks, y -16; stalled on one Boxed spiral leg). Fix leg_left on corridors 1bdb5151, probe 1699 out. Races 1689 and 1691 running.
+6:55 AM Dec 20: probe 1699 green; CI 1701 out on issue-stronghold-corridors 2f6f9f6c (PR body drafted). Races 1689 and 1691 running.

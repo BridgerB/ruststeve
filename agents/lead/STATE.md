@@ -583,3 +583,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1681 read and journalled: level picked from bricks on mountain-portal (y -16), so the two-world condition is met with 1662 (jungle y -26, y -38).
 - Next: at probe 1699 green, merge 1bdb5151 into the copy (grep conflict markers), then merge main c2928940 into issue-stronghold-corridors, CI (merge-ci), PR body agents/lead/pr-issue-stronghold-corridors.md (ships off; evidence 50615546019 and 50623928562).
 - Then: wall breaks "Uncollected" inside the stronghold; wall-left refusals that expire; read 1689 and 1691 (shut in dig-out notes, eye 1 on every lane).
+
+## HANDOFF Dec 20, 6:55 AM
+- Runs out: 1689 (mountain-portal 2x1, copy 5e6f9edd), 1691 (jungle 3x1, copy 001e18c8), 1701 (CI, issue-stronghold-corridors 2f6f9f6c).
+- At CI 1701 green: open the PR from agents/lead/pr-issue-stronghold-corridors.md (standing approval, director Dec 18 4:30 AM), ready.txt line, director/verified.txt `issue-stronghold-corridors 2f6f9f6c`, merge.
+- At 1689 or 1691 finishing: read them, then one mountain-portal race on copy 2dd307ab (cap 96000, minutes 100, 2 or 3 lanes) to count "stronghold search leg left" notes.
+- Open: wall-left refusals expire and repeat; "corridor walk has no way" on mountain-portal; wall break waits 300 ticks for its drop; hut_exit open-side test; pearls kill rate; rods: read the 5 AM sprint.
