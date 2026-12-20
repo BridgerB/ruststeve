@@ -1,1 +1,1 @@
-1:03 AM Dec 20: 6 runs out (1599, 1607 stronghold; 1612 pearls look-line ON arm 2; 1617/1618 rods kit pair; probe 1620). Found the junk rule drops the stronghold bot's netherrack (580 -> 64); copy b259770b keeps 256. Reading each run at its finish.
+1:06 AM Dec 20: probe 1620 green. Out: 1599, 1607, 1622 (stronghold; 1622 is the keep-256 copy), 1612 (pearls look-line ON arm 2), 1617/1618 (rods kit pair). Reading each at its finish.

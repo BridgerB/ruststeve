@@ -542,3 +542,4 @@ Dec 20 12:47 AM addendum: rods kit pair at 6 an arm (ON 4 Nether / 3 shield / 0 
 Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); copy issue-stronghold-practice-on 13727d03 carries it (not yet raced: 1599 and 1607 run bb7fdd61). After 1599/1607 are read: race both worlds again on 13727d03. Branch heads: search-floor a2d96d61, corridors 65699082, overland-hold-near 12e01113, overland-filler dd7c5854, pearls-look-line e460e994 (copy issue-pearls-descend-on 504bb397), shield copy 119fd567.
 
 - HANDOFF addendum (1:03 AM Dec 20): stronghold copy issue-stronghold-practice-on is now b259770b (13727d03 + netherrack junk keep 256). After 1599/1607 finish, race jungle and mountain-portal on b259770b (pit fix + keep 256). If keep 256 ends the out-of-filler stalls, the merge form is the one number in config/goals.toml [stronghold] junk with its comment, after a pair.
+- (1:06 AM Dec 20) probe 1620 green; 1622 = jungle 2x1 on b259770b out.
