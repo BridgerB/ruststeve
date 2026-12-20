@@ -1,1 +1,1 @@
-3:17 AM Dec 20: 1629 read: 8 pearls / 4 bots, all 8 dropped pearls picked, room fired twice. issue-pearls-room 0ba749cc (room ON), CI 1656 requested, PR on green. Out: 1647 (jungle), 1651 (mountain), probe 1650.
+3:18 AM Dec 20: probe 1650 green. Out: CI 1656 (pearls room, to merge), 1647 (jungle), 1651 (mountain).
