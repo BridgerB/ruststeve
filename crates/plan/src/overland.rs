@@ -56,6 +56,9 @@ pub struct OverlandRules {
     pub dev_fix: Option<[f64; 2]>,
     /// A leg's walk reads seagrass and kelp as water (`path::Cells::wet_plants`). Off: as before.
     pub wet_plants: bool,
+    /// A leg with no walk while the feet or the head are in water turns no bearing: the leg
+    /// is held for the water escape (`turn_held`). Off: every refused leg turns.
+    pub afloat_no_turn: bool,
 }
 
 impl Default for OverlandRules {
@@ -80,6 +83,7 @@ impl Default for OverlandRules {
             around: Vec::new(),
             dev_fix: None,
             wet_plants: false,
+            afloat_no_turn: false,
         }
     }
 }
@@ -161,6 +165,23 @@ pub struct OverlandState {
     /// Craft tasks begun toward a boat for an ocean ahead (issue 73b), up to
     /// `boat_trip::CRAFTS_MAX`.
     pub boat_crafts: u32,
+    /// Looks a leg with no walk was held afloat instead of turned (`afloat_no_turn`), and the
+    /// tick of the last note of it.
+    pub afloat_holds: u32,
+    pub afloat_noted: u64,
+}
+
+/// Ticks between the notes of a leg held afloat.
+pub const AFLOAT_NOTE_TICKS: u64 = 200;
+
+/// Is a leg with no walk held instead of turned: asked for (`on`) and the bot is in water. A
+/// walk refused there is refused for where the bot floats, on every bearing alike: race
+/// 50656613726 lane 2 (mountain-portal) had 118 legs refused in 500 ticks at (-6, 62, -724),
+/// each one a turn, left the water 150 degrees off its line and walked from 224 to 488 off;
+/// race 50660661931 lane 2 (jungle) had 127 at (-159, 62, -232) and ended 1,392 off.
+#[must_use]
+pub fn turn_held(on: bool, afloat: bool) -> bool {
+    on && afloat
 }
 
 impl OverlandState {
@@ -465,6 +486,31 @@ impl Plan {
             } else if let Some(t) = self.overland_walk(w, &rules, &mut leg, tick) {
                 self.overland.leg = Some(leg);
                 return Some(t);
+            } else if turn_held(
+                rules.afloat_no_turn,
+                w.body.is_some_and(|b| crate::in_water_now(w, &b)),
+            ) {
+                // The try is not the bearing's: given back, and the stall clock with it.
+                leg.tries = leg.tries.saturating_sub(1);
+                leg.best_at = tick;
+                self.overland.afloat_holds += 1;
+                if self.overland.afloat_holds == 1
+                    || tick.saturating_sub(self.overland.afloat_noted) >= AFLOAT_NOTE_TICKS
+                {
+                    self.overland.afloat_noted = tick;
+                    self.note(
+                        tick,
+                        "overland: no turn while afloat".to_owned(),
+                        format!(
+                            "leg {} has no walk to {:?} from the water at {feet:?}; the bearing \
+                             is kept (turned {:.0}) and the leg held for the water escape; {} \
+                             looks held in the run",
+                            leg.n, leg.target, self.overland.turn, self.overland.afloat_holds
+                        ),
+                    );
+                }
+                self.overland.leg = Some(leg);
+                return None;
             } else {
                 self.overland.stalls += 1;
                 self.overland_turn(
@@ -1041,5 +1087,17 @@ mod tests {
         assert!((bearing([0.0, 0.0], [0.0, 10.0]) - 90.0).abs() < 1e-9);
         assert!((ease(60.0, 30.0) - 30.0).abs() < 1e-9);
         assert!((ease(-20.0, 30.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_leg_refused_afloat_turns_no_bearing_only_when_asked() {
+        assert!(!OverlandRules::default().afloat_no_turn, "ships off");
+        assert!(!turn_held(false, true), "off: a turn, as before");
+        assert!(!turn_held(false, false));
+        assert!(
+            !turn_held(true, false),
+            "on dry ground a refused leg still turns"
+        );
+        assert!(turn_held(true, true));
     }
 }
