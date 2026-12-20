@@ -275,6 +275,22 @@ fn a_throw_gives_the_next_its_walks_and_roof_digs_back() {
     assert!(!throw_resets(0, 0), "nothing spent, nothing to note");
     assert!(throw_resets(4, 0));
     assert!(throw_resets(0, 4));
+    // `sky_wait_max`: a throw under cover only when asked, by day, with the walks spent.
+    assert_eq!(plan::eyes::EyeRules::default().sky_wait_max, 0, "ships off");
+    assert!(
+        !plan::eyes::sky_waived(0, 24_000, false, true),
+        "off: it waits on"
+    );
+    assert!(!plan::eyes::sky_waived(1_200, 1_199, false, true));
+    assert!(plan::eyes::sky_waived(1_200, 1_200, false, true));
+    assert!(
+        !plan::eyes::sky_waived(1_200, 5_000, true, true),
+        "a walk is left"
+    );
+    assert!(
+        !plan::eyes::sky_waived(1_200, 5_000, false, false),
+        "by night it waits"
+    );
     assert_eq!(EyeRules::default().roof_digs, 0, "the roof rule ships off");
 }
 

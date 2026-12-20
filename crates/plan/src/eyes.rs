@@ -87,6 +87,10 @@ pub struct EyeRules {
     /// `max_throws` ends the throws only once a fix is held; with none, twice as many may go.
     #[serde(default)]
     pub cap_needs_fix: bool,
+    /// Ticks a throw waits by day for open sky once its walks are spent; then it is made under
+    /// the cover (`sky_waived`). 0: off, it waits on.
+    #[serde(default)]
+    pub sky_wait_max: u64,
 }
 
 impl Default for EyeRules {
@@ -143,6 +147,7 @@ impl Default for EyeRules {
             roof_min_y: 60,
             open_dry: false,
             cap_needs_fix: false,
+            sky_wait_max: 0,
         }
     }
 }
@@ -614,7 +619,7 @@ pub fn blocked_except(w: &World, rules: &EyeRules, passed: &[i32]) -> Option<Str
         return Some("no eye held".to_owned());
     }
     if !world::stage::open_sky(w) {
-        return Some("no open sky over the feet".to_owned());
+        return Some(NO_SKY.to_owned());
     }
     if let Some((id, kind, _)) = crate::defend::nearest_foe_except(w, rules.hostile_clear, passed) {
         return Some(format!("a {kind:?} ({id}) within {}", rules.hostile_clear));
@@ -736,6 +741,19 @@ pub const DIG_OUTS: u32 = 8;
 #[must_use]
 pub fn walk_out(routed: bool, status: Option<path::Status>) -> bool {
     routed && status != Some(path::Status::None)
+}
+
+/// What `blocked` says under a roof or a canopy.
+pub const NO_SKY: &str = "no open sky over the feet";
+
+/// Is a throw made with no open sky over the feet: asked for (`max` over 0), by day, its walks
+/// to open ground spent, and `waited` ticks or more since the sky was first missed. An eye
+/// flies through leaves (it has no collision); the wait had no end: race 50660661931 lane 0
+/// (jungle) spent its 12 walks by 21,440 and waited under the trees at (-158, 63, -222) to
+/// no-progress at 44,980, and race 50664773303 lane 1 did the same at (-170, 63, -227).
+#[must_use]
+pub fn sky_waived(max: u64, waited: u64, walks_left: bool, day: bool) -> bool {
+    max > 0 && day && !walks_left && waited >= max
 }
 
 /// Whether a throw just made gives the next one its walks and roof digs back: any were spent.
@@ -1797,6 +1815,14 @@ pub struct EyeState {
     /// Wall blocks dug to get out from under a roof with no way out (`DIG_OUTS` a throw).
     #[serde(default)]
     pub dig_outs: u32,
+    /// When a due throw first had no open sky over the feet (cleared once it has), the wait
+    /// last waived, and throws made under cover in the run (`sky_wait_max`).
+    #[serde(default)]
+    pub sky_from: Option<u64>,
+    #[serde(default)]
+    pub sky_waived_from: Option<u64>,
+    #[serde(default)]
+    pub sky_waives: u32,
     // >>> overland and stronghold (Q4): set by `eyes_stronghold_task` once the throw spot's
     // moves are spent; the column guard then lets the throw go. Cleared at the next throw.
     #[serde(default)]
@@ -1998,7 +2024,42 @@ impl Plan {
         let flat = [feet[0], feet[2]];
         let why = due(&rules, &self.eyes_known(w, &rules), flat)?;
         self.eyes_foe_wait(w, &rules, tick);
-        if let Some(block) = blocked_except(w, &rules, &self.eyes.foes_passed) {
+        let block = blocked_except(w, &rules, &self.eyes.foes_passed);
+        let no_sky = block.as_deref() == Some(NO_SKY);
+        if !no_sky {
+            self.eyes.sky_from = None;
+        }
+        let sky_from = *self.eyes.sky_from.get_or_insert(tick);
+        // On the surface only (`roof_min_y`): a cave's roof is no canopy.
+        let waive = no_sky
+            && path::feet_cell(feet).1 >= rules.roof_min_y
+            && sky_waived(
+                rules.sky_wait_max,
+                tick.saturating_sub(sky_from),
+                self.eyes.open_walks < rules.open_walks_max,
+                w.is_night() == Some(false),
+            );
+        if waive && self.eyes.sky_waived_from != Some(sky_from) {
+            self.eyes.sky_waived_from = Some(sky_from);
+            self.eyes.sky_waives += 1;
+            self.note(
+                tick,
+                format!(
+                    "eye throw {} ({}): under cover, the wait for open sky is over",
+                    self.eyes.thrown + 1,
+                    why.name()
+                ),
+                format!(
+                    "no open sky over the feet for {} ticks by day ({} at most) and the {} walks \
+                     are spent; an eye flies through leaves; {} in the run",
+                    tick.saturating_sub(sky_from),
+                    rules.sky_wait_max,
+                    rules.open_walks_max,
+                    self.eyes.sky_waives
+                ),
+            );
+        }
+        if let Some(block) = block.filter(|_| !waive) {
             // Under a roof by day with an eye held (the night's hut, never left: race
             // 50520294133): the block over the head is dug, `roof_digs` in a run at most.
             let under = rules.roof_digs > 0
