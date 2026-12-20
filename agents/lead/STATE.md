@@ -550,3 +550,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (1:40 AM Dec 20) copy head eca5e283 (adds pocket_expansions 64). 1607 read: 0 of 2. Probe 1634 out. Open worry: the filler restock digs beside/under the feet on a slope and helped make lane 1's pocket; watch restock + pocket notes in 1622/1630 and drop the restock if pockets follow it.
 - (1:52 AM Dec 20) probe 1634 green.
 - (1:55 AM Dec 20) NEXT on CI 1637 green: gh pr create for issue-shield-kit-on (body agents/lead/pr-issue-shield-kit-on.md), merge, ready.txt line, director/verified.txt line 'issue-shield-kit-on 6d04b8a5'. Then merge main into the race copies.
+- (2:00 AM Dec 20) 1622 in flight read; at its finish read lane 1's open-sky walks first.

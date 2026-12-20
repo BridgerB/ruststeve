@@ -1,1 +1,1 @@
-1:55 AM Dec 20: rods kit pair holds at 8 an arm (ON 4 shields / 0 given up; OFF 0 / 3). Branch issue-shield-kit-on 6d04b8a5, CI 1637 requested; PR + merge on green. Out: 1622, 1630 (stronghold), 1629 (pearls room ON).
+2:00 AM Dec 20: 1622 in flight: keep 256 holds the filler (lane 0 closing, 559 off); lane 1 still waits under the canopy. Queued: CI 1637 (kit on), 1629 (pearls room), 1630 (mountain).
