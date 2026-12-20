@@ -198,6 +198,9 @@ pub struct More {
     // >>> overland (Q4, issue 19e): a far walk that may bridge over water (a river).
     #[serde(default)]
     pub water: bool,
+    /// Seagrass and kelp are water to this walk's searches (`path::Cells::wet_plants`).
+    #[serde(default)]
+    pub wet_plants: bool,
     // <<< overland
     /// Ticks this walk held sneak at a lava edge (`lava_edge`), and whether it said so.
     #[serde(default)]
@@ -727,6 +730,7 @@ impl Walk {
         };
         // Issue 71: every walk may wade and swim (docs/problems/swim.md), but an overland leg
         // that bridges a river, which lays its way over the water as it always has.
+        let cells = cells.wet_plants(self.more.wet_plants);
         if self.more.water {
             cells
         } else {
