@@ -742,6 +742,12 @@ pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
     open_side_untried(w, feet, rules, &[])
 }
 
+/// Whether a throw just made gives the next one its walks and roof digs back: any were spent.
+#[must_use]
+pub fn throw_resets(walks: u32, digs: u32) -> bool {
+    walks > 0 || digs > 0
+}
+
 /// `open_side` over the sides whose point is not in `tried`: a walk that found no way is not
 /// asked for again. Race 50594419531 lane 0: four walks to one point 16 east of the portal in 60
 /// ticks, each NoPath, then the throw waited 20,620 ticks under the jungle's canopy. Every side
@@ -2223,6 +2229,24 @@ impl Plan {
         if used {
             self.eyes.thrown += 1;
             self.eyes.spots.push([from[0], from[2]]);
+            // Each throw has its own walks and roof digs (the roof rule on): race 50604551487
+            // lane 0 spent its four walks before throw 1 and its four digs at throw 2, then
+            // waited 11,280 ticks (12,780 to 24,060) under a tree for throw 2.
+            if self.eye_rules().roof_digs > 0
+                && throw_resets(self.eyes.open_walks, self.eyes.roof_digs)
+            {
+                self.note(
+                    tick,
+                    "eye throw: the walks and roof digs begin again".to_owned(),
+                    format!(
+                        "{} walks and {} roof digs were spent before throw {}",
+                        self.eyes.open_walks, self.eyes.roof_digs, self.eyes.thrown
+                    ),
+                );
+                self.eyes.open_walks = 0;
+                self.eyes.roof_digs = 0;
+                self.eyes.open_tried.clear();
+            }
         }
         if let Some(line) = out.reading {
             self.throws.push(line);
