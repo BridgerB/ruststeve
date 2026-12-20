@@ -993,3 +993,243 @@ fn a_hole_two_cells_wide_is_a_hole() {
     }
     assert!(!in_hole(&w, feet, 4));
 }
+
+/// A route that ran out of ground is no ground route, whatever `route_now` said (config/goals.toml
+/// descend; replan probe 50507843754).
+#[test]
+fn a_route_out_of_ground_is_no_ground_route() {
+    use plan::path::Status;
+    use plan::pearls::ground_route;
+    assert!(ground_route(true, Some(Status::Found)));
+    assert!(!ground_route(true, Some(Status::None)));
+    assert!(!ground_route(true, Some(Status::Partial)));
+    assert!(!ground_route(false, Some(Status::Found)));
+    assert!(!ground_route(true, None));
+    // The switch ships off.
+    assert!(!table().pearls.descend);
+    assert!(!PearlRules::default().descend);
+}
+
+/// A hunter on a block of netherrack 15 over the forest floor (race 50500168537 lane 1 stood on
+/// its bridge 15 over it): with the switch on the hunt goes down by the travel tunnel, held on
+/// one cell; with it off no descent is begun.
+#[test]
+fn a_hunter_over_the_forest_floor_tunnels_down() {
+    let top = [B[0], 79, B[2]];
+    let world = || {
+        let mut w = floor_world(B);
+        // A block 7 by 7, 15 high, on the floor (its top is y 63).
+        for x in -3..=3 {
+            for z in -3..=3 {
+                for y in 64..=78 {
+                    set(&mut w, [B[0] + x, y, B[2] + z], BlockKind::Netherrack);
+                }
+            }
+        }
+        let pos = Burrow::centre(top);
+        w.body = Some(physics::Body {
+            pos,
+            on_ground: true,
+            ..physics::Body::default()
+        });
+        w.player.pos = Some(pos);
+        w.look_round();
+        w.inventory.slots.insert(36, (ItemKind::Cobblestone, 64));
+        w.held = 0;
+        w
+    };
+    let hunter = |on: bool| {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/goals.toml"
+        ))
+        .unwrap_or_default();
+        let goals: make::Goals =
+            toml::from_str(&text).unwrap_or_else(|e| panic!("goals.toml: {e}"));
+        let mut t = make::Table::new(&goals).unwrap_or_else(|e| panic!("table: {e}"));
+        t.pearls.descend = on;
+        let mut p = Plan::with_table(Aim::Race, Arc::new(t));
+        p.ender.left = true;
+        p.ender.phase = plan::endermen::EnderPhase::Hunt;
+        p.base.over = true;
+        p.pearls.at_hunt_point = true;
+        p
+    };
+    let mut w = world();
+    let mut p = hunter(true);
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+        if p.pearls.descend.is_some() {
+            break;
+        }
+    }
+    let said = notes(&p);
+    let target = p
+        .pearls
+        .descend
+        .unwrap_or_else(|| panic!("a descent: {said:?}"));
+    assert!(target[1] < top[1], "down: {target:?}");
+    assert_eq!(p.pearls.descents, (1, 0));
+    assert!(
+        said.iter()
+            .any(|n| n.starts_with("enclosed: no ground route to")),
+        "{said:?}"
+    );
+    assert!(
+        said.iter()
+            .any(|n| n.starts_with("tunnel") && n.contains("toward the forest floor")),
+        "{said:?}"
+    );
+    assert!(p.pearls.burrow.is_none(), "no site is taken up here");
+    // Off: no descent.
+    let mut w = world();
+    let mut p = hunter(false);
+    for t in 100..140 {
+        w.ticks = t;
+        p.step(&w);
+    }
+    assert_eq!(p.pearls.descend, None);
+    assert_eq!(p.pearls.descents, (0, 0));
+    assert!(
+        !notes(&p).iter().any(|n| n.starts_with("enclosed:")),
+        "{:?}",
+        notes(&p)
+    );
+}
+
+#[test]
+fn a_raised_eye_at_o_sees_over_a_ridge() {
+    let (mut w, b) = built();
+    let o = Burrow::centre(b.o);
+    // A ridge 3 high 4 east of O, 5 wide; a calm enderman 12 east of O behind it.
+    for dz in -2..=2 {
+        for dy in 0..3 {
+            set(
+                &mut w,
+                [b.o[0] + 4, b.o[1] + dy, b.o[2] + dz],
+                BlockKind::Netherrack,
+            );
+        }
+    }
+    enderman(&mut w, 52, [o[0] + 12.0, o[1], o[2]], false);
+    w.ticks = 100;
+    w.session.server_ticks = 100;
+    assert_eq!(
+        pearls::raised_lines(&w, b.o, &PearlRules::default()),
+        [0, 0, 1, 1]
+    );
+    assert_eq!(
+        pearls::raised_high(&w, b.o, &PearlRules::default()),
+        [1, 1, 1]
+    );
+}
+
+#[test]
+fn a_site_is_scored_by_the_endermen_on_its_own_level() {
+    let (w, b) = built();
+    let o = Burrow::centre(b.o);
+    // Three seen on the burrow's floor, four on a floor 10 up, all within 40 on the plane.
+    let mut seen: Vec<[f64; 3]> = (0..3)
+        .map(|i| [o[0] + 10.0 + f64::from(i), o[1], o[2]])
+        .collect();
+    seen.extend((0..4).map(|i| [o[0] - 10.0 - f64::from(i), o[1] + 10.0, o[2]]));
+    let plane = pearls::supply_score_at(&w, &seen, b, false);
+    let level = pearls::supply_score_at(&w, &seen, b, true);
+    assert_eq!(plane - level, 4, "the four on the other floor do not count");
+    assert_eq!(pearls::supply_score(&w, &seen, b), plane);
+    // The level most of them stand on: the upper floor.
+    #[allow(clippy::cast_possible_truncation)]
+    let up = (o[1] + 10.0).floor() as i32;
+    assert_eq!(pearls::sightings_level(&seen, o), Some(up));
+    // Too few to name a level.
+    assert_eq!(pearls::sightings_level(&seen[..2], o), None);
+    assert!(!PearlRules::default().site_level);
+}
+
+#[test]
+fn the_level_rule_gives_way_after_its_no_ways() {
+    use plan::pearls::{LEVEL_FAILS_MAX, level_asked};
+    assert!(level_asked(true, 0));
+    assert!(level_asked(true, LEVEL_FAILS_MAX - 1));
+    assert!(!level_asked(true, LEVEL_FAILS_MAX));
+    assert!(!level_asked(false, 0));
+}
+
+#[test]
+fn the_level_is_named_by_the_latest_sightings() {
+    use plan::pearls::{LEVEL_RECENT, level_sightings, sightings_level};
+    // Twelve old sightings on a floor at y 47, four in the last two minutes on one at y 90.
+    let mut all: Vec<(u64, [f64; 3])> = (0..12).map(|i| (100, [f64::from(i), 47.0, 0.0])).collect();
+    let now = 100 + LEVEL_RECENT + 1_000;
+    all.extend((0..4).map(|i| (now - 200, [f64::from(i), 90.0, 0.0])));
+    let recent = level_sightings(&all, now);
+    assert_eq!(recent.len(), 4);
+    assert_eq!(sightings_level(&recent, [0.0, 63.0, 0.0]), Some(90));
+    // Too few recent ones: all of them name it.
+    let few = level_sightings(&all[..13], now);
+    assert_eq!(few.len(), 13);
+    assert_eq!(sightings_level(&few, [0.0, 63.0, 0.0]), Some(47));
+}
+
+#[test]
+fn the_room_for_a_pearl_drops_only_listed_main_stacks() {
+    use plan::pearls::room_slot;
+    // On: the default names the kinds config/goals.toml does (the_rules_load_from_the_goal_table).
+    assert_eq!(PearlRules::default().room_kinds.len(), 5);
+    let mut slots = std::collections::BTreeMap::new();
+    // A furnace on the hotbar's armour side (slot 5 is no main slot), a sword, dripstone, furnaces.
+    slots.insert(5, (ItemKind::Furnace, 1));
+    slots.insert(9, (ItemKind::StoneSword, 1));
+    slots.insert(12, (ItemKind::DripstoneBlock, 35));
+    slots.insert(20, (ItemKind::Furnace, 64));
+    slots.insert(21, (ItemKind::Furnace, 25));
+    let list = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    assert_eq!(room_slot(&slots, &[]), None, "off");
+    assert_eq!(room_slot(&slots, &list(&["ladder"])), None, "none held");
+    // The list's order, then the lowest main slot.
+    assert_eq!(
+        room_slot(&slots, &list(&["furnace", "dripstone_block"])),
+        Some((20, ItemKind::Furnace, 64))
+    );
+    assert_eq!(
+        room_slot(&slots, &list(&["ladder", "dripstone_block", "furnace"])),
+        Some((12, ItemKind::DripstoneBlock, 35))
+    );
+    // A kind the list does not name is never dropped.
+    assert_eq!(
+        room_slot(&slots, &list(&["no_such_item", "stone_axe"])),
+        None
+    );
+}
+
+#[test]
+fn the_line_look_out_ships_off_and_its_lines_run_straight_out_of_o() {
+    use plan::pearls::{LINE_HEADINGS, PearlRules, line_cell};
+    let r = PearlRules::default();
+    assert!(!r.look_line);
+    assert!(r.look_line_min > r.near_o);
+    // Sixteen headings, no two the same.
+    for (i, a) in LINE_HEADINGS.iter().enumerate() {
+        for b in LINE_HEADINGS.iter().skip(i + 1) {
+            assert_ne!(a, b);
+        }
+    }
+    let o = [10, 64, -5];
+    // A compass line: a cell a step, on O's floor.
+    assert_eq!(line_cell(o, (1, 0), 3), [13, 64, -5]);
+    assert_eq!(line_cell(o, (0, -1), 8), [10, 64, -13]);
+    // A diagonal and a between line stay within a cell of the true line, k blocks out.
+    assert_eq!(line_cell(o, (1, 1), 4), [13, 64, -2]);
+    assert_eq!(line_cell(o, (2, 1), 5), [14, 64, -3]);
+    // Each step moves at most one cell on each axis (a step goes straight, no gap).
+    for h in LINE_HEADINGS {
+        for k in 1..8 {
+            let (a, b) = (line_cell(o, h, k), line_cell(o, h, k + 1));
+            assert!(
+                (a[0] - b[0]).abs() <= 1 && (a[2] - b[2]).abs() <= 1,
+                "{h:?} {k}"
+            );
+        }
+    }
+}
