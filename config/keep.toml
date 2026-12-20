@@ -193,6 +193,14 @@ name = "netherrack"
 when = ["stronghold_aim"]
 needs = [["win", 256]]
 
+# RACE COPY: the filler restock's dirt is kept up to filler_to (160). Race 50644162901 lane 1 dug
+# dirt in 11 restocks (41 digs for +17, 41 for +38) while this table dropped it 38 times as
+# surplus over 16.
+[[item]]
+name = "dirt"
+when = ["stronghold_aim"]
+needs = [["win", 160]]
+
 # 128 in the fortress tunnel: the trip's bridging and guards (HOME_FILLER_MAX 128; race
 # 45766983995's tunnel filled the pack with 448).
 [[item]]
