@@ -712,3 +712,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - From 1754 lane 0 (race 50656613726, mountain-portal): 183 blocks off its fix, turned by the progress rule out to 457 off before the hold of 256 dropped the turn; 25,000 ticks from 185 off to arrival.
 - issue-overland-hold-near e3533330 (main e17c1caf merged in): `[overland] hold_share` (0.0 = off) and `hold_for(hold, share, nearest, leg_min)`: the hold is at most that share of the nearest the way came, never under leg_min, never over hold_near. Test lines in the_way_holds_the_nearest_it_came. Probe request 1778 (clippy + plan tests).
 - CI 1776 on issue-overland-filler 3162e96c started as run 50667114081.
+
+## Dec 20, 12:31 PM: probe 1778 green; hold_share 0.5 in the copy, mountain-portal race 1783
+- Probe 1778 (run 50668626050) green on issue-overland-hold-near e3533330: clippy and plan tests.
+- Copy issue-stronghold-practice-on b7470160 = 98f8190b + the hold-near branch, hold_share = 0.5 (conflicts in goals.toml and overland.rs, both sides kept, the second hold_near key removed, no markers). Not compiled before the race: the race's build is its first check.
+- Race request 1783: mountain-portal 3x1, cap 96000. Count: turns dropped by the hold inside 512 of the fix, ticks from 512 off to arrival (1754 lane 0: about 49,000), "no hut tonight" notes, arrivals (5 of 19 so far).
+- CI 1776 (run 50667114081) still queued on GitHub at 12:30 PM.

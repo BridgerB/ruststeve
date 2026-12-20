@@ -1,1 +1,1 @@
-12:05 PM Dec 20: hold_share (off) on issue-overland-hold-near e3533330, probe 1778 out. CI 1776 running. Races 1762, 1767 running.
+12:31 PM Dec 20: probe 1778 green. Race 1783 (mountain-portal, hold_share 0.5) requested. CI 1776 queued. Races 1762, 1767 running.
