@@ -86,6 +86,9 @@ pub struct StrongholdRules {
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
+    /// After the spiral's first ring at a level picked from bricks, the search steps this far
+    /// down (never under `search_floor`) and makes the ring again (`level_down`). 0: off.
+    pub search_down: i32,
     pub nook_max: u32,
     pub descent_stalls: u32,
     pub wall_breaks: u32,
@@ -122,6 +125,7 @@ impl Default for StrongholdRules {
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
+            search_down: 0,
             nook_max: 24,
             descent_stalls: 4,
             wall_breaks: 4,
@@ -186,6 +190,8 @@ pub struct StrongholdState {
     pub walls_left: u32,
     /// The bricks left (`wall_left`), kept for the run: at most `LEFT_KEPT`, the oldest out.
     pub left_at: Vec<Cell>,
+    /// Times the search's stairs stalled at one cell and the tunnel took the way down.
+    pub stairs_stalls: u32,
     /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
@@ -421,6 +427,16 @@ pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
     on && broken >= breaks
 }
 
+/// Whether the search's stairs down are stalled where the feet are: more legs asked for from
+/// one cell than `stalls` (`descent_stalls`, a full round of headings) with the corridor walk on
+/// (`on`). The tunnel then routes its own way down. Race 50641114749 lane 2 (jungle) arrived at
+/// the fix on a hilltop at (101, 87, -1620) and asked for 698 stairs legs from that cell, each
+/// "StepFailed ... onto (101, 86, -1619) failed NoPath (its floor Some(Air))", for 23,000 ticks.
+#[must_use]
+pub fn stairs_stalled(again: u32, stalls: u32, on: bool) -> bool {
+    on && again > stalls
+}
+
 /// Bricks left that are kept (never aimed at again), the oldest forgotten first.
 pub const LEFT_KEPT: usize = 64;
 
@@ -535,6 +551,20 @@ pub fn descent_ends(y: i32, search_y: i32, floor: i32, brick: bool) -> Option<Le
 pub fn level_up(level: i32, from: i32) -> Option<i32> {
     let next = level + 2 * crate::SEARCH_HEIGHT;
     (next <= from - SIGHT_UNDER).then_some(next)
+}
+
+/// The spiral's first ring: its first four legs, the square `spiral_first` out round the fix.
+pub const RING_LEGS: u32 = 4;
+
+/// The spiral's next level down: after the first ring (`RING_LEGS` legs) at `level` with no
+/// frame seen, `step` lower, never under `floor`; `None` with the step off (0), the ring not
+/// done, or the level at the floor already. The first bricks the stairs expose are a
+/// stronghold's top: race 50641114749 (jungle) lanes 0 and 1 picked y -28 and y -25, spent all
+/// 12 legs there (29 and 31 walls left, 21 and 20 corridor walks with no way) and ended "search
+/// over"; the one bot that found this portal room (race 50615546019 lane 2) had picked y -38.
+#[must_use]
+pub fn level_down(level: i32, floor: i32, step: i32, legs: u32) -> Option<i32> {
+    (step > 0 && legs == RING_LEGS && level > floor).then(|| (level - step).max(floor))
 }
 
 /// A corridor's floor: the stronghold's own masonry (a cave's stone floor is not one).
@@ -1295,6 +1325,25 @@ impl Plan {
                 Some(_) | None => 1,
             };
             self.stronghold.leg_from = Some((feet, again));
+            if stairs_stalled(again, rules.descent_stalls, rules.corridor_walks > 0) {
+                let down = (fx, floor, fz);
+                let why = format!(
+                    "{} stairs legs from {feet:?} cut nothing: the tunnel's own way down",
+                    again - 1
+                );
+                if let Some(t) = self.tunnel_toward(w, down, ("the search's depth", &why), tick) {
+                    self.stronghold.stairs_stalls += 1;
+                    self.note(
+                        tick,
+                        format!("stronghold search stairs stalled at {feet:?}"),
+                        format!(
+                            "{why}; toward {down:?}; {} in the run",
+                            self.stronghold.stairs_stalls
+                        ),
+                    );
+                    return Some(t);
+                }
+            }
             self.stronghold.legs += 1;
             let dir = stairs_dir(
                 feet,
@@ -1422,6 +1471,28 @@ impl Plan {
             );
             self.stronghold.at_fix = None;
             return None;
+        }
+        // The first ring done at a level picked from bricks: the same ring a step lower.
+        let ring_due = self.stronghold.spiral_target.is_none_or(|t| {
+            leg_reached(feet, t, floor < rules.search_y) || self.refused_now(t, tick)
+        });
+        if ring_due
+            && !self.stronghold.search_bottom
+            && let Some(level) = self.stronghold.search_at
+            && let Some(next) = level_down(level, floor, rules.search_down, self.stronghold.spiral)
+        {
+            self.stronghold.search_at = Some(next);
+            self.stronghold.spiral = 0;
+            self.stronghold.spiral_target = None;
+            self.note(
+                tick,
+                format!("stronghold search steps down to y {next}"),
+                format!(
+                    "level picked: the first ring of {RING_LEGS} legs at y {level}, where bricks \
+                     were first seen, showed no frame; the bound is y {floor}"
+                ),
+            );
+            return self.stronghold_search(w, rules, feet, tick);
         }
         let asks = match self.stronghold.spiral_from {
             Some((from, n)) if from == feet => n + 1,

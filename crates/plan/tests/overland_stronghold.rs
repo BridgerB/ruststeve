@@ -1004,3 +1004,33 @@ fn a_brick_left_is_kept_once_and_the_oldest_forgotten() {
     assert!(!left.contains(&(1, -16, 2)));
     assert!(left.contains(&(100, -16, 2)));
 }
+
+#[test]
+fn the_search_stairs_stalled_at_one_cell_hand_over_to_the_tunnel() {
+    use plan::stronghold::{StrongholdRules, stairs_stalled};
+    let stalls = StrongholdRules::default().descent_stalls;
+    // Off (the corridor walk off): the stairs are asked for as before.
+    assert!(!stairs_stalled(stalls + 1, stalls, false));
+    assert!(!stairs_stalled(700, stalls, false));
+    // On: only past a full round of headings from the one cell.
+    assert!(!stairs_stalled(1, stalls, true));
+    assert!(!stairs_stalled(stalls, stalls, true));
+    assert!(stairs_stalled(stalls + 1, stalls, true));
+}
+
+#[test]
+fn the_search_steps_down_after_the_first_ring_at_a_brick_level() {
+    use plan::stronghold::{RING_LEGS, StrongholdRules, level_down};
+    // Ships off.
+    assert_eq!(StrongholdRules::default().search_down, 0);
+    assert_eq!(level_down(-25, -40, 0, RING_LEGS), None);
+    // On: only when the ring is just done, a step lower, never under the bound.
+    assert_eq!(level_down(-25, -40, 8, RING_LEGS - 1), None);
+    assert_eq!(level_down(-25, -40, 8, RING_LEGS + 1), None);
+    assert_eq!(level_down(-25, -40, 8, RING_LEGS), Some(-33));
+    assert_eq!(level_down(-33, -40, 8, RING_LEGS), Some(-40));
+    assert_eq!(level_down(-40, -40, 8, RING_LEGS), None);
+    // Another world's depths: the same rule, no number of jungle's.
+    assert_eq!(level_down(-16, -40, 8, RING_LEGS), Some(-24));
+    assert_eq!(level_down(22, -40, 8, RING_LEGS), Some(14));
+}

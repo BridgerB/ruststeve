@@ -1147,6 +1147,13 @@ search_floor = -40
 # within 64 never seen. 0: off, the search as before. 60 walks of 5 to 14 blocks cover a
 # stronghold's corridors near the start.
 corridor_walks = 60
+# After the spiral's first ring (4 legs) at a level picked from bricks with no frame seen, the
+# search steps this far down, never under search_floor, and makes the ring again. The first
+# bricks the stairs expose are the stronghold's top: race 50641114749 (jungle) lanes 0 and 1
+# picked y -28 and y -25, spent 12 legs there and ended "search over"; the bot that found this
+# portal room (race 50615546019 lane 2) had picked y -38. 8 is how far under the feet the stairs
+# look for bricks (SIGHT_UNDER). 0: off.
+search_down = 8
 # How far off a log may be for the pickaxes the search makes on the surface before its stairs.
 # 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
