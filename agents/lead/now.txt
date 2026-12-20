@@ -1,1 +1,1 @@
-11:15 AM Dec 20: night push on in copy 98f8190b; jungle race 1767 out. Running: 1754, 1759, 1762.
+11:57 AM Dec 20: 1754 read (mountain 0 of 3; one arrival at 83,320; turns and three night huts are the cost). Running: 1759, 1762, 1767.

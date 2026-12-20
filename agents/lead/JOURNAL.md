@@ -691,3 +691,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 11:14 AM: probe 1765 green; night push on in the copy; jungle race out
 - Probe 50660880823 green on issue-overland-night-push 1b651888. Merged into the race copy with `night_push = 192.0` there only (goals.toml conflict resolved by script, no markers left): issue-stronghold-practice-on 98f8190b.
 - Requested a jungle 2x1 on the copy (cap 72000; the id is in STATE). Count: "overland: no hut tonight, the fix is near", the arrival tick against 44,820 to 52,800, deaths at night on the surface, and how far the search gets by the cap.
+
+## Dec 20, 11:57 AM: 1754 (mountain-portal, copy a2006ea4, 3x1, cap 96,000): 0 of 3; one late arrival; the wall on this world is the overland
+- Race 50656613726 (insight cancelled; batches on the release). 0 refused digs on all lanes (the reach fix again).
+- Lane 0: 471 blocks from the fix at 34,100, arrived only at 83,320. In between: three night huts of about 12,000 ticks each (35,920, 59,740 and the first at 11,860), and turns that led it away: at 185 off (58,380) "the fix came 29 nearer in 1,200 walking ticks (under 32)" turned it 90, then -120, -150, 150; it went out to 457 off before "overland held: the turn dropped" (hold 256) brought it back at 79,780. After arriving: "stronghold search stairs stalled" 3 times at y 41 (the tunnel took over each time), still on the stairs at the cap. 14 dirt drops (this head's dirt keep row was the dead one).
+- Lane 1: killed by a pillager's arrow at 78,560, about 380 blocks off.
+- Lane 2: never left the start country: 286 leg walks refused, 245 "no tunnel route", 48 "bridge refused: too few blocks", 410 bridge blocks laid; at the cap at (-322, 63, -831), about 1,580 off.
+- Reading: on mountain-portal the stronghold code is hardly reached (4 arrivals in 19 bots, 1 level picked). Two things to try here, both data first: (a) the turn rule near the fix: within about 512 of the fix a "came under 32 nearer" turn sends the bot round ridges and out again; the hold (256 over the nearest) is too loose there; (b) the night huts: 36,000 of 96,000 ticks; night_push 192 (in the copy since 98f8190b) would have skipped none of lane 0's three (471, 250 and 1,465 off at dusk).
+- Mountain-portal on copies: 19 bots, 5 arrived, 1 level picked, 0 passed.
