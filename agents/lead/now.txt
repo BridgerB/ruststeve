@@ -1,1 +1,1 @@
-lead 9:35 PM: kit OFF arm so far 0 shields of 2 in the Nether (ON 2 of 3); 1579 failed only on the copy's ship-off tests (by design); stronghold races 1576, 1577 queued; pearls count race next when a job frees
+lead 9:37 PM: kit pair on world 1: ON 2 shields of 3 in the Nether, OFF 0 of 2; out: stronghold 1576 jungle, 1577 mountain-portal, pearls count 1582 (13 jobs); rods second pair next
