@@ -1171,3 +1171,34 @@ fn the_level_is_named_by_the_latest_sightings() {
     assert_eq!(few.len(), 13);
     assert_eq!(sightings_level(&few, [0.0, 63.0, 0.0]), Some(47));
 }
+
+#[test]
+fn the_line_look_out_ships_off_and_its_lines_run_straight_out_of_o() {
+    use plan::pearls::{LINE_HEADINGS, PearlRules, line_cell};
+    let r = PearlRules::default();
+    assert!(!r.look_line);
+    assert!(r.look_line_min > r.near_o);
+    // Sixteen headings, no two the same.
+    for (i, a) in LINE_HEADINGS.iter().enumerate() {
+        for b in LINE_HEADINGS.iter().skip(i + 1) {
+            assert_ne!(a, b);
+        }
+    }
+    let o = [10, 64, -5];
+    // A compass line: a cell a step, on O's floor.
+    assert_eq!(line_cell(o, (1, 0), 3), [13, 64, -5]);
+    assert_eq!(line_cell(o, (0, -1), 8), [10, 64, -13]);
+    // A diagonal and a between line stay within a cell of the true line, k blocks out.
+    assert_eq!(line_cell(o, (1, 1), 4), [13, 64, -2]);
+    assert_eq!(line_cell(o, (2, 1), 5), [14, 64, -3]);
+    // Each step moves at most one cell on each axis (a step goes straight, no gap).
+    for h in LINE_HEADINGS {
+        for k in 1..8 {
+            let (a, b) = (line_cell(o, h, k), line_cell(o, h, k + 1));
+            assert!(
+                (a[0] - b[0]).abs() <= 1 && (a[2] - b[2]).abs() <= 1,
+                "{h:?} {k}"
+            );
+        }
+    }
+}

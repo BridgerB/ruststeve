@@ -169,6 +169,11 @@ pub struct PearlRules {
     pub descend: bool,
     /// Sites are searched and scored on the level the endermen seen stand on.
     pub site_level: bool,
+    /// The line look-out (`Plan::line_spot`): on, how far out of O it goes, and the nearest a
+    /// target may stand to its spot.
+    pub look_line: bool,
+    pub look_line_reach: i32,
+    pub look_line_min: f64,
     pub threat_hold_ticks: u64,
     pub base_retry_ticks: u64,
     pub calm_range: f64,
@@ -228,6 +233,9 @@ impl Default for PearlRules {
             hole_cells: 1,
             descend: false,
             site_level: false,
+            look_line: false,
+            look_line_reach: 8,
+            look_line_min: 10.0,
             threat_hold_ticks: 1200,
             base_retry_ticks: 6000,
             calm_range: 16.0,
@@ -531,6 +539,41 @@ const RECLAIM_REACH: f64 = 4.4;
 const LOOK_OUT_AFTER: u64 = 600;
 const LOOK_OUT: i32 = 4;
 const LOOK_OUT_TICKS: u64 = 200;
+/// The line look-out: ticks at O with no candidate before the first, ticks between its looks
+/// (each is some hundred sight lines), and the health under which the bot stays in.
+const LOOK_LINE_AFTER: u64 = 100;
+const LOOK_LINE_EVERY: u64 = 40;
+const LOOK_LINE_HEALTH: f32 = 18.0;
+
+/// The line look-out's headings out of O: the eight compass ones and the eight between.
+pub const LINE_HEADINGS: [(i32, i32); 16] = [
+    (1, 0),
+    (2, 1),
+    (1, 1),
+    (1, 2),
+    (0, 1),
+    (-1, 2),
+    (-1, 1),
+    (-2, 1),
+    (-1, 0),
+    (-2, -1),
+    (-1, -1),
+    (-1, -2),
+    (0, -1),
+    (1, -2),
+    (1, -1),
+    (2, -1),
+];
+
+/// The cell `k` steps out of `o` on a heading, on O's floor (the look-out's own rounding).
+#[must_use]
+pub fn line_cell(o: [i32; 3], heading: (i32, i32), k: i32) -> [i32; 3] {
+    let (dx, dz) = (f64::from(heading.0), f64::from(heading.1));
+    let len = (dx * dx + dz * dz).sqrt().max(1e-6);
+    #[allow(clippy::cast_possible_truncation)]
+    let at = |d: f64| (d / len * f64::from(k)).round() as i32;
+    [o[0] + at(dx), o[1], o[2] + at(dz)]
+}
 /// Ticks of one yaw sweep at O.
 const SWEEP_TICKS: u64 = 400;
 /// Blocks within which the feet after a walk on count as not moved.
@@ -768,6 +811,14 @@ pub struct PearlState {
     pub last_cand: Option<u64>,
     #[serde(default)]
     pub look_out: Option<([i32; 3], u64)>,
+    /// The look-out begun at this tick is a line look-out (`look_line`), and those begun and
+    /// those that provoked in the run.
+    #[serde(default)]
+    pub look_line_at: Option<u64>,
+    #[serde(default)]
+    pub look_lines: u32,
+    #[serde(default)]
+    pub look_line_provokes: u32,
     #[serde(default)]
     pub look_outs: u32,
     #[serde(default)]
@@ -1494,7 +1545,11 @@ impl Plan {
         if let Some(b) = self.pearls.burrow.filter(|_| self.pearls.built)
             && !b.inside(feet)
             && flat(body.pos, Burrow::centre(b.b))
-                <= f64::from(r.look_out_reach.max(LOOK_OUT)) + 3.0
+                <= f64::from(r.look_out_reach.max(LOOK_OUT).max(if r.look_line {
+                    r.look_line_reach
+                } else {
+                    0
+                })) + 3.0
             && matches!(self.task, Task::Idle)
             && (!angry.is_empty() || (self.pearls.provoke_from.is_none() && feet != b.o))
         {
@@ -2639,9 +2694,40 @@ impl Plan {
         let pos = w.body.map_or([0.0; 3], |x| x.pos);
         let o = Burrow::centre(b.o);
         let started = self.pearls.last_cand.or(self.pearls.since).unwrap_or(tick);
-        if tick.saturating_sub(started) < LOOK_OUT_AFTER
-            || (feet != b.o && self.pearls.look_out.is_none())
+        if feet != b.o && self.pearls.look_out.is_none() {
+            return None;
+        }
+        // The line look-out first: a calm enderman in range with no line from M or O, and a
+        // cell on a straight standable line out of O that sees it.
+        if r.look_line
+            && self.pearls.look_out.is_none()
+            && tick.saturating_sub(started) >= LOOK_LINE_AFTER
+            && tick % LOOK_LINE_EVERY == 0
+            && w.player.health.is_some_and(|h| h >= LOOK_LINE_HEALTH)
+            && let Some((l, id, d)) = self.line_spot(w, tick, r, b)
         {
+            self.pearls.look_out = Some((l, tick));
+            self.pearls.look_line_at = Some(tick);
+            self.pearls.provoke_from = Some(l);
+            self.pearls.look_outs += 1;
+            self.pearls.look_lines += 1;
+            self.note(
+                tick,
+                format!("line look-out at {l:?}"),
+                format!(
+                    "none in line from M or O {} ticks; calm enderman {id} {d:.1} off in line \
+                     from it; line look-out {} in the run ({} provoked)",
+                    tick.saturating_sub(started),
+                    self.pearls.look_lines,
+                    self.pearls.look_line_provokes
+                ),
+            );
+        }
+        let line = self
+            .pearls
+            .look_out
+            .is_some_and(|x| Some(x.1) == self.pearls.look_line_at);
+        if tick.saturating_sub(started) < LOOK_OUT_AFTER && self.pearls.look_out.is_none() {
             return None;
         }
         let far: Vec<[f64; 3]> = self
@@ -2651,10 +2737,11 @@ impl Plan {
             .map(|(_, p)| *p)
             .filter(|p| (25.0..=60.0).contains(&flat(*p, o)))
             .collect();
-        let c = centroid(&far)?;
+        let c = centroid(&far);
         let spot = match self.pearls.look_out {
             Some((l, _)) => l,
             None => {
+                let c = c?;
                 let (dx, dz) = (f64::from(c.0) + 0.5 - o[0], f64::from(c.2) + 0.5 - o[2]);
                 let len = (dx * dx + dz * dz).sqrt().max(1e-6);
                 let mut cells = path::Cells::new(w);
@@ -2708,7 +2795,7 @@ impl Plan {
             return Some(step_to(pos, spot).0);
         }
         let out = PearlRules {
-            provoke_max: if flat(Burrow::centre(spot), o) > f64::from(LOOK_OUT) + 0.5 {
+            provoke_max: if !line && flat(Burrow::centre(spot), o) > f64::from(LOOK_OUT) + 0.5 {
                 r.look_out_far_max
             } else {
                 r.provoke_max
@@ -2718,7 +2805,9 @@ impl Plan {
         // Out past the near look-out, a target no nearer than `look_out_far_min` to the spot: the
         // walk back is longer (the orchestrator: from 24 an angry one needs 50 ticks or more).
         let far_spot = flat(Burrow::centre(spot), o) > f64::from(LOOK_OUT) + 0.5;
-        let min = if far_spot {
+        let min = if line {
+            r.look_line_min
+        } else if far_spot {
             r.look_out_far_min
         } else {
             r.look_out_near_min
@@ -2738,6 +2827,11 @@ impl Plan {
                 self.end_look_out(tick, "none in sight from it");
                 return Some(step_to(pos, b.o).0);
             }
+            // A line look-out with its line gone, or no far ones to sweep toward: over.
+            let Some(c) = c.filter(|_| !line) else {
+                self.end_look_out(tick, "the line is gone");
+                return Some(step_to(pos, b.o).0);
+            };
             #[allow(clippy::cast_precision_loss)]
             let phase = (tick % SWEEP_TICKS) as f64 / SWEEP_TICKS as f64 * std::f64::consts::TAU;
             return Some(look(
@@ -2753,12 +2847,19 @@ impl Plan {
         self.pearls.look_out = None;
         self.pearls.provokes += 1;
         self.pearls.look_out_provokes += 1;
+        if line {
+            self.pearls.look_line_provokes += 1;
+        }
         if !self.pearls.provoked.contains(&cand.id) {
             self.pearls.provoked.push(cand.id);
         }
         self.note(
             tick,
-            format!("provoke enderman {} from the look-out", cand.id),
+            format!(
+                "provoke enderman {} from the {}look-out",
+                cand.id,
+                if line { "line " } else { "" }
+            ),
             format!(
                 "at {spot:?}, {:.1} off; {} look-out provokes of {} look-outs",
                 cand.dist, self.pearls.look_out_provokes, self.pearls.look_outs
@@ -2861,6 +2962,55 @@ impl Plan {
     }
 
     /// The look-out given up: back to O, the wait's clock restarted.
+    /// The line look-out's spot: the nearest cell to O, on a straight line of standable cells
+    /// out of it (`LINE_HEADINGS`, up to `look_line_reach`; the look-out's own rule for a
+    /// cell), from which the eye has a line to a calm enderman `look_line_min` to
+    /// `provoke_max` off that is not skipped; with the enderman and its distance. Race
+    /// 50586088913: in 32 of 46 waits with no line from M or O a cell on the way to one in range
+    /// saw it, 25 of them within 8 of O.
+    fn line_spot(
+        &self,
+        w: &World,
+        tick: u64,
+        r: &PearlRules,
+        b: Burrow,
+    ) -> Option<([i32; 3], i32, f64)> {
+        let mut cells = path::Cells::new(w);
+        let shell = b.shell();
+        let mut open = [true; 16];
+        for k in 1..=r.look_line_reach.max(1) {
+            for (i, h) in LINE_HEADINGS.iter().enumerate() {
+                if !open.get(i).copied().unwrap_or(false) {
+                    continue;
+                }
+                let l = line_cell(b.o, *h, k);
+                let ok = cells.standable((l[0], l[1], l[2]))
+                    && !shell.contains(&l)
+                    && !b.inside(l)
+                    && !ledge(w, (l[0], l[1], l[2]), 1);
+                if !ok {
+                    if let Some(o) = open.get_mut(i) {
+                        *o = false;
+                    }
+                    continue;
+                }
+                let seen = provoke_candidates_from(w, eye_in(l), r.look_line_min, r)
+                    .into_iter()
+                    .find(|s| {
+                        !self
+                            .pearls
+                            .tries
+                            .iter()
+                            .any(|(id, _, until)| *id == s.id && tick < *until)
+                    });
+                if let Some(s) = seen {
+                    return Some((l, s.id, s.dist));
+                }
+            }
+        }
+        None
+    }
+
     fn end_look_out(&mut self, tick: u64, why: &str) {
         self.pearls.look_out = None;
         self.pearls.provoke_from = None;

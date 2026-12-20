@@ -893,6 +893,18 @@ descend = false
 # range, more than 5 above the burrow in 76 of 125; an eye 10 up saw one in 49%). Needs descend
 # for a site on another floor to be reached by tunnel. Off until a paired race.
 site_level = false
+# The line look-out: at O with a calm enderman in range and no line to it from M or O, a step out
+# along a straight standable line (16 headings, look_line_reach at most) to the nearest cell that
+# sees one look_line_min or more off, a stare from there, then back to B as from any look-out.
+# Race 50586088913 (2 bots): 46 waits with no line, a cell on the way to one in range saw it in
+# 32, 25 of them within 8 of O (hence the reach), against 7 provokes; races 50576303984 and
+# 50586088913: 13 fights from B, the bot at 20.0 health after each. 10 is past near_o 8, where
+# the bot holds in B. It gives up look_out_near_min 30 (one hit at M, race 45615781100) for
+# these stares only, with the health at 18 or over. Off until a paired race counts the
+# provokes, the hits taken and the pearls.
+look_line = false
+look_line_reach = 8
+look_line_min = 10.0
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
