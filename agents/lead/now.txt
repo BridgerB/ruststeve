@@ -1,1 +1,1 @@
-4:58 AM Dec 20: 1662: second stronghold + portal_room pass, and two brick-picked levels on jungle (y -26, y -38; bound -40 not used). Mountain proof pending in 1675. Out: 1669 (jungle), 1675 (mountain).
+5:00 AM Dec 20: out: 1669 (jungle), 1675 + 1681 (mountain-portal, for the level pick on the second world).

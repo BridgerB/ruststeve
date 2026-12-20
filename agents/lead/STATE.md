@@ -569,3 +569,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (4:30 AM Dec 20) copy head e0b4a4b3 (tools_wood_reach 64); corridors 1eb2bd97. Depth proof still open on both worlds: no bot has yet reached the level with pickaxes left on mountain-portal. After a merge into the copy ALWAYS grep for conflict markers before commit.
 - (4:40 AM Dec 20) probe 1674 green (corridors 1eb2bd97).
 - (4:58 AM Dec 20) 1662 read: brick-picked levels shown on jungle twice; 2 passes of 14 jungle bots. Merge of search-floor + corridors waits only on a mountain-portal level note (1675). Next walls on jungle: the canopy wait (1 of 3 bots each race), frames not seen from the corridors (lane 0), portal_room > armed needs time (cap).
+- (5:00 AM Dec 20) 1681 = mountain-portal 3x1 on e0b4a4b3 out.
