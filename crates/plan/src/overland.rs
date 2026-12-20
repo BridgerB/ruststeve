@@ -68,6 +68,9 @@ pub struct OverlandRules {
     /// from the ground beside the feet up to `filler_to`. `filler_min` 0: off.
     pub filler_min: i64,
     pub filler_to: i64,
+    /// The hold is at most this share of the nearest the way came to the fix (`hold_for`), so
+    /// it tightens as the fix nears. 0: off, `hold_near` at any distance.
+    pub hold_share: f64,
     /// Travel points (x, z) round a known ocean, in order (Bridger's geography ruling; each
     /// with its source in the config). Empty: none.
     pub around: Vec<[i32; 2]>,
@@ -93,6 +96,7 @@ impl Default for OverlandRules {
             hold_near: 0.0,
             filler_min: 0,
             filler_to: 96,
+            hold_share: 0.0,
             progress_blocks: 32.0,
             progress_ticks: 1200,
             ocean_wide: 64,
@@ -211,6 +215,19 @@ pub struct OverlandState {
     /// with whether the walk into it was begun.
     pub restock_base: Option<Cell>,
     pub restock_pit: Option<(Cell, bool)>,
+}
+
+/// The hold at `nearest` from the fix: `hold`, or with a `share` over 0 at most that share of
+/// `nearest`, never under `leg_min` (a turned leg's sidestep). Race 50656613726 lane 0
+/// (mountain-portal) came to 183 off its fix, was turned 90 to 150 degrees by the progress rule
+/// and went out to 457 off before a hold of 256 dropped the turn: 25,000 ticks from 185 off to
+/// its arrival.
+#[must_use]
+pub fn hold_for(hold: f64, share: f64, nearest: f64, leg_min: i32) -> f64 {
+    if hold <= 0.0 || share <= 0.0 {
+        return hold;
+    }
+    hold.min((nearest * share).max(f64::from(leg_min)))
 }
 
 /// What `hold_near` asks at `d` from the fix with the nearest `nearest`: the turn dropped when
@@ -592,7 +609,8 @@ impl Plan {
         // 584, 652, 724, 823, 932, 1,040 off, and stayed over 1,000 off to the cap.
         let nearest = self.overland.nearest.map_or(d, |n| n.min(d));
         self.overland.nearest = Some(nearest);
-        let (drop, held) = hold_step(d, nearest, rules.hold_near, self.overland.held);
+        let hold = hold_for(rules.hold_near, rules.hold_share, nearest, rules.leg_min);
+        let (drop, held) = hold_step(d, nearest, hold, self.overland.held);
         self.overland.held = held;
         if drop {
             let was = self.overland.turn;
@@ -1489,6 +1507,18 @@ mod tests {
         // Ships off: nothing dropped, every leg its length.
         assert!(OverlandRules::default().hold_near <= 0.0);
         assert_eq!(hold_step(1040.0, 542.0, 0.0, false), (false, false));
+        // The share ships off and changes nothing; on, the hold tightens near the fix, never
+        // under a sidestep, never over hold_near, and never where hold_near is off.
+        assert!(OverlandRules::default().hold_share <= 0.0);
+        assert!((hold_for(256.0, 0.0, 183.0, 64) - 256.0).abs() < 1e-9);
+        assert!((hold_for(256.0, 0.5, 183.0, 64) - 91.5).abs() < 1e-9);
+        assert!((hold_for(256.0, 0.5, 100.0, 64) - 64.0).abs() < 1e-9);
+        assert!((hold_for(256.0, 0.5, 1400.0, 64) - 256.0).abs() < 1e-9);
+        assert!(hold_for(0.0, 0.5, 183.0, 64) <= 0.0);
+        // Race 50656613726 lane 0: 183 the nearest, 285 off: dropped at 92 over, not 256.
+        let h = hold_for(256.0, 0.5, 183.0, 64);
+        assert_eq!(hold_step(285.0, 183.0, h, false), (true, true));
+        assert_eq!(hold_step(285.0, 183.0, 256.0, false), (false, false));
         assert_eq!(held_len(128, 150.0, 64, 0.0), 128);
         // On (race 50583617050 lane 1: nearest 542): within the hold nothing; 256 over it the
         // turn is dropped once; not again while still out; given up within half the hold.
