@@ -612,3 +612,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At 1717 green: merge issue-overland-filler into the copy (grep conflict markers).
 - Next fixes from the why probes: the river pocket (act, not only note); Home's stairs up from a cave ledge at y -30.
 - Also open: 1691 lane 0's fix with err 61 after a lost eye; corridor walk with no way (1691 lane 2).
+
+## HANDOFF Dec 20, 7:50 AM
+- main 08f7729c. Race copy 4991d31d. Runs out: 1704 (mountain-portal 3x1), 1716 (why: 1689 lane 1 no stairs up), 1717 (probe issue-overland-filler 2b482f9d, restock reach), 1719 (probe issue-overland-wet-plants 31f7e004).
+- At 1717 and 1719 green: merge both into the copy (grep conflict markers), set wet_plants = true on the copy only, then a jungle race 3x1 (cap 72000 minutes 85) when jobs fit.

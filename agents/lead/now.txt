@@ -1,1 +1,1 @@
-7:48 AM Dec 20: 1689 read (0 of 2; restock dig out of reach fixed on issue-overland-filler 2b482f9d, probe 1717). why probes 1714, 1716 and race 1704 out.
+7:50 AM Dec 20: river pocket is a seagrass cell (probe 1714); wet_plants switch on issue-overland-wet-plants 31f7e004, probe 1719. Out: 1704, 1716, 1717, 1719.
