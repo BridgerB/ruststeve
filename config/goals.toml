@@ -1023,15 +1023,15 @@ progress_ticks = 1200
 # 3 of 4, 1,461 and 1,965 off at the cap. 256 is two legs. 0: off, the turns as before.
 hold_near = 256.0
 # Water 64 or wider on the bearing is an ocean, gone round (plan 19e.2); narrower is bridged.
-ocean_wide = 41
+ocean_wide = 97
 # A leg's bridge keeps 32 held blocks back (the heading's KEEP, docs/problems/heading.md) and lays
 # at most 40 (rivers run 8 to 30 wide; a wider crossing is an ocean's).
 bridge_keep = 32
-bridge_max = 40
+bridge_max = 96
 # A leg's route is refused when its bridge would take the held blocks under bridge_keep: the
 # search stops bridging there, in the middle (race 50531312433: 50 held, 39 to bridge; the bot
 # stood on its 19th block 7 over the sea from tick 1,080 to the cap). Off until a paired race.
-bridge_fits = false
+bridge_fits = true
 # The filler restock before a new leg: with fewer than filler_min bridge blocks held, grass and
 # dirt are dug by hand from the ground 1 to 3 beside the feet (open over, solid under, dry
 # beside; 96 digs and 12 restocks a run at most) up to filler_to. Race 50583617050 lane 1
