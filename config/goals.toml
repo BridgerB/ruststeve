@@ -905,6 +905,14 @@ site_level = false
 look_line = false
 look_line_reach = 8
 look_line_min = 10.0
+# The room for a pearl: with every main slot full and a pearl on the ground by O, one stack of the
+# first kind here that is held is dropped (one a 40 ticks). The junk drop does not run while the
+# bot stands at the burrow and the keep table has no row for these, so they are never dropped:
+# race 50597271044 lane 1 held 153 furnaces, 35 dripstone blocks, 11 pointed dripstone, 6 nether
+# brick fences and a ladder in a full pack, killed 6 endermen and picked up 0 of the 4 pearls that
+# lay 0.0 to 0.6 from O. No stage after the forest uses any of them. Empty: off, until a race
+# counts the drops and the pearls picked.
+room_kinds = []
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).

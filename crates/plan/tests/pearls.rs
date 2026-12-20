@@ -1173,6 +1173,36 @@ fn the_level_is_named_by_the_latest_sightings() {
 }
 
 #[test]
+fn the_room_for_a_pearl_ships_off_and_drops_only_listed_main_stacks() {
+    use plan::pearls::room_slot;
+    assert!(PearlRules::default().room_kinds.is_empty());
+    let mut slots = std::collections::BTreeMap::new();
+    // A furnace on the hotbar's armour side (slot 5 is no main slot), a sword, dripstone, furnaces.
+    slots.insert(5, (ItemKind::Furnace, 1));
+    slots.insert(9, (ItemKind::StoneSword, 1));
+    slots.insert(12, (ItemKind::DripstoneBlock, 35));
+    slots.insert(20, (ItemKind::Furnace, 64));
+    slots.insert(21, (ItemKind::Furnace, 25));
+    let list = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    assert_eq!(room_slot(&slots, &[]), None, "off");
+    assert_eq!(room_slot(&slots, &list(&["ladder"])), None, "none held");
+    // The list's order, then the lowest main slot.
+    assert_eq!(
+        room_slot(&slots, &list(&["furnace", "dripstone_block"])),
+        Some((20, ItemKind::Furnace, 64))
+    );
+    assert_eq!(
+        room_slot(&slots, &list(&["ladder", "dripstone_block", "furnace"])),
+        Some((12, ItemKind::DripstoneBlock, 35))
+    );
+    // A kind the list does not name is never dropped.
+    assert_eq!(
+        room_slot(&slots, &list(&["no_such_item", "stone_axe"])),
+        None
+    );
+}
+
+#[test]
 fn the_line_look_out_ships_off_and_its_lines_run_straight_out_of_o() {
     use plan::pearls::{LINE_HEADINGS, PearlRules, line_cell};
     let r = PearlRules::default();
