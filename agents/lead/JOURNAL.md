@@ -808,3 +808,13 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - New switches in this race: "overland: no turn while afloat" 0, 0, 0; "under cover, the wait for open sky is over" 0, 0, 0: neither was met, nothing to say of them. Bridge blocks by height: nearly all at y 62 to 65 (170/17/1/16; 175/10/5 and 32 at y 56; 148/46); above y 70: 6, 11 and 1 blocks. Turns: 0, 1, 4.
 - Reading: the budget of wall breaks is what stood between a level picked from bricks and the room. One race, 3 bots, against 2 passes in 32 on earlier copies that differ in more than this number: a hint. The pair: ON = issue-stronghold-practice-on 7f20d27b (wall_breaks 24), OFF = issue-stronghold-practice-wall4 e4da0b80 (the same head, wall_breaks 4), jungle, 1 bot a lane, 8 or more an arm. ON arm requested now as 1817 (6 lanes; with 1797's 3 that is 9, though 1797 ran b1244dce, two fixes older). OFF arm when jobs free (I hold 13).
 - Jungle tally on copies: 35 bots, 19 arrived, 14 with a level from bricks, 4 passed.
+
+## Dec 20, 3:43 PM: 1798 read (mountain-portal, copy b1244dce, 3x1, cap 96000): the first mountain-portal pass, 1 of 3; OFF arm 1821
+- Race 50679958333, report: overworld > stronghold 1 of 3 (86,700 ticks), stronghold > portal_room 1 of 1 (720). So the level from bricks is now proven to the frame on both worlds: jungle (y -44, -36/-40) and mountain-portal (y -12; ring centre [-490, -14, -2381]).
+- Lane 1 (passed): arrived 50,920 (2 huts, 2 turns, no restock). Level y -12 at 80,400, bricks seen at (-511, -13, -2393) from the stairs begun at y 67: 29,500 ticks from the arrival to the level, the slowest part and not read yet. 24 walls broken, 15 corridor walks; stage stronghold 86,720, portal_room 87,440; the cap with a full pack ("no main slot free", 191 in the run).
+- Lane 0: 3 huts, 7 turns, 4 restocks; arrived 83,200; level y -12 at 92,260; 12 walls broken; the cap.
+- Lane 2: never arrived: 4 huts, 14 turns, 7 restocks; at the cap digging dirt at (-553, 120, -1858), 540 off. This head has not the restock-mark fix, so its turns cannot be told from the restock's.
+- bridge_air_drop 3: bridge blocks by height, the longest run above the water's level: 4 at y 93 (lane 0), 3 at y 84 (lane 1), 3 at y 89 (lane 2); 139, 134 and 255 at y 62 to 65. Before (1754 lane 2): 65 at y 110, 35 at y 86. No pier; no "bridge refused: too few blocks" stand-off read. The switch does what it says on this world.
+- "no turn while afloat" 0, "under cover" 0 on all three: not met again.
+- Mountain-portal tally on copies: 25 bots, 8 arrived, 4 with a level from bricks, 1 passed.
+- Pair's OFF arm, first half: request 1821, jungle 4x1 on issue-stronghold-practice-wall4 e4da0b80 (13 jobs held with 1804 and 1817). The other 4 lanes when jobs free.
