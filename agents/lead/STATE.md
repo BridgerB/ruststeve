@@ -649,3 +649,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At 1738 green: merge issue-stronghold-left-kept into the copy, set search_down = 8 in the copy's goals.toml only, jungle race 3x1 (cap 72000 minutes 85). Count: "steps down to y", "stairs stalled at", portal room notes, stronghold passes.
 - At 1736 green: PR for issue-eyes-roof (body drafted), ready.txt, verified.txt, merge.
 - Rods leg next local read: the 8 idle bots at iron_kit > nether in sprint 50622495641.
+
+## HANDOFF Dec 20, 9:28 AM
+- main ddba926e (PR #519 merged). Race copy 4c83c5d1. Runs out: 1728 (mountain-portal 2x1), 1737 and 1738 (probes issue-stronghold-left-kept 23caabfc).
+- At 1738 green: merge left-kept into the copy with search_down = 8 there only; jungle race 3x1.
+- Next toward main (each its own CI, off): left-kept 23caabfc after its race, filler 2b482f9d, wet-plants 31f7e004, edge-step d1b9070a, pocket d18886d8.

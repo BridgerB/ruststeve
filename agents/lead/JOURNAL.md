@@ -623,3 +623,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
   - 23caabfc `level_down(level, floor, step, legs)` with `[stronghold] search_down = 0` (off): after the first ring of 4 legs at a brick-picked level with no frame, the ring is made again `search_down` lower, never under the bound; note "stronghold search steps down to y N (level picked: ...)". Still a value from what the bot saw (the first bricks) and what it then did not see (a frame), with the config number only the step; the unit test runs it on mountain-portal's -16 and a y 22 level as well as jungle's.
   - Probes 1737 and 1738 out.
 - Jungle tally on copies: 22 bots, 9 arrived, 6 with a level picked from bricks, 2 passed.
+
+## Dec 20, 9:28 AM: PR #519 merged (eye throw out from under a roof or canopy, off)
+- CI 1736 (run 50649093539) green on issue-eyes-roof 96c948fd. PR #519 opened and merged: main ddba926e. Ships off (roof_digs 0, open_dry false, cap_needs_fix false). Not turned on: no paired race at 8 bots an arm, and the copies needed open_walks_max 12 where main has 4.

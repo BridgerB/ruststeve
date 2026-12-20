@@ -1,1 +1,1 @@
-9:25 AM Dec 20: 1721 read (jungle 3 of 3 arrived, 0 passed; levels -28 and -25 are the stronghold's top). Step-down and stalled-stairs fixes on issue-stronghold-left-kept 23caabfc, probes 1737/1738. CI 1736 and race 1728 running.
+9:28 AM Dec 20: PR #519 merged (main ddba926e), eyes-roof, off. Race 1728 running; probes 1737/1738 out.
