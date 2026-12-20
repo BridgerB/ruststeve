@@ -551,3 +551,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 7:10 AM: mountain-portal race 1704 out; left bricks kept for the run
 - Request 1704: mountain-portal 3x1 on copy 2dd307ab (cap 96000), to count "stronghold search leg left" notes.
 - New branch issue-stronghold-left-kept 714456c7 (off issue-stronghold-corridors 2f6f9f6c, kept apart so CI 1701's head does not move): `keep_left`, a brick left is kept in the search's state (64 at most) and never picked again, for the 423 repeated "wall left" notes of 1681. Test `a_brick_left_is_kept_once_and_the_oldest_forgotten`. Probe 1705 out. Not in the race copy yet.
+
+## Dec 20, 7:15 AM: PR #518 merged (search level from bricks + corridor walk, off)
+- CI 1701 (run 50633554921) green on issue-stronghold-corridors 2f6f9f6c. PR #518 opened and merged: main 08f7729c. Ships off (search_floor 30, corridor_walks 0, tools_wood_reach 24).
+- The level is picked from bricks on two worlds (jungle y -26 and y -38 in 50615546019, mountain-portal y -16 in 50623928562). Not turned on: no paired on/off race yet, and the copies carried other config.
+- Next for this leg: a paired race for turning it on needs the arrivals first (overland), so the pair is run on the copy's other branches as they merge.

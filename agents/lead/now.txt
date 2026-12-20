@@ -1,1 +1,1 @@
-7:10 AM Dec 20: CI 1701 running on corridors; race 1704 (mountain-portal, leg left) and probe 1705 (left bricks kept) out; races 1689, 1691 running.
+7:15 AM Dec 20: PR #518 merged (main 08f7729c), stronghold search level from bricks + corridors, off. Races 1689, 1691, 1704 and probe 1705 out.

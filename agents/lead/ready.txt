@@ -12,3 +12,4 @@
 2026-12-19 issue-shield-table-stays ca4dcec0 50571574231 agents/lead/pr-issue-shield-table-stays.md #514 (switches off; CI requested via the scheduler; merged, main c689f060)
 2026-12-20 issue-shield-kit-on 6d04b8a5 50606304459 agents/lead/pr-issue-shield-kit-on.md #515 (switches ON: press_free, table_stays; CI requested via the scheduler; merged, main cad0ecfd)
 2026-12-20 issue-pearls-room de81e1ff 50614225102 agents/lead/pr-issue-pearls-room.md #517 (room_kinds ON; descend, site_level, look_line off; CI requested via the scheduler; merged, main c2928940)
+2026-12-20 issue-stronghold-corridors 2f6f9f6c 50633554921 agents/lead/pr-issue-stronghold-corridors.md #518 (switches off: search_floor 30, corridor_walks 0; CI requested via the scheduler; merged, main 08f7729c)
