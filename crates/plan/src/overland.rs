@@ -228,6 +228,8 @@ pub fn held_len(len: i32, turn: f64, leg_min: i32, hold: f64) -> i32 {
 /// Digs of one filler restock at most, and restocks a run.
 pub const RESTOCK_DIGS: u32 = 96;
 pub const RESTOCKS_MAX: u32 = 12;
+/// How far on the plane a restock's dig may be from the feet (a hand's reach is 4.5).
+pub const RESTOCK_REACH: i32 = 4;
 
 /// Whether a ground cell may be dug for filler: grass or dirt (dug by hand, a dirt each) with
 /// nothing solid or wet over it, a solid block under it (no hole opened into a cave) and no
@@ -244,11 +246,19 @@ pub fn restock_ok(cell: Option<BlockKind>, over: Class, under: Class, wet: bool)
 /// to the feet on the plane. From inside the first pit these are walls on the feet's level, so
 /// each drop lies where the feet can take it (race 50594419531 lane 1: three of six digs from
 /// above ended "Uncollected", the dirt in a pit one under the feet, 320 ticks each).
+/// Only a cell within `RESTOCK_REACH` of the feet on the plane and 2 in height: race
+/// 50630269640 lane 0 was driven 54 blocks off its pit by a creeper and asked for the dig at
+/// (-198, 93, -1657) from (-224, 74, -1610) 38 times, each refused after 300 ticks, to its end.
+/// None in reach ends the restock.
 #[must_use]
 pub fn restock_next(cells: &[Cell], feet: Cell) -> Option<Cell> {
     cells
         .iter()
         .copied()
+        .filter(|c| {
+            (c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2) <= RESTOCK_REACH.pow(2)
+                && (c.1 - feet.1).abs() <= 2
+        })
         .min_by_key(|c| ((c.0 - feet.0).pow(2) + (c.2 - feet.2).pow(2), *c))
 }
 
@@ -1481,5 +1491,9 @@ mod tests {
         assert_eq!(restock_next(&cells, (0, 64, 0)), Some((1, 63, 0)));
         assert_eq!(restock_next(&cells, (-1, 63, 1)), Some((-2, 63, 1)));
         assert_eq!(restock_next(&[], (0, 64, 0)), None);
+        // Driven off the pit: no cell in reach, the restock ends.
+        assert_eq!(restock_next(&[(-198, 93, -1657)], (-224, 74, -1610)), None);
+        assert_eq!(restock_next(&cells, (0, 70, 0)), None);
+        assert_eq!(restock_next(&cells, (9, 64, 0)), None);
     }
 }
