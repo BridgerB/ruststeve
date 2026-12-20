@@ -74,6 +74,15 @@ pub struct StrongholdRules {
     pub frame_chunks: i32,
     pub look_every: u64,
     pub search_y: i32,
+    /// The lowest safe level the search's stairs go to with no stone brick seen (a bound, not
+    /// the stronghold's depth: that is read from the bricks the stairs expose); `search_y` or
+    /// over is off.
+    pub search_floor: i32,
+    /// Walks along the stronghold's open corridors before the tunnels, at most; 0 is off.
+    pub corridor_walks: u32,
+    /// How far a log may be for the search's pickaxes on the surface (`wood_reach`); 24 is
+    /// the trip home's `WOOD_REACH`, as before.
+    pub tools_wood_reach: i32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -107,6 +116,9 @@ impl Default for StrongholdRules {
             frame_chunks: 8,
             look_every: 100,
             search_y: 30,
+            search_floor: 30,
+            corridor_walks: 0,
+            tools_wood_reach: 24,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -137,8 +149,18 @@ pub struct StrongholdState {
     /// The search's spiral legs begun (no frame seen).
     pub spiral: u32,
     pub spiral_target: Option<Cell>,
+    /// The feet cell the spiral leg's tunnel was last asked from, and asks from it in a row.
+    pub spiral_from: Option<(Cell, u32)>,
+    /// Spiral legs left for the next after `LEG_ASKS` asks from one cell.
+    pub legs_left: u32,
     /// The search reached its depth once (the stairs down are never begun again after it).
     pub descended: bool,
+    /// The height the descent ended at (the spiral's level); `None` is `search_y`.
+    pub search_at: Option<i32>,
+    /// The feet's height where the search's stairs began, and whether they ended at the bound
+    /// with no brick seen (the spiral then steps up a level a round).
+    pub search_from: Option<i32>,
+    pub search_bottom: bool,
     /// The way to a known room reached the floor's height once (the tunnel's from there).
     pub at_floor: bool,
     /// Surface walks toward a known room before the stairs.
@@ -160,6 +182,12 @@ pub struct StrongholdState {
     pub junk_places: u32,
     /// Stone bricks broken in reach of the tunnel's end.
     pub wall_breaks: u32,
+    /// Bricks left with the breaks spent (`wall_left`).
+    pub walls_left: u32,
+    /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
+    /// again within `CORRIDOR_MARK`).
+    pub corridor_walks: u32,
+    pub corridor_marks: Vec<Cell>,
     /// The wall step's progress invariant: its brick, the nearest the feet came to it and the
     /// wall steps since with no block gained.
     pub wall_near: Option<(Cell, f64, u32)>,
@@ -357,6 +385,213 @@ pub fn descent_dir(feet: Cell, target: Cell, centre: Cell, approach: i32) -> (i3
     }
 }
 
+/// A spiral leg's tunnel may rise this far over the spiral's level (a portal room's cap is its
+/// floor + 6, `tunnel_toward_capped`), and a leg is reached no farther than this from it in height.
+pub const SPIRAL_OVER: i32 = 6;
+
+/// How far off a log is walked to for wood by hand: the trip home's reach, or the search's own
+/// (`tools_wood_reach`) while the search wants pickaxes (`want` over 0). Races 50611492555 lane
+/// 1 (mountain-portal) and 50609765561 lane 0 (jungle) began the stairs at the fix with 168 and
+/// 175 wooden uses of 270 wanted, no log within 24, no table and under 4 planks; the pickaxes
+/// wore out at y 35 and 41 and neither bot saw the search's level.
+#[must_use]
+pub fn wood_reach(want: i32, trip: i32, search: i32) -> i32 {
+    if want > 0 { trip.max(search) } else { trip }
+}
+
+/// Whether the search makes pickaxes on the surface before its stairs: under the open sky, and
+/// before the first leg; with `on` (the corridor walk on) also after it once no pickaxe use is
+/// left. Race 50609765561 lane 0 (jungle): the pickaxes wore out at y 41 with no table and no
+/// planks, the bot climbed out for wood to (96, 83, -1623) with 0 uses, and the search asked for
+/// stairs down 455 times there (legs begun, so no pickaxes), each held back, to the cap.
+#[must_use]
+pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
+    open_sky && (legs == 0 || (on && uses <= 0))
+}
+
+/// Whether a brick the tunnel ends at is left (refused) instead of aimed at again: the wall
+/// breaks are spent and the corridor walk is on (`on`). Race 50601961264 lane 0 (jungle): with
+/// 4 of 4 broken the search tunnelled 3 steps to a brick at (89, -41, -1629), found it in reach
+/// and unbreakable, tunnelled 3 steps back toward the spiral's leg, and so on: 1,081 tunnel
+/// routes in 12,500 ticks, to the cap.
+#[must_use]
+pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
+    on && broken >= breaks
+}
+
+/// Asks for one spiral leg's tunnel from the same feet cell before the leg is left.
+pub const LEG_ASKS: u32 = 6;
+
+/// Whether a spiral leg is left for the next: its tunnel was asked for more than `LEG_ASKS`
+/// times in a row from one cell and the corridor walk is on (`on`). Race 50623928562 lane 1
+/// (mountain-portal): at (-485, -16, -2402) the leg toward (-480, -16, -2400) was asked for 420
+/// times, each "stairs failed: Boxed after 0 stairs" under a falling block, to the cap.
+#[must_use]
+pub fn leg_left(asks: u32, on: bool) -> bool {
+    on && asks > LEG_ASKS
+}
+
+/// Whether a spiral leg toward `t` is reached at `feet`: within 4 on the plane; with `level`
+/// (the level read from sight) also within `SPIRAL_OVER` of its height. Race 50584521107 lane 3
+/// (mountain-portal): the level was y -39, the first leg's tunnel climbed to the surface and
+/// legs 2 to 8 were "reached" at y 62 to 72, 100 over the level, with nothing seen.
+#[must_use]
+pub fn leg_reached(feet: Cell, t: Cell, level: bool) -> bool {
+    path::octile(feet, t) <= 4.0 && (!level || (feet.1 - t.1).abs() <= SPIRAL_OVER)
+}
+
+/// The search's stairs stay within this of the fix on the plane (`stairs_dir`): the look for
+/// bricks reaches `SEARCH_RADIUS` 24, so half of it keeps the fix's column in sight.
+pub const STAIRS_HOLD: i32 = 12;
+
+/// The heading of the search's stairs leg `legs`: a quarter turn a leg (a spiral staircase);
+/// with `hold` (the level read from sight), straight back toward the fix once the feet are
+/// more than `STAIRS_HOLD` off it on the plane. Race 50583617050 lane 0 went down 27 legs from
+/// y 87, ended 43 off the fix and saw no brick; race 50570884587 lane 2 saw them near the fix.
+/// `again` is how many times in a row the leg was asked for from this same cell (1 the first).
+#[must_use]
+pub fn stairs_dir(feet: Cell, centre: Cell, legs: u32, hold: bool, again: u32) -> (i32, i32) {
+    let mut dir = axis_toward(feet, centre);
+    let off = (feet.0 - centre.0).abs().max((feet.2 - centre.2).abs());
+    if hold && off > STAIRS_HOLD {
+        // Asked again from the same cell (the leg toward the fix cut nothing): a quarter turn
+        // for each time. Race 50619402035 lane 0 (mountain-portal) stood at (-512, 9, -2412) in
+        // a dripstone cave, 16 off the fix, and asked for the leg on (1, 0) 180 times to the cap.
+        for _ in 0..(again.saturating_sub(1) % 4) {
+            dir = quarter(dir);
+        }
+        return dir;
+    }
+    for _ in 0..(legs % 4) {
+        dir = quarter(dir);
+    }
+    dir
+}
+
+/// The lowest the search's stairs go: `search_floor`, never over `search_y`.
+#[must_use]
+pub fn search_floor(rules: &StrongholdRules) -> i32 {
+    rules.search_floor.min(rules.search_y)
+}
+
+/// A brick counts as the stronghold's once it lies this far under where the stairs began (a
+/// ruined portal's stone bricks stand on the surface).
+pub const SIGHT_UNDER: i32 = 8;
+
+/// Why the search's descent ends at a level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LevelWhy {
+    /// The switch off: `search_y`, bricks or none, as before.
+    Fixed,
+    /// A stone brick seen exposed from the stairs.
+    Bricks,
+    /// The lowest safe level with no brick seen on the way down.
+    Bottom,
+}
+
+/// The first stone brick the stairs exposed that is the stronghold's: `SIGHT_UNDER` or more
+/// under `from` (the feet's height where the stairs began).
+#[must_use]
+pub fn brick_under(bricks: &[Cell], from: i32) -> Option<Cell> {
+    bricks.iter().copied().find(|b| b.1 <= from - SIGHT_UNDER)
+}
+
+/// Whether the search's descent ends at `y`, and why. Off (`floor` at `search_y`): at
+/// `search_y`. On: wherever a stronghold brick is seen (`brick_under`), at any depth; with
+/// none, at the bound.
+#[must_use]
+pub fn descent_ends(y: i32, search_y: i32, floor: i32, brick: bool) -> Option<LevelWhy> {
+    if floor >= search_y {
+        return (y <= search_y + 1).then_some(LevelWhy::Fixed);
+    }
+    if brick {
+        return Some(LevelWhy::Bricks);
+    }
+    (y <= floor + 1).then_some(LevelWhy::Bottom)
+}
+
+/// The spiral's next level up after a round with nothing seen: twice the search's sight in
+/// height over `level` (a round sees `SEARCH_HEIGHT` up and down), while that stays
+/// `SIGHT_UNDER` under where the stairs began.
+#[must_use]
+pub fn level_up(level: i32, from: i32) -> Option<i32> {
+    let next = level + 2 * crate::SEARCH_HEIGHT;
+    (next <= from - SIGHT_UNDER).then_some(next)
+}
+
+/// A corridor's floor: the stronghold's own masonry (a cave's stone floor is not one).
+pub fn corridor_floor(k: Option<BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(
+            BlockKind::StoneBricks
+                | BlockKind::MossyStoneBricks
+                | BlockKind::CrackedStoneBricks
+                | BlockKind::ChiseledStoneBricks
+                | BlockKind::InfestedStoneBricks
+                | BlockKind::InfestedMossyStoneBricks
+                | BlockKind::InfestedCrackedStoneBricks
+                | BlockKind::InfestedChiseledStoneBricks
+                | BlockKind::StoneBrickStairs
+                | BlockKind::StoneBrickSlab
+                | BlockKind::SmoothStoneSlab
+                | BlockKind::CobblestoneStairs
+        )
+    )
+}
+
+/// The corridor walk looks this far on the plane and this far up or down for standing cells.
+pub const CORRIDOR_RADIUS: i32 = 14;
+pub const CORRIDOR_HEIGHT: i32 = 5;
+/// A target is this far from the feet at least, and from every mark.
+pub const CORRIDOR_MIN: f64 = 5.0;
+pub const CORRIDOR_MARK: f64 = 5.0;
+/// Targets routed to in one choice at most (a route is a search).
+pub const CORRIDOR_TRIES: usize = 3;
+/// Marks kept (the oldest go first).
+pub const CORRIDOR_MARKS_MAX: usize = 256;
+
+/// Standing cells on stronghold masonry near the feet: two open cells over a corridor floor.
+pub fn corridor_cells(w: &World, feet: Cell) -> Vec<Cell> {
+    let mut out = Vec::new();
+    for dx in -CORRIDOR_RADIUS..=CORRIDOR_RADIUS {
+        for dz in -CORRIDOR_RADIUS..=CORRIDOR_RADIUS {
+            for dy in -CORRIDOR_HEIGHT..=CORRIDOR_HEIGHT {
+                let c = (feet.0 + dx, feet.1 + dy, feet.2 + dz);
+                if corridor_floor(kind(w, (c.0, c.1 - 1, c.2)))
+                    && open(kind(w, c))
+                    && open(kind(w, (c.0, c.1 + 1, c.2)))
+                {
+                    out.push(c);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The corridor walk's targets from the standing cells: `CORRIDOR_MIN` or more from the feet,
+/// `CORRIDOR_MARK` or more from every mark, nearest the feet first (the frontier of what was
+/// walked; ties by cell).
+pub fn corridor_targets(cells: &[Cell], feet: Cell, marks: &[Cell]) -> Vec<Cell> {
+    let far = |a: Cell, b: Cell| {
+        let (dx, dy, dz) = (
+            f64::from(a.0 - b.0),
+            f64::from(a.1 - b.1),
+            f64::from(a.2 - b.2),
+        );
+        (dx * dx + dy * dy + dz * dz).sqrt()
+    };
+    let mut out: Vec<(f64, Cell)> = cells
+        .iter()
+        .filter(|c| far(**c, feet) >= CORRIDOR_MIN)
+        .filter(|c| marks.iter().all(|m| far(**c, *m) >= CORRIDOR_MARK))
+        .map(|c| (far(*c, feet), *c))
+        .collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    out.into_iter().map(|(_, c)| c).collect()
+}
+
 /// The search spiral's leg `n` from `centre` at height `y`: a square spiral east, south, west,
 /// north, each pair of legs `step` longer. Pure.
 pub fn spiral_point(centre: Cell, n: u32, first: i32, step: i32) -> Cell {
@@ -427,13 +662,18 @@ impl Plan {
         feet: Cell,
         tick: u64,
     ) -> Option<Task> {
-        if self.stronghold.legs > 0 || !world::stage::open_sky(w) {
+        let uses = crate::endermen::pickaxe_uses_left(w);
+        if !tools_step(
+            self.stronghold.legs,
+            uses,
+            world::stage::open_sky(w),
+            rules.corridor_walks > 0,
+        ) {
             self.stronghold.tools_want = 0;
             return None;
         }
-        let want = search_uses(feet.1, rules.search_y);
+        let want = search_uses(feet.1, search_floor(rules));
         self.stronghold.tools_want = want;
-        let uses = crate::endermen::pickaxe_uses_left(w);
         let t = self.home_surface_tools(w, tick);
         if t.is_some() && !self.stronghold.tools_noted {
             self.stronghold.tools_noted = true;
@@ -443,7 +683,7 @@ impl Plan {
                 format!(
                     "the stairs down from y {} to {} on the surface by the fix; {}",
                     feet.1,
-                    rules.search_y,
+                    search_floor(rules),
                     self.stronghold_state(w)
                 ),
             );
@@ -892,6 +1132,81 @@ impl Plan {
 
     /// No frame seen, the overland arrived at the fix: stairs down at the fix to `search_y`, then
     /// a spiral of tunnel legs toward stone bricks seen exposed, else the spiral's next point.
+    /// Inside the stronghold the search walks its open corridors before it tunnels: to the
+    /// nearest standing cell on masonry not yet stood at or aimed for, with a route (race
+    /// 50570884587 lane 2 broke in at y -39 and stood idle at a corridor junction, its tunnel
+    /// routes "0 steps", the 12 frames within 64 never seen). `corridor_walks` at most; the
+    /// frames are looked for at every look as before.
+    fn corridor_walk(
+        &mut self,
+        w: &World,
+        rules: &StrongholdRules,
+        feet: Cell,
+        tick: u64,
+    ) -> Option<Task> {
+        if self.stronghold.corridor_walks >= rules.corridor_walks {
+            return None;
+        }
+        let cells = corridor_cells(w, feet);
+        if cells.is_empty() {
+            return None;
+        }
+        self.corridor_mark(feet);
+        let targets = corridor_targets(&cells, feet, &self.stronghold.corridor_marks);
+        let seen = targets.len();
+        for t in targets.into_iter().take(CORRIDOR_TRIES) {
+            self.corridor_mark(t);
+            let mut walk = Walk::new(
+                t,
+                Goal::Near {
+                    pos: t,
+                    range: crate::walk::GOAL_RANGE,
+                },
+                Arrive::Goal,
+                tick,
+            );
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.stronghold.corridor_walks += 1;
+                self.note(
+                    tick,
+                    format!(
+                        "stronghold corridor walk {} to {t:?}",
+                        self.stronghold.corridor_walks
+                    ),
+                    format!(
+                        "no frame seen; {seen} standing cells on masonry not walked yet, {} \
+                         marks; {}",
+                        self.stronghold.corridor_marks.len(),
+                        self.stronghold_state(w)
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        if seen > 0 {
+            self.note(
+                tick,
+                "stronghold corridor walk has no way".to_owned(),
+                format!(
+                    "{seen} standing cells on masonry not walked yet, none of the nearest \
+                     {CORRIDOR_TRIES} with a route; the bricks and the spiral from here"
+                ),
+            );
+        }
+        None
+    }
+
+    fn corridor_mark(&mut self, c: Cell) {
+        let marks = &mut self.stronghold.corridor_marks;
+        if !marks.contains(&c) {
+            if marks.len() >= CORRIDOR_MARKS_MAX {
+                marks.remove(0);
+            }
+            marks.push(c);
+        }
+    }
+
     fn stronghold_search(
         &mut self,
         w: &World,
@@ -900,20 +1215,58 @@ impl Plan {
         tick: u64,
     ) -> Option<Task> {
         let [fx, fz] = self.stronghold.at_fix?;
-        let centre = (fx, rules.search_y, fz);
+        let floor = search_floor(rules);
+        // The level comes from what the stairs expose (`search_floor`): the first stronghold
+        // brick seen ends the descent there, at any depth; with none, the bound does.
+        let from = *self.stronghold.search_from.get_or_insert(feet.1);
+        let seen_under = if self.stronghold.descended {
+            None
+        } else {
+            brick_under(
+                &crate::exposed_near(
+                    w,
+                    &[
+                        BlockKind::StoneBricks,
+                        BlockKind::MossyStoneBricks,
+                        BlockKind::CrackedStoneBricks,
+                    ],
+                ),
+                from,
+            )
+        };
+        let ends = if self.stronghold.descended {
+            None
+        } else {
+            descent_ends(feet.1, rules.search_y, floor, seen_under.is_some())
+        };
         // Down once: a spiral leg's tunnel may climb a few blocks over the search's depth, and
         // stairs down again from there went down and up at the wall (race 45689919380 lane 0).
-        if feet.1 <= rules.search_y + 1 && !self.stronghold.descended {
+        if let Some(why) = ends {
             self.stronghold.descended = true;
+            self.stronghold.search_at = (floor < rules.search_y).then_some(feet.1);
+            self.stronghold.search_bottom = why == LevelWhy::Bottom;
+            let said = match (why, seen_under) {
+                (LevelWhy::Bricks, Some(b)) => format!(
+                    "level picked: stone bricks seen at {b:?} from the stairs begun at y {from}"
+                ),
+                (LevelWhy::Bottom, _) => format!(
+                    "level picked: the lowest safe level, no stone brick seen from the stairs \
+                     begun at y {from}; a level up each round"
+                ),
+                (LevelWhy::Fixed | LevelWhy::Bricks, _) => {
+                    "level picked: the search's set level".to_owned()
+                }
+            };
             self.note(
                 tick,
                 format!("stronghold search at depth y {}", feet.1),
                 format!(
-                    "the spiral and the bricks from here; {}",
+                    "{said}; the spiral and the bricks from here; {}",
                     self.stronghold_state(w)
                 ),
             );
         }
+        let centre = (fx, self.stronghold.search_at.unwrap_or(rules.search_y), fz);
         if !self.stronghold.descended {
             if let Some(t) = self.search_tools(w, rules, feet, tick) {
                 return Some(t);
@@ -925,10 +1278,13 @@ impl Plan {
             };
             self.stronghold.leg_from = Some((feet, again));
             self.stronghold.legs += 1;
-            let mut dir = axis_toward(feet, centre);
-            for _ in 0..(self.stronghold.legs % 4) {
-                dir = quarter(dir);
-            }
+            let dir = stairs_dir(
+                feet,
+                centre,
+                self.stronghold.legs,
+                floor < rules.search_y,
+                again,
+            );
             let mut st = Stairs::new(dir, tick);
             st.dry = true;
             self.note(
@@ -939,7 +1295,7 @@ impl Plan {
                 ),
                 format!(
                     "no frame seen at the fix ({fx}, {fz}); down to y {}; {}",
-                    rules.search_y,
+                    floor,
                     self.stronghold_state(w)
                 ),
             );
@@ -955,6 +1311,13 @@ impl Plan {
             ],
         );
         let seen = bricks.len();
+        // The corridors are walked only with masonry in sight (no X-ray: race 50583617050 lane 0
+        // counted 22 standing cells on masonry behind rock with "0 stone bricks seen exposed").
+        if seen > 0
+            && let Some(t) = self.corridor_walk(w, rules, feet, tick)
+        {
+            return Some(t);
+        }
         if let Some(b) = bricks.into_iter().find(|b| !self.refused_now(*b, tick)) {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
             if let Some(t) = self.tunnel_toward(w, b, ("stone bricks", &why), tick) {
@@ -984,6 +1347,47 @@ impl Plan {
                 );
                 return Some(Task::Dig(crate::dig::Dig::new(w, b, tick)));
             }
+            // The breaks spent and the tunnel with no step further: the brick is left, so the
+            // next one or the spiral's leg is not undone by a tunnel back to it.
+            if wall_left(
+                self.stronghold.wall_breaks,
+                rules.wall_breaks,
+                rules.corridor_walks > 0,
+            ) {
+                self.refuse(b, tick);
+                self.stronghold.walls_left += 1;
+                self.note(
+                    tick,
+                    format!("stronghold wall left at {b:?}"),
+                    format!(
+                        "the {} wall breaks are spent and the tunnel ends at it; {} left in the \
+                         run; the next brick or the spiral",
+                        rules.wall_breaks, self.stronghold.walls_left
+                    ),
+                );
+            }
+        }
+        // A round at the bottom with no brick seen: the next level up, a new round.
+        if self.stronghold.spiral >= rules.spiral_legs
+            && self.stronghold.search_bottom
+            && seen == 0
+            && let (Some(level), Some(from)) =
+                (self.stronghold.search_at, self.stronghold.search_from)
+            && let Some(next) = level_up(level, from)
+        {
+            self.stronghold.search_at = Some(next);
+            self.stronghold.spiral = 0;
+            self.stronghold.spiral_target = None;
+            self.note(
+                tick,
+                format!("stronghold search steps up to y {next}"),
+                format!(
+                    "level picked: {} spiral legs at y {level} with no stone brick seen; the \
+                     stairs began at y {from}",
+                    rules.spiral_legs
+                ),
+            );
+            return self.stronghold_search(w, rules, feet, tick);
         }
         if self.stronghold.spiral >= rules.spiral_legs {
             self.note(
@@ -997,8 +1401,33 @@ impl Plan {
             self.stronghold.at_fix = None;
             return None;
         }
+        let asks = match self.stronghold.spiral_from {
+            Some((from, n)) if from == feet => n + 1,
+            _ => 1,
+        };
+        self.stronghold.spiral_from = Some((feet, asks));
+        let left = leg_left(asks, rules.corridor_walks > 0);
+        if left {
+            self.stronghold.spiral_from = Some((feet, 1));
+            self.stronghold.legs_left += 1;
+            self.note(
+                tick,
+                format!("stronghold search leg left at {feet:?}"),
+                format!(
+                    "{LEG_ASKS} tunnels asked for from this cell toward {:?} went nowhere; {} \
+                     legs left in the run; the next leg",
+                    self.stronghold.spiral_target, self.stronghold.legs_left
+                ),
+            );
+        }
         let target = match self.stronghold.spiral_target {
-            Some(t) if path::octile(feet, t) > 4.0 && !self.refused_now(t, tick) => t,
+            Some(t)
+                if !left
+                    && !leg_reached(feet, t, floor < rules.search_y)
+                    && !self.refused_now(t, tick) =>
+            {
+                t
+            }
             Some(_) | None => {
                 let n = self.stronghold.spiral;
                 self.stronghold.spiral += 1;
@@ -1018,7 +1447,20 @@ impl Plan {
             }
         };
         let why = "the stronghold search's spiral".to_owned();
-        if let Some(t) = self.tunnel_toward(w, target, ("the search", &why), tick) {
+        // With the level read from sight the leg's tunnel is topped `SPIRAL_OVER` over it: a
+        // free route climbed to the surface and the legs were walked there.
+        let tunnel = if floor < rules.search_y {
+            self.tunnel_toward_capped(
+                w,
+                target,
+                centre.1 + SPIRAL_OVER,
+                ("the search", &why),
+                tick,
+            )
+        } else {
+            self.tunnel_toward(w, target, ("the search", &why), tick)
+        };
+        if let Some(t) = tunnel {
             return Some(t);
         }
         self.stronghold.spiral_target = None;

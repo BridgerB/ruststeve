@@ -1094,6 +1094,33 @@ look_every = 100
 # No frame seen at the fix: down to y 30 (Q1's jar read; the first ring's strongholds start at
 # y 10 to 40 in this world's measures), then a spiral of 12 tunnel legs from 16, 8 longer a pair.
 search_y = 30
+# The stairs at the fix go on under search_y, as far as this, while no stone brick is seen
+# exposed; the first seen ends the descent and the spiral is made at that height. Race
+# 50560223331 lane 2 arrived at the fix (96, -1632), went down to y 30 and tunnelled 11 spiral
+# legs in 21,000 ticks with "0 stone bricks seen": its recording holds no stone brick within 48
+# of the fix from y 0 to 60 and 22,000 of them, with the 12 portal frames, within 64 under y 0
+# (probes 50567922643, 50568679968). The eye's point is over the stronghold's start, so the
+# shaft at the fix is the likeliest hit. 30 (search_y or over): off, the search as before.
+# -40 keeps the stairs over the deep lava lakes (y -54 and under).
+# The number is only the bound (the lowest safe level), never the stronghold's depth: with it on,
+# a stone brick seen 8 or more under where the stairs began ends the descent at any height (a
+# stronghold sits anywhere from about y -50 to y 40), and with none seen to the bound the spiral
+# is made there, then 24 higher each round (twice the search's sight in height) while that stays
+# under the surface. Each choice is a ledger note ("level picked: ...").
+search_floor = 30
+# Inside the stronghold the search walks the open corridors before it tunnels: to the nearest
+# standing cell on stone-brick masonry not yet stood at or aimed for, with a route, this many
+# walks at most. Race 50570884587 lane 2 (search_floor -40) broke in at y -39 at 57,960 and to
+# the cap tunnelled 686 routes through the masonry, idle at a corridor junction with routes of
+# "0 steps" (probe 50577829284: open corridors, doors and stairs round it), the 12 frames
+# within 64 never seen. 0: off, the search as before. 60 walks of 5 to 14 blocks cover a
+# stronghold's corridors near the start.
+corridor_walks = 0
+# How far off a log may be for the pickaxes the search makes on the surface before its stairs.
+# 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
+# the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
+# about 50 off); both ran out at y 35 and 41. Raised only after a race counts the wood walks.
+tools_wood_reach = 24
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
