@@ -718,3 +718,14 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Copy issue-stronghold-practice-on b7470160 = 98f8190b + the hold-near branch, hold_share = 0.5 (conflicts in goals.toml and overland.rs, both sides kept, the second hold_near key removed, no markers). Not compiled before the race: the race's build is its first check.
 - Race request 1783: mountain-portal 3x1, cap 96000. Count: turns dropped by the hold inside 512 of the fix, ticks from 512 off to arrival (1754 lane 0: about 49,000), "no hut tonight" notes, arrivals (5 of 19 so far).
 - CI 1776 (run 50667114081) still queued on GitHub at 12:30 PM.
+
+## Dec 20, 12:34 PM: 1754 lane 2 read (mountain-portal's start country): bridges through the air; probe 1784
+- Read from the ledger of race 50656613726 lane 2 (rs-l02-b00), leg by leg.
+- 7,220 to 28,200: after eye 1 the bot stood in water at (-6, 62, -724) fetching the eye. 118 legs were refused there in 500 ticks ("a pocket: out of ground where it stands"), each refusal adding a turn, so once the water escape put it ashore it left at -150 degrees and walked out to 488 off before turning back (one night hut on the way). About 20,000 ticks. Cause 2, not fixed yet: a refusal for where the bot stands is counted against the bearing.
+- 30,280: fix 1,605 off (err 75). Straight legs to 991 off by 35,560.
+- 34,720: leg 136 from a ridge at (-78, 121, -1368): "127 cells, 51 to bridge over water" and the bridge was laid at y 110 through the air (-125, 110, -1433 to -1482), filler 148 to 97. At the pier's end every bearing asked 138 to 176 more bridge cells ("bridge refused: too few blocks", 97 held, 32 kept back), the turns ran to -90 and a second pier took filler to 62.
+- After that filler stayed at 24 to 74, legs alternated -150 and +150 and each pair walked it away: 1,014 off at 48,940, 1,623 at 83,500. The hold dropped the turn once (57,200, at 1,281) and never again (held once an excursion).
+- Bridge blocks laid by height: lane 2 410, of them 127 at y 62 (water) and 283 above (65 at y 110, 35 at y 86, 23 at y 82); lane 0 58 at y 67 and 42 at y 88; lane 1 218 at y 62 of 331.
+- Cause: path::Cells::replaceable lets an overland bridge be laid in air at any height (as in the Nether), at 4 a cell. In mountains the search spans valleys with filler instead of walking down, and the bot ends on a pier it cannot leave.
+- Change (off): issue-overland-bridge-air 7d6f8e8d (off main e17c1caf): [overland] bridge_air_drop (0 = off), path::air_floor and Cells::air_drop: a bridge block goes into air only with a cell that is not clear within that many under it. Test a_bridge_in_the_air_needs_ground_near_under_it_when_asked. Probe request 1784. It writes no note of its own (a search filter); its count is the heights of "bridge block laid at" lines.
+- Board at this time: my races 1762, 1767 running; 1783 (mountain-portal, hold_share 0.5) queued; CI 1776 queued on GitHub.

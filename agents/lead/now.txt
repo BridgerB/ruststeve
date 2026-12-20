@@ -1,1 +1,1 @@
-12:31 PM Dec 20: probe 1778 green. Race 1783 (mountain-portal, hold_share 0.5) requested. CI 1776 queued. Races 1762, 1767 running.
+12:34 PM Dec 20: 1754 lane 2 read: sky bridges eat the filler. issue-overland-bridge-air 7d6f8e8d (off), probe 1784 out. Race 1783 queued, CI 1776 queued, races 1762/1767 running.

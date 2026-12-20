@@ -725,3 +725,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At 1776 green: PR from agents/lead/pr-issue-overland-filler.md, ready.txt, director/verified.txt, merge.
 - 1783: if the build fails it is the b7470160 merge (uncompiled); fix and re-request.
 - Next local read while they run: mountain-portal lane 2's start country (1754: 286 walks refused, 245 "no tunnel route").
+
+## HANDOFF Dec 20, 12:34 PM
+- Out: races 1762 (jungle cap 96000, copy 5395f9a7), 1767 (jungle, copy 98f8190b, night_push), 1783 (mountain-portal 3x1 cap 96000, copy b7470160, hold_share 0.5); CI 1776 (issue-overland-filler 3162e96c, run 50667114081); probe 1784 (issue-overland-bridge-air 7d6f8e8d).
+- At 1776 green: PR from agents/lead/pr-issue-overland-filler.md, ready.txt, director/verified.txt, merge.
+- At 1784 green: merge issue-overland-bridge-air into the copy with bridge_air_drop = 3, race mountain-portal 3x1 cap 96000 (after 1783 is read, so the two changes are judged apart if runners allow; else together). Count "bridge block laid at" by height, filler at each leg, legs refused "too few blocks", arrivals.
+- Next change to write (cause 2 of 1754 lane 2): a leg refused "a pocket: out of ground where it stands" while the feet are in water must not add a turn (118 turns in 500 ticks at (-6, 62, -724)).
