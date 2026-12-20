@@ -577,3 +577,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (5:54 AM Dec 20) probe 1688 green (corridors 9bfb75fa).
 - (6:00 AM Dec 20) hut cause read (Home's hut_step; hut_exit's open-side test). Follow-up candidate after 1691: tighten hut_exit.
 - (6:06 AM Dec 20) probe 1690 green (eyes-roof 568d4008).
+
+## HANDOFF Dec 20, 6:40 AM
+- Runs out: 1689 (mountain-portal 2x1, copy 5e6f9edd, run 50630269640, running), 1691 (jungle 3x1, copy 001e18c8, run 50630698473, running), 1699 (probe, corridors 1bdb5151, leg left).
+- 1681 read and journalled: level picked from bricks on mountain-portal (y -16), so the two-world condition is met with 1662 (jungle y -26, y -38).
+- Next: at probe 1699 green, merge 1bdb5151 into the copy (grep conflict markers), then merge main c2928940 into issue-stronghold-corridors, CI (merge-ci), PR body agents/lead/pr-issue-stronghold-corridors.md (ships off; evidence 50615546019 and 50623928562).
+- Then: wall breaks "Uncollected" inside the stronghold; wall-left refusals that expire; read 1689 and 1691 (shut in dig-out notes, eye 1 on every lane).
