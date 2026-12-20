@@ -1,1 +1,1 @@
-3:02 AM Dec 20: copy 67393c7f: bridges up to 96 when the blocks fit (1630's bot refused a 52-block bridge holding 242). Out: 1629 (pearls room), 1647 (jungle), 1651 (mountain, on 67393c7f), probe 1650.
+3:03 AM Dec 20: 1630/1645/1646 messages in, already read. Out: 1629 (pearls room), 1647 (jungle), 1651 (mountain, copy 67393c7f), probe 1650.
