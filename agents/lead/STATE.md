@@ -630,3 +630,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main 08f7729c. Race copy e9733912 (wet_plants on, restock reach, leg left, left kept). Runs out: 1704 (mountain-portal 3x1, running), 1721 (jungle 3x1, run 50641114749, running 897b5607: no restock reach fix), 1723 (probe issue-stairs-edge-step d1b9070a).
 - At 1723 green: merge into the copy with stairs_edge_step = true in the copy's goals.toml only; next mountain-portal race counts "a step steered straight from an edge".
 - Toward main, each needing CI and a race count: issue-stronghold-left-kept 714456c7, issue-overland-filler 2b482f9d, issue-overland-wet-plants 31f7e004, issue-eyes-roof 568d4008, issue-overland-pocket d18886d8.
+
+## HANDOFF Dec 20, 8:28 AM
+- main 08f7729c. Race copy 4c83c5d1 (edge step on, wet_plants on, restock reach, leg left, left kept). Runs out: 1704 (mountain-portal 3x1, copy 4991d31d), 1721 (jungle 3x1, copy 897b5607), 1728 (mountain-portal 2x1, queued; check head_sha when read).
+- Next when read: branches toward main with their counts (each its own CI, off): left-kept 714456c7, filler 2b482f9d, wet-plants 31f7e004, edge-step d1b9070a, eyes-roof 568d4008, pocket d18886d8.

@@ -591,3 +591,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 8:03 AM: probe 1717 green, restock reach in the copy; stairs edge step written
 - Probe 50639633635 green on issue-overland-filler 2b482f9d. Merged into the race copy: issue-stronghold-practice-on e9733912. Race 1721 (jungle 3x1, run 50641114749) had already started on 897b5607, so it has wet_plants on but not the restock reach fix.
 - New branch issue-stairs-edge-step d1b9070a (off main 08f7729c): `stairs::edge_step(on, on_ground, floor_under)`; a step whose walk fails with the body on the ground and nothing solid under the feet's own cell is steered straight (the direct step a routed tunnel already uses). Switch `[home] stairs_edge_step = false` (ships off), set on each Stairs task by the plan; note "stairs: a step steered straight from an edge", counted in `edge_steps`. Test `a_stairs_step_from_an_edge_is_steered_only_when_asked`. Probe 1723 out. Not in the copy yet.
+
+## Dec 20, 8:28 AM: probe 1723 green; edge step on in the copy; mountain-portal race 1728 out
+- Probe 50642650123 green on issue-stairs-edge-step d1b9070a. Merged into the race copy with `stairs_edge_step = true` there only: issue-stronghold-practice-on 4c83c5d1 (no conflict).
+- Request 1728: mountain-portal 2x1 on the copy (cap 96000). Count: "a step steered straight from an edge", "overland filler restock over" after a retreat, arrivals, "leg left".

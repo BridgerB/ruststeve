@@ -1,1 +1,1 @@
-8:03 AM Dec 20: restock reach in the copy; stairs edge step on issue-stairs-edge-step d1b9070a, probe 1723. Out: 1704, 1721, 1723.
+8:28 AM Dec 20: edge step on in copy 4c83c5d1; mountain-portal race 1728 out; 1704 and 1721 running.
