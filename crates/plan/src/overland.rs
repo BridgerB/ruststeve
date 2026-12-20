@@ -44,6 +44,9 @@ pub struct OverlandRules {
     pub bridge_keep: i64,
     pub bridge_max: usize,
     pub bridge_fits: bool,
+    /// A far walk whose search ran out of ground within this many expansions is refused
+    /// (`pocket`); 0: off.
+    pub pocket_expansions: u64,
     pub arrive: f64,
     pub hut_max: u32,
     pub heal_to: f32,
@@ -82,6 +85,7 @@ impl Default for OverlandRules {
             bridge_keep: 32,
             bridge_max: 40,
             bridge_fits: false,
+            pocket_expansions: 0,
             arrive: 24.0,
             hut_max: 24,
             heal_to: 16.0,
@@ -901,13 +905,24 @@ impl Plan {
                 ),
             );
         }
-        if !ok || short || bridges > rules.bridge_max {
+        // In a pocket: the search ran out of ground a few cells from the feet, and
+        // `route_now` still says yes to its one or two cells (an explore's rule), so the walk
+        // began, failed NoPath, and the refusals in a row never reached the tunnel.
+        let pocketed = pocket(walk.route, walk.expanded, rules.pocket_expansions);
+        if !ok || short || bridges > rules.bridge_max || pocketed {
             self.note(
                 tick,
                 format!("overland leg {} walk refused", leg.n),
                 format!(
-                    "{:?}, {bridges} to bridge (at most {}), {} expansions",
-                    walk.route, rules.bridge_max, walk.expanded
+                    "{:?}, {bridges} to bridge (at most {}), {} expansions{}",
+                    walk.route,
+                    rules.bridge_max,
+                    walk.expanded,
+                    if pocketed {
+                        "; a pocket: out of ground where it stands"
+                    } else {
+                        ""
+                    }
                 ),
             );
             // In a hollow with no walk out (race 45747459284 lane 0 fell in at (525, 57, -4) in a
@@ -1311,6 +1326,15 @@ const HUT_JUNK: &[ItemKind] = &[
 /// way (the walk plans round it) or water past `bridge_max`.
 pub const TUNNEL_AFTER: u32 = 2;
 
+/// Whether a far walk's search ended in a pocket: it ran out of ground (`Status::None`: every
+/// cell the bot can stand on from here was tried) within `limit` expansions. Race 50596724443
+/// lane 1: on a peak at (-114, 119, -1379) 288 legs in a row were "by far walk (None, 1 to 4
+/// cells, 2 to 9 expansions)", each failed NoPath at once, and the tunnel that leaves a hollow
+/// (`TUNNEL_AFTER` refusals) was never asked: 16,820 ticks with no progress. 0: never.
+pub fn pocket(route: Option<path::Status>, expanded: u64, limit: u64) -> bool {
+    limit > 0 && route == Some(path::Status::None) && expanded <= limit
+}
+
 /// A far walk that dies within this many expansions is boxed in where it stands.
 pub const ENCLOSED_EXPANSIONS: u64 = 8;
 
@@ -1372,6 +1396,24 @@ mod tests {
         assert!(bridge_fits(50, 32, 18));
         assert!(!bridge_fits(50, 32, 19));
         assert!(bridge_fits(32, 32, 0));
+    }
+
+    #[test]
+    fn a_pocket_is_a_search_out_of_ground_near_the_feet() {
+        use path::Status;
+        assert_eq!(OverlandRules::default().pocket_expansions, 0, "ships off");
+        // Off: never.
+        assert!(!pocket(Some(Status::None), 9, 0));
+        // On: out of ground within the limit, and only that.
+        assert!(pocket(Some(Status::None), 9, 64));
+        assert!(pocket(Some(Status::None), 64, 64));
+        assert!(
+            !pocket(Some(Status::None), 65, 64),
+            "a wide search is no pocket"
+        );
+        assert!(!pocket(Some(Status::Partial), 9, 64), "ended on its budget");
+        assert!(!pocket(Some(Status::Found), 9, 64));
+        assert!(!pocket(None, 0, 64));
     }
 
     #[test]
