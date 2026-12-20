@@ -1,1 +1,1 @@
-9:39 AM Dec 20: step-down on in copy 64be9d9b; jungle race 1743 out; mountain-portal race 1728 running.
+9:40 AM Dec 20: rods leg read (32 stops at iron_kit > nether: long tail, not a kit regression; 2 dead idles with the kit held, 3 starving underground). Races 1728 running, 1743 queued.

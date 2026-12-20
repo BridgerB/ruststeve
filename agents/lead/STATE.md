@@ -659,3 +659,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main ddba926e. Race copy 64be9d9b (search_down 8, stalled stairs, edge step, wet_plants, restock reach, leg left, left kept). Runs out: 1728 (mountain-portal 2x1, copy 4c83c5d1), 1743 (jungle 3x1, queued; check head_sha when read).
 - Next toward main (each its own CI, off): left-kept 23caabfc after 1743, filler 2b482f9d, wet-plants 31f7e004 (1721: 3 of 3 arrived), edge-step d1b9070a, pocket d18886d8. Each needs main ddba926e merged in first.
 - Rods leg next local read: the 8 idle bots at iron_kit > nether in sprint 50622495641.
+
+## HANDOFF Dec 20, 9:40 AM
+- main ddba926e. Race copy 64be9d9b. Runs out: 1728 (mountain-portal 2x1), 1743 (jungle 3x1, queued).
+- Rods leg: the 32 stops at iron_kit > nether are read (journal). Next: why rs-l04-b01 (sprint 50622495641 lane 4) chose nothing from tick 100,640 with the kit held: read the planner's idle path for kit_done bots in crates/plan/src/lib.rs ("chosen before the reserve gate idle"); a why probe on that bot at tick 101,000 if the code does not say.

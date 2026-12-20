@@ -630,3 +630,14 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 9:39 AM: probes 1737 and 1738 green; step-down on in the copy; jungle race 1743 out
 - Probes 50650407481 and 50650414922 both ran issue-stronghold-left-kept 23caabfc and are green. Merged into the race copy with `search_down = 8` there only (goals.toml conflict resolved by script, no markers left): issue-stronghold-practice-on 64be9d9b.
 - Request 1743: jungle 3x1 on the copy (cap 72000). Count: "stronghold search steps down to y", "stairs stalled at", "portal room" notes, stronghold passes; arrivals again (3 of 3 in 1721).
+
+## Dec 20, 9:40 AM: rods leg, local read: the 32 bots that stopped at iron_kit > nether in sprint 50622495641
+- Not a kit regression: the 1 PM sprint of Dec 19 (50533496081, before #515) had the same top causes at this leg (idle 8, zombie 5, spider 2; 41 of 66 through) as this one (idle 8, zombie 4, escape 3; 32 of 64 through).
+- All 32 endings by the case files: no progress 15 (idle 8, stairs 3, escape 3, explore 1); deaths 17 (zombie 4, spider 2, lava 2, skeleton arrow 2, and one each of fall, warden, zombie fire, magma floor, drowning, stray, pillager). A long tail, no single wall.
+- The 8 idle bots, one by one:
+  - rs-l01-b13, rs-l03-b07, rs-l03-b10: underground at y 38, -10, 36 with food 7, 3, 0 ("food look over ... 4 walks, nothing seen", "food: wait at food 0 ... no dig and no stair down until food comes"). Three of eight are the food stock: they went down without enough to eat.
+  - rs-l04-b01: at 100,640 "nether kit held (4 pickaxes and 1 tables held before the portal)", "nether entry: a crafting table carried", then "idle: nothing chosen (aim Race ... kit_done true, 524 pickaxe uses)" for 23,000 ticks on the surface with health 20, food 20. rs-l02-b05: the same dead idle from 130,200 after "bow kit: make (... arrows 8 ... flint 1, gravel 0 (arrows wanted 16))". Two of eight: the planner chooses nothing once a kit row cannot go on, with a fed bot standing on grass.
+  - rs-l04-b06: y 125 on stone, 0 pickaxe uses, "nether kit given up (16 tasks begun for it)", "nether entry: no table", no log walk has a way.
+  - rs-l04-b07: "stairs failed: StepFailed ... the walk from (179, 52, -85) onto (179, 53, -84) failed NoPath (its floor Some(Andesite))": the edge signature of why 1716 (issue-stairs-edge-step).
+  - rs-l04-b10: boxed at (11, 40, -137), water and no floor on every side.
+- Smallest next experiments for this leg, in order: (1) the dead idle with kit_done (find what "nothing chosen" skips for rs-l04-b01: it held the kit and never went for the portal); (2) the food stock row before the descent (3 of 8); (3) the edge step, already written.
