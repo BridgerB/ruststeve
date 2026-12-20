@@ -1063,6 +1063,14 @@ search_y = 30
 # shaft at the fix is the likeliest hit. 30 (search_y or over): off, the search as before.
 # -40 keeps the stairs over the deep lava lakes (y -54 and under).
 search_floor = 30
+# Inside the stronghold the search walks the open corridors before it tunnels: to the nearest
+# standing cell on stone-brick masonry not yet stood at or aimed for, with a route, this many
+# walks at most. Race 50570884587 lane 2 (search_floor -40) broke in at y -39 at 57,960 and to
+# the cap tunnelled 686 routes through the masonry, idle at a corridor junction with routes of
+# "0 steps" (probe 50577829284: open corridors, doors and stairs round it), the 12 frames
+# within 64 never seen. 0: off, the search as before. 60 walks of 5 to 14 blocks cover a
+# stronghold's corridors near the start.
+corridor_walks = 0
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12

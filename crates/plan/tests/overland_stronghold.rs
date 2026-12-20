@@ -852,3 +852,31 @@ fn the_search_descent_goes_on_under_its_level_until_bricks_or_the_floor() {
     };
     assert_eq!(search_floor(&high), 30);
 }
+
+#[test]
+fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
+    use plan::stronghold::{StrongholdRules, corridor_floor, corridor_targets};
+    // Ships off.
+    assert_eq!(StrongholdRules::default().corridor_walks, 0);
+    assert!(corridor_floor(Some(BlockKind::CrackedStoneBricks)));
+    assert!(corridor_floor(Some(BlockKind::StoneBrickStairs)));
+    assert!(!corridor_floor(Some(BlockKind::Stone)));
+    assert!(!corridor_floor(None));
+    // A corridor east from the feet, a cell every block.
+    let feet = (0, -40, 0);
+    let cells: Vec<(i32, i32, i32)> = (0..=14).map(|x| (x, -40, 0)).collect();
+    // Nothing walked: the nearest cell far enough from the feet.
+    assert_eq!(
+        corridor_targets(&cells, feet, &[]).first(),
+        Some(&(5, -40, 0))
+    );
+    // The feet and that target marked: the next is past the mark, never back at it.
+    let marks = [(0, -40, 0), (5, -40, 0)];
+    assert_eq!(
+        corridor_targets(&cells, feet, &marks).first(),
+        Some(&(10, -40, 0))
+    );
+    // All of it marked: nothing left to walk.
+    let all = [(0, -40, 0), (5, -40, 0), (10, -40, 0), (14, -40, 0)];
+    assert!(corridor_targets(&cells, feet, &all).is_empty());
+}

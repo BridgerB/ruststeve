@@ -76,6 +76,8 @@ pub struct StrongholdRules {
     pub search_y: i32,
     /// The lowest the search's stairs go with no stone brick seen; `search_y` or over is off.
     pub search_floor: i32,
+    /// Walks along the stronghold's open corridors before the tunnels, at most; 0 is off.
+    pub corridor_walks: u32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -110,6 +112,7 @@ impl Default for StrongholdRules {
             look_every: 100,
             search_y: 30,
             search_floor: 30,
+            corridor_walks: 0,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -165,6 +168,10 @@ pub struct StrongholdState {
     pub junk_places: u32,
     /// Stone bricks broken in reach of the tunnel's end.
     pub wall_breaks: u32,
+    /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
+    /// again within `CORRIDOR_MARK`).
+    pub corridor_walks: u32,
+    pub corridor_marks: Vec<Cell>,
     /// The wall step's progress invariant: its brick, the nearest the feet came to it and the
     /// wall steps since with no block gained.
     pub wall_near: Option<(Cell, f64, u32)>,
@@ -373,6 +380,79 @@ pub fn search_floor(rules: &StrongholdRules) -> i32 {
 #[must_use]
 pub fn descent_ends(y: i32, search_y: i32, floor: i32, bricks: bool) -> bool {
     y <= floor + 1 || (y <= search_y + 1 && bricks)
+}
+
+/// A corridor's floor: the stronghold's own masonry (a cave's stone floor is not one).
+pub fn corridor_floor(k: Option<BlockKind>) -> bool {
+    matches!(
+        k,
+        Some(
+            BlockKind::StoneBricks
+                | BlockKind::MossyStoneBricks
+                | BlockKind::CrackedStoneBricks
+                | BlockKind::ChiseledStoneBricks
+                | BlockKind::InfestedStoneBricks
+                | BlockKind::InfestedMossyStoneBricks
+                | BlockKind::InfestedCrackedStoneBricks
+                | BlockKind::InfestedChiseledStoneBricks
+                | BlockKind::StoneBrickStairs
+                | BlockKind::StoneBrickSlab
+                | BlockKind::SmoothStoneSlab
+                | BlockKind::CobblestoneStairs
+        )
+    )
+}
+
+/// The corridor walk looks this far on the plane and this far up or down for standing cells.
+pub const CORRIDOR_RADIUS: i32 = 14;
+pub const CORRIDOR_HEIGHT: i32 = 5;
+/// A target is this far from the feet at least, and from every mark.
+pub const CORRIDOR_MIN: f64 = 5.0;
+pub const CORRIDOR_MARK: f64 = 5.0;
+/// Targets routed to in one choice at most (a route is a search).
+pub const CORRIDOR_TRIES: usize = 3;
+/// Marks kept (the oldest go first).
+pub const CORRIDOR_MARKS_MAX: usize = 256;
+
+/// Standing cells on stronghold masonry near the feet: two open cells over a corridor floor.
+pub fn corridor_cells(w: &World, feet: Cell) -> Vec<Cell> {
+    let mut out = Vec::new();
+    for dx in -CORRIDOR_RADIUS..=CORRIDOR_RADIUS {
+        for dz in -CORRIDOR_RADIUS..=CORRIDOR_RADIUS {
+            for dy in -CORRIDOR_HEIGHT..=CORRIDOR_HEIGHT {
+                let c = (feet.0 + dx, feet.1 + dy, feet.2 + dz);
+                if corridor_floor(kind(w, (c.0, c.1 - 1, c.2)))
+                    && open(kind(w, c))
+                    && open(kind(w, (c.0, c.1 + 1, c.2)))
+                {
+                    out.push(c);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The corridor walk's targets from the standing cells: `CORRIDOR_MIN` or more from the feet,
+/// `CORRIDOR_MARK` or more from every mark, nearest the feet first (the frontier of what was
+/// walked; ties by cell).
+pub fn corridor_targets(cells: &[Cell], feet: Cell, marks: &[Cell]) -> Vec<Cell> {
+    let far = |a: Cell, b: Cell| {
+        let (dx, dy, dz) = (
+            f64::from(a.0 - b.0),
+            f64::from(a.1 - b.1),
+            f64::from(a.2 - b.2),
+        );
+        (dx * dx + dy * dy + dz * dz).sqrt()
+    };
+    let mut out: Vec<(f64, Cell)> = cells
+        .iter()
+        .filter(|c| far(**c, feet) >= CORRIDOR_MIN)
+        .filter(|c| marks.iter().all(|m| far(**c, *m) >= CORRIDOR_MARK))
+        .map(|c| (far(*c, feet), *c))
+        .collect();
+    out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    out.into_iter().map(|(_, c)| c).collect()
 }
 
 /// The search spiral's leg `n` from `centre` at height `y`: a square spiral east, south, west,
@@ -910,6 +990,81 @@ impl Plan {
 
     /// No frame seen, the overland arrived at the fix: stairs down at the fix to `search_y`, then
     /// a spiral of tunnel legs toward stone bricks seen exposed, else the spiral's next point.
+    /// Inside the stronghold the search walks its open corridors before it tunnels: to the
+    /// nearest standing cell on masonry not yet stood at or aimed for, with a route (race
+    /// 50570884587 lane 2 broke in at y -39 and stood idle at a corridor junction, its tunnel
+    /// routes "0 steps", the 12 frames within 64 never seen). `corridor_walks` at most; the
+    /// frames are looked for at every look as before.
+    fn corridor_walk(
+        &mut self,
+        w: &World,
+        rules: &StrongholdRules,
+        feet: Cell,
+        tick: u64,
+    ) -> Option<Task> {
+        if self.stronghold.corridor_walks >= rules.corridor_walks {
+            return None;
+        }
+        let cells = corridor_cells(w, feet);
+        if cells.is_empty() {
+            return None;
+        }
+        self.corridor_mark(feet);
+        let targets = corridor_targets(&cells, feet, &self.stronghold.corridor_marks);
+        let seen = targets.len();
+        for t in targets.into_iter().take(CORRIDOR_TRIES) {
+            self.corridor_mark(t);
+            let mut walk = Walk::new(
+                t,
+                Goal::Near {
+                    pos: t,
+                    range: crate::walk::GOAL_RANGE,
+                },
+                Arrive::Goal,
+                tick,
+            );
+            if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                self.walks += 1;
+                self.stronghold.corridor_walks += 1;
+                self.note(
+                    tick,
+                    format!(
+                        "stronghold corridor walk {} to {t:?}",
+                        self.stronghold.corridor_walks
+                    ),
+                    format!(
+                        "no frame seen; {seen} standing cells on masonry not walked yet, {} \
+                         marks; {}",
+                        self.stronghold.corridor_marks.len(),
+                        self.stronghold_state(w)
+                    ),
+                );
+                return Some(Task::Explore(walk));
+            }
+        }
+        if seen > 0 {
+            self.note(
+                tick,
+                "stronghold corridor walk has no way".to_owned(),
+                format!(
+                    "{seen} standing cells on masonry not walked yet, none of the nearest \
+                     {CORRIDOR_TRIES} with a route; the bricks and the spiral from here"
+                ),
+            );
+        }
+        None
+    }
+
+    fn corridor_mark(&mut self, c: Cell) {
+        let marks = &mut self.stronghold.corridor_marks;
+        if !marks.contains(&c) {
+            if marks.len() >= CORRIDOR_MARKS_MAX {
+                marks.remove(0);
+            }
+            marks.push(c);
+        }
+    }
+
     fn stronghold_search(
         &mut self,
         w: &World,
@@ -981,6 +1136,9 @@ impl Plan {
                 ),
             );
             return Some(Task::Stairs(Box::new(st)));
+        }
+        if let Some(t) = self.corridor_walk(w, rules, feet, tick) {
+            return Some(t);
         }
         // Stone bricks seen exposed: the stronghold's walls; tunnel to the nearest.
         let bricks = crate::exposed_near(
