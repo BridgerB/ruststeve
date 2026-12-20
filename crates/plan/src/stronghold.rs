@@ -89,6 +89,10 @@ pub struct StrongholdRules {
     /// After the spiral's first ring at a level picked from bricks, the search steps this far
     /// down (never under `search_floor`) and makes the ring again (`level_down`). 0: off.
     pub search_down: i32,
+    /// Search stairs stalled at one cell past twice `descent_stalls` (the tunnel's own way
+    /// down went nowhere too) take a level tunnel this far to a side and begin again
+    /// (`sidestep_due`), `SIDESTEPS` a run at most. 0: off.
+    pub search_sidestep: i32,
     pub nook_max: u32,
     pub descent_stalls: u32,
     pub wall_breaks: u32,
@@ -126,6 +130,7 @@ impl Default for StrongholdRules {
             spiral_step: 8,
             spiral_legs: 12,
             search_down: 0,
+            search_sidestep: 0,
             nook_max: 24,
             descent_stalls: 4,
             wall_breaks: 4,
@@ -192,6 +197,9 @@ pub struct StrongholdState {
     pub left_at: Vec<Cell>,
     /// Times the search's stairs stalled at one cell and the tunnel took the way down.
     pub stairs_stalls: u32,
+    /// The sidestep in hand (its target and the cell it left), and sidesteps begun in the run.
+    pub sidestep_to: Option<(Cell, Cell)>,
+    pub sidesteps: u32,
     /// The corridor walk: walks begun, and the cells stood at or aimed for (never aimed for
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
@@ -435,6 +443,32 @@ pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
 #[must_use]
 pub fn stairs_stalled(again: u32, stalls: u32, on: bool) -> bool {
     on && again > stalls
+}
+
+/// Sidesteps of the search's stairs a run at most: one to each side.
+pub const SIDESTEPS: u32 = 4;
+
+/// Is a sidestep due: asked for (`step` over 0), under `SIDESTEPS` done, and more looks from
+/// the one cell than twice `stalls`: the stairs' round of headings and as many looks again of
+/// the tunnel's own way down moved the feet nowhere. Race 50679958333 lane 1 (mountain-portal)
+/// stood at (-511, 14, -2404) one block over a dripstone cavern open to under y 10 (probe
+/// 50692135029), 25 looks, and was taken 76 blocks back up by the plain log walk.
+#[must_use]
+pub fn sidestep_due(again: u32, stalls: u32, step: i32, done: u32) -> bool {
+    step > 0 && done < SIDESTEPS && again > stalls.saturating_mul(2)
+}
+
+/// The side a sidestep goes to: away from the search's centre on the longer axis first (the
+/// stairs head for the centre, so the cavern is that way), then a quarter turn each time.
+#[must_use]
+pub fn sidestep_dir(feet: Cell, centre: Cell, done: u32) -> (i32, i32) {
+    let (dx, dz) = (feet.0 - centre.0, feet.2 - centre.2);
+    let first = if dx.abs() >= dz.abs() {
+        (if dx >= 0 { 1 } else { -1 }, 0)
+    } else {
+        (0, if dz >= 0 { 1 } else { -1 })
+    };
+    (0..done % 4).fold(first, |(x, z), _| (-z, x))
 }
 
 /// Bricks left that are kept (never aimed at again), the oldest forgotten first.
@@ -1325,6 +1359,53 @@ impl Plan {
                 Some(_) | None => 1,
             };
             self.stronghold.leg_from = Some((feet, again));
+            // A sidestep in hand: its level tunnel until the feet are within 2 of its end or the
+            // tunnel has no step; one due begins here.
+            if let Some((to, _)) = self.stronghold.sidestep_to {
+                let near = (to.0 - feet.0).abs().max((to.2 - feet.2).abs()) <= 2;
+                let why = "the search's stairs begin again clear of the cavern";
+                match (!near)
+                    .then(|| self.tunnel_toward(w, to, ("the sidestep", why), tick))
+                    .flatten()
+                {
+                    Some(t) => return Some(t),
+                    None => {
+                        self.stronghold.sidestep_to = None;
+                        self.stronghold.leg_from = None;
+                    }
+                }
+            } else if sidestep_due(
+                again,
+                rules.descent_stalls,
+                rules.search_sidestep,
+                self.stronghold.sidesteps,
+            ) {
+                let (dx, dz) = sidestep_dir(feet, centre, self.stronghold.sidesteps);
+                let to = (
+                    feet.0 + dx * rules.search_sidestep,
+                    feet.1,
+                    feet.2 + dz * rules.search_sidestep,
+                );
+                self.stronghold.sidesteps += 1;
+                self.stronghold.sidestep_to = Some((to, feet));
+                self.note(
+                    tick,
+                    format!("stronghold search stairs sidestep to {to:?}"),
+                    format!(
+                        "{} looks from {feet:?} moved the feet nowhere, the stairs and the \
+                         tunnel's way down both: a level tunnel {} to the side ({dx}, {dz}), \
+                         then the stairs again; sidestep {} of {SIDESTEPS}",
+                        again - 1,
+                        rules.search_sidestep,
+                        self.stronghold.sidesteps
+                    ),
+                );
+                let why = "the search's stairs begin again clear of the cavern";
+                if let Some(t) = self.tunnel_toward(w, to, ("the sidestep", why), tick) {
+                    return Some(t);
+                }
+                self.stronghold.sidestep_to = None;
+            }
             if stairs_stalled(again, rules.descent_stalls, rules.corridor_walks > 0) {
                 let down = (fx, floor, fz);
                 let why = format!(
