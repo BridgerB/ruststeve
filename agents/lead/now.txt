@@ -1,1 +1,1 @@
-lead 12:47 AM: rods pair at 6 an arm: ON 4 in the Nether, 3 with a shield, 0 kits given up; OFF 3 in, 0 shields, 2 given up; third-world pair 1617/1618 for 8; 1599 jungle running, 1607, 1612 queued
+lead 12:48 AM: 1599 jungle in flight: filler restock fires (58->67 in 9 digs) but half its drops stay in the pit (Uncollected, 320 ticks each) -> fix after the read; rods third-world pair 1617/1618 queued; 1607, 1612 running
