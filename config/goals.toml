@@ -1414,6 +1414,11 @@ roof_digs = 0
 # 50528246690 lane 2 dug the "roof" of its own shaft at y 43 to 45, 35 from the fix. With nothing
 # to dig in reach (vines, a canopy: lane 3 of that race) the bot walks to open sky instead.
 roof_min_y = 60
+# The first throw's walk to the open side takes a dry point over a wet one. Race 50560223331
+# lanes 1 and 3: the most open point 16 out lay in a pool at (-93, 63, -166); each throw begun
+# there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
+# Off: the most open point, wet or dry.
+open_dry = false
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to

@@ -80,6 +80,10 @@ pub struct EyeRules {
     /// none).
     pub roof_digs: u32,
     pub roof_min_y: i32,
+    /// The open-side walk takes a dry point over a wet one (water at the point's feet or the two
+    /// cells under them).
+    #[serde(default)]
+    pub open_dry: bool,
 }
 
 impl Default for EyeRules {
@@ -134,6 +138,7 @@ impl Default for EyeRules {
             note_every: 600,
             roof_digs: 0,
             roof_min_y: 60,
+            open_dry: false,
         }
     }
 }
@@ -712,6 +717,7 @@ pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
             ];
             let p = path::feet_cell(at);
             (
+                rules.open_dry && open_wet(w, p),
                 ring_blocked(w, at, rules).len(),
                 trees_around(w, p, rules.first_clear, rules).len(),
                 i,
@@ -719,7 +725,16 @@ pub fn open_side(w: &World, feet: [f64; 3], rules: &EyeRules) -> path::Cell {
             )
         })
         .min()
-        .map_or(c, |(_, _, _, p)| p)
+        .map_or(c, |(_, _, _, _, p)| p)
+}
+
+/// Whether a walk's point stands in or on water: its feet cell or one of the two under it is
+/// water. Race 50560223331 lanes 1 and 3: the most open point 16 out was a pool, every throw was
+/// begun afloat and cut by the swim out, twelve walks over.
+pub fn open_wet(w: &World, p: path::Cell) -> bool {
+    (0..=2).any(|d| {
+        w.block_at(world::BlockPos::new(p.0, p.1 - d, p.2)) == Some(data::BlockKind::Water)
+    })
 }
 
 /// Where a throw stands.

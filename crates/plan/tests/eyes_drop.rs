@@ -251,3 +251,25 @@ fn a_roof_over_the_head_is_found_for_the_dig() {
     assert_eq!(roof_over(&w, feet), None);
     assert_eq!(EyeRules::default().roof_digs, 0);
 }
+
+#[test]
+fn the_open_side_walk_takes_a_dry_point_over_a_pool() {
+    // Leaves to the east: the walk goes to a side with none near.
+    let mut w = plain();
+    for (x, z) in [(12, 8), (13, 9), (14, 12), (12, 12), (20, 8), (22, 14)] {
+        set(&mut w, (x, 67, z), BlockKind::OakLeaves);
+    }
+    let off = EyeRules::default();
+    let to = open_side(&w, FEET, &off);
+    // That point becomes a pool: off, it is still taken; on, another, dry one is.
+    set(&mut w, (to.0, to.1 - 1, to.2), BlockKind::Water);
+    assert!(plan::eyes::open_wet(&w, to));
+    assert_eq!(open_side(&w, FEET, &off), to);
+    let on = EyeRules {
+        open_dry: true,
+        ..EyeRules::default()
+    };
+    let dry = open_side(&w, FEET, &on);
+    assert_ne!(dry, to);
+    assert!(!plan::eyes::open_wet(&w, dry), "{dry:?}");
+}
