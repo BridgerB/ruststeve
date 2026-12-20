@@ -1,1 +1,1 @@
-10:26 AM Dec 20: PR #523 merged (main e17c1caf), wet_plants, off. Running: 1743, 1754; probe 1756.
+10:42 AM Dec 20: restock's dirt keep in copy 5395f9a7; jungle race 1759 out. Running: 1743, 1754.

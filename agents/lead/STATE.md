@@ -685,3 +685,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 10:26 AM
 - main e17c1caf (PR #523 merged). Race copy a2006ea4. Runs out: 1743 (jungle 3x1), 1754 (mountain-portal 3x1), 1756 (probe issue-overland-filler 0a61c70d).
 - Next toward main (each: merge main e17c1caf in, CI, off): left-kept 23caabfc (after 1743), filler 0a61c70d (after 1756 and a race), edge-step d1b9070a, pocket d18886d8, portal-way-back 6ace72c5 (waits on a snapshot start).
+
+## HANDOFF Dec 20, 10:42 AM
+- main e17c1caf. Race copy 5395f9a7 (the restock's dirt kept by the filler_restock context). Runs out: 1743 (jungle 3x1, copy 64be9d9b), 1754 (mountain-portal 3x1, copy a2006ea4), 1759 (jungle 2x1, copy 5395f9a7; check head_sha when read).
+- Next toward main (each: merge main e17c1caf in, CI, off): left-kept 23caabfc (after 1743), filler 0a61c70d (after 1759), edge-step d1b9070a, pocket d18886d8, portal-way-back 6ace72c5 (waits on the manager's answer in ask.txt).
+- Rods leg next local read: the food stock before the descent (3 of 8 idle bots starving underground in sprint 50622495641).

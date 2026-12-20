@@ -668,3 +668,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 10:26 AM: PR #523 merged (overland legs read seagrass and kelp as water, off)
 - CI 1750 (run 50655293295) green on issue-overland-wet-plants c56c0e52. PR #523 opened and merged: main e17c1caf. Ships off (`[overland] wet_plants = false`). Not turned on: 3 bots on a copy with other switches is not a pair.
+
+## Dec 20, 10:42 AM: probe 1756 green; the restock's dirt keep is in the copy; jungle race 1759 out
+- Probe 50656621341 green on issue-overland-filler 0a61c70d (plan and results: clippy and tests). On the copy the dead dirt row is deleted and the branch merged in: issue-stronghold-practice-on 5395f9a7 (no conflict; filler_min 104, filler_to 160, so the filler_restock context holds while the stronghold is the aim).
+- Request 1759: jungle 2x1 on the copy (cap 72000). Count: "drop Dirt" against restock digs, and blocks kept a restock ("restock over (N held (from M), D digs ...)"); in 1728 lane 1 it was 41 digs for +17.
