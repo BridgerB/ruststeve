@@ -1,1 +1,1 @@
-4:12 AM Dec 20: probe 1666 green; 1669 (jungle 2x1, copy fa2cde2a) requested. Out: 1651 (mountain, a bot at the fix), 1662 (jungle 3x1), 1669.
+4:30 AM Dec 20: 1651 read: mountain bot arrived but ran out of pickaxes at y 35 (same as jungle 1647). Fix 1eb2bd97 (wood reach before the stairs), copy e0b4a4b3. Out: 1662, 1669 (jungle), new mountain race + probe queued.
