@@ -789,3 +789,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 2:37 PM: probe 1806 green (restock ticks are not walking); copy 24155f8f
 - Run 50681896997 green on issue-overland-restock-mark b16b1eff. Merged into the copy (clean): issue-stronghold-practice-on 24155f8f. Races 1797 and 1798 began on b1244dce and do not have it.
 - Its CI (7 jobs) waits: I hold 11 jobs with the sprint running, 13 is the bound. Request it when 1797 or 1798 ends.
+
+## Dec 20, 2:43 PM: probe 1810 green (shaft into the sky, off); copy 7f20d27b
+- Run 50682749899 green on issue-arrival-shaft-sky 5e7d1ab5. Merged into the copy (clean) with shaft_sky_rises = 4: issue-stronghold-practice-on 7f20d27b. Not compiled as a merge; the next copy race's build is its check (both merges since b1244dce were clean).

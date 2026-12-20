@@ -1,1 +1,1 @@
-2:37 PM Dec 20: probe 1806 green; copy 24155f8f. Out: races 1797, 1798, 1804; probe 1810. restock-mark CI when jobs free.
+2:43 PM Dec 20: probe 1810 green; copy 7f20d27b. Out: races 1797, 1798, 1804. restock-mark CI when jobs free.
