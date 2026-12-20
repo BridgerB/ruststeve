@@ -1,1 +1,1 @@
-2:02 AM Dec 20: 1618 final = as read. Running: 1622 (jungle), 1630 (mountain). Queued: CI 1637 (kit on), 1629 (pearls room).
+2:26 AM Dec 20: PR #515 merged (main cad0ecfd): kit switches ON. Running: 1622 (jungle), 1630 (mountain). Queued: 1629 (pearls room).

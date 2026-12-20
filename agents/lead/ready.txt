@@ -10,3 +10,4 @@
 2026-12-19 issue-hole-cells 1a7e8a23 50473015937 agents/lead/pr-issue-hole-cells.md Part of #509 (switch off; CI requested via the scheduler; merged, main 4c53ec21)
 2026-12-19 issue-travel-dimension 1de06759 50479207735 agents/lead/pr-issue-travel-dimension.md Part of #510 (switch off; CI requested via the scheduler; merged, main d7e36bff)
 2026-12-19 issue-shield-table-stays ca4dcec0 50571574231 agents/lead/pr-issue-shield-table-stays.md #514 (switches off; CI requested via the scheduler; merged, main c689f060)
+2026-12-20 issue-shield-kit-on 6d04b8a5 50606304459 agents/lead/pr-issue-shield-kit-on.md #515 (switches ON: press_free, table_stays; CI requested via the scheduler; merged, main cad0ecfd)

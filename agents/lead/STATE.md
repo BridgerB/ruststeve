@@ -552,3 +552,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (1:55 AM Dec 20) NEXT on CI 1637 green: gh pr create for issue-shield-kit-on (body agents/lead/pr-issue-shield-kit-on.md), merge, ready.txt line, director/verified.txt line 'issue-shield-kit-on 6d04b8a5'. Then merge main into the race copies.
 - (2:00 AM Dec 20) 1622 in flight read; at its finish read lane 1's open-sky walks first.
 - (2:02 AM Dec 20) 1618 final confirmed; 1630 running as run 50604551487.
+- (2:26 AM Dec 20) main = cad0ecfd (#515, kit switches on). Rods leg NEXT: read the 5 AM sprint's shield-at-entry and kit-given-up counts; next rods candidate is the food stock row.
