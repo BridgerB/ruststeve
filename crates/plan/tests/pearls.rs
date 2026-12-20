@@ -1146,3 +1146,12 @@ fn a_site_is_scored_by_the_endermen_on_its_own_level() {
     assert_eq!(pearls::sightings_level(&seen[..2], o), None);
     assert!(!PearlRules::default().site_level);
 }
+
+#[test]
+fn the_level_rule_gives_way_after_its_no_ways() {
+    use plan::pearls::{LEVEL_FAILS_MAX, level_asked};
+    assert!(level_asked(true, 0));
+    assert!(level_asked(true, LEVEL_FAILS_MAX - 1));
+    assert!(!level_asked(true, LEVEL_FAILS_MAX));
+    assert!(!level_asked(false, 0));
+}

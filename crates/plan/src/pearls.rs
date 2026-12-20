@@ -337,6 +337,15 @@ pub fn supply_anchors(
 pub const LEVEL_NEAR: f64 = 3.0;
 /// Sightings within reach before they name a level.
 pub const LEVEL_MIN: usize = 3;
+/// "No way to the burrow" notes on level searches, with no burrow built between, after which the
+/// search is on the feet's level again (race 50554220120 lane 3: the level 84 to 89 named 8
+/// times from y 56, 14 no-ways, no burrow ever built). 6 is two sites of 3 walk tries each.
+pub const LEVEL_FAILS_MAX: u32 = 6;
+
+/// Whether the site search still asks for the endermen's level: on, and under the fails' bound.
+pub fn level_asked(on: bool, fails: u32) -> bool {
+    on && fails < LEVEL_FAILS_MAX
+}
 
 /// The level the endermen seen within 40 of `at` on the plane stand on: the median of their
 /// feet's heights, with `LEVEL_MIN` or more of them. A warped forest has floors some 10 apart
@@ -648,6 +657,9 @@ pub struct PearlState {
     pub level_searches: u32,
     #[serde(default)]
     pub level_noted: Option<u64>,
+    /// No-ways to a burrow since the last one built, while the level rule is on.
+    #[serde(default)]
+    pub level_fails: u32,
     /// The tick a provoke's creepy flag came, until the bot is back in B (noted).
     #[serde(default)]
     pub back_since: Option<u64>,
@@ -2279,6 +2291,7 @@ impl Plan {
         }
         if !self.pearls.built {
             self.pearls.built = true;
+            self.pearls.level_fails = 0;
             self.pearls.since = Some(tick);
             self.note(
                 tick,
@@ -3752,8 +3765,7 @@ impl Plan {
                 .map(|m| (*m, move_dist(self.pearls.moves_no_kill, r.burrow_move)));
             // >>> gen-g4
             let point = self.hunt_point_now(w, &r, tick);
-            let level = r
-                .site_level
+            let level = level_asked(r.site_level, self.pearls.level_fails)
                 .then(|| sightings_level(&seen, Burrow::centre(feet)))
                 .flatten();
             if let Some(l) = level
@@ -4037,6 +4049,16 @@ impl Plan {
                     format!("walk {} of {}", self.pearls.walks, r.walk_tries),
                 );
                 return Some(Task::Explore(walk));
+            }
+            if r.site_level {
+                self.pearls.level_fails += 1;
+                if self.pearls.level_fails == LEVEL_FAILS_MAX {
+                    self.note(
+                        tick,
+                        "site search back on the feet's level".to_owned(),
+                        format!("{LEVEL_FAILS_MAX} no-ways to a burrow with none built between"),
+                    );
+                }
             }
             self.note(
                 tick,
