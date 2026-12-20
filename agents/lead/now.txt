@@ -1,1 +1,1 @@
-5:00 AM Dec 20: out: 1669 (jungle), 1675 + 1681 (mountain-portal, for the level pick on the second world).
+5:39 AM Dec 20: 1669 read 0 of 2 (filler short with long bridges; one bot boxed at the portal). why probe 1686 out for the boxed bot; copy ca2ad643 (bigger restock). Out: 1675, 1681 (mountain), probe 1686.
