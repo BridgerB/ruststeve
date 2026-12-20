@@ -1,1 +1,1 @@
-lead 11:24 PM: FIRST overworld>stronghold pass from a real snapshot (1576 lane 0: 16 corridor walks, portal room found at 62,520, stage portal_room); 3 of 4 never arrive (overland turns); 1599 jungle on the fixed copy queued
+lead 11:23 PM: FIRST overworld>stronghold pass from a real snapshot (1576 lane 0: 16 corridor walks, portal room found at 62,520, stage portal_room); 3 of 4 never arrive (overland turns); 1599 jungle on the fixed copy queued
