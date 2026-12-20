@@ -744,3 +744,10 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: race 1767 (jungle, copy 98f8190b, night_push), race 1783 (mountain-portal 3x1 cap 96000, copy b7470160, hold_share 0.5), probes 1784 (issue-overland-bridge-air 7d6f8e8d) and 1786 (issue-overland-afloat-turn a26eba0a).
 - At 1784 and 1786 green: merge both into the copy (bridge_air_drop = 3, afloat_no_turn = true), one command a step, no markers; race mountain-portal 3x1 cap 96000 and jungle 2x1. Counts as in the 12:3x PM handoff.
 - Not fixed yet: the eye throw's endless wait once its walks are spent under trees (1762 lane 0); the search inside the stronghold's level (1762 lane 1).
+
+## HANDOFF Dec 20, 12:54 PM
+- main = e21f3c7e.
+- Out: race 1783 (mountain-portal 3x1 cap 96000, copy b7470160, hold_share 0.5); probes 1784 (issue-overland-bridge-air 7d6f8e8d), 1786 (issue-overland-afloat-turn a26eba0a), 1790 (issue-eyes-sky-wait 648c3658).
+- At the three probes green: merge all three into the copy issue-stronghold-practice-on (bridge_air_drop = 3, afloat_no_turn = true, sky_wait_max = 1200), one command a step, no markers; race jungle 3x1 and mountain-portal 3x1 (cap 96000). Counts: "bridge block laid at" by height, "overland: no turn while afloat", "under cover, the wait for open sky is over" and whether that throw gives a line, arrivals.
+- night_push: flat on 1 bot (1767 lane 0); one more jungle count, then drop.
+- Not fixed yet: the search inside the stronghold's level (1762 lane 1).

@@ -741,3 +741,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 12:49 PM: CI 1776 green; PR #524 merged (filler restock, off): main e21f3c7e
 - CI run 50667114081 green on issue-overland-filler 3162e96c. PR #524 opened from agents/lead/pr-issue-overland-filler.md and merged: main is e21f3c7e. filler_min = 0 ships it off.
 - New branches (bridge-air 7d6f8e8d, afloat-turn a26eba0a) are off e17c1caf: main merged in before their CI.
+
+## Dec 20, 12:54 PM: 1767 read (jungle, copy 98f8190b, 2x1): 0 of 2; night push flat; the open-sky wait again; probe 1790
+- Race 50664773303 ("cancelled" is its publish step; the lanes are in the release).
+- Lane 0: "overland: no hut tonight, the fix is near" fired 4 times (31,180 to 38,640, at 84, 88, 86 and 121 blocks off), then a hut all the same at 40,100 (health 14.7), over at 43,280; arrived 53,360. Earlier jungle arrivals were 44,820 to 52,800, so the push bought nothing here: through the night it stayed 84 to 121 off for 7,500 ticks without closing. Level: the lowest safe (y -39), no brick seen from the stairs begun at y 80, at 62,000; the cap on the stairs.
+- Lane 1: no progress at 44,140: "eye throw 1 (first) waits (no open sky over the feet)" 38 times, at (-170, 63, -227) under the trees, walks spent. The same end as 1762 lane 0: 2 of the last 5 jungle bots.
+- night_push: 1 bot, flat. Not toward main; it stays in the copy for the next jungle race's count and is dropped if flat again.
+- Change (off): issue-eyes-sky-wait 648c3658 (off main e21f3c7e): [eyes] sky_wait_max (0 = off), sky_waived(max, waited, walks_left, day): by day, on the surface, the walks spent and that long waited, the throw is made under the cover (an eye has no collision). Note "under cover, the wait for open sky is over". Test lines in eyes_drop.rs. Probe request 1790.
+- Jungle tally on copies: 32 bots, 16 arrived, 11 with a level from bricks, 2 passed.

@@ -1,1 +1,1 @@
-12:49 PM Dec 20: PR #524 merged (filler restock off), main e21f3c7e. Out: races 1767, 1783; probes 1784, 1786.
+12:54 PM Dec 20: 1767 read (0 of 2; night push flat). issue-eyes-sky-wait 648c3658 (off), probe 1790. Out: race 1783; probes 1784, 1786, 1790.
