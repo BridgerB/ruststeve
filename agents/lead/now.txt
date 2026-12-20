@@ -1,1 +1,1 @@
-9:41 AM Dec 20: rods leg: one bot's dead idle traced to the kit's trip to the surface (kit held, nothing takes it back to the cast). Races 1728 running, 1743 queued.
+10:02 AM Dec 20: dead idle traced (lit portal, no walk back); fix on issue-portal-way-back 6ace72c5, probe 1752. CI 1750 out on wet-plants. Races 1728, 1743 running.

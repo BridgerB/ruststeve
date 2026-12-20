@@ -667,3 +667,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 9:41 AM
 - main ddba926e. Race copy 64be9d9b. Runs out: 1728 (mountain-portal 2x1), 1743 (jungle 3x1).
 - Rods leg next: the dead idle after "nether kit held" on the surface (rs-l04-b01, sprint 50622495641 lane 4, from tick 100,640): read lib.rs near "chosen before the reserve gate" and the cast's site choice; a why probe on that bot at tick 101,000 if needed (`gh run download 50622495641 -n race-50622495641-lane-4`).
+
+## HANDOFF Dec 20, 10:02 AM
+- main ddba926e. Race copy 64be9d9b. Runs out: 1728 (mountain-portal 2x1), 1743 (jungle 3x1, run 50652761986), 1750 (CI issue-overland-wet-plants c56c0e52), 1752 (probe issue-portal-way-back 6ace72c5).
+- At 1750 green: PR from agents/lead/pr-issue-overland-wet-plants.md, ready.txt, verified.txt `issue-overland-wet-plants c56c0e52`, merge.
+- Rods leg: portal_back written (off); its race needs a prewall snapshot start (asked in ask.txt). Next read on that leg: the food stock before the descent (3 of 8 idle bots starving underground).
