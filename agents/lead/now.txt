@@ -1,1 +1,1 @@
-lead 5:55 PM: pearls level rule second cut written (84c3cebd), probe 1530 out; running: 1520 stronghold arm 2; queued: 1527 kit budget firing run 2, 1526 probe
+lead 6:00 PM: running: 1520 stronghold arm 2 (pre-dawn), probes 1526 + 1530 (pearls); queued: 1527 kit budget firing run 2
