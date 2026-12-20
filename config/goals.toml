@@ -1101,16 +1101,12 @@ search_floor = -40
 # "0 steps" (probe 50577829284: open corridors, doors and stairs round it), the 12 frames
 # within 64 never seen. 0: off, the search as before. 60 walks of 5 to 14 blocks cover a
 # stronghold's corridors near the start.
-<<<<<<< HEAD
 corridor_walks = 60
-=======
-corridor_walks = 0
 # How far off a log may be for the pickaxes the search makes on the surface before its stairs.
 # 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
 # about 50 off); both ran out at y 35 and 41. Raised only after a race counts the wood walks.
 tools_wood_reach = 64
->>>>>>> issue-stronghold-corridors
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
