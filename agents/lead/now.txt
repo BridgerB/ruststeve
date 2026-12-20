@@ -1,1 +1,1 @@
-5:48 AM Dec 20: why probe read: the 'canopy' stall is the bot shut in its own night hut. Fix 568d4008 (dig out), copy 001e18c8. Out: 1681, 1689 (mountain), 1691 (jungle), probes 1688, 1690.
+5:54 AM Dec 20: probe 1688 green. Out: 1681, 1689 (mountain), 1691 (jungle), probe 1690.

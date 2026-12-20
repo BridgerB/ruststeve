@@ -574,3 +574,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - (5:44 AM Dec 20) copy head 5e6f9edd; corridors 9bfb75fa (probe 1688 out). 1681 runs head e0b4a4b3 (without the stairs turn). If 1681 shows no level note either, race mountain-portal again on 5e6f9edd with a longer cap (the arrival is at ~50,000 of 72,000; minutes >= cap/1200 + 20).
 - (5:44 AM Dec 20) 1689 = mountain-portal 2x1, 5e6f9edd, cap 96000 out.
 - (5:48 AM Dec 20) copy head 001e18c8; eyes-roof 568d4008 (probe 1690 out). Read in 1691: 'shut in, a wall dug' notes and eye 1 thrown on every lane. Open: which rule builds the hut at the portal and why it is not opened at dawn.
+- (5:54 AM Dec 20) probe 1688 green (corridors 9bfb75fa).
