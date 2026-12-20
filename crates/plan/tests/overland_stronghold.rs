@@ -988,3 +988,19 @@ fn a_spiral_leg_asked_for_from_one_cell_is_left_for_the_next() {
     assert!(!leg_left(LEG_ASKS, true));
     assert!(leg_left(LEG_ASKS + 1, true));
 }
+
+#[test]
+fn a_brick_left_is_kept_once_and_the_oldest_forgotten() {
+    use plan::stronghold::{LEFT_KEPT, keep_left};
+    let mut left = Vec::new();
+    keep_left(&mut left, (1, -16, 2));
+    keep_left(&mut left, (1, -16, 2));
+    assert_eq!(left, vec![(1, -16, 2)]);
+    assert_eq!(LEFT_KEPT, 64);
+    for i in 0..64_i32 {
+        keep_left(&mut left, (100 + i, -16, 2));
+    }
+    assert_eq!(left.len(), LEFT_KEPT);
+    assert!(!left.contains(&(1, -16, 2)));
+    assert!(left.contains(&(100, -16, 2)));
+}
