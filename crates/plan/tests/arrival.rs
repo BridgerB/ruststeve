@@ -141,6 +141,16 @@ fn under_the_sky_with_a_side_to_walk_off_the_shaft_is_out() {
 }
 
 #[test]
+fn a_shaft_under_the_sky_with_no_side_ends_only_when_asked() {
+    assert_eq!(home::HomeRules::default().shaft_sky_rises, 0, "ships off");
+    assert!(!arrival::sky_risen(Some(72), 304, 0), "off: it rises on");
+    assert!(!arrival::sky_risen(None, 304, 4), "the sky not seen yet");
+    assert!(!arrival::sky_risen(Some(72), 75, 4));
+    assert!(arrival::sky_risen(Some(72), 76, 4));
+    assert!(arrival::sky_risen(Some(72), 304, 4));
+}
+
+#[test]
 fn the_climb_from_under_rock_begins_a_shaft_and_digs() {
     let mut w = in_rock();
     w.inventory.slots.insert(36, (ItemKind::IronSword, 1));
