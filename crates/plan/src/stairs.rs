@@ -125,6 +125,12 @@ pub struct Stairs {
     /// began: the portal's own room is open).
     #[serde(default)]
     pub rock: Option<Cell>,
+    /// A step whose walk fails from a block's edge is steered straight (`edge_step`): set by
+    /// the plan from `[home] stairs_edge_step`; counted in `edge_steps`.
+    #[serde(default)]
+    pub edge: bool,
+    #[serde(default)]
+    pub edge_steps: u32,
     /// Steps of a travel tunnel steered straight after their walk failed, and blocks laid: said
     /// in the task's end note.
     #[serde(default)]
@@ -552,6 +558,16 @@ pub fn falls(k: Option<BlockKind>) -> bool {
     })
 }
 
+/// Whether a step whose walk failed is steered straight (forward, a jump for a step up) for
+/// standing on an edge: on the ground with nothing solid under the feet's own cell, so the walk
+/// had no node to start from. Race 50630269640 lane 1 (probe 50639627485): the body at
+/// (117.06, -29.00, -706.43) rested on the deepslate at (116, -30, -707), its cell (117, -29,
+/// -707) over air; the step onto (117, -28, -706) failed NoPath 367 times, to the run's end.
+#[must_use]
+pub fn edge_step(on: bool, on_ground: bool, floor_under: bool) -> bool {
+    on && on_ground && !floor_under
+}
+
 /// One step up from `feet` along `dir`: where the feet go, and the cells opened for it, top
 /// first: the room over the head (to jump), then the step's head and feet. Its floor is the block
 /// ahead at the feet's height (issue 16b).
@@ -582,6 +598,8 @@ impl Stairs {
             from: None,
             dry: false,
             rock: None,
+            edge: false,
+            edge_steps: 0,
             steered: 0,
             laid: 0,
             round_opens: 0,
@@ -1126,6 +1144,18 @@ impl Stairs {
                         *direct = true;
                         *since = tick;
                         self.steered += 1;
+                        (still, None, StairsStatus::Running)
+                    }
+                    (_, TaskStatus::Failed(_))
+                        if edge_step(
+                            self.edge,
+                            body.on_ground,
+                            w.solid(feet.0, feet.1 - 1, feet.2).is_some(),
+                        ) =>
+                    {
+                        *direct = true;
+                        *since = tick;
+                        self.edge_steps += 1;
                         (still, None, StairsStatus::Running)
                     }
                     (_, TaskStatus::Failed(f)) => {

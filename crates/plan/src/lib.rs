@@ -3159,8 +3159,21 @@ impl Plan {
                 return Controls::default();
             }
             Task::Stairs(st) => {
+                st.edge = self.table.as_ref().is_some_and(|t| t.home.stairs_edge_step);
+                let before = st.edge_steps;
                 let (c, act, status) = st.step(w, tick);
+                let edged = (st.edge_steps > before).then_some(st.edge_steps);
                 self.acts.extend(act);
+                if let Some(n) = edged {
+                    self.note(
+                        tick,
+                        "stairs: a step steered straight from an edge".to_owned(),
+                        format!(
+                            "the step's walk failed with nothing under the feet's cell; {n} in \
+                             this staircase"
+                        ),
+                    );
+                }
                 return self.after_stairs(c, status, tick);
             }
             Task::Smelt(sm) => {

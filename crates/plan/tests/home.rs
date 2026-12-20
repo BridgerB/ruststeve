@@ -2014,3 +2014,15 @@ fn boxed_in_a_cave_pocket_the_climb_begins_again_at_the_feet() {
     };
     assert_eq!(s.rock, Some((8, 40, 8)));
 }
+
+#[test]
+fn a_stairs_step_from_an_edge_is_steered_only_when_asked() {
+    use plan::stairs::edge_step;
+    // Ships off.
+    assert!(!home::HomeRules::default().stairs_edge_step);
+    assert!(!edge_step(false, true, false));
+    // On: only on the ground with nothing under the feet's own cell.
+    assert!(edge_step(true, true, false));
+    assert!(!edge_step(true, true, true));
+    assert!(!edge_step(true, false, false));
+}
