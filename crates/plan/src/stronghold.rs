@@ -149,6 +149,10 @@ pub struct StrongholdState {
     /// The search's spiral legs begun (no frame seen).
     pub spiral: u32,
     pub spiral_target: Option<Cell>,
+    /// The feet cell the spiral leg's tunnel was last asked from, and asks from it in a row.
+    pub spiral_from: Option<(Cell, u32)>,
+    /// Spiral legs left for the next after `LEG_ASKS` asks from one cell.
+    pub legs_left: u32,
     /// The search reached its depth once (the stairs down are never begun again after it).
     pub descended: bool,
     /// The height the descent ended at (the spiral's level); `None` is `search_y`.
@@ -413,6 +417,18 @@ pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
 #[must_use]
 pub fn wall_left(broken: u32, breaks: u32, on: bool) -> bool {
     on && broken >= breaks
+}
+
+/// Asks for one spiral leg's tunnel from the same feet cell before the leg is left.
+pub const LEG_ASKS: u32 = 6;
+
+/// Whether a spiral leg is left for the next: its tunnel was asked for more than `LEG_ASKS`
+/// times in a row from one cell and the corridor walk is on (`on`). Race 50623928562 lane 1
+/// (mountain-portal): at (-485, -16, -2402) the leg toward (-480, -16, -2400) was asked for 420
+/// times, each "stairs failed: Boxed after 0 stairs" under a falling block, to the cap.
+#[must_use]
+pub fn leg_left(asks: u32, on: bool) -> bool {
+    on && asks > LEG_ASKS
 }
 
 /// Whether a spiral leg toward `t` is reached at `feet`: within 4 on the plane; with `level`
@@ -1385,9 +1401,30 @@ impl Plan {
             self.stronghold.at_fix = None;
             return None;
         }
+        let asks = match self.stronghold.spiral_from {
+            Some((from, n)) if from == feet => n + 1,
+            _ => 1,
+        };
+        self.stronghold.spiral_from = Some((feet, asks));
+        let left = leg_left(asks, rules.corridor_walks > 0);
+        if left {
+            self.stronghold.spiral_from = Some((feet, 1));
+            self.stronghold.legs_left += 1;
+            self.note(
+                tick,
+                format!("stronghold search leg left at {feet:?}"),
+                format!(
+                    "{LEG_ASKS} tunnels asked for from this cell toward {:?} went nowhere; {} \
+                     legs left in the run; the next leg",
+                    self.stronghold.spiral_target, self.stronghold.legs_left
+                ),
+            );
+        }
         let target = match self.stronghold.spiral_target {
             Some(t)
-                if !leg_reached(feet, t, floor < rules.search_y) && !self.refused_now(t, tick) =>
+                if !left
+                    && !leg_reached(feet, t, floor < rules.search_y)
+                    && !self.refused_now(t, tick) =>
             {
                 t
             }
