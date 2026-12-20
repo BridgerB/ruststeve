@@ -824,3 +824,167 @@ fn a_walk_point_is_reached_at_a_legs_reach() {
     );
     assert_eq!(p.stronghold.at_fix, None);
 }
+
+#[test]
+fn the_search_level_comes_from_the_bricks_the_stairs_expose() {
+    use plan::stronghold::{
+        LevelWhy, SIGHT_UNDER, StrongholdRules, brick_under, descent_ends, level_up, search_floor,
+    };
+    let off = StrongholdRules::default();
+    assert_eq!(search_floor(&off), off.search_y);
+    // Off: the descent ends at search_y, bricks or none, as before.
+    assert_eq!(descent_ends(40, 30, 30, true), None);
+    assert_eq!(descent_ends(31, 30, 30, false), Some(LevelWhy::Fixed));
+    let on = StrongholdRules {
+        search_floor: -40,
+        ..StrongholdRules::default()
+    };
+    let floor = search_floor(&on);
+    assert_eq!(floor, -40);
+    // On: with none seen the stairs go on to the bound, whatever search_y says.
+    assert_eq!(descent_ends(31, 30, floor, false), None);
+    assert_eq!(descent_ends(-10, 30, floor, false), None);
+    assert_eq!(descent_ends(-39, 30, floor, false), Some(LevelWhy::Bottom));
+    // A stronghold brick seen ends them where they are: a deep world and a shallow one.
+    assert_eq!(descent_ends(-10, 30, floor, true), Some(LevelWhy::Bricks));
+    assert_eq!(descent_ends(38, 30, floor, true), Some(LevelWhy::Bricks));
+    // A brick near the surface (a ruined portal) is not the stronghold's; one under it is.
+    let from = 70;
+    let bricks = [(4, 68, 2), (5, 70 - SIGHT_UNDER, 9), (0, 20, 0)];
+    assert_eq!(brick_under(&bricks[..1], from), None);
+    assert_eq!(brick_under(&bricks, from), Some((5, 62, 9)));
+    // Nothing at the bottom: a level up each round, twice the sight, never back to the surface.
+    assert_eq!(level_up(-39, 70), Some(-15));
+    assert_eq!(level_up(-15, 70), Some(9));
+    assert_eq!(level_up(33, 70), Some(57));
+    assert_eq!(level_up(57, 70), None);
+    // A bound over search_y is search_y.
+    let high = StrongholdRules {
+        search_floor: 50,
+        ..StrongholdRules::default()
+    };
+    assert_eq!(search_floor(&high), 30);
+}
+
+#[test]
+fn the_search_reaches_further_for_wood_only_while_it_wants_pickaxes() {
+    use plan::stronghold::{StrongholdRules, wood_reach};
+    assert_eq!(
+        StrongholdRules::default().tools_wood_reach,
+        24,
+        "ships as before"
+    );
+    assert_eq!(wood_reach(0, 24, 64), 24, "the trip home is not changed");
+    assert_eq!(wood_reach(270, 24, 64), 64);
+    assert_eq!(wood_reach(270, 24, 24), 24);
+    assert_eq!(wood_reach(270, 24, 8), 24, "never under the trip's reach");
+}
+
+#[test]
+fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
+    use plan::stronghold::tools_step;
+    // As before: only before the first leg, only under the open sky.
+    assert!(tools_step(0, 17, true, false));
+    assert!(!tools_step(0, 17, false, false));
+    assert!(
+        !tools_step(12, 0, true, false),
+        "off: never after the stairs began"
+    );
+    // On: after the stairs began too, once no use is left.
+    assert!(tools_step(12, 0, true, true));
+    assert!(!tools_step(12, 5, true, true));
+    assert!(!tools_step(12, 0, false, true), "never under ground");
+}
+
+#[test]
+fn a_brick_is_left_once_the_wall_breaks_are_spent() {
+    use plan::stronghold::wall_left;
+    // Off (the corridor walk off): the search as before.
+    assert!(!wall_left(4, 4, false));
+    // On: only with every break spent.
+    assert!(!wall_left(3, 4, true));
+    assert!(wall_left(4, 4, true));
+    assert!(wall_left(5, 4, true));
+}
+
+#[test]
+fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
+    use plan::stronghold::{StrongholdRules, corridor_floor, corridor_targets};
+    // Ships off.
+    assert_eq!(StrongholdRules::default().corridor_walks, 0);
+    assert!(corridor_floor(Some(BlockKind::CrackedStoneBricks)));
+    assert!(corridor_floor(Some(BlockKind::StoneBrickStairs)));
+    assert!(!corridor_floor(Some(BlockKind::Stone)));
+    assert!(!corridor_floor(None));
+    // A corridor east from the feet, a cell every block.
+    let feet = (0, -40, 0);
+    let cells: Vec<(i32, i32, i32)> = (0..=14).map(|x| (x, -40, 0)).collect();
+    // Nothing walked: the nearest cell far enough from the feet.
+    assert_eq!(
+        corridor_targets(&cells, feet, &[]).first(),
+        Some(&(5, -40, 0))
+    );
+    // The feet and that target marked: the next is past the mark, never back at it.
+    let marks = [(0, -40, 0), (5, -40, 0)];
+    assert_eq!(
+        corridor_targets(&cells, feet, &marks).first(),
+        Some(&(10, -40, 0))
+    );
+    // All of it marked: nothing left to walk.
+    let all = [(0, -40, 0), (5, -40, 0), (10, -40, 0), (14, -40, 0)];
+    assert!(corridor_targets(&cells, feet, &all).is_empty());
+}
+
+#[test]
+fn the_search_stairs_head_back_to_the_fix_when_they_drift() {
+    use plan::stronghold::{STAIRS_HOLD, stairs_dir};
+    let fix = (96, 30, -1632);
+    // Near the fix: the spiral's quarter turns, with the hold or without.
+    let near = (90, 60, -1630);
+    assert_eq!(stairs_dir(near, fix, 4, true, 1), (1, 0));
+    assert_ne!(stairs_dir(near, fix, 1, true, 1), (1, 0));
+    assert_eq!(
+        stairs_dir(near, fix, 1, true, 1),
+        stairs_dir(near, fix, 1, false, 1)
+    );
+    // Drifted (race 50583617050 lane 0 at (67, -39, -1600)): straight back, whatever the leg.
+    let far = (67, -39, -1600);
+    assert!((far.0 - fix.0).abs() > STAIRS_HOLD);
+    for legs in 0..4 {
+        assert_eq!(stairs_dir(far, fix, legs, true, 1), (0, -1));
+    }
+    // Without the hold the spiral turns on, as before.
+    assert_ne!(stairs_dir(far, fix, 1, false, 1), (0, -1));
+    // Asked again from the same cell, the held leg turns a quarter each time and comes round.
+    assert_ne!(stairs_dir(far, fix, 1, true, 2), (0, -1));
+    assert_ne!(
+        stairs_dir(far, fix, 1, true, 3),
+        stairs_dir(far, fix, 1, true, 2)
+    );
+    assert_eq!(stairs_dir(far, fix, 1, true, 5), (0, -1));
+}
+
+#[test]
+fn a_spiral_leg_is_reached_at_its_level_not_over_it() {
+    use plan::stronghold::{SPIRAL_OVER, leg_reached};
+    let leg = (-481, -39, -2385);
+    // Race 50584521107 lane 3: on the surface over the leg's point.
+    let over = (-481, 68, -2386);
+    assert!(leg_reached(over, leg, false), "as before, the plane alone");
+    assert!(!leg_reached(over, leg, true));
+    // At the level, within 4 on the plane.
+    assert!(leg_reached((-483, -39 + SPIRAL_OVER, -2385), leg, true));
+    assert!(!leg_reached((-490, -39, -2385), leg, true));
+}
+
+#[test]
+fn a_spiral_leg_asked_for_from_one_cell_is_left_for_the_next() {
+    use plan::stronghold::{LEG_ASKS, leg_left};
+    // Off (the corridor walk off): the leg is asked for as before.
+    assert!(!leg_left(LEG_ASKS + 1, false));
+    assert!(!leg_left(400, false));
+    // On: only past the asks.
+    assert!(!leg_left(1, true));
+    assert!(!leg_left(LEG_ASKS, true));
+    assert!(leg_left(LEG_ASKS + 1, true));
+}

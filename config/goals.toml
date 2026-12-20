@@ -874,6 +874,46 @@ restock_floor_reach = 0
 # hole is the standing cells joined to the feet on their level, this many at most, every cell
 # beside them shut a block up. 4 is a 2 by 2 pit (ours). 1: the single shaft as before.
 hole_cells = 1
+# A walk is begun on any route with a waypoint, a route that ran out of ground included
+# (Walk::route_now). Race 50500168537 (main, the forest snapshot of world
+# fresh-581639776401207150, 6 lanes of 1 bot, cap 72,000) lane 1 began on the dirt bridge it
+# arrived by, at (122, 63, 169), 15 over the forest floor: replan probe 50507843754 gave
+# "None, 0 waypoints" after 266, 266 and 299 nodes to three targets, every cell beside the feet
+# "no floor: air under it". In 72,000 ticks it took 151 sites and refused each after three walks,
+# 346 explores ended NoPath, and no burrow was built; 4 of 6 lanes never built, with 1,419
+# "no way to the burrow" between them. With this on, a site's B (or a forest floor cell) is
+# walked to only on a found route; with none, the hunt goes to it by the travel tunnel (back
+# along what it stands on to rock, down through it, the feet in the cell), held on that one
+# cell until the feet are in it or a ground route is found; walk_tries descents a run at most.
+# false: as before.
+descend = false
+# Sites on the endermen's level: the search's places and each site's score count only endermen
+# seen within 3 of its height, and a chunk's place is its nylium nearest the level most sightings
+# within 40 stand on (race 50539104915: the waits with no line had a median of 3 calm endermen in
+# range, more than 5 above the burrow in 76 of 125; an eye 10 up saw one in 49%). Needs descend
+# for a site on another floor to be reached by tunnel. Off until a paired race.
+site_level = false
+# The line look-out: at O with a calm enderman in range and no line to it from M or O, a step out
+# along a straight standable line (16 headings, look_line_reach at most) to the nearest cell that
+# sees one look_line_min or more off, a stare from there, then back to B as from any look-out.
+# Race 50586088913 (2 bots): 46 waits with no line, a cell on the way to one in range saw it in
+# 32, 25 of them within 8 of O (hence the reach), against 7 provokes; races 50576303984 and
+# 50586088913: 13 fights from B, the bot at 20.0 health after each. 10 is past near_o 8, where
+# the bot holds in B. It gives up look_out_near_min 30 (one hit at M, race 45615781100) for
+# these stares only, with the health at 18 or over. Off until a paired race counts the
+# provokes, the hits taken and the pearls.
+look_line = false
+look_line_reach = 8
+look_line_min = 10.0
+# The room for a pearl: with every main slot full and a pearl on the ground by O, one stack of the
+# first kind here that is held is dropped (one a 40 ticks). The junk drop does not run while the
+# bot stands at the burrow and the keep table has no row for these, so they are never dropped:
+# race 50597271044 lane 1 held 153 furnaces, 35 dripstone blocks, 11 pointed dripstone, 6 nether
+# brick fences and a ladder in a full pack, killed 6 endermen and picked up 0 of the 4 pearls that
+# lay 0.0 to 0.6 from O. No stage after the forest uses any of them. On since Dec 20: race
+# 50607462851 (forest snapshot, 4 bots) made the drop on 2 bots, once each (pointed dripstone), and
+# all 8 pearls that dropped were picked. Empty: off.
+room_kinds = ["pointed_dripstone", "dripstone_block", "nether_brick_fence", "ladder", "furnace"]
 # An angry enderman with no burrow built: issue 17's pocket where the bot stands for this long at
 # most, then the hunt goes on (anger with a target lasts; P4's closed loop held the pocket to the
 # cap).
@@ -1063,6 +1103,33 @@ look_every = 100
 # No frame seen at the fix: down to y 30 (Q1's jar read; the first ring's strongholds start at
 # y 10 to 40 in this world's measures), then a spiral of 12 tunnel legs from 16, 8 longer a pair.
 search_y = 30
+# The stairs at the fix go on under search_y, as far as this, while no stone brick is seen
+# exposed; the first seen ends the descent and the spiral is made at that height. Race
+# 50560223331 lane 2 arrived at the fix (96, -1632), went down to y 30 and tunnelled 11 spiral
+# legs in 21,000 ticks with "0 stone bricks seen": its recording holds no stone brick within 48
+# of the fix from y 0 to 60 and 22,000 of them, with the 12 portal frames, within 64 under y 0
+# (probes 50567922643, 50568679968). The eye's point is over the stronghold's start, so the
+# shaft at the fix is the likeliest hit. 30 (search_y or over): off, the search as before.
+# -40 keeps the stairs over the deep lava lakes (y -54 and under).
+# The number is only the bound (the lowest safe level), never the stronghold's depth: with it on,
+# a stone brick seen 8 or more under where the stairs began ends the descent at any height (a
+# stronghold sits anywhere from about y -50 to y 40), and with none seen to the bound the spiral
+# is made there, then 24 higher each round (twice the search's sight in height) while that stays
+# under the surface. Each choice is a ledger note ("level picked: ...").
+search_floor = 30
+# Inside the stronghold the search walks the open corridors before it tunnels: to the nearest
+# standing cell on stone-brick masonry not yet stood at or aimed for, with a route, this many
+# walks at most. Race 50570884587 lane 2 (search_floor -40) broke in at y -39 at 57,960 and to
+# the cap tunnelled 686 routes through the masonry, idle at a corridor junction with routes of
+# "0 steps" (probe 50577829284: open corridors, doors and stairs round it), the 12 frames
+# within 64 never seen. 0: off, the search as before. 60 walks of 5 to 14 blocks cover a
+# stronghold's corridors near the start.
+corridor_walks = 0
+# How far off a log may be for the pickaxes the search makes on the surface before its stairs.
+# 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
+# the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
+# about 50 off); both ran out at y 35 and 41. Raised only after a race counts the wood walks.
+tools_wood_reach = 24
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
@@ -1408,6 +1475,30 @@ respot = 150.0
 frame_chunks = 8
 # A due throw that waits, or a craft that cannot go on, is noted at most every 600 ticks.
 note_every = 600
+# A throw waits for the open sky over the feet, and nothing opened a roof the bot built itself
+# unless the way home ended by day through its hand-over (arrival.rs ROOF_DIGS). Race 50520294133
+# (main, the jungle overworld snapshot race-50446019020, 5 lanes of 1 bot, cap 72,000): each bot
+# reached the surface at 13,740 to 15,300, built "home: a hut for the night" (8 blocks, "hut
+# closed"), 40 ticks later "home: over, fed on the surface" ended the way home inside it by
+# night, and "eye throw 1 (first) waits (no open sky over the feet)" was noted 40 times a bot
+# over the next 23,400 ticks, through the whole day, to no-progress; 5 of 5, no eye thrown. With
+# this over 0, a due throw that waits on the sky by day digs the lowest block over the head
+# within 3 (not air, not a tree), this many in a run at most. 4 is a hut's roof twice over
+# (ours). 0: none, as before.
+roof_digs = 0
+# The roof rule holds only with the feet at this height or over it (sea level 63 less 3): race
+# 50528246690 lane 2 dug the "roof" of its own shaft at y 43 to 45, 35 from the fix. With nothing
+# to dig in reach (vines, a canopy: lane 3 of that race) the bot walks to open sky instead.
+roof_min_y = 60
+# The first throw's walk to the open side takes a dry point over a wet one. Race 50560223331
+# lanes 1 and 3: the most open point 16 out lay in a pool at (-93, 63, -166); each throw begun
+# there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
+# Off: the most open point, wet or dry.
+open_dry = false
+# max_throws ends the throws only once a fix is held; with no fix, twice the cap may go. The same
+# race's lanes 1 and 3: four throws cut with no reading reached the cap with 0 lines and 13 eyes
+# held, and the planner chose nothing again (no-progress at 40,820). Off: the cap as before.
+cap_needs_fix = false
 # <<< eyes
 # >>> E2 (issue 20c/20d, docs/problems/end-portal.md): the End kit, made on the surface over the
 # portal room before the frames (the plan's 20c), and the portal's numbers. The targets move to
