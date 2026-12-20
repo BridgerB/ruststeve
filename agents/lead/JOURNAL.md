@@ -547,3 +547,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Probe 50631717713 green on 1bdb5151 (leg left). Main c2928940 merged into issue-stronghold-corridors: head 2f6f9f6c, no conflicts. CI request 1701 out (merge-ci). PR body drafted: agents/lead/pr-issue-stronghold-corridors.md (ships off; evidence 50615546019 jungle and 50623928562 mountain-portal).
 - Race copy issue-stronghold-practice-on now 2dd307ab (leg left in, main in). No race on it yet: 1689 and 1691 hold 5 jobs and CI 8.
 - Read the "Uncollected" wall breaks of 1681: the brick is broken each time; the dig then waits about 300 ticks for a drop that lies inside the wall and ends Uncollected. Cost 1,200 ticks for 4 breaks, not a blocker. A wall break that does not wait for its drop is a small later change in dig.rs.
+
+## Dec 20, 7:10 AM: mountain-portal race 1704 out; left bricks kept for the run
+- Request 1704: mountain-portal 3x1 on copy 2dd307ab (cap 96000), to count "stronghold search leg left" notes.
+- New branch issue-stronghold-left-kept 714456c7 (off issue-stronghold-corridors 2f6f9f6c, kept apart so CI 1701's head does not move): `keep_left`, a brick left is kept in the search's state (64 at most) and never picked again, for the 423 repeated "wall left" notes of 1681. Test `a_brick_left_is_kept_once_and_the_oldest_forgotten`. Probe 1705 out. Not in the race copy yet.

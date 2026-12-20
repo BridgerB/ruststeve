@@ -589,3 +589,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - At CI 1701 green: open the PR from agents/lead/pr-issue-stronghold-corridors.md (standing approval, director Dec 18 4:30 AM), ready.txt line, director/verified.txt `issue-stronghold-corridors 2f6f9f6c`, merge.
 - At 1689 or 1691 finishing: read them, then one mountain-portal race on copy 2dd307ab (cap 96000, minutes 100, 2 or 3 lanes) to count "stronghold search leg left" notes.
 - Open: wall-left refusals expire and repeat; "corridor walk has no way" on mountain-portal; wall break waits 300 ticks for its drop; hut_exit open-side test; pearls kill rate; rods: read the 5 AM sprint.
+
+## HANDOFF Dec 20, 7:10 AM
+- Runs out: 1689, 1691 (races on older copies), 1701 (CI corridors 2f6f9f6c), 1704 (mountain-portal 3x1, copy 2dd307ab), 1705 (probe issue-stronghold-left-kept 714456c7).
+- At 1701 green: PR for issue-stronghold-corridors (body drafted), ready.txt, verified.txt, merge. At 1705 green: merge left-kept into the copy for the next race; it goes to main with its own CI after a race counts it.
