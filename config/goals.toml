@@ -1209,7 +1209,7 @@ provides = [["item:crafting_table", 1]]
 # nothing solid under the feet's own cell) is steered straight instead of failing. Race
 # 50630269640 lane 1 (probe 50639627485) asked for one such step 367 times in a cave at y -29
 # and never left it. false: off, as before.
-stairs_edge_step = false
+stairs_edge_step = true
 # Pearls the top-up hunts to before the trip, and its clock from Home's start (Bridger,
 # 2026-11-25: 14 pearls so the 7 rods make 14 eyes, every throw spending issue 20's margin;
 # bounded at 6,000 ticks, five game minutes, as the plan's 19d.1).
