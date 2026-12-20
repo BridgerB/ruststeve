@@ -803,3 +803,11 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - When a race ends (jobs free): run-request ci.yml issue-overland-restock-mark --priority merge-ci; green: PR (body to agents/lead/pr-issue-overland-restock-mark.md), ready.txt, director/verified.txt, merge.
 - After 1797/1798 are read: the next copy races on 7f20d27b (mountain-portal first: count "arrival: shaft over ... out: the sky over the head since", turns that cut a restock's dig (should be 0), then hold_share).
 - Branches green on probes, off, waiting on a race count before CI: issue-overland-bridge-air 7d6f8e8d, issue-overland-afloat-turn a26eba0a, issue-eyes-sky-wait 648c3658, issue-overland-hold-near e3533330, issue-arrival-shaft-sky 5e7d1ab5.
+
+## HANDOFF Dec 20, 3:23 PM
+- main = e21f3c7e. Copy issue-stronghold-practice-on = 7f20d27b. OFF arm branch issue-stronghold-practice-wall4 = e4da0b80 (same, wall_breaks 4; never merge).
+- 1797: 2 of 3 passed overworld > stronghold and reached the portal room (wall_breaks 24).
+- Out: races 1798 (mountain-portal 3x1 cap 96000, ran b1244dce), 1804 (main, lone bots from spawn, food), 1817 (pair ON arm: jungle 6x1, copy 7f20d27b). 13 jobs.
+- When jobs free, in this order: (1) the OFF arm: run-request race.yml issue-stronghold-practice-wall4 ... lanes=8 jungle cap=72000 minutes=85 (8 jobs); (2) run-request ci.yml issue-overland-restock-mark --priority merge-ci.
+- Pair verdict: passes overworld > stronghold an arm, "stronghold wall broken" counts, ticks from the level to the frame. ON better: wall_breaks 24 goes to main with corridor_walks and the level switches it needs (decide which of search_floor / corridor_walks / search_down go on with it; they were proven together).
+- Branches green on probes, off, waiting on counts: issue-overland-bridge-air 7d6f8e8d, issue-overland-afloat-turn a26eba0a (0 firings in 1797), issue-eyes-sky-wait 648c3658 (0 firings), issue-overland-hold-near e3533330, issue-arrival-shaft-sky 5e7d1ab5, issue-overland-night-push 1b651888 (2 of 3 bots with no hut in 1797).

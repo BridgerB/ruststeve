@@ -1,1 +1,1 @@
-3:00 PM Dec 20: 1797 at tick 60,000: 2 of 3 in the portal room (wall_breaks 24). Out: races 1797, 1798, 1804.
+3:23 PM Dec 20: 1797 final: 2 of 3 passed overworld>stronghold and reached the portal room. Pair ON arm 1817 out; OFF arm branch ready (e4da0b80). Out: 1798, 1804, 1817.
