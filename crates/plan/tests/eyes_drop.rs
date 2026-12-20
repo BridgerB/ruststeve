@@ -253,6 +253,23 @@ fn a_roof_over_the_head_is_found_for_the_dig() {
 }
 
 #[test]
+fn a_walk_inside_an_enclosure_is_no_way_out() {
+    use plan::eyes::walk_out;
+    use plan::path::Status;
+    assert!(walk_out(true, Some(Status::Found)));
+    assert!(
+        walk_out(true, Some(Status::Partial)),
+        "ended on its budget: ground to cover"
+    );
+    assert!(
+        !walk_out(true, Some(Status::None)),
+        "out of ground: shut in"
+    );
+    assert!(!walk_out(false, Some(Status::Found)));
+    assert!(!walk_out(false, None));
+}
+
+#[test]
 fn a_throw_gives_the_next_its_walks_and_roof_digs_back() {
     use plan::eyes::throw_resets;
     assert!(!throw_resets(0, 0), "nothing spent, nothing to note");
