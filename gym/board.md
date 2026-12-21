@@ -1,10 +1,10 @@
 # The stage gym's board
 
-Updated Dec 21, 12:19 PM Denver by hal's tracker (no model). 492 gym races read, 13 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 21, 12:25 PM Denver by hal's tracker (no model). 494 gym races read, 13 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
-| iron_kit > nether | real | 71/164 | 43% | 12 | 51280 | Bot stops at nether: the cap in stairs (14; rs-l00-b04 on fresh-697664535910622198, race 50643073116); Bot stops at nether: killed by skeleton (arrow) (13; rs-l02-b00 on cold, race 50535142304); Bot stops at nether: the cap in explore (5; rs-l03-b00 on cold, race 50535142304) |
+| iron_kit > nether | real | 79/180 | 44% | 14 | 51280 | Bot stops at nether: killed by skeleton (arrow) (14; rs-l02-b00 on cold, race 50535142304); Bot stops at nether: the cap in stairs (14; rs-l00-b04 on fresh-697664535910622198, race 50643073116); Bot stops at nether: killed by zombie (5; rs-l01-b00 on cold, race 50535142304) |
 | iron_kit > nether | real (crowd) | 29/102 | 28% | 7 | 52740 | Bot stops at nether: no progress in escape (11; rs-l00-b02 on badlands, race 50417547571); Bot stops at nether: killed by skeleton (arrow) (8; rs-l00-b04 on cold, race 50432236108); Bot stops at nether: killed by zombie (7; rs-l00-b00 on cold, race 50455615418) |
 | nether > fortress | real | 16/96 | 17% | 10 | 11860 | Bot stops at fortress: killed by piglin (12; rs-l02-b00 on cold, race 50575776399); Bot stops at fortress: killed by piglin_brute (11; rs-l01-b00 on cold, race 50532869301); Bot stops at fortress: the cap in stairs (11; rs-l03-b00 on cold, race 50532869301) |
 | nether > fortress | real (crowd) | 22/102 | 22% | 4 | 11460 | Bot stops at fortress: the cap in stairs (16; rs-l00-b01 on badlands, race 50431811062); Bot stops at fortress: killed by magma_cube (11; rs-l00-b02 on badlands, race 50413188020); Bot stops at fortress: killed by piglin (10; rs-l00-b06 on cold, race 50461546607) |
