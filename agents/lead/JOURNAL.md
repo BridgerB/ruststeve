@@ -1538,3 +1538,13 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 21, 7:00 AM: hourly nudge: four races in flight; jungle 2045 asked on c42cdb9c (2 lanes, the 13-job cap)
 - Board: 2020 (1 lane left), 2024, 2036 (begun) running; 2043 queued. 6 runners free, 11 jobs mine. A 2-lane jungle race on the new copy head fits under 13: asked.
+
+## Dec 21, 7:03 AM: 2020 read (rods copy 36dc2836, 4 lone bots from spawn, cap 72000): nether 3 of 4 at 31,040 / 59,700 / 65,040, fortress 2, spawner 0; the stall note names its op
+- Race 50803444095, the plain rows: iron_kit 4 of 4, nether 3 of 4, fortress 2 of 3, spawner 0 of 2, rods 0.
+- lane 1: killed by a spider at about 41,000 before any cast (two creeper retreats in its run; the 2000 crowd's 65 cast cuts by creepers did not show on lone bots: "cut cast" 1 in four lanes).
+- lane 2: lit at 30,740, Nether 31,040, fortress 35,620; 38 search choices in 7,180 ticks, 3 pickaxes broken there; killed by a wither skeleton at 42,800 at health 4.7, on fire, two blazes firing ("dig in: 2 melee foes within 6 … a pillar instead"). It had been under the danger line through the retreat.
+- lane 0: lit at 58,000, fortress 64,180; 34 stairs tasks and 4 walks in its 7,800 ticks there, "no walk to its bricks" 25, pickaxes broken at 68,920 and 71,780; the cap. "3 shooters in range" once.
+- lane 3: lit at 64,080 after a stall. The note at 59,980: "cast stalled (no progress for 1200 ticks; choose again; stood: 79 ops done, at :dig :fall-clear [234 -55 -11] [234 -54 -11] … ; work idle, try 0; no failed try; refill: 57465 station at (236, -53, -9) h 1 with 1 sources, feet (234, -54, -11) / station missed: off its height, no walk to the landing / tunnel level toward (238, -55, -11))". So this stall is not the walk I suspected in cast.rs `reach`: the op is a dig of the cell under the feet ("fall-clear") and the work is idle for 1,200 ticks: an op that is neither done nor begun. Second firing of the note (1992's was "work walk, try 0" at a room dig): two different ops, both with no try counted.
+- Dry wall asked 0, pocket lid 0, NoRoom 0. Dry wall stays 4 asked, 4 lit.
+- First casts on lone bots from spawn on the copy: 30,740, 58,000, 64,080: two of three too late for a rods leg inside 72,000. The time before the cast is still the larger loss from spawn.
+- 12 jobs held (2024 3, 2036 4, 2043 3, 2045 2).
