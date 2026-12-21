@@ -520,6 +520,13 @@ cast_food = 36
 # fourth, 833 "stairs down" refused Boxed and 59 relocations with no walk, to no-progress; sprint
 # 50622495641 l04-b10 and l01-b01 ended the same way beside water.
 pit_stairs_up = true
+# A water bucket used on a block that can hold water (leaves, a slab) puts the water into that
+# block. On: a cast digs such a block behind the cell over a hole before the hole's lava goes in,
+# and its wall op places a block there. Race 50715672268 lane 2 cast at a spruce forest's edge: at
+# tick 20,700 both buckets were empty, the wall at (7, 65, 5) was spruce leaves, no water stood in
+# view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
+# that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
+cast_dry_wall = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

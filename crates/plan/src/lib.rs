@@ -9076,7 +9076,9 @@ impl Plan {
             };
             // Defend's own ranges, for the hold on a feet-level station sight dig (wall 4).
             let cast = match self.table.as_ref() {
-                Some(t) => cast.with_sight_hold(cast::SightHold::of(&t.survival)),
+                Some(t) => cast
+                    .with_sight_hold(cast::SightHold::of(&t.survival))
+                    .with_dry_wall(t.survival.cast_dry_wall),
                 None => cast,
             };
             return Task::Cast(Box::new(cast));

@@ -313,6 +313,9 @@ pub struct Survival {
     /// pit-up: a relocation with no walk, walled in a pit under the open sky, takes stairs up.
     #[serde(default)]
     pub pit_stairs_up: bool,
+    /// dry-wall: a cast digs a water pour's wall that takes water (leaves) before the lava.
+    #[serde(default)]
+    pub cast_dry_wall: bool,
     /// Pieces of meat (raw that cooks, or safe to eat) the race holds before it goes down, hunted
     /// on the stocking clock and then cooked (overworld-leg wall 4). 0: the reserve in points.
     #[serde(default)]
@@ -595,6 +598,7 @@ impl Default for Survival {
             portal_food: 0,
             cast_food: 0,
             pit_stairs_up: false,
+            cast_dry_wall: false,
             meat_stock: 0,
             kit_ingots: 0,
             kit_shields: 0,
@@ -708,6 +712,7 @@ pub struct SurvivalRules {
     pub portal_food: i32,
     pub cast_food: i32,
     pub pit_stairs_up: bool,
+    pub cast_dry_wall: bool,
     pub meat_stock: i32,
     pub kit_ingots: i32,
     pub kit_shields: i32,
@@ -1032,6 +1037,7 @@ impl Table {
                 portal_food: g.survival.portal_food,
                 cast_food: g.survival.cast_food,
                 pit_stairs_up: g.survival.pit_stairs_up,
+                cast_dry_wall: g.survival.cast_dry_wall,
                 meat_stock: g.survival.meat_stock,
                 kit_ingots: g.survival.kit_ingots,
                 kit_shields: g.survival.kit_shields,
