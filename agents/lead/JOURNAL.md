@@ -1070,3 +1070,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Change: issue-stronghold-corridor-tunnel 291a8e59 off main 8b90ff2b, `[stronghold] corridor_tunnels = 0`. With standing cells in view and no walk to the nearest three, tunnel_toward the nearest standing cell (before any brick is broken); the goal is held until the feet are within 5 of it or 1,200 ticks pass. Notes "stronghold corridor tunnel N toward …" and "… over". Pure: corridor_goal_kept, corridor_tunnel_on; test in tests/overland_stronghold.rs. Probe 1905 asked.
 - Not changed yet: the marks still strike off a target before its route is tried (the tunnel's goal is taken before the marks matter); the wall break's choice of the nearest brick.
 - Next: on 1905 green, merge into the copy (issue-stronghold-practice-on d97a1cfd) with corridor_tunnels = 8, probe, race jungle 3x1 cap 72000 once 1886 leaves; count the two notes, corridor walks begun after a tunnel, and wall breaks spent.
+
+## Dec 20, 9:48 PM: probe 1903 green (cast dry wall, off); rods copy 2df86667; probe 1906, race 1907
+- Run 50729041245: clippy clean and the plan tests pass on issue-cast-dry-wall c27b66fe, tests/dry_wall.rs's three among them (the hand-built view does see the leaf wall).
+- Rods copy issue-cast-first-food-on 2df86667 = 32f5311c + c27b66fe with cast_dry_wall = true (conflicts in goals.toml and make.rs were both sides adding a field at one anchor; both kept, fmt clean). 1892 had started on 32f5311c before the push.
+- Probe 1906 on the copy; race 1907: 3 lone bots from spawn seed fresh-133717247670192304, cap 60000. If 1906 shows a compile break, cancel 1907.
+- To count in 1907: "cast: a wall that takes water" (firings), "cast failed: Exposed" against casts begun (1871: 6 of 7 at the first water pour), portals lit, and whether a dug wall is followed by its place op (a "regression" in the cast's text is expected, one a wall).

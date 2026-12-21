@@ -1,1 +1,1 @@
-9:46 PM Dec 20: 1904 read (bot stood in its own shaft under a stronghold room); fix issue-stronghold-corridor-tunnel 291a8e59 off, probe 1905 out. Also out: 1903, 1886, 1892.
+9:48 PM Dec 20: dry-wall probe green; rods copy 2df86667 with it on, probe 1906 and race 1907 out. Also out: 1905 (corridor tunnel), 1886, 1892.

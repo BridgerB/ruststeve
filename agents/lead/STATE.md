@@ -946,3 +946,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Stronghold room step: issue-stronghold-corridor-tunnel 291a8e59 (off), probe 1905 out. On green: merge into issue-stronghold-practice-on (d97a1cfd), set corridor_tunnels = 8 in config/goals.toml there, drop nothing else, probe (2 keep tests fail by design), then race jungle 3x1 cap 72000 minutes 85 (snapshot and seed in the summary lines above). Count: "stronghold corridor tunnel", "corridor tunnel to … over", "stronghold corridor walk N to", "wall broken", passes.
 - Rods: probe 1903 (issue-cast-dry-wall c27b66fe) out; steps in the 9:34 PM handoff.
 - Out: 1886, 1892, 1903, 1905.
+
+## HANDOFF Dec 20, 9:48 PM
+- Rods: 1903 green. Copy issue-cast-first-food-on is 2df86667 (cast_food 36, pit_stairs_up, cast_dry_wall on). Out: probe 1906 (copy builds? 2 cast_first tests fail by design), race 1907 (3x1 from spawn, cap 60000). Cancel 1907 if 1906 breaks on compile. Counts for 1907 are in the journal's last entry.
+- Stronghold: probe 1905 (corridor tunnel 291a8e59) out; steps in the handoff before this one.
+- Out: 1886, 1892, 1905, 1906, 1907. About 8 jobs.
