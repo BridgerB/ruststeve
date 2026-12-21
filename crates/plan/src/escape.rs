@@ -122,6 +122,25 @@ pub struct Traps {
     /// Lava doors fled with no seal and no health lost, and how often (`DOOR_STILL_AFTER`).
     #[serde(default)]
     pub fled: Vec<(Cell, u32)>,
+    /// wall-clears: the switch (`[survival] escape_wall_clears`), set by the planner each tick,
+    /// and wall traps let go with the eyes out and no dry land under the feet.
+    #[serde(default)]
+    pub wall_clears: bool,
+    #[serde(default)]
+    pub walls_cleared: u32,
+}
+
+/// Is a trap of `kind` held on this tick with nothing springing it again? Fire never is. Water
+/// and lava are until dry land has been held `DRY_TICKS_TO_CLEAR` ticks. A wall trap is the eyes
+/// in a full block: with `wall_clears` it ends the tick the eyes are out, wherever the feet
+/// stand (on a ladder there is no dry land, and the trap was held for good: race 50738531703
+/// b03, 22,700 ticks at (95, 16, -35)); without, as water. Pure.
+pub fn trap_held(kind: TrapKind, dry: u32, wall_clears: bool) -> bool {
+    match kind {
+        TrapKind::Fire => false,
+        TrapKind::Wall if wall_clears => false,
+        TrapKind::Wall | TrapKind::Water | TrapKind::Lava => dry < DRY_TICKS_TO_CLEAR,
+    }
 }
 
 /// A lava door fled this often with no seal and no health lost is still lava: it is no longer a
@@ -359,7 +378,15 @@ impl Traps {
         };
         let held = self
             .kind
-            .filter(|k| *k != TrapKind::Fire && self.dry < DRY_TICKS_TO_CLEAR);
+            .filter(|k| trap_held(*k, self.dry, self.wall_clears));
+        // Counted: a wall trap that would have been held with no dry land under the feet.
+        if self.kind == Some(TrapKind::Wall)
+            && held.is_none()
+            && self.dry < DRY_TICKS_TO_CLEAR
+            && !eye_in_wall(w, body)
+        {
+            self.walls_cleared += 1;
+        }
         self.kind = if body.in_lava || at_door {
             Some(TrapKind::Lava)
         } else if self.wet >= TRAP_AFTER_TICKS

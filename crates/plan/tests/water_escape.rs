@@ -287,6 +287,24 @@ fn a_flooded_shaft_with_nowhere_to_swim_is_burrowed_out_of_and_shut() {
     );
 }
 
+/// wall-clears: a wall trap is let go with the eyes out only when asked; water and lava wait for
+/// dry land either way, fire never holds.
+#[test]
+fn a_wall_trap_ends_with_the_eyes_out_only_when_asked() {
+    use plan::escape::{DRY_TICKS_TO_CLEAR, trap_held};
+    assert!(trap_held(TrapKind::Wall, 0, false));
+    assert!(!trap_held(TrapKind::Wall, 0, true));
+    assert!(!trap_held(TrapKind::Wall, DRY_TICKS_TO_CLEAR, false));
+    for on in [false, true] {
+        assert!(trap_held(TrapKind::Water, 0, on));
+        assert!(trap_held(TrapKind::Lava, DRY_TICKS_TO_CLEAR - 1, on));
+        assert!(!trap_held(TrapKind::Water, DRY_TICKS_TO_CLEAR, on));
+        assert!(!trap_held(TrapKind::Fire, 0, on));
+    }
+    // Ships off.
+    assert!(!plan::make::Survival::default().escape_wall_clears);
+}
+
 #[test]
 fn a_water_door_needs_water_open_to_the_air_over_it() {
     use plan::escape::water_door;

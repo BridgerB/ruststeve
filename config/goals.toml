@@ -507,6 +507,12 @@ kit_iron_pickaxe = 1
 # the bots of race 45204423376 stood at their portals with 21 to 30, two of them hunting at y -53
 # for 24,000 ticks at 24 and 21. 36 since the reserve is 48: the trip down eats two to four pieces.
 portal_food = 36
+# A wall trap (the eyes in a full block) was held, like a water trap, until dry land had been
+# stood on for 6 ticks. On: it ends the tick the eyes are out. Race 50738531703 b03 stood on a
+# ladder at (95, 16, -35) with gravel beside it (probe 50747835610: air at the eyes, a ladder
+# under the feet, so never dry land): "escape-wall" 20 times over 22,700 ticks with nothing to
+# dig, NoProgress in escape.
+escape_wall_clears = false
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
