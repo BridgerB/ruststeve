@@ -1181,3 +1181,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Run 50749232104: clippy clean, plan tests pass on issue-escape-wall-clears 3591f2cc.
 - Rods copy issue-cast-first-food-on 92624ca5 = 4e8f6840 + 3591f2cc (which brings main 8cf52407 too), escape_wall_clears = true. Conflicts: goals.toml and make.rs (both sides adding at the portal_food anchor: both kept) and tests/water_escape.rs (two new tests at one anchor sharing a closing brace: both kept, the brace put back by hand; fmt clean). The copy now has on: cast_food 36, pit_stairs_up, cast_dry_wall, escape_pocket_lid, escape_wall_clears.
 - Probe 1945 on the copy. No race on it yet: 12 jobs held; the next crowd lane on it after the dry-wall pair.
+
+## Dec 21, 12:37 AM: 1931 read (dry-wall OFF from spawn, main 8cf52407, 4 lone bots, cap 36000): one surface cast, Exposed at the water pour again; OFF arm from the snapshot asked (1946)
+- Race 50747549473 ("cancelled" is the publish step).
+- lane 0: surface cast at (10, 63, -2) at 15,000 and again 16,200; "cast failed: Exposed after 13 ops, at :pour :water … buckets water 0 lava 0 empty 2" at 16,700: the leaf wall's signature (both buckets empty, no obsidian). A cast under ground at (106, -54, -53) begun at 34,100, running at the cap.
+- lane 1 killed by a zombie villager at 31,200; lane 2 at the cap going out for its table; lane 3 at the cap in a water escape "feet at 19.35 under 19.40, the water's top 20 less the lift's probe" (y 19, under ground: another lift stall; not read).
+- Surface casts at this spawn's pool with the switch off, all races: 0 of 8 lit, 7 "Exposed" at the first water pour. With it on, where it fired: 2 of 2 lit.
+- 1946 asked: OFF arm (main) from the iron_kit snapshot of 1871's lane 2, 4 lone bots, cap 24000; its ON twin is 1943.

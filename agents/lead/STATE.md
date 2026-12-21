@@ -1021,3 +1021,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 12:28 AM
 - Rods copy 92624ca5 (five switches on), probe 1945 out (2 cast_first tests fail by design; anything else is mine to fix).
 - Out: 1931, 1937, 1943, 1945. 12 jobs. Next asks in order as jobs free: dry-wall OFF arm from the iron_kit snapshot (4), CI for issue-cast-dry-wall 2c28911a (8), a crowd lane on the rods copy (1).
+
+## HANDOFF Dec 21, 12:37 AM
+- Dry-wall pair from the snapshot: 1943 (ON) and 1946 (OFF) out. Tally so far outside the pair: OFF 0 of 8 surface casts lit (7 Exposed at the water pour); ON 2 of 2 lit where the note fired.
+- Out: 1937, 1943, 1945, 1946. 12 jobs. Next when jobs free: CI for issue-cast-dry-wall 2c28911a (8).
