@@ -891,3 +891,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 7:23 PM
 - Pair verdict (JOURNAL 7:23 PM): wall_breaks 24 better than 4 on the copy (3 of 9 against 0 of 8); kept on the copy; to main only as part of the stronghold set (level from bricks + corridor walks + wall breaks), copy against main on jungle and mountain-portal. issue-stronghold-practice-wall4 is done with (leave the branch).
 - Out: 1855 (mountain-portal, copy a26ac11b), 1857 (jungle, copy), 1863 (rods ON cap 96000, 6e892cd0), 1871 (rods OFF cap 96000, main), 1867 (probe, rods copy 32f5311c). 13 jobs.
+
+## HANDOFF Dec 20, 7:44 PM
+- Stronghold: 1857 read (0 of 3, late arrivals). full_spill counted: 1 firing, pickaxe made. New cause: the climb reserve holds the search's digs under the fix. issue-reserve-search-descent 5745eb59 (off), probe 1877 out. On green: merge into copy (a26ac11b) with search_digs = 131 (after 1855 finishes or check it started: it did, on a26ac11b), probe, jungle 3x1 + mountain-portal 3x1.
+- Count in old races when there is time: "tool reserve: climb out for wood" after "overland arrived at the fix" (how many of the 35 jungle bots were held this way).
+- Out: 1855 (mountain-portal, a26ac11b), 1863 (rods ON), 1871 (rods OFF), 1877 (probe).
