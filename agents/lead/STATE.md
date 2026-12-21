@@ -1038,3 +1038,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 1:23 AM
 - CI 1954 out on issue-cast-dry-wall 2c28911a (main 8cf52407 merged in; main unmoved at request time). On green: check the run's head is 2c28911a and main is still 8cf52407; put the run id in agents/lead/pr-issue-cast-dry-wall.md (CI_LINE); verified.txt and READY lines; gh pr create --base main --head issue-cast-dry-wall --title "feat: a cast digs a leaf wall behind its water pour before the lava (off)"; merge.
 - Out: 1937, 1947, 1951, 1952, 1954. 13 jobs: ask nothing more until one ends.
+
+## HANDOFF Dec 21, 1:39 AM
+- main = 0b1159cc (#528 merged: cast_dry_wall off). Out: 1937, 1947, 1951, 1952 (5 jobs).
+- Free jobs: 8. Next candidates, in order: (1) after 1937: stronghold (b) "level follows the feet" on the copy, or tunnels' merge; (2) nether > fortress read from the iron_kit snapshot's bots (1943/1946: "no fortress in view" at the cap, deaths to piglins) - the rods leg's next wall after the cast.

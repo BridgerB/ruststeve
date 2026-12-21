@@ -7,8 +7,8 @@
 **Evidence (race copies, switch on).**
 - Race 50732709960 lane 2: three walls dug at (11, 66, -2), (11, 66, -5), (11, 67, -5), then "portal lit (109 ops done)" 3,040 ticks after the cast began; in the Nether at 28,020.
 - Race 50738531703 b09: seven walls dug, "portal lit (95 ops done)" after 2,460 ticks; in the Nether at 30,860.
-- Where the note fired: 2 casts, 2 lit. The paired race from the cause's iron_kit snapshot is in flight and is the bar for turning the switch on; this PR only puts it on main, off.
+- Where the note fired: 2 casts, 2 lit. A paired race from the iron_kit snapshot of that bot (races 50752387397 on, 50755772238 off) cast only under ground, 3 of 3 lit in each arm, the switch never asked: it shows no change there and nothing about the surface. The switch goes on only after more surface casts are counted; this PR puts it on main, off.
 
-**Checks.** Three unit tests in `crates/plan/tests/dry_wall.rs` (the wall's cell, which blocks take water, the cast naming the wall only when asked, on a hand-built view). Probe run 50729041245 on c27b66fe: clippy clean, plan tests pass. Full CI on the head: CI_LINE.
+**Checks.** Three unit tests in `crates/plan/tests/dry_wall.rs` (the wall's cell, which blocks take water, the cast naming the wall only when asked, on a hand-built view). Probe run 50729041245 on c27b66fe: clippy clean, plan tests pass. Full CI on the head 2c28911a: run 50760035837, green.
 
 **Unverified.** Only one of the seven "Exposed" casts had its wall read from a recording. One surface cast with the switch on failed "Exposed" at a place op before any pour (race 50732709960 lane 1): another exposure this does not answer. Slabs and other water-holding blocks are covered by the same property but only leaves have been seen.

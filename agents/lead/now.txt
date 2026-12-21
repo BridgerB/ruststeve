@@ -1,1 +1,1 @@
-1:23 AM Dec 21: 1946 read (OFF under ground: 3 of 3 lit, same as ON). CI 1954 out for the dry-wall switch (merge off). Racing: 1937, 1947, 1951, 1952.
+1:39 AM Dec 21: PR #528 merged (cast dry wall, off), main 0b1159cc. Racing: 1937 (stronghold), 1947/1951/1952 (crowd lanes for the surface-cast count).

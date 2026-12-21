@@ -1209,3 +1209,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Pair from this snapshot, both arms: ON 3 of 3 lit, OFF 3 of 3 lit, the switch never asked. It shows only that the switch changes nothing under ground.
 - From this snapshot, 8 lone bots: 6 lit a portal by 22,400 and entered the Nether; 2 stood at the cap on stairs with "no exposed None in sight, at its depth". A usable start for nether > fortress.
 - CI 1954 (8 jobs) on issue-cast-dry-wall 2c28911a; I held 5 (1937 2, 1947 1, 1951 1, 1952 1), 13 with it.
+
+## Dec 21, 1:39 AM: CI 1954 green; PR #528 merged (cast_dry_wall, off), main 0b1159cc
+- CI run 50760035837 green on issue-cast-dry-wall 2c28911a (the run's head checked; main unmoved at 8cf52407). PR #528 opened with the drafted body (the snapshot pair's result written in) and merged. No behaviour change on main.
+- For ON: surface casts counted in the crowd lanes (1947, 1952 on the copy; 1951 on main).
+- Branches now behind main by two merges: escape-pocket-lid 87f8c199, escape-wall-clears 3591f2cc (off 8cf52407), stronghold-corridor-tunnel 291a8e59, reserve-full-pack fb5f8117. Each waits for its own counted firings before CI.
