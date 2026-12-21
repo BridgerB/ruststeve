@@ -1714,3 +1714,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 3:58 PM Dec 21: issue-food-gate-next 4e10ad25 adds the gate's paragraph to brain food-and-hunting (pin 34018441). OFF 2189 = run 50917180059 verified on da1b8119.
 - 4:06 PM Dec 21: ON interim: food met in 7 of 7 ended rows; on3 l02 (lane 5 world) began its row under rock at y 25 and still met 32 in 11,905 ticks, in the Nether at 57,120.
 - 4:17 PM Dec 21: OFF 2190 = run 50921073434 started on da1b8119: the pair's six races are all pinned. issue-food-gate fast-forwarded to 4e10ad25 and pushed; ci.yml request 2196.
+- 4:26 PM Dec 21: issue-food-gate-on merged up to 521f763c and pushed (all ON races already pinned on 96d05b4e).
