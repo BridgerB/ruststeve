@@ -1381,6 +1381,11 @@ cast_digs = 131
 # back for 5,000 ticks and climbed out; one at y -39 was held with 339 against 345. The number to
 # try is cast_digs' own, a stone pickaxe's 131. 0: off.
 search_digs = 0
+# climb-not-wait: a staircase up that the climb reserve holds goes on when the wood choice taken in
+# its place only waits (night, no log with a way). Race 50783191345 lane 1 (jungle): no pickaxe at
+# y 39, every stairs up of the climb home swapped for the night's wait and counted a stall, every
+# heading refused, 19,400 ticks still. Off until a race counts its note.
+climb_not_wait = false
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid

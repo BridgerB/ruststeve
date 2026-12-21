@@ -911,6 +911,19 @@ fn the_search_digs_past_the_climb_reserve_only_when_asked() {
         "under the search's uses: the climb"
     );
     assert!(!search_digs_on(false, 180, 131), "no search in hand");
+    // climb-not-wait: a held staircase up goes on only when asked and only in place of a wait.
+    use plan::reserve::climb_goes_on;
+    assert!(!ReserveRules::default().climb_not_wait, "ships off");
+    assert!(!climb_goes_on(false, true, true), "off");
+    assert!(climb_goes_on(true, true, true));
+    assert!(
+        !climb_goes_on(true, false, true),
+        "a tunnel or stairs down stays held"
+    );
+    assert!(
+        !climb_goes_on(true, true, false),
+        "the wood choice has a task: it is taken"
+    );
 }
 
 #[test]
