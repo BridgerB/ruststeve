@@ -1,1 +1,1 @@
-10:38 PM Dec 20: river stall cause found (air pocket under a river); fix issue-escape-pocket-lid 87f8c199 off, probe 1918 out. Also out: 1907, 1912.
+10:51 PM Dec 20: pocket-lid probe green; rods copy 4e8f6840 with it on, probe 1922 and 14-bot race 1923 out. Also out: 1907, 1912.

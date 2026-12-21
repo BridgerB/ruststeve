@@ -971,3 +971,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods: river stall cause read (1916: air pocket under a river, own lid). Fix issue-escape-pocket-lid 87f8c199 (off), probe 1918 out. On green: merge into issue-cast-first-food-on (2df86667) with escape_pocket_lid = true (expect the same both-sides conflicts in goals.toml and make.rs at the portal_food anchor: resolve-both.ts, then flip the switch), probe, and after 1907 is read a 1 lane x 14 bots from-spawn race cap 60000 (6 jobs? check: 1892 held 1 job as 1x14) on seed fresh-133717247670192304.
 - Out: 1907 (rods 3x1, dry wall), 1912 (jungle, corridor tunnel), 1918.
 - Branches off main waiting on race evidence: cast-dry-wall c27b66fe, stronghold-corridor-tunnel 291a8e59, escape-pocket-lid 87f8c199, reserve-search-descent 5745eb59 (evidence in: 1881, 0 climbs after arrival in 3 lanes vs 5 of 15 before; candidate for CI + PR as an off switch), reserve-full-pack fb5f8117 (fired 4 times across 1857/1886, made a pickaxe each time it dropped).
+
+## HANDOFF Dec 20, 10:51 PM
+- Rods copy is 4e8f6840 (cast_food 36, pit_stairs_up, cast_dry_wall, escape_pocket_lid all on). Out: 1907 (3x1 on 2df86667), probe 1922, race 1923 (1x14 on 4e8f6840; cancel if 1922 breaks on compile). Counts in the journal's last entry; read drownings after a pocket lid first.
+- Stronghold: 1912 queued (jungle, corridor tunnel).
