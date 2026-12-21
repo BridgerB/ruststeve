@@ -882,9 +882,16 @@ fn the_search_reaches_further_for_wood_only_while_it_wants_pickaxes() {
 
 #[test]
 fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
-    use plan::stronghold::tools_step;
+    use plan::stronghold::{StrongholdRules, tools_again, tools_step};
     // As before: only before the first leg, only under the open sky.
     assert!(tools_step(0, 17, true, false));
+    // tools-tries: asked again only with nothing got, tries left and the uses short.
+    assert_eq!(StrongholdRules::default().tools_tries, 1, "ships as before");
+    assert!(!tools_again(false, 1, 1, 281, 316), "one ask, as before");
+    assert!(tools_again(false, 1, 8, 281, 316));
+    assert!(!tools_again(true, 1, 8, 281, 316), "a task got");
+    assert!(!tools_again(false, 8, 8, 281, 316), "tries spent");
+    assert!(!tools_again(false, 1, 8, 316, 316), "the uses held");
     assert!(!tools_step(0, 17, false, false));
     assert!(
         !tools_step(12, 0, true, false),

@@ -83,6 +83,9 @@ pub struct StrongholdRules {
     /// How far a log may be for the search's pickaxes on the surface (`wood_reach`); 24 is
     /// the trip home's `WOOD_REACH`, as before.
     pub tools_wood_reach: i32,
+    /// tools-tries: logs the search's pickaxes-first step asks for in one choice before its
+    /// first stairs leg (`tools_again`). 1: one, as before.
+    pub tools_tries: u32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -119,6 +122,7 @@ impl Default for StrongholdRules {
             search_floor: 30,
             corridor_walks: 0,
             tools_wood_reach: 24,
+            tools_tries: 1,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -176,6 +180,9 @@ pub struct StrongholdState {
     pub tools_want: i32,
     /// The search's pickaxes-first note written (once).
     pub tools_noted: bool,
+    /// tools-tries: the search's "pickaxes short" note written (once).
+    #[serde(default)]
+    pub tools_short_noted: bool,
     /// Held-back kinds the base's drop has passed over and noted, once a hold.
     pub junk_base_skips: Vec<data::ItemKind>,
     /// Held-back blocks placed since the last release (`JUNK_PLACE_MAX` at most).
@@ -407,6 +414,17 @@ pub fn wood_reach(want: i32, trip: i32, search: i32) -> i32 {
 #[must_use]
 pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
     open_sky && (legs == 0 || (on && uses <= 0))
+}
+
+/// tools-tries: whether the pickaxes-first step asks again in the same choice: nothing got, tries
+/// left, and the uses still short. Each ask that finds no walk refuses its log, so the next takes
+/// the next nearest. Race 50792971160 lane 0 (jungle): at the fix with 281 uses of 316 wanted the
+/// step got nothing and wrote nothing (the nearest log on the plane was up a tree, (90, 103,
+/// -1624) from feet at y 88), the first leg began, and the search went back up for wood three
+/// times from y 34, 58 and 79: 19,000 ticks, two stone pickaxes made at 92,340, y 20 at the cap.
+#[must_use]
+pub fn tools_again(got: bool, tried: u32, tries: u32, uses: i32, want: i32) -> bool {
+    !got && tried < tries && uses < want
 }
 
 /// Whether a brick the tunnel ends at is left (refused) instead of aimed at again: the wall
@@ -674,7 +692,29 @@ impl Plan {
         }
         let want = search_uses(feet.1, search_floor(rules));
         self.stronghold.tools_want = want;
-        let t = self.home_surface_tools(w, tick);
+        let mut t = self.home_surface_tools(w, tick);
+        let mut tried = 1;
+        while tools_again(t.is_some(), tried, rules.tools_tries, uses, want) {
+            t = self.home_surface_tools(w, tick);
+            tried += 1;
+        }
+        // Short and nothing to do about it: said once, with what the step saw (it wrote nothing
+        // on any of its ways out before).
+        if t.is_none() && uses < want && !self.stronghold.tools_short_noted {
+            self.stronghold.tools_short_noted = true;
+            let log = w.body.and_then(|b| self.nearest_log(w, b.pos, 0.0, tick));
+            self.note(
+                tick,
+                format!("stronghold search: pickaxes short ({uses} uses, {want} wanted)"),
+                format!(
+                    "nothing made on the surface in {tried} asks; the nearest log not refused {log:?}, reach {}; wood walks {} of {}; {}",
+                    wood_reach(want, crate::home::WOOD_REACH, rules.tools_wood_reach),
+                    self.ender.home.wood_walks,
+                    crate::home::WOOD_WALKS,
+                    self.stronghold_state(w)
+                ),
+            );
+        }
         if t.is_some() && !self.stronghold.tools_noted {
             self.stronghold.tools_noted = true;
             self.note(

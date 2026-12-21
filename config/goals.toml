@@ -1142,6 +1142,11 @@ corridor_walks = 0
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
 # about 50 off); both ran out at y 35 and 41. Raised only after a race counts the wood walks.
 tools_wood_reach = 24
+# Logs that step asks for in one choice. The nearest log on the plane may be up a tree with no
+# walk; the step then got nothing, said nothing, and the stairs began short. Race 50792971160 lane
+# 0 (jungle): 281 uses of 316 wanted at the fix, then three climbs back out for wood, 19,000 ticks.
+# 1: one ask, as before. Raised only after a race counts "pickaxes first" against "pickaxes short".
+tools_tries = 1
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
