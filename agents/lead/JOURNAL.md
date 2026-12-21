@@ -994,3 +994,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 8:11 PM: probe 1880 on copy 9fe03ee8: builds, clippy clean, 194 of 196 (the 2 keep tests); the nothing-to-drop note, probe 1883
 - Run 50718095858. Race 1881 (jungle 3x1 on 9fe03ee8) stands.
 - issue-reserve-full-pack fb5f8117 (d1aa250a + this): with full_spill on, a full pack and no kind the spill may drop, the gate writes "tool reserve: a full pack, nothing to drop" with the keep list's least needed kind and puts the round off retry_ticks. Off: as before. Probe 1883. Into the copy after 1881 has started.
+
+## Dec 20, 8:27 PM: probe 1883 green (full-pack note); copy d97a1cfd; race 1886 (mountain-portal)
+- Run 50719522053 green on issue-reserve-full-pack fb5f8117.
+- 1881 had started on 9fe03ee8 (run 50719279084, checked). Copy issue-stronghold-practice-on d97a1cfd = 9fe03ee8 + fb5f8117 (a clean merge in reserve.rs, cargo fmt clean; not probed on its own: both parents are).
+- Race 1886: mountain-portal 3x1 cap 96000 on d97a1cfd. Counts: "stronghold search: no climb out for wood", "tool reserve: climb out for wood" after the arrival, "a full pack, nothing to drop" against "a stack dropped for the craft" and "stone pickaxe made", ticks from the arrival to the level, the frame.
+- Jobs: 1881 (3), 1886 (3), 1863 and 1871 (rods pair, both late in their runs): 12.

@@ -1,1 +1,1 @@
-8:11 PM Dec 20: copy 9fe03ee8 builds (probe 1880). Out: 1881 (jungle on the copy), 1863 (rods ON), 1871 (rods OFF), 1883 (probe, full-pack note).
+8:27 PM Dec 20: copy d97a1cfd; mountain-portal race 1886 on it. Out: 1881, 1886, 1863, 1871.
