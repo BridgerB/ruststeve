@@ -1,1 +1,1 @@
-7:03 AM Dec 21: rods race 2020 read (4 lone bots from spawn: 3 reached the Nether, 2 a fortress, 0 a spawner). Reading the cast stall it named. Out: races 2024, 2036, 2043, 2045.
+7:06 AM Dec 21: found why a portal cast stood still 1,200 ticks (a step-off walk that counts as done before it moves); fix built off by default, its probe waits for a free job. Out: races 2024, 2036, 2043, 2045; probe 2046.

@@ -1251,3 +1251,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 2020 read. Rods NEXT (no runner): cast.rs, the `:dig :fall-clear` op (grep "fall-clear" / FallClear): how it can sit with work Idle and no try for 1,200 ticks when its cell is under the feet (race 50803444095 lane 3 at 58,780 to 59,980, feet (234, -54, -11), cell (234, -55, -11)); the watchdog's note is all that ends it. A unit test on a hand-built view, then a count that spends a try.
 - Also unread from 2020: where lanes 0 and 3 spent ticks 11,000 to 56,000 before their casts (188 stairs, 156 crafts, 28 log walks in lane 0).
 - Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c 2 lanes). 12 jobs held. CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.
+
+## HANDOFF Dec 21, 7:06 AM
+- New: issue-cast-step-off-level 1030b9d8 (off main 0b1159cc; `[survival] cast_step_off = false`). NOT yet probed (13 jobs held). When a job frees: `run-request probe.yml issue-cast-step-off-level --priority proof "command=cargo clippy -p plan --all-targets -- -D warnings && cargo test -q --release -p plan"`. Then merge into the rods copy (issue-cast-first-food-on f2585086) with the switch true.
+- Why probe 2046 out: in probe.log read the player's x at tick 59,000 (expect 233.70 to 233.75, box edge over 234.0) and the block at (234, -55, -11) (expect gravel or another falling block).
+- Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086, iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c, 2 lanes); probe 2046. 13 jobs held.
+- CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6.
