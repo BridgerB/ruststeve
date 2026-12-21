@@ -1033,3 +1033,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 1:09 AM
 - Dry wall: the snapshot pair cannot judge it (bots cast under ground from that snapshot). Plan: merge off (CI when 1946 ends: 8 jobs), then ON is judged on surface casts counted across crowd lanes on the rods copy vs main's sprints; tally now ON 2 of 2 lit, OFF 0 of 8.
 - Out: 1937, 1946, 1947. 8 jobs.
+- (1:09 AM) Two crowd lanes asked for the surface-cast count: 1951 (main, OFF) and 1952 (rods copy 92624ca5, ON, second lane beside 1947). In each count surface casts (y over 55) begun, the wall note, lit, Exposed and its op. Out: 1937, 1946, 1947, 1951, 1952. 10 jobs.
