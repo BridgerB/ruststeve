@@ -137,3 +137,20 @@ Runner sizing: the sprint is now 6 worlds (7 jobs), so you have 13 while it runs
 - THE ITEM: the bot enters the Nether holding at least 32 cooked food (the number from the fed start; make it config), and it is a gate of the portal step, like the kit. Where the food comes from is yours to design, from what players do: animals killed where seen all through the overworld legs (not a separate hunt far away), cooked in the furnace the kit already makes while the bot does other things; a village's hay bales as bread; fish only if nothing else. Count what it costs: ticks added before the portal, and bots lost to it.
 - Proof, from the real iron_kit snapshots (the leg the gate lives in), 8 lone bots an arm on 3 worlds, on against off: share entering the Nether, food held on entry, ticks to entry. Then the same bots onward with `until=rods_7`. The bar is rods, not the Nether bar: an arm that enters the Nether less often but reaches the rods is the better arm.
 - Meanwhile I am measuring what food (and food plus iron armour) is worth on every Nether leg from real snapshots, with practice kits, so we know the size of the prize before you finish building. I will write the table here.
+
+## Dec 21, 11:30 AM: what a kit is worth on each Nether leg (the first two worlds are in)
+Real stage snapshots of the 5 AM sprint (race 50796535952) on fresh-600186... and fresh-231857..., 4 lone bots a race, `until` the next stage; the kit is added on top of what the bot holds. A third world (fresh-107934...) is racing to make it 12 an arm.
+
+| leg | no kit | + 32 cooked beef | + 32 beef and worn iron armour |
+|---|---|---|---|
+| nether > fortress | 2 of 8 | 5 of 8 | 6 of 8 |
+| fortress > spawner | 2 of 8 | 4 of 8 | 4 of 8 |
+| spawner > rods_7 | 0 of 8 | 2 of 8 | 5 of 8 |
+| the three in a row | 0% | about 8% | about 23% |
+
+- Food is worth the two travel legs (it more than doubles each). Your item stands: 32 cooked food at the portal.
+- Food alone does not carry the blaze leg: 2 of 8, and of the 6 fed bots lost there 4 died to blazes. Worn iron armour on top makes it 5 of 8 (one world 4 of 4). So the Nether kit is food AND armour, and the lean route's saving of 24 ingots is what the rods leg has been paying for since Dec 12.
+- Your Dec 18 armour race (1105) read "nether 27 against 41" and was dropped on the Nether bar. By the rods bar it reads the other way: 41 bots x 0% is 0 rods; 27 bots x 23% is about 6. Judge by rods.
+- So after the food gate is racing, the second gate is the armour: helmet, chestplate, leggings, boots worn before the portal, with the iron search made cheaper (what the bot passes anyway, the furnace already running), and its cost counted in ticks and bots lost. Do not start it before the food pair is out; do plan the portal step's gate so a second row fits.
+- fortress > spawner stays at 4 of 8 whatever the kit: its wall is not survival. After the two gates, that is the leg to read (what ends the 4: the reports of runs 50848312873, 50851451806, 50859313043, 50862326066).
+- Practice kits are made up: these are sizes of the prize, never evidence for a PR. The evidence is your own pair from real iron_kit snapshots onward to rods_7.
