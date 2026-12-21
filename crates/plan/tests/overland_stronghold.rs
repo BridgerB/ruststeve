@@ -880,6 +880,23 @@ fn the_search_reaches_further_for_wood_only_while_it_wants_pickaxes() {
     assert_eq!(wood_reach(270, 24, 8), 24, "never under the trip's reach");
 }
 
+/// doors (race 50809419864, probe 50827029418): the nearest door seen within reach is the one
+/// dug; one far off or on another level is not.
+#[test]
+fn the_nearest_door_seen_is_the_one_dug() {
+    use plan::stronghold::{DOOR_REACH, StrongholdRules, door_first};
+    assert!(!StrongholdRules::default().doors, "ships off");
+    let feet = (96, -40, -1616);
+    let oak = (99, -40, -1612);
+    let iron = (102, -40, -1615);
+    let far = (99 + DOOR_REACH + 1, -40, -1612);
+    let above = (99, -20, -1612);
+    assert_eq!(door_first(&[far, iron, oak, above], feet), Some(oak));
+    assert_eq!(door_first(&[oak, iron], (103, -40, -1616)), Some(iron));
+    assert_eq!(door_first(&[far, above], feet), None);
+    assert_eq!(door_first(&[], feet), None);
+}
+
 #[test]
 fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
     use plan::stronghold::tools_step;

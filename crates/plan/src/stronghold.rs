@@ -80,6 +80,9 @@ pub struct StrongholdRules {
     pub search_floor: i32,
     /// Walks along the stronghold's open corridors before the tunnels, at most; 0 is off.
     pub corridor_walks: u32,
+    /// doors: inside the stronghold a door seen is dug before the next corridor walk
+    /// (`door_first`). Off: doors stay shut and no route passes one.
+    pub doors: bool,
     /// How far a log may be for the search's pickaxes on the surface (`wood_reach`); 24 is
     /// the trip home's `WOOD_REACH`, as before.
     pub tools_wood_reach: i32,
@@ -118,6 +121,7 @@ impl Default for StrongholdRules {
             search_y: 30,
             search_floor: 30,
             corridor_walks: 0,
+            doors: false,
             tools_wood_reach: 24,
             spiral_first: 16,
             spiral_step: 8,
@@ -188,6 +192,11 @@ pub struct StrongholdState {
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
     pub corridor_marks: Vec<Cell>,
+    /// doors: doors the search dug or walked to dig.
+    #[serde(default)]
+    pub doors_dug: u32,
+    #[serde(default)]
+    pub door_walks: u32,
     /// The wall step's progress invariant: its brick, the nearest the feet came to it and the
     /// wall steps since with no block gained.
     pub wall_near: Option<(Cell, f64, u32)>,
@@ -550,6 +559,35 @@ pub const CORRIDOR_MARK: f64 = 5.0;
 pub const CORRIDOR_TRIES: usize = 3;
 /// Marks kept (the oldest go first).
 pub const CORRIDOR_MARKS_MAX: usize = 256;
+
+/// doors: a door is gone for on the plane this far from the feet, and this far over or under.
+pub const DOOR_REACH: i32 = 24;
+pub const DOOR_RISE: i32 = 6;
+
+/// doors: the door the search digs next: of the doors seen, the nearest the feet within
+/// `DOOR_REACH` on the plane and `DOOR_RISE` in height (ties by cell). A route never passes a door
+/// (path.rs counts one as neither floor nor clear), so a stronghold's doors closed every way
+/// behind them. Race 50809419864 (jungle), three bots, 96 wall breaks and 84 to 100 corridor
+/// walks each: no walk or tunnel was ever aimed north of z -1602. Probe 50827029418: from the
+/// corridor at z -1614 an oak door at (99, -40, -1612) opens a hall, a second room and the portal
+/// room behind them, the frame at (101, -38, -1581); the one bot that passed (race 50783191345)
+/// had tunnelled into that hall.
+#[must_use]
+pub fn door_first(doors: &[Cell], feet: Cell) -> Option<Cell> {
+    doors
+        .iter()
+        .copied()
+        .filter(|d| {
+            (d.0 - feet.0).abs().max((d.2 - feet.2).abs()) <= DOOR_REACH
+                && (d.1 - feet.1).abs() <= DOOR_RISE
+        })
+        .min_by_key(|d| {
+            (
+                (d.0 - feet.0).pow(2) + (d.1 - feet.1).pow(2) + (d.2 - feet.2).pow(2),
+                *d,
+            )
+        })
+}
 
 /// Standing cells on stronghold masonry near the feet: two open cells over a corridor floor.
 pub fn corridor_cells(w: &World, feet: Cell) -> Vec<Cell> {
@@ -1144,11 +1182,20 @@ impl Plan {
         feet: Cell,
         tick: u64,
     ) -> Option<Task> {
-        if self.stronghold.corridor_walks >= rules.corridor_walks {
+        if rules.corridor_walks == 0 {
             return None;
         }
         let cells = corridor_cells(w, feet);
         if cells.is_empty() {
+            return None;
+        }
+        // doors: a door seen is a way on the walks cannot take: dug first, walks spent or not.
+        if rules.doors
+            && let Some(t) = self.corridor_door(w, feet, tick)
+        {
+            return Some(t);
+        }
+        if self.stronghold.corridor_walks >= rules.corridor_walks {
             return None;
         }
         self.corridor_mark(feet);
@@ -1195,6 +1242,77 @@ impl Plan {
             );
         }
         None
+    }
+
+    /// doors: the nearest door seen (memory's sightings, still a door in the world's view) is
+    /// dug when in reach, else walked to; one with no walk is refused a while. Noted, counted.
+    fn corridor_door(&mut self, w: &World, feet: Cell, tick: u64) -> Option<Task> {
+        let body = w.body?;
+        let dim = w.dimension.as_ref()?.name.clone();
+        let tag = data::generated::tags::block_tag("doors")?;
+        let (cx, cz) = (feet.0 >> 4, feet.2 >> 4);
+        let mut seen: Vec<Cell> = Vec::new();
+        for dx in -2..=2 {
+            for dz in -2..=2 {
+                for s in w.memory.in_column(&dim, cx + dx, cz + dz) {
+                    if data::block_of_state(s.state).is_some_and(|k| tag.contains(&k))
+                        && kind(w, s.pos).is_some_and(|k| tag.contains(&k))
+                        && !self.refused_now(s.pos, tick)
+                    {
+                        seen.push(s.pos);
+                    }
+                }
+            }
+        }
+        let door = door_first(&seen, feet)?;
+        let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+        let d = ((eye[0] - (f64::from(door.0) + 0.5)).powi(2)
+            + (eye[1] - (f64::from(door.1) + 0.5)).powi(2)
+            + (eye[2] - (f64::from(door.2) + 0.5)).powi(2))
+        .sqrt();
+        if d <= crate::walk::REACH {
+            // Refused for a while from the dig on: a door that does not break is not asked for
+            // again at once, and one that breaks is no door after.
+            self.refuse(door, tick);
+            self.stronghold.doors_dug += 1;
+            self.note(
+                tick,
+                format!("stronghold door dug at {door:?}"),
+                format!(
+                    "{:?} seen in the masonry, {} doors seen near: no route passes a door; {} in the run; {}",
+                    kind(w, door),
+                    seen.len(),
+                    self.stronghold.doors_dug,
+                    self.stronghold_state(w)
+                ),
+            );
+            return Some(Task::Dig(crate::dig::Dig::new(w, door, tick)));
+        }
+        let mut walk = Walk::to_dig(door, tick);
+        let found = walk.route_now(w, tick) && walk.route == Some(path::Status::Found);
+        self.expanded += walk.expanded;
+        if !found {
+            self.refuse(door, tick);
+            self.note(
+                tick,
+                format!("stronghold door at {door:?}: no walk"),
+                format!("{:?}; refused a while; {d:.0} off", walk.route),
+            );
+            return None;
+        }
+        self.walks += 1;
+        self.stronghold.door_walks += 1;
+        self.note(
+            tick,
+            format!("stronghold door walk to {door:?}"),
+            format!(
+                "{:?} seen {d:.0} off; walk {} in the run; {}",
+                kind(w, door),
+                self.stronghold.door_walks,
+                self.stronghold_state(w)
+            ),
+        );
+        Some(Task::Explore(walk))
     }
 
     fn corridor_mark(&mut self, c: Cell) {

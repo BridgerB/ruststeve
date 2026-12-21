@@ -1137,6 +1137,12 @@ search_floor = 30
 # within 64 never seen. 0: off, the search as before. 60 walks of 5 to 14 blocks cover a
 # stronghold's corridors near the start.
 corridor_walks = 0
+# Inside the stronghold (the corridor walk on), a door seen within 24 is walked to and dug before
+# the next corridor walk. No route passes a door, shut or open, so the rooms behind a stronghold's
+# doors were closed to every walk. Race 50809419864 (jungle): three bots with 96 wall breaks and
+# 84 to 100 corridor walks each never aimed north of z -1602; probe 50827029418 shows an oak door
+# at (99, -40, -1612) with a hall, a room and the portal room behind it. false: as before.
+doors = false
 # How far off a log may be for the pickaxes the search makes on the surface before its stairs.
 # 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
