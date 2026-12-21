@@ -300,6 +300,48 @@ const ESCAPE_REPORT_TICKS: u64 = 2400;
 const ROD_REACH: f64 = 8.0;
 /// A brick within this of a trail mark has been visited (issue 16b, the spawner search).
 const VISITED_NEAR: f64 = 8.0;
+/// blaze-cue: blazes seen together that tell of a spawner. A blaze spawner makes up to four at a
+/// time within four blocks of itself while a player is within 16, and they stay by it with no
+/// target; a lone blaze or two is a fortress's own (bridges spawn them one at a time).
+pub const BLAZES_TOGETHER: usize = 3;
+/// blaze-cue: the reach of "together": a spawner's spawn range (4) and a blaze's drift round it.
+pub const BLAZES_SPAN: f64 = 6.0;
+
+/// blaze-cue: the cell at the middle of the largest group of blazes within `BLAZES_SPAN` of one
+/// of them, when that group is `BLAZES_TOGETHER` or more, with its size. Fortress-search.md
+/// wall 39: race 50727130086 rs-l04-b07 (4 pickaxes, food 20) stood at (-183, 58, -235) with six
+/// blazes in view within two blocks of each other at (-173.5, 64.5, -215.5), on a spawner at
+/// (-174, 64, -216) it had not seen (probe 50802098900); "7 shooters in range" eight times, then
+/// the search walked to bricks 110 blocks off and never came back, 52,000 ticks to the cap.
+/// The positions are the entities the bot sees, no block read; ties go to the lowest position.
+#[must_use]
+pub fn blazes_together(blazes: &[[f64; 3]]) -> Option<(Cell, usize)> {
+    let mut sorted: Vec<[f64; 3]> = blazes.to_vec();
+    sorted.sort_by(|a, b| {
+        a[0].total_cmp(&b[0])
+            .then(a[1].total_cmp(&b[1]))
+            .then(a[2].total_cmp(&b[2]))
+    });
+    let near = |a: &[f64; 3], b: &[f64; 3]| {
+        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= BLAZES_SPAN
+    };
+    let mut best: Option<(usize, [f64; 3])> = None;
+    for a in &sorted {
+        let group: Vec<&[f64; 3]> = sorted.iter().filter(|b| near(a, b)).collect();
+        let n = group.len();
+        if n >= BLAZES_TOGETHER && best.is_none_or(|(m, _)| n > m) {
+            let count = f64::from(u32::try_from(n).unwrap_or(u32::MAX));
+            let mid = [
+                group.iter().map(|g| g[0]).sum::<f64>() / count,
+                group.iter().map(|g| g[1]).sum::<f64>() / count,
+                group.iter().map(|g| g[2]).sum::<f64>() / count,
+            ];
+            best = Some((n, mid));
+        }
+    }
+    best.map(|(n, mid)| (path::feet_cell(mid), n))
+}
 /// What a shelter is made of, the first held: cobblestone does not burn on; netherrack burns for
 /// ever once a fireball lights it, so it is the last.
 const SHELTER_BLOCKS: &[data::ItemKind] = &[
@@ -5991,6 +6033,69 @@ impl Plan {
                     "refused a while, no trail mark nearer; not exploring away from it".to_owned(),
                 );
                 return Task::Idle;
+            }
+        }
+        // blaze-cue (fortress-search.md wall 39): no spawner seen, and blazes seen together: a
+        // spawner keeps them there. Walked to (the spawner is seen on the way and the rows above
+        // take over), else dug toward; a place refused is not asked again for a while.
+        let cue = self
+            .table
+            .as_ref()
+            .is_some_and(|t| t.survival.fortress_blaze_cue);
+        if cue && known.is_empty() {
+            let blazes: Vec<[f64; 3]> = w
+                .entities
+                .values()
+                .filter(|e| e.kind == data::EntityKind::Blaze)
+                .map(|e| e.pos)
+                .collect();
+            if let Some((c, n)) = blazes_together(&blazes)
+                && !self.refused_now(c, tick)
+            {
+                let mut walk = Walk::new(
+                    c,
+                    Goal::Near {
+                        pos: c,
+                        range: world::stage::SPAWNER_NEAR - 2.0,
+                    },
+                    Arrive::Goal,
+                    tick,
+                );
+                self.refuse(c, tick);
+                self.travel.blaze_cues += 1;
+                if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
+                    self.walks += 1;
+                    self.note(
+                        tick,
+                        format!("walk to the blazes at {c:?}"),
+                        format!(
+                            "no spawner seen; {n} blazes together: a spawner keeps them; {} in the run",
+                            self.travel.blaze_cues
+                        ),
+                    );
+                    return Task::Explore(walk);
+                }
+                self.expanded += walk.expanded;
+                if let Some(t) = self.dig_toward(
+                    w,
+                    c,
+                    true,
+                    (
+                        "the blazes",
+                        "no spawner seen, blazes together, no walk to them",
+                    ),
+                    tick,
+                ) {
+                    self.note(
+                        tick,
+                        format!("dig to the blazes at {c:?}"),
+                        format!(
+                            "no spawner seen; {n} blazes together, no walk to them; {} in the run",
+                            self.travel.blaze_cues
+                        ),
+                    );
+                    return t;
+                }
             }
         }
         // fx-nether (fortress-search.md wall 23): a progress invariant on the search's length.
