@@ -1,1 +1,1 @@
-8:15 AM Dec 21: doors probe 2061 green. Stronghold copy ee6d08e5 has doors on; its probe 2064 is out, then a jungle race. Also out: races 2036, 2043, 2045, 2053.
+8:20 AM Dec 21: race 2036 read: the blaze cue led its bot to the spawner (then 7 blazes killed it); two of four bots lost 40,000+ ticks tunnelling blind for lava. Out: probe 2064 (stronghold copy with doors), races 2043, 2045, 2053.

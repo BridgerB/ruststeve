@@ -1289,3 +1289,12 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: probe 2064 (stronghold copy ee6d08e5 = c42cdb9c + doors on); races 2036 (run 50816611770), 2043 (50820861034), 2045 (50824717222), 2053 (50829793889, rods copy 17842740 from spawn).
 - 2064 with only the 2 keep failures → `run-request race.yml issue-stronghold-practice-on --priority proof goal=race cap=96000 minutes=100 bots=1 lanes=3 start=snapshot snapshot=race-50446019020/snapshot-overworld-50446019020-race-50446019020-lane-0.tar.zst seed=jungle` (check the earlier jungle request's exact form in the journal first; keep under 13 jobs). Count "stronghold door dug at", "stronghold door walk to", "…: no walk", targets north of z -1602, passes.
 - The rest as in the 8:03 AM handoff.
+
+## HANDOFF Dec 21, 8:20 AM
+- Out: probe 2064 (stronghold copy ee6d08e5, doors on); races 2043 (run 50820861034, mountain-portal), 2045 (50824717222, jungle), 2053 (50829793889, rods copy 17842740 from spawn).
+- 2064 with only the 2 keep failures → jungle race on the copy, 3x1 cap 96000 minutes 100 (form in the 8:15 AM handoff).
+- 2036 read (journal 8:20 AM). Two things from it:
+  1. Blaze cue b0378eeb finds the spawner (1 of 1) but walks the bot into 7 blazes at health 13. Change before any merge: heal first, approach by dig. Also read why "stage spawner" was not written with the spawner known.
+  2. The lava search: with cast_first the copy descends at once and tunnels blind at y -54 for 40,000+ ticks (2 of 4 here, 2 of 4 in 2020) with a 13-source pool 45 blocks off on the surface. Read main's behaviour at the same point (gym iron_kit > nether rows, seed fresh-133717247670192304) before building; candidates: a surface look-round before the descent, or cave-following at the lava level. Lane 0's cast at 48,520 (405, -54, 55): unread what became of it.
+- 2053: also count "tunnel (no exposed None in sight" and the tick of the first "note cast at".
+- The rest as in the 8:03 AM handoff.
