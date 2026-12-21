@@ -517,3 +517,21 @@ stage = "pearls_12"
 place = "spawn"
 spread = 64
 kit = [["ender_eye", 14], ["iron_pickaxe", 1], ["stone_pickaxe", 2], ["iron_sword", 1], ["stone_axe", 1], ["stone_shovel", 1], ["water_bucket", 1], ["flint_and_steel", 1], ["cooked_beef", 48], ["oak_log", 16], ["cobblestone", 64], ["crafting_table", 1], ["stick", 8], ["iron_helmet", 1], ["iron_chestplate", 1], ["iron_leggings", 1], ["iron_boots", 1], ["shield", 1]]
+
+# A DEVELOPMENT start (the manager, 2026-12-21; never an issue's evidence, never the frontier): what
+# a kit is worth on a leg, measured before any behaviour is built to gather it. Raced with a real
+# stage snapshot (`snapshot=<tag>/<asset>`), the bot stays where the snapshot left it (place spawn
+# moves nobody) and gets the kit on top of what it holds. `dev-spawner-fed` is the food arm (32
+# cooked beef: race 50514437307 went 4 of 6 to 7 rods where real arrivals went 0 of 8); this is
+# food and worn iron armour, the kit the lean route (#372) stopped making.
+[[start]]
+name = "dev-fed-armour"
+stage = "spawner"
+place = "spawn"
+kit = [["cooked_beef", 32]]
+setup = [
+  "item replace entity {bot} armor.head with minecraft:iron_helmet",
+  "item replace entity {bot} armor.chest with minecraft:iron_chestplate",
+  "item replace entity {bot} armor.legs with minecraft:iron_leggings",
+  "item replace entity {bot} armor.feet with minecraft:iron_boots",
+]
