@@ -1357,3 +1357,13 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 1957 lane 0 the same shape: 58,880 to the cap, 5 stairs tasks toward "the fortress", y 49 down to 36, 26 blocks in 13,100 ticks (by hand there).
 - "fortress search: the floors first" fired 0 times in both. Its condition (lib.rs, fortress-search.md wall 23) is CORRIDOR_FLOOR_WALKS = 48 corridor walks and digs; the far-stronghold bots it was written from made their 40th by tick 6,920 to 18,680. Here a dig toward a brick takes 500 to 3,700 ticks, so 14,000 ticks is 28 walks and digs for b12 and 5 for 1957's lane 0: the invariant counts tries and these bots spend ticks, not tries.
 - Not known: whether floors first would help them (a floor brick may also have "no walk"), and what the pillars' bricks look like from where they stood (is a deck in view at all). That is a why probe on b12 at about 50,000, a wide view (radius 24, y 36 to 90) from (238, 54, -105): the next step for nether > spawner before any change. Asked: probe 1998 (12 held).
+
+## Dec 21, 3:52 AM: 1981 read (rods copy ceef16a7, 14 from spawn, second lane): the dry wall asked 8 times in one surface cast at the leaf-wall site, lit in 1,740 ticks; asked-casts 4 of 4 lit; race 2000
+- Race 50772264317. Legs: gear 13/14, ready 12/13, iron_kit 12/12, nether 2/12, fortress 0/2. Endings: 7 cap, 5 killed (zombie 2, skeleton, witch, a piglin's arrow), 2 NoProgress (defend, idle).
+- Casts: 9 begun by 6 bots. Under ground 6: 2 lit, 1 "Op" at a lava pour after 39 ops, 1 "out of lava" after 70 ops, 2 at the cap, 1 cut by a zombie. Surface 2 at the spawn pool:
+  - b12 at (8, 64, 7), lava (19, 63, 2): the site whose wall at (7, 65, 5) is spruce leaves (probe 1900). "cast: a wall that takes water" 8 times, **portal lit in 1,740 ticks** (85 ops).
+  - b08 at (12, 62, -4): "Exposed after 22 ops, at :dig :room [15 62 -3]", 380 ticks: the room's own dig opens the pool. Main's 1951 b07 ended the same at (12, 62, -5), a room dig after 12 ops. A second surface failure at this pool, not the leaf wall and not asked of the switch.
+- Dry wall where asked: 1907 lane 2, 1923 b09, 1952 b02, 1981 b12: 4 casts, 4 lit (640 to 3,040 ticks). Off: 7 surface casts Exposed at the first water pour. 4 more asked casts for the bar I set (8).
+- Spawn pool, the three ways a surface cast has ended badly: Exposed at the first water pour (the leaf wall: the switch), Exposed at a room dig beside the pool (2: 1951 b07, 1981 b08), stalled with the water bucket (1: 1947 b01, op unknown until the stall note is in).
+- "pocket lid dug" 0, "out of the wall" 0, "cast stalled" 0 in this lane.
+- Race 2000: one more 14-bot lane from spawn on the rods copy 90140070. 12 jobs held (1976 3, 1992 4, 1994 3, 1998, 2000).

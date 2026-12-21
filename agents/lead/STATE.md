@@ -1127,3 +1127,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1980's b12 read. NEXT for the rods leg (fortress > spawner): why probe on race 50770915883 b12 at 50,000: `run-request probe.yml main --priority proof "command=gh run download 50770915883 -n race-50770915883-lane-0 -D lane && cargo build -q --release -p replay --bin why && ./target/release/why lane/rs-l00-b12.rsr --at 50000 --blocks 238,62,-105 --radius 24 --ys 36,90 --force"` (the view is large: read the legend and the decks' levels, not every row). Question: is a deck or a floor brick in view from inside the pillars, and would a tick-bound on the floors-first rule (beside CORRIDOR_FLOOR_WALKS = 48) have sent it there.
 - Out: races 1976, 1981, 1992, 1994. 11 jobs held.
 - (3:46 AM) The why probe above is asked: 1998. Out: races 1976, 1981, 1992, 1994; probe 1998. 12 jobs held.
+
+## HANDOFF Dec 21, 3:52 AM
+- 1981 read. Dry wall asked-casts: 4 of 4 lit; bar is 8. Out: races 1976, 1992, 1994, 2000 (rods copy 90140070, 1x14); probe 1998 (why: 1980 b12 in the fortress pillars). 12 jobs held.
+- Owed: the room-dig Exposed at the spawn pool (1951 b07 at (12, 62, -5), 1981 b08 at (12, 62, -4)): which room cell touches the lava and why the site was taken.
