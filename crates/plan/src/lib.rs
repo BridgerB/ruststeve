@@ -8718,6 +8718,16 @@ impl Plan {
         let gate = portal_gate::GateRules::compiled();
         let want = i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(i32::MAX);
         let cooked: i32 = shield::COOKED.iter().map(|k| craft::count(w, *k)).sum();
+        // A night waited is off the row's clock: by day the wait's ticks are taken off for good.
+        let dusk = self.dusk_near(w, tick);
+        if !dusk && self.gate.paused_at.is_some() {
+            self.gate.resume(tick);
+            self.note(
+                tick,
+                "portal gate: food by day again".to_owned(),
+                format!("{cooked} cooked and {raw} raw of {want} pieces after the night"),
+            );
+        }
         let v = portal_gate::GateView {
             on: self.portal_gate,
             overworld: w
@@ -8727,17 +8737,14 @@ impl Plan {
             at_portal: true,
             food: portal_gate::RowState {
                 held: u32::try_from(cooked).unwrap_or(0),
-                since: self.gate.food_since,
+                since: self.gate.food_since_at(tick),
             },
             armour: portal_gate::RowState {
                 held: 0,
                 since: self.gate.armour_since,
             },
         };
-        let spent = self
-            .gate
-            .food_since
-            .map_or(0, |since| tick.saturating_sub(since));
+        let spent = v.food.since.map_or(0, |since| tick.saturating_sub(since));
         match portal_gate::step(&v, tick, &gate) {
             portal_gate::GateStep::Make(portal_gate::RowId::Food) => {
                 if self.gate.food_since.is_none() {
@@ -8754,8 +8761,14 @@ impl Plan {
                         ),
                     );
                 }
-                let dusk = self.dusk_near(w, tick);
                 if cooked + raw < want && !dusk {
+                    // Toward what is seen first, at any distance (the opening stocking's look,
+                    // `food::gate_food_cover`): probe 50890782682's six bots walked blind legs
+                    // and hunted nothing. The gap sizes a crops cover only.
+                    let gap = f64::from(want - cooked - raw);
+                    if let Some(t) = self.gate_food_cover(w, rules, gap, tick) {
+                        return Some(Flow::Task(Box::new(t)));
+                    }
                     let why = format!(
                         "portal gate: food {} of {want}: look for animals",
                         cooked + raw
@@ -8767,6 +8780,24 @@ impl Plan {
                 if raw > 0 {
                     return Some(Flow::Cook);
                 }
+                // Dusk with nothing to cook: one night is waited out with the clock stopped (as
+                // the second stocking's `stock_waits_night`), and the look goes on by day.
+                // Probe 50890782682: five bots' rows ended at one dusk, one after 1,136 ticks.
+                if dusk && (self.gate.paused_at.is_some() || !self.gate.night_waited) {
+                    if self.gate.paused_at.is_none() {
+                        self.gate.pause(tick);
+                        self.note(
+                            tick,
+                            "portal gate: food waits the night".to_owned(),
+                            format!(
+                                "{cooked} of {want} cooked pieces after {spent} ticks at day time {:?}; the look again by day, the clock stopped",
+                                w.day_time()
+                            ),
+                        );
+                    }
+                    self.retry_at = tick + RETRY_TICKS;
+                    return Some(Flow::Task(Box::new(Task::Idle)));
+                }
                 self.gate.ended = true;
                 self.note(
                     tick,
@@ -8774,7 +8805,7 @@ impl Plan {
                     format!(
                         "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
                         if dusk {
-                            "dusk near, no walk out for animals"
+                            "a second dusk"
                         } else {
                             "no walk to look for animals from here"
                         }
