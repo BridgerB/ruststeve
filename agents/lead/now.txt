@@ -1,1 +1,1 @@
-6:26 PM Dec 20: copy a26ac11b builds. Out: 1855 (mountain-portal 3x1), 1857 (jungle 3x1), 1847 (pair OFF second half), 1840 (cast-first food). 13 jobs.
+6:55 PM Dec 20: 1840 read: cast-first food look fires (34 to 90, 24 to 120 points), no Nether by cap 60000; 1863 asks it at cap 96000. Out: 1855, 1857, 1847, 1863. 13 jobs.

@@ -872,3 +872,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 6:26 PM
 - Copy a26ac11b builds (probe 1854). Out: 1855 (mountain-portal 3x1 cap 96000), 1857 (jungle 3x1 cap 72000), both on the copy; 1847 (pair OFF second half); 1840 (cast-first food ON). 13 jobs.
 - Read each as it lands (counts listed in the JOURNAL entries that requested them).
+
+## HANDOFF Dec 20, 6:55 PM
+- Rods: 1840 read: the cast-first food look fires and fills the pack (5,700 ticks each); no Nether by cap 60000 on either arm's terms. Out: 1863 (ON, cap 96000, 3x1 from spawn). Then OFF (main) 3x1 or 4x1 at cap 96000 same seed. Mend owed on issue-cast-first-food: no look when the pack is within a few points of the floor (34 of 36 went hunting).
+- New cause seen 3 times (rods leg): a bot boxed beside water / falling blocks standing to no-progress ("boxed at ... after 0 level steps"). Not read.
+- Stronghold out: 1855 (mountain-portal), 1857 (jungle) on copy a26ac11b; 1847 (pair OFF second half).
