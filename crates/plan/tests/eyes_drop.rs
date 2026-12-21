@@ -317,6 +317,30 @@ fn the_open_side_walk_takes_a_dry_point_over_a_pool() {
     assert!(!plan::eyes::open_wet(&w, dry), "{dry:?}");
 }
 
+/// throw-climb (race 50824717222 lane 1): a due throw waiting under rock climbs only when asked,
+/// only under roof_min_y, only with an eye and no sky.
+#[test]
+fn a_throw_that_waits_under_rock_climbs_only_when_asked() {
+    use plan::eyes::throw_climbs;
+    let off = EyeRules::default();
+    assert!(!off.throw_climb, "ships off");
+    assert!(!throw_climbs(&off, true, false, -30, 16));
+    let on = EyeRules {
+        throw_climb: true,
+        ..EyeRules::default()
+    };
+    assert!(throw_climbs(&on, true, false, -30, 16));
+    assert!(throw_climbs(&on, true, false, on.roof_min_y - 1, 1));
+    // At the roof rule's height the roof dig and the open-side walk have it.
+    assert!(!throw_climbs(&on, true, false, on.roof_min_y, 16));
+    assert!(!throw_climbs(&on, true, true, -30, 16), "under the sky");
+    assert!(
+        !throw_climbs(&on, false, false, -30, 16),
+        "not the overworld"
+    );
+    assert!(!throw_climbs(&on, true, false, -30, 0), "no eye held");
+}
+
 #[test]
 fn the_throw_cap_waits_for_a_fix_when_asked() {
     use plan::eyes::throws_capped;

@@ -87,6 +87,10 @@ pub struct EyeRules {
     /// `max_throws` ends the throws only once a fix is held; with none, twice as many may go.
     #[serde(default)]
     pub cap_needs_fix: bool,
+    /// throw-climb: a due throw that waits on the open sky under `roof_min_y` cuts stairs up to
+    /// it (`throw_climbs`). Off: it waits where it stands.
+    #[serde(default)]
+    pub throw_climb: bool,
 }
 
 impl Default for EyeRules {
@@ -143,6 +147,7 @@ impl Default for EyeRules {
             roof_min_y: 60,
             open_dry: false,
             cap_needs_fix: false,
+            throw_climb: false,
         }
     }
 }
@@ -484,6 +489,20 @@ pub fn due(rules: &EyeRules, k: &Known<'_>, feet: [f64; 2]) -> Option<Why> {
         (true, true) => Some(Why::Final),
         (true, false) => None,
     }
+}
+
+/// throw-climb: the reason on the stairs a waiting throw cuts up to the sky.
+pub const THROW_CLIMB_WHY: &str = "an eye throw is due and waits on the open sky: up to it";
+
+/// throw-climb: whether a due throw that waits climbs to the sky: asked for, in the overworld
+/// with an eye held, no open sky over the feet, and the feet under `roof_min_y` (at that height
+/// or over it the roof rule and the open-side walk have the case). Race 50824717222 lane 1
+/// (jungle): "stronghold search over (12 spiral legs … no frame seen)" at y -30, then "eye throw
+/// 3 (refine) waits (no open sky over the feet)" every 600 ticks for 8,000 to no-progress:
+/// nothing took the bot up to throw.
+#[must_use]
+pub fn throw_climbs(rules: &EyeRules, overworld: bool, sky: bool, feet_y: i32, eyes: i32) -> bool {
+    rules.throw_climb && overworld && !sky && eyes > 0 && feet_y < rules.roof_min_y
 }
 
 /// Whether the throws are over: `max_throws` used; with `cap_needs_fix`, only once a fix is
@@ -1805,6 +1824,9 @@ pub struct EyeState {
     /// Blocks dug from over the head for a throw that waited on the open sky (`roof_digs`).
     #[serde(default)]
     pub roof_digs: u32,
+    /// throw-climb: stairs begun up to the sky for a throw that waited.
+    #[serde(default)]
+    pub throw_climbs: u32,
     // >>> fx-late: the wait on a foe bounded (`FOE_WAIT_TICKS`). Entity ids are the session's,
     // so neither survives a resume.
     /// The foes a due throw waits on: each id, since when, and the nearest it has come.
@@ -2099,6 +2121,31 @@ impl Plan {
                     ),
                 );
                 return Some(Task::Dig(crate::dig::Dig::new(w, roof, tick)));
+            }
+            if throw_climbs(
+                &rules,
+                in_overworld(w),
+                world::stage::open_sky(w),
+                path::feet_cell(feet).1,
+                craft::count(w, ItemKind::EnderEye),
+            ) && let Some(t) = self.stairs_to_surface_for(w, THROW_CLIMB_WHY, tick)
+            {
+                self.eyes.throw_climbs += 1;
+                self.note(
+                    tick,
+                    format!(
+                        "eye throw {} ({}): stairs up to the sky",
+                        self.eyes.thrown + 1,
+                        why.name()
+                    ),
+                    format!(
+                        "{block}; feet at y {} under {}: the throw is not waited for under rock; {} in the run",
+                        path::feet_cell(feet).1,
+                        rules.roof_min_y,
+                        self.eyes.throw_climbs
+                    ),
+                );
+                return Some(t);
             }
             if self.eyes_note_due(tick, rules.note_every) {
                 self.eyes.noted_at = Some(tick);
