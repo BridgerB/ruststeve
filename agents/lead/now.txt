@@ -1,1 +1,1 @@
-6:04 PM Dec 20: the tool reserve never makes a pickaxe from a full pack (49 rounds, 0 made in 1817): issue-reserve-full-pack d1aa250a (off), probe 1850. Out: 1821, 1847, 1840, 1848 (CI), 1850.
+6:06 PM Dec 20: 1821 read: OFF arm 0 of 4 (2 arrived late, 2 never). Out: 1847 (OFF second half), 1840, 1848 (CI), 1850 (probe).

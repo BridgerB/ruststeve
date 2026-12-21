@@ -896,3 +896,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Change (off): issue-reserve-full-pack d1aa250a off main e21f3c7e. [tool_reserve] full_spill (false). On: with the pack full the round runs, and each craft, when its result has no slot (no empty one, no stack of its kind with room), first drops one stack of the keep rule's least needed junk from the store (ctrl+Q on the slot, craft::spill_slot), then takes the result. reserve::spill_kind never names the round's makings (sticks, planks, logs, a table, a pickaxe) and names pickaxe stone only while 3 stay after a stack is gone. Note "tool reserve: a full pack, a stack dropped for the craft". Test a_full_store_spills_a_stack_only_when_the_result_has_no_slot. Probe 1850.
 - Not known: whether the server takes the ctrl+Q click inside a crafting-table window the way it does in window 0 (the clicks are counted, MAX_CLICKS bounds a miss); the race shows it by "tool reserve: stone pickaxe made".
 - On green: into the stronghold copy with full_spill = true; counted in the next jungle race on the copy (rounds, steps, pickaxes made).
+
+## Dec 20, 6:06 PM: 1821 read (pair OFF arm, first 4: jungle 4x1, e4da0b80, wall_breaks 4): 0 of 4
+- Race 50697594882 ("cancelled" is its publish step; batches and report are there). overworld > stronghold 0 of 4.
+- Lane 0: arrived 45,460; level y -38 at 53,700 (bricks at (91, -38, -1616)), down to -40 at 59,820; "wall left" 45; 17 weak-pickaxe rounds, 0 reserve steps; the cap in stairs, 0 free slots.
+- Lane 1: arrived 50,360; level y -27 at 62,040, down to -35 at 66,060; "wall left" 18; 5 weak rounds, 0 steps; the cap on the spiral.
+- Lane 2: never arrived: the cap at (-121, 70, -740), 890 off. Lane 3: no-progress in explore at 47,080 in bamboo at (-25, 66, -352), 1,280 off.
+- Pair so far, jungle, bots that picked a brick level with 10,000 ticks or more left: ON (24) 1797 lanes 0, 1; 1817 lanes 0, 1, 3: 3 frames of 5. OFF (4) 1821 lane 0 (18,300 left) and lane 1 (9,900 left): 0 of 2. Too few on the OFF side; 1847 brings 4 more bots.
+- The same full-pack rounds on the OFF arm (22 rounds, 0 steps): the pickaxe fault is on every copy.
