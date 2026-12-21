@@ -8761,7 +8761,11 @@ impl Plan {
                         ),
                     );
                 }
-                if cooked + raw < want && !dusk {
+                // No walk out for food at or under the danger line (config/goals.toml
+                // danger_health, the line no fight is taken under): probe 50890782682's
+                // rs-l00-b00 began the row at health 6 and was shot 1,480 ticks into its walk.
+                let hurt = w.player.health.is_some_and(|h| h <= rules.danger_health);
+                if cooked + raw < want && !dusk && !hurt {
                     // Toward what is seen first, at any distance (the opening stocking's look,
                     // `food::gate_food_cover`): probe 50890782682's six bots walked blind legs
                     // and hunted nothing. The gap sizes a crops cover only.
@@ -8783,7 +8787,7 @@ impl Plan {
                 // Dusk with nothing to cook: one night is waited out with the clock stopped (as
                 // the second stocking's `stock_waits_night`), and the look goes on by day.
                 // Probe 50890782682: five bots' rows ended at one dusk, one after 1,136 ticks.
-                if dusk && (self.gate.paused_at.is_some() || !self.gate.night_waited) {
+                if !hurt && dusk && (self.gate.paused_at.is_some() || !self.gate.night_waited) {
                     if self.gate.paused_at.is_none() {
                         self.gate.pause(tick);
                         self.note(
@@ -8804,7 +8808,9 @@ impl Plan {
                     "portal gate: food over".to_owned(),
                     format!(
                         "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
-                        if dusk {
+                        if hurt {
+                            "health at or under the danger line, no walk out"
+                        } else if dusk {
                             "a second dusk"
                         } else {
                             "no walk to look for animals from here"
