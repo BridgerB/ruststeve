@@ -8157,8 +8157,14 @@ impl Plan {
                 // the furnace just used, before it is eaten raw. Race 46226837408 lane 1 b11
                 // smelted iron four times at (-110, 13, 123) holding 2 raw mutton and ate both
                 // raw (2 food points each, cooked 6), then went into the Nether with none.
+                // With the portal gate on (config/route.toml portal_gate) and its food not yet
+                // held, a cook's own end goes on to the next raw meat too (a second kind, or
+                // what the fuel then held did not reach): a done cook leaves less raw meat held
+                // each time, so the chain ends.
+                let gate_chain = self.portal_gate && !self.gate.ended;
                 if let Task::Smelt(sm) = done
-                    && shield::cook_after(sm.result, &held(w)).is_some()
+                    && (shield::cook_after(sm.result, &held(w)).is_some()
+                        || (gate_chain && shield::cook_choice(&held(w)).is_some()))
                 {
                     self.travel.side_cooks += 1;
                     // Begun at the next choice, once the batch's window is shut: begun in the
@@ -8761,7 +8767,11 @@ impl Plan {
                         ),
                     );
                 }
-                if cooked + raw < want && !dusk {
+                // No walk out for food at or under the danger line (config/goals.toml
+                // danger_health, the line no fight is taken under): probe 50890782682's
+                // rs-l00-b00 began the row at health 6 and was shot 1,480 ticks into its walk.
+                let hurt = w.player.health.is_some_and(|h| h <= rules.danger_health);
+                if cooked + raw < want && !dusk && !hurt {
                     // Toward what is seen first, at any distance (the opening stocking's look,
                     // `food::gate_food_cover`): probe 50890782682's six bots walked blind legs
                     // and hunted nothing. The gap sizes a crops cover only.
@@ -8783,7 +8793,7 @@ impl Plan {
                 // Dusk with nothing to cook: one night is waited out with the clock stopped (as
                 // the second stocking's `stock_waits_night`), and the look goes on by day.
                 // Probe 50890782682: five bots' rows ended at one dusk, one after 1,136 ticks.
-                if dusk && (self.gate.paused_at.is_some() || !self.gate.night_waited) {
+                if !hurt && dusk && (self.gate.paused_at.is_some() || !self.gate.night_waited) {
                     if self.gate.paused_at.is_none() {
                         self.gate.pause(tick);
                         self.note(
@@ -8804,7 +8814,9 @@ impl Plan {
                     "portal gate: food over".to_owned(),
                     format!(
                         "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
-                        if dusk {
+                        if hurt {
+                            "health at or under the danger line, no walk out"
+                        } else if dusk {
                             "a second dusk"
                         } else {
                             "no walk to look for animals from here"
@@ -8816,6 +8828,22 @@ impl Plan {
             // The armour row is in the table and not read: nothing here makes it yet.
             portal_gate::GateStep::Make(portal_gate::RowId::Armour) => None,
             portal_gate::GateStep::Over(row) => {
+                // The clock out with raw meat held: it is cooked before the row lets go, for
+                // the row's cook allowance (probe 50898735777's rs-l00-b05 left with 24 cooked
+                // and 8 raw).
+                if gate.cooks_past_clock(row, u32::try_from(raw).unwrap_or(0), spent) {
+                    if !self.gate.cook_noted {
+                        self.gate.cook_noted = true;
+                        self.note(
+                            tick,
+                            format!("portal gate: {} cooks past the clock", row.name()),
+                            format!(
+                                "{cooked} of {want} cooked pieces and {raw} raw after {spent} ticks: the raw meat cooked before the descent"
+                            ),
+                        );
+                    }
+                    return Some(Flow::Cook);
+                }
                 self.gate.ended = true;
                 self.note(
                     tick,
