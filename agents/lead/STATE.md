@@ -1126,4 +1126,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 3:46 AM
 - 1980's b12 read. NEXT for the rods leg (fortress > spawner): why probe on race 50770915883 b12 at 50,000: `run-request probe.yml main --priority proof "command=gh run download 50770915883 -n race-50770915883-lane-0 -D lane && cargo build -q --release -p replay --bin why && ./target/release/why lane/rs-l00-b12.rsr --at 50000 --blocks 238,62,-105 --radius 24 --ys 36,90 --force"` (the view is large: read the legend and the decks' levels, not every row). Question: is a deck or a floor brick in view from inside the pillars, and would a tick-bound on the floors-first rule (beside CORRIDOR_FLOOR_WALKS = 48) have sent it there.
 - Out: races 1976, 1981, 1992, 1994. 11 jobs held.
-- (3:46 AM) The why probe above is asked: 1996. Out: races 1976, 1981, 1992, 1994; probe 1996. 12 jobs held.
+- (3:46 AM) The why probe above is asked: 1998. Out: races 1976, 1981, 1992, 1994; probe 1998. 12 jobs held.
