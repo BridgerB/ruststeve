@@ -1,1 +1,1 @@
-8:27 PM Dec 20: copy d97a1cfd; mountain-portal race 1886 on it. Out: 1881, 1886, 1863, 1871.
+8:49 PM Dec 20: 1863 read: cast-first food look did not fire on lone bots (they held 104, 82 points); 1892 asks it of 14 bots in one lane. Out: 1881, 1886, 1871, 1892.

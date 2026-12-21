@@ -908,3 +908,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 8:27 PM
 - Copy d97a1cfd (search_digs 131, full_spill + note, sidestep 12, wall_breaks 24). Out: 1881 (jungle 3x1 on 9fe03ee8), 1886 (mountain-portal 3x1 on d97a1cfd), 1863 (rods ON cap 96000), 1871 (rods OFF cap 96000). 12 jobs; the 9 PM sprint brings the 13 bound.
 - Then: rods pair verdict from 1863 / 1871 (Nether entries, provisions, ticks); the cast_food margin mend; the stronghold set's form for main.
+
+## HANDOFF Dec 20, 8:49 PM
+- Rods: 1863 read: no firing (bots held food). 1892 out: 14 bots in 1 lane from spawn on rods copy 32f5311c (the crowd is where packs are empty). 1871 (OFF, main, 3 lone bots) still running: read it for the cast (lava portal) failures, the largest loss for lone bots before the Nether (3 of 11 reached it).
+- Stronghold: 1881 (jungle, 9fe03ee8), 1886 (mountain-portal, d97a1cfd) out.
+- Jobs: 3 + 3 + 3 + 1 = 10.
