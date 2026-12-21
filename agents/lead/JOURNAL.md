@@ -1188,3 +1188,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - lane 1 killed by a zombie villager at 31,200; lane 2 at the cap going out for its table; lane 3 at the cap in a water escape "feet at 19.35 under 19.40, the water's top 20 less the lift's probe" (y 19, under ground: another lift stall; not read).
 - Surface casts at this spawn's pool with the switch off, all races: 0 of 8 lit, 7 "Exposed" at the first water pour. With it on, where it fired: 2 of 2 lit.
 - 1946 asked: OFF arm (main) from the iron_kit snapshot of 1871's lane 2, 4 lone bots, cap 24000; its ON twin is 1943.
+
+## Dec 21, 12:42 AM: probe 1945 as expected (rods copy 92624ca5 builds); crowd lane 1947
+- Run 50752109998: clippy clean; the only failures are tests/cast_first.rs's two by design.
+- Race 1947: 1 lane x 14 bots from spawn on 92624ca5, cap 60000. Count: "escape: out of the wall, the trap let go", "escape: pocket lid dug" and what follows, "cast: a wall that takes water" with the cast's end, endings NoProgress in escape (1892: 2 of 14; 1923: 1 of 14), nether entries.

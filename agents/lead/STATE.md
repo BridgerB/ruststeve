@@ -1025,3 +1025,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 12:37 AM
 - Dry-wall pair from the snapshot: 1943 (ON) and 1946 (OFF) out. Tally so far outside the pair: OFF 0 of 8 surface casts lit (7 Exposed at the water pour); ON 2 of 2 lit where the note fired.
 - Out: 1937, 1943, 1945, 1946. 12 jobs. Next when jobs free: CI for issue-cast-dry-wall 2c28911a (8).
+
+## HANDOFF Dec 21, 12:42 AM
+- Out: 1937 (stronghold, tunnels 60), 1943 / 1946 (dry-wall pair from the snapshot), 1947 (crowd lane, rods copy 92624ca5). 12 jobs. Next when 8 free: CI for issue-cast-dry-wall 2c28911a.
