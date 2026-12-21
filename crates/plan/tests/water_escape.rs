@@ -295,20 +295,31 @@ fn a_pocket_lid_needs_an_air_pocket_and_water_open_to_the_air_over_the_lid() {
     let feet = (36, 57, -51);
     let lid = (36, 59, -51);
     let water = |c: (i32, i32, i32)| c == feet || (c.0 == 36 && c.2 == -51 && c.1 >= 60);
-    assert_eq!(pocket_lid(feet, |c| c == lid, water, |_| true), Some(lid));
+    assert_eq!(
+        pocket_lid(feet, false, |c| c == lid, water, |_| true),
+        Some(lid)
+    );
     // The water over the lid shut in under rock: never dug.
-    assert_eq!(pocket_lid(feet, |c| c == lid, water, |_| false), None);
+    assert_eq!(
+        pocket_lid(feet, false, |c| c == lid, water, |_| false),
+        None
+    );
     // No water over the lid (a dry roof): not this case.
     assert_eq!(
-        pocket_lid(feet, |c| c == lid, |c| c == feet, |_| true),
+        pocket_lid(feet, false, |c| c == lid, |c| c == feet, |_| true),
         None
     );
     // The head under water: the other rules' case (a lid with the eyes under).
     let sunk = |c: (i32, i32, i32)| c.0 == 36 && c.2 == -51 && c != lid;
-    assert_eq!(pocket_lid(feet, |c| c == lid, sunk, |_| true), None);
+    assert_eq!(pocket_lid(feet, false, |c| c == lid, sunk, |_| true), None);
+    // Water in the head's cell with the eyes over it (race 50829793889 lane 0): the pocket's case.
+    assert_eq!(
+        pocket_lid(feet, true, |c| c == lid, sunk, |_| true),
+        Some(lid)
+    );
     // The feet dry: no water escape's pocket.
     assert_eq!(
-        pocket_lid(feet, |c| c == lid, |c| c.1 >= 60, |_| true),
+        pocket_lid(feet, true, |c| c == lid, |c| c.1 >= 60, |_| true),
         None
     );
     // Ships off.

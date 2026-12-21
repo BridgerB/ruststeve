@@ -675,9 +675,13 @@ pub const MAX_POCKET_LIDS: u32 = 2;
 
 /// pocket-lid: the feet in water, the head in an air pocket, a full block over the head and over
 /// that water open straight up to the air (`open_up`): the lid, which dug lets the body swim up
-/// the column. Pure.
+/// the column. With `eyes_out` the head's cell may hold water the eyes are over (race
+/// 50829793889 lane 0, probe 50840647648: feet (-23, 59, -30), water in the feet's and the head's
+/// cells, the eyes out of it, the bot's own cobblestone at y 61 and a pond one cell deep over it;
+/// 24,000 ticks to no-progress with the rule's head cell "not water"). Pure.
 pub fn pocket_lid(
     feet: Cell,
+    eyes_out: bool,
     full_at: impl Fn(Cell) -> bool,
     water_at: impl Fn(Cell) -> bool,
     open_up: impl Fn(Cell) -> bool,
@@ -687,7 +691,7 @@ pub fn pocket_lid(
     let lid = (x, y + 2, z);
     let over = (x, y + 3, z);
     (water_at(feet)
-        && !water_at(head)
+        && (eyes_out || !water_at(head))
         && !full_at(head)
         && full_at(lid)
         && water_at(over)
@@ -1718,6 +1722,7 @@ impl Escape {
                     && self.pocket_lids < MAX_POCKET_LIDS
                     && let Some(cell) = pocket_lid(
                         feet,
+                        !body.eye_in_water,
                         |c| full(kind_at(w, c)),
                         |c| is_water(w, c),
                         |c| crate::end::air_straight_up(w, c) || ice_cap_up(c, |p| kind_at(w, p)),
