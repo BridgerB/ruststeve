@@ -1098,3 +1098,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 
 ## HANDOFF Dec 21, 2:42 AM
 - 1975 read (fine). Out: races 1957, 1963, 1976, 1980, 1981. 11 jobs held. Stall-note CI (issue-cast-stall-says-where d5588e24) when I hold 5 or fewer.
+
+## HANDOFF Dec 21, 2:55 AM
+- 1957 read. New: issue-place-stand-cell 913cbeb7 (off; `[survival] place_stand_cell`), probe 1985 out. On green: merge into the rods copy (ceef16a7), set it true there, build probe; it rides the next lone-bot race from the iron_kit snapshot (4x1, cap 72000, minutes 85, snapshot race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst, seed fresh-133717247670192304). Count "tool reserve step" places that end placed vs NoRoom, picks at the fortress.
+- Owed reads from 1957: the later nether entries on the copy vs main from this snapshot; the nether > fortress search itself (30,000 ticks a bot) is the rods leg's widest loss for lone bots.
+- Out: races 1963, 1976, 1980, 1981; probe 1985. 9 jobs held: the stall-note CI (8 jobs) fits when I hold 5 or fewer.

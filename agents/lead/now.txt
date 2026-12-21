@@ -1,1 +1,1 @@
-2:42 AM Dec 21: rods copy ceef16a7 builds (probe 1975, only the by-design failures). Out: races 1957, 1963, 1976, 1980, 1981.
+2:55 AM Dec 21: 1957 read (4/4 nether, 1 fortress, 0 spawner; a bot with no pickaxe could not place its table on soul sand). Fix branch issue-place-stand-cell 913cbeb7 (off), probe 1985. Out: races 1963, 1976, 1980, 1981.
