@@ -1,1 +1,1 @@
-3:52 AM Dec 21: 1981 read: dry wall asked 8 times in one surface cast, lit; 4 of 4 asked casts lit so far. Out: races 1976, 1992, 1994, 2000; probe 1998.
+4:00 AM Dec 21: 1976 read (0 of 3; second death in the dungeon under the corridor: a floor brick broken as a wall). Fix branch issue-stronghold-wall-not-floor b241b8d3, copy 8fa9f601; probes 2002/2003, race 2004. Out also: 1992, 1994, 2000, 1998.

@@ -1131,3 +1131,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 3:52 AM
 - 1981 read. Dry wall asked-casts: 4 of 4 lit; bar is 8. Out: races 1976, 1992, 1994, 2000 (rods copy 90140070, 1x14); probe 1998 (why: 1980 b12 in the fortress pillars). 12 jobs held.
 - Owed: the room-dig Exposed at the spawn pool (1951 b07 at (12, 62, -5), 1981 b08 at (12, 62, -4)): which room cell touches the lava and why the site was taken.
+
+## HANDOFF Dec 21, 4:00 AM
+- 1976 read. New: issue-stronghold-wall-not-floor b241b8d3 (default as before). Stronghold copy head 8fa9f601 (wall_floors false, wall_breaks 96, wall_collect false, walks_hold true).
+- Out: races 1992 (rods copy 90140070, iron_kit snapshot), 1994 (jungle cap 96000, copy 4362d020), 2000 (rods copy 1x14), 2004 (jungle cap 96000, copy 8fa9f601); probes 1998 (why b12; off the board, unread), 2002, 2003 (a compile break means cancel 2004). 13 jobs held: ask nothing.
+- In 1994 / 2004 count: deaths at (50, -52, -1628); "stronghold floor bricks passed over" and the walks after; wall breaks used of 96; search ticks; nearest point to (101, -38, -1581).
