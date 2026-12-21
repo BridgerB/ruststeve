@@ -1298,3 +1298,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
   2. The lava search: with cast_first the copy descends at once and tunnels blind at y -54 for 40,000+ ticks (2 of 4 here, 2 of 4 in 2020) with a 13-source pool 45 blocks off on the surface. Read main's behaviour at the same point (gym iron_kit > nether rows, seed fresh-133717247670192304) before building; candidates: a surface look-round before the descent, or cave-following at the lava level. Lane 0's cast at 48,520 (405, -54, 55): unread what became of it.
 - 2053: also count "tunnel (no exposed None in sight" and the tick of the first "note cast at".
 - The rest as in the 8:03 AM handoff.
+
+## HANDOFF Dec 21, 8:27 AM
+- Out: race 2067 (jungle 4x1 cap 96000, stronghold copy ee6d08e5 with doors on); races 2043 (run 50820861034, mountain-portal, c42cdb9c), 2045 (50824717222, jungle, c42cdb9c), 2053 (50829793889, rods copy 17842740 from spawn). 11 jobs.
+- 2067 counts: door notes, targets north of z -1602, passes. The other reads and next steps as in the 8:20 AM and 8:03 AM handoffs (blaze cue approach; the lava search read on main; CI for issue-cast-stall-says-where and issue-stronghold-wall-no-collect when 5 or fewer jobs are held).

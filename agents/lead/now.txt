@@ -1,1 +1,1 @@
-8:20 AM Dec 21: race 2036 read: the blaze cue led its bot to the spawner (then 7 blazes killed it); two of four bots lost 40,000+ ticks tunnelling blind for lava. Out: probe 2064 (stronghold copy with doors), races 2043, 2045, 2053.
+8:27 AM Dec 21: stronghold copy with the door step compiles (probe 2064); jungle race 2067 asked on it. Also out: races 2043, 2045, 2053.

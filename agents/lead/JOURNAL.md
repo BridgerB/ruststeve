@@ -1608,3 +1608,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Lanes 1 and 3 on the same snapshot cast at a surface pool of 13 sources at about (18..25, 63, -1..3), by 13,200: 45 blocks from where lanes 0 and 2 began their descent at (-21, 71, 40) and (-17, 70, 51). They had it in view; lanes 0 and 2 did not look.
 - Reading: the descent at once is the copy's own switch (cast_first), and a level tunnel in solid rock at y -54 sees only its own walls: 40,000 ticks to meet lava by chance. This is the rods leg's largest loss from spawn on this copy (2 of 4 here, 2 of 4 in 2020). Candidates, none built: a look round on the surface (a ring walk) before the descent; under ground, follow caves (open air at the lava level) instead of cutting blind rock. Next: read what main does at the same point without cast_first (the gym's iron_kit > nether rows on this seed), then choose.
 - "None" in "no exposed None in sight" is the note printing a kind it does not have for lava: a wording bug to fix with whichever change comes.
+
+## Dec 21, 8:27 AM: probe 2064 read (stronghold copy ee6d08e5, doors on): only the 2 keep failures; jungle race 2067 asked
+- Clippy clean; 194 lib tests pass, the copy's own two keep tests fail (as on every copy head; the lib tests stop the run, so the test files after did not run on the copy: they ran green on the doors branch in 2061).
+- Asked 2067: jungle snapshot, 4 lanes of 1, cap 96000. Count: "stronghold door dug at", "stronghold door walk to", "stronghold door at …: no walk", walk and tunnel targets north of z -1602 (tools/walk-extent.ts), "portal room found", passes. If a door is dug and the bots stop at z -1590: the iron bars.
+- 11 jobs held (2043 3 lanes, 2045 2, 2053 2, 2067 4).
