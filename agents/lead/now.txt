@@ -1,1 +1,1 @@
-6:20 AM Dec 21: the rods copy with the blaze cue passed its probe; race 2036 asked from the iron_kit snapshot. Out: races 2004, 2020, 2024, 2036.
+6:26 AM Dec 21: jungle race 2004 read: 0 of 3, all three ran short of pickaxe uses; a fix for the surface wood step is on probe 2037. Out: races 2020, 2024, 2036.

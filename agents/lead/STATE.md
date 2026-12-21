@@ -1226,3 +1226,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 6:20 AM
 - Out: races 2004 (jungle 8fa9f601, 1 lane left), 2024 (jungle 6b3c8b58, running), 2020 (rods copy 36dc2836 from spawn), 2036 (rods copy f2585086 from the iron_kit snapshot, blaze cue on). 12 jobs held.
 - CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held. issue-fortress-blaze-cue b0378eeb and issue-reserve-climb-not-wait bda7cabf wait for their notes to be counted in a race.
+
+## HANDOFF Dec 21, 6:26 AM
+- 2004 read: 0 of 3, pickaxe supply in all three (journal 6:26 AM). New: issue-stronghold-tools-tries 77fc88d6 (off main; tools_tries 1, tools_uses_a_block 2 = as before; "pickaxes short" note), probe 2037 out.
+- When 2037 is green: merge it into the stronghold copy (issue-stronghold-practice-on 6b3c8b58); in the copy's goals.toml set tools_tries = 8, tools_uses_a_block = 3, search_digs = 1; probe; then jungle 3x1 cap 96000 AND the mountain-portal snapshot (race-50520696051/snapshot-overworld-50520696051-race-50520696051-lane-0.tar.zst seed mountain-portal), jobs allowing.
+- Out: races 2020 (rods copy 36dc2836 from spawn), 2024 (jungle 6b3c8b58, climb_not_wait), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue); probe 2037. 12 jobs held.
+- CI owed (5 or fewer held): issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.
