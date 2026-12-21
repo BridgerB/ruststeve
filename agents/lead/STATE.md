@@ -958,3 +958,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods: race 1907 queued on 2df86667 (dry wall on).
 - Out: 1886, 1892, 1907, 1911, 1912. 9 jobs.
 - Toward main when the races say so: issue-cast-dry-wall c27b66fe, issue-stronghold-corridor-tunnel 291a8e59, issue-reserve-search-descent 5745eb59, issue-reserve-full-pack fb5f8117 (each off; each needs main merged in and CI).
+
+## HANDOFF Dec 20, 10:09 PM
+- 1886 read (1 of 3; journal). Out: 1892 (rods, 14 bots), 1907 (rods, dry wall), 1911 probe, 1912 (jungle, corridor tunnel). After 1912: the same copy on mountain-portal 3x1 cap 96000 minutes 100.

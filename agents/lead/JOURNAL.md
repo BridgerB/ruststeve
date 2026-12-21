@@ -1085,3 +1085,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - To count in 1912: "stronghold corridor tunnel N toward", "corridor tunnel to … over" and the ticks in it, "stronghold corridor walk N to" after a tunnel, "wall broken", "corridor walk has no way", passes.
 
 ## Dec 20, 10:02 PM: messages for 1905 and 1906 arrived; both were read at 10:0x PM (entry above). Nothing new on the board: runners 20 of 20, my 1907, 1911, 1912 queued behind two gym races; 1886 and 1892 racing. The cast_food margin mend waits on 1892's count (no point shaping a margin before the switch itself is judged).
+
+## Dec 20, 10:09 PM: 1886 read (mountain-portal 3x1, copy d97a1cfd, cap 96000): 1 of 3 to the stronghold (the third pass on this world), 27,000 ticks from the level to the frame
+- Race 50721398164 (success). Tally on copies, mountain-portal: 31 bots, 12 arrived, 6 with a level, 3 passed.
+- lane 0: arrived 54,580, level y -13 at 65,760 (11,180 ticks after), rings at y -13, -21 (77,180), -29 (83,020), stage stronghold at 92,700, cap at 96,000 in a dig before the portal room. 24 wall breaks, 74 "wall left", 41 "corridor walk has no way", 7 corridor walks begun. full_spill: 3 "a stack dropped", 2 "nothing to drop"; 9 stone pickaxes crafted. No climb out for wood after the arrival.
+- lane 1: killed at 1,360 (zombie, into lava at y -55): the snapshot's start at night under ground, as in 1855 lane 2. Not the search.
+- lane 2: arrived only at 78,020 (18 blocks from the fix, err 24); at 82,660 "tool reserve: climb out for wood (117 uses …, 0 sticks' worth)": under search_digs' floor of 131 with no wood at all, so the hold is right to let it climb; cap at y 13 on stairs toward a log.
+- Reading: the pass came, but the level-to-frame time (27,000 ticks, with 41 "no way" and all 24 breaks spent) is the same wall as 1881's two bots. 1912 (corridor tunnel) is the test of it on jungle; mountain-portal after.
+- Two of six lanes on this snapshot now died within 1,400 ticks of waking (1855 lane 2, this lane 1). Worth a line to the manager: the mountain-portal snapshot wakes at y -55 at night beside lava with a zombie near.
