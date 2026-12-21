@@ -520,7 +520,7 @@ cast_dry_wall = false
 # behind them; probe 50784825448): the platform was struck off unseen and the search cut stairs
 # through the pillars for 14,000 ticks. true: a floor brick 1 or 2 over the feet is not visited
 # from there, and the walk to it ends standing on it. false: as before.
-fortress_raised_floors = false
+fortress_raised_floors = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
