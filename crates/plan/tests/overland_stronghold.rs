@@ -896,6 +896,23 @@ fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
     assert!(!tools_step(12, 0, false, true), "never under ground");
 }
 
+/// search-digs (race 50708597840 lane 1: 180 uses at y 10 against 198 to climb to y 64, every
+/// stairs leg of the search held back): the search digs on only when asked, in hand, and with
+/// its uses held.
+#[test]
+fn the_search_digs_past_the_climb_reserve_only_when_asked() {
+    use plan::reserve::{ReserveRules, search_digs_on};
+    assert_eq!(ReserveRules::default().search_digs, 0, "ships off");
+    assert!(!search_digs_on(true, 180, 0), "off");
+    assert!(search_digs_on(true, 180, 131));
+    assert!(search_digs_on(true, 131, 131));
+    assert!(
+        !search_digs_on(true, 130, 131),
+        "under the search's uses: the climb"
+    );
+    assert!(!search_digs_on(false, 180, 131), "no search in hand");
+}
+
 #[test]
 fn a_brick_is_left_once_the_wall_breaks_are_spent() {
     use plan::stronghold::wall_left;
