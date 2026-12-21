@@ -847,3 +847,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods leg: probe 1837 green. ON copy issue-cast-first-food-on 6e892cd0 (cast_food 36). Out: 1840 (3x1 from spawn, seed fresh-133717247670192304, cap 60000). OFF so far = 1804 (main, 4 bots). If the look fires and bots still reach the Nether: 5 more ON and 4 more OFF (a second seed too) for 8 an arm.
 - Stronghold: pair 1817 (ON) / 1821 (OFF first 4) running. Copy c2bd1efc fit to race (probe 1836).
 - Jobs: 13 held. After 1817 finishes: restock-mark CI (8 jobs), OFF arm second half, mountain-portal 3x1 cap 96000 on c2bd1efc.
+
+## HANDOFF Dec 20, 5:59 PM
+- Stronghold pair: ON arm read: 1817 1 of 6 (7f20d27b), with 1797 3 of 9. OFF arm: 1821 running, 1847 queued (4 + 4 on e4da0b80). Verdict when both are read: passes, "wall left" counts, ticks level to frame.
+- New cause from 1817 lanes 2, 5: arrived with worn wooden pickaxes, no wood, no stone pickaxe made: one stood 18,000 ticks, one dug by hand. Read the "stronghold pickaxes" rows (stronghold.rs) and what the snapshot bot holds before changing anything.
+- Rods: 1840 out (cast-first food ON, 3 lone bots).
+- Jobs 11. When 1821 finishes: run-request ci.yml issue-overland-restock-mark --priority merge-ci (8 jobs). Then mountain-portal 3x1 cap 96000 on copy c2bd1efc.
