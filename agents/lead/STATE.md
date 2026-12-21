@@ -941,3 +941,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 9:34 PM
 - 1881's message came after its read (journalled 9:4x PM). Code read done for the room step: see the journal's last entry (marks before routes; breaks not aimed). Write the change after 1904's view: branch issue-stronghold-break-toward off main (needs the copy's corridor code: check what of corridor_walk is on main first; if it is copy-only, branch off the copy's parent branch that carries it).
 - Out: 1886, 1892, 1903, 1904.
+
+## HANDOFF Dec 20, 9:46 PM
+- Stronghold room step: issue-stronghold-corridor-tunnel 291a8e59 (off), probe 1905 out. On green: merge into issue-stronghold-practice-on (d97a1cfd), set corridor_tunnels = 8 in config/goals.toml there, drop nothing else, probe (2 keep tests fail by design), then race jungle 3x1 cap 72000 minutes 85 (snapshot and seed in the summary lines above). Count: "stronghold corridor tunnel", "corridor tunnel to … over", "stronghold corridor walk N to", "wall broken", passes.
+- Rods: probe 1903 (issue-cast-dry-wall c27b66fe) out; steps in the 9:34 PM handoff.
+- Out: 1886, 1892, 1903, 1905.
