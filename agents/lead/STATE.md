@@ -1042,3 +1042,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 1:39 AM
 - main = 0b1159cc (#528 merged: cast_dry_wall off). Out: 1937, 1947, 1951, 1952 (5 jobs).
 - Free jobs: 8. Next candidates, in order: (1) after 1937: stronghold (b) "level follows the feet" on the copy, or tunnels' merge; (2) nether > fortress read from the iron_kit snapshot's bots (1943/1946: "no fortress in view" at the cap, deaths to piglins) - the rods leg's next wall after the cast.
+- (1:39 AM) 1957 out (rods copy from the iron_kit snapshot, 4x1, cap 72000): the rods leg past the portal. Out: 1937, 1947, 1951, 1952, 1957. 9 jobs.

@@ -1214,3 +1214,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - CI run 50760035837 green on issue-cast-dry-wall 2c28911a (the run's head checked; main unmoved at 8cf52407). PR #528 opened with the drafted body (the snapshot pair's result written in) and merged. No behaviour change on main.
 - For ON: surface casts counted in the crowd lanes (1947, 1952 on the copy; 1951 on main).
 - Branches now behind main by two merges: escape-pocket-lid 87f8c199, escape-wall-clears 3591f2cc (off 8cf52407), stronghold-corridor-tunnel 291a8e59, reserve-full-pack fb5f8117. Each waits for its own counted firings before CI.
+- (1:39 AM) Race 1957 asked: rods copy 92624ca5 from the iron_kit snapshot (race-50715672268 lane 2), 4 lone bots, cap 72000. From this start 6 of 8 bots were in the Nether by 22,400, so the lanes have about 50,000 ticks there: read nether > fortress > spawner (provisions at entry, "no fortress in view", deaths, rods). 9 jobs held.
