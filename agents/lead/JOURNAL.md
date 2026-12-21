@@ -1195,3 +1195,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 21, 1:00 AM: hourly nudge: four runs of mine are in flight (1937, 1943, 1946, 1947; 9 jobs). PR body drafted for issue-cast-dry-wall
 - agents/lead/pr-issue-cast-dry-wall.md written (CI_LINE to fill). CI (8 jobs) fits when 1943 or 1946 ends.
+
+## Dec 21, 1:09 AM: 1943 read (dry-wall ON from the iron_kit snapshot, 4 lone bots, cap 24000): 3 of 3 casts lit, all under ground; the switch had nothing to do
+- Race 50752387397 (success). From this snapshot the bots do not come up to the spawn pool: casts at (-9, -53, 15), (-4, -54, 17), (-86, -54, 36), each "portal lit" in 3,620 to 3,780 ticks; 3 in the Nether (one killed by a piglin at 20,340, two at the cap on stairs with "no fortress in view"). lane 0 at the cap on stairs with no lava in sight. "cast: a wall that takes water": 0.
+- So the snapshot is not the cause's place after all: the 1871 bot it came from walked up to the surface pool later in its own run; four fresh bots from the same kit went down instead. The pair as asked cannot judge the switch (1946, the OFF arm, will be the same picture and is only a check that nothing differs under ground).
+- What the evidence is, plainly: surface casts at the spawn pool, switch off 0 of 8 lit (7 Exposed at the first water pour), switch on 2 of 2 lit where the note fired, plus the game rule itself and probe 50727398448. A paired race on one place needs a snapshot taken at the surface site just before a cast; none exists and a lone bot reaches that pool in about 1 run of 4.
+- Decision: merge the switch off (CI when 8 jobs fit). For ON, count surface casts in crowd lanes on the rods copy (ON, 14 bots a lane: 1923 had 1, 1947 is running) against the sprints on main (OFF); when ON has 8 surface casts with the note, judge it. That is slower than a pair but it is the real place.
+- A by-product worth keeping: from this iron_kit snapshot 3 of 4 lone bots lit a portal by tick 22,360. It is a good start for the nether > fortress reads ("no fortress in view" twice at the cap).

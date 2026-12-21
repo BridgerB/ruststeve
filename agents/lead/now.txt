@@ -1,1 +1,1 @@
-1:00 AM Dec 21: 4 runs in flight (1937, 1943, 1946, 1947). PR body for the dry-wall switch drafted; its CI waits for 8 jobs under my bound.
+1:09 AM Dec 21: 1943 read: from the snapshot all casts were under ground (3 of 3 lit), so the pair cannot judge the dry wall; it merges off and is judged on surface casts in crowd lanes. Out: 1937, 1946, 1947.

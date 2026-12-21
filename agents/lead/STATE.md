@@ -1029,3 +1029,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 12:42 AM
 - Out: 1937 (stronghold, tunnels 60), 1943 / 1946 (dry-wall pair from the snapshot), 1947 (crowd lane, rods copy 92624ca5). 12 jobs. Next when 8 free: CI for issue-cast-dry-wall 2c28911a.
 - (1:00 AM) PR body for the dry wall drafted (agents/lead/pr-issue-cast-dry-wall.md; replace CI_LINE with the run id). CI when 8 jobs fit: run-request ci.yml issue-cast-dry-wall --priority merge-ci (head 2c28911a; check main has not moved past 8cf52407 first, else merge main in again).
+
+## HANDOFF Dec 21, 1:09 AM
+- Dry wall: the snapshot pair cannot judge it (bots cast under ground from that snapshot). Plan: merge off (CI when 1946 ends: 8 jobs), then ON is judged on surface casts counted across crowd lanes on the rods copy vs main's sprints; tally now ON 2 of 2 lit, OFF 0 of 8.
+- Out: 1937, 1946, 1947. 8 jobs.
