@@ -1442,3 +1442,11 @@ THE LEG: spawner > rods_7.
 - Still to build on issue-food-gate: (1) the gate's own look goes toward animals seen (opening_food / food::covers), (2) dusk does not end the row (wait the night as stock_waits_night, clock paused, or go down), (3) raw meat into a furnace whenever one burns (director 2:10 PM; see travel.cook_due / cook_held, lib.rs ~8119 and 2411).
 - The pair: ask.txt 2:03 PM proposes stone_pickaxe snapshots (lanes 3, 4, 5), cap 140000, minutes 140, 4 x 1 a world an arm; counts (director): animals seen and not hunted before the gate, food when the kit comes whole, food on entry, ticks kit to Nether, bots lost before the portal, then rods. Bots on a world with no animal in sight all run: count them before designing a second source.
 - race.yml pre-flight: minutes >= cap / 1200 + 20.
+
+## HANDOFF Dec 21, 2:16 PM (the food gate; newest)
+- issue-food-gate 8b0358f1 (off): + the row's look toward covers seen, one night waited with the clock stopped. Copy issue-food-gate-on edc0b360. CI request 2180 queued (check which head it ran: `gh api "repos/BridgerB/ruststeve/actions/runs?branch=issue-food-gate&per_page=3"`; if it ran 3620aa51, request CI again for 8b0358f1).
+- Running: probe 1 = run 50890782682 (b245eee8 logic, iron_kit, lane 4 world). Probe 2 = 2181 = run 50898735777 (df8d0915: reach 48 + count, OLD gate look; stone_pickaxe, lane 3 world, until=nether, cap 72000). Pair OFF from iron_kit on main: 2173 = run 50897572485, 2174 = run 50897596509, until=rods_7.
+- Read in probe 2: hunts after the start and their prey distances, "food animal seen, not hunted" count and distances (is 48 the right reach?), food at "portal gate: food begun", food on entry, bots lost in hunts.
+- Then: a probe 3 on edc0b360 only if probe 2's bots still reach the kit short (the new look and the night wait are unproven: no run has fired them); else straight to the pair from stone_pickaxe snapshots (ask.txt 2:03 PM), lanes 3, 4, 5, 4 x 1 a world an arm, cap 140000, minutes 140, ON = issue-food-gate-on, OFF = issue-food-gate (so the OFF arm writes the seen-not-hunted count too), my cap of 12 jobs: one arm at a time or 2 worlds each.
+- Still to build: raw meat into a furnace whenever one burns (travel.cook_due / cook_held, lib.rs ~8119 and 2411).
+- race.yml pre-flight: minutes >= cap / 1200 + 20.
