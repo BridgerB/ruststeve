@@ -1424,3 +1424,13 @@ THE LEG: spawner > rods_7.
 - Out: probe 2166 = run 50890782682 (ON, lane 4 world, 8 bots, until=nether; interim evidence on release race-50890782682). Pair OFF on main: 2173 (lane 3 world), 2174 (lane 5 world), 4 x 1, until=rods_7, cap 120000, minutes=125. 2168/2169 failed the pre-flight (minutes 115): ignore their messages.
 - race.yml pre-flight: minutes >= cap / 1200 + 20. Every cap 120000 request carries minutes=125.
 - Owed: OFF on lane 4's world and the three ON races (issue-food-gate-on), same inputs, after the probe shows the row firing and cooking.
+
+## HANDOFF Dec 21, 2:00 PM (the food gate; newest)
+- Probe 2166 (run 50890782682, still running to until=nether) says: the row fires (6 of 8 began on the surface) and gains 0 food on fresh-107934366490280132: 0 hunts, 5 ended at dusk with 0 of 32 after 1,136 to 10,054 ticks. Journal 2:00 PM has the numbers.
+- DO NOT request the ON arm yet. Fix the look first, on issue-food-gate (then merge into issue-food-gate-on):
+  1. Read `opening_food` (lib.rs, called at clean_flow's first stocking), food::covers / food::plan / food::Look (food.rs 277-420): the opening look walks toward an animal seen far off. Give Make(Food) that look in place of bare animal_look; the begin note counts animals in view at any distance, not only within hunt_radius.
+  2. Dusk: do not end the row; choose between waiting the night as stock_waits_night does (lib.rs ~6660, Idle + retry, clock paused) and going down. A player sleeps or waits; the clock must not run at night if it waits.
+  3. Unit test what is pure; CI; a second firing probe on a world with land near (lane 3 or 5's iron_kit snapshot), 8 bots, until=nether.
+- When 2166 ends: its final report for b00/b01's ends (lost in the row's walk through water, or before it?), share entering the Nether and ticks to entry against the sprint's lane 4 on main (tools/food-road.ts).
+- Running/queued besides: pair OFF on main 2173 (lane 3 world), 2174 (lane 5 world): keep, they are the baseline whatever the row becomes. Owed later: OFF lane 4 world, three ON races.
+- race.yml pre-flight: minutes >= cap / 1200 + 20.
