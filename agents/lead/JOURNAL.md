@@ -914,3 +914,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Copy issue-stronghold-practice-on a26ac11b = c2bd1efc + issue-reserve-full-pack (clean merge) + [tool_reserve] full_spill = true. Probe 1854 on it (the reserve's defaults-equal-config test will fail there with the 2 keep tests: the copy's own numbers). Race 1855: mountain-portal 3x1 cap 96000 on the copy.
 - To count in 1855: "tool reserve step", "tool reserve: stone pickaxe made", "a full pack, a stack dropped for the craft" against "a stone one made first" rounds (1817: 49 rounds, 0 steps); "stronghold search stairs sidestep to"; progress turns during a restock (restock-mark, expected 0); arrivals and levels as before.
 - If 1854 shows a compile break, cancel 1855 before it starts.
+
+## Dec 20, 6:26 PM: probe 1854 on copy a26ac11b: builds, clippy clean, 194 of 196 (the 2 keep tests, by design)
+- Run 50706372880. Race 1855 (mountain-portal 3x1 on this head) stands.
