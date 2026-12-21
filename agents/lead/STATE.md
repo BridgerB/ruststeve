@@ -1434,3 +1434,11 @@ THE LEG: spawner > rods_7.
 - When 2166 ends: its final report for b00/b01's ends (lost in the row's walk through water, or before it?), share entering the Nether and ticks to entry against the sprint's lane 4 on main (tools/food-road.ts).
 - Running/queued besides: pair OFF on main 2173 (lane 3 world), 2174 (lane 5 world): keep, they are the baseline whatever the row becomes. Owed later: OFF lane 4 world, three ON races.
 - race.yml pre-flight: minutes >= cap / 1200 + 20.
+
+## HANDOFF Dec 21, 2:03 PM (the food gate; newest)
+- issue-food-gate 3620aa51 (off): step, table, wiring at the kit, reach 48 for the hunt on every overworld step while the gate runs, the seen-not-hunted count in both arms. Copy issue-food-gate-on df8d0915. CI request 2180 out (red: fix, merge into the copy, push both, request again).
+- Running: probe 2166 = run 50890782682 (ON at b245eee8's logic, lane 4 world; read its final report for b00/b01's ends and entry numbers). Pair OFF from iron_kit on main: 2173 = run 50897572485 (lane 3 world), 2174 = run 50897596509 (lane 5 world), until=rods_7.
+- Queued: probe 2 = 2181 (ON df8d0915, stone_pickaxe snapshot lane 3, 8 bots, until=nether, cap 72000). Read: hunts after the start, "food animal seen, not hunted" count and distances (tools/count-notes.ts), food at "portal gate: food begun", food on entry (tools/food-road.ts).
+- Still to build on issue-food-gate: (1) the gate's own look goes toward animals seen (opening_food / food::covers), (2) dusk does not end the row (wait the night as stock_waits_night, clock paused, or go down), (3) raw meat into a furnace whenever one burns (director 2:10 PM; see travel.cook_due / cook_held, lib.rs ~8119 and 2411).
+- The pair: ask.txt 2:03 PM proposes stone_pickaxe snapshots (lanes 3, 4, 5), cap 140000, minutes 140, 4 x 1 a world an arm; counts (director): animals seen and not hunted before the gate, food when the kit comes whole, food on entry, ticks kit to Nether, bots lost before the portal, then rods. Bots on a world with no animal in sight all run: count them before designing a second source.
+- race.yml pre-flight: minutes >= cap / 1200 + 20.
