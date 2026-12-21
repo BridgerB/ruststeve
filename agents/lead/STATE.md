@@ -1089,3 +1089,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 
 ## HANDOFF Dec 21, 2:19 AM
 - 1969 read (fine), 1971 read. Out: races 1957, 1963, 1976 (jungle, copy 03d026ab); probes 1970, 1974, 1975. 12 jobs held. Rest as the 2:18 AM HANDOFF.
+
+## HANDOFF Dec 21, 2:20 AM
+- 1970 green. issue-cast-stall-says-where d5588e24 waits for CI: `run-request ci.yml issue-cast-stall-says-where --priority merge-ci` when I hold 5 or fewer; then pr body, READY line, verified.txt, PR, merge. Out: races 1957, 1963, 1976; probes 1974, 1975.

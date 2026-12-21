@@ -1291,3 +1291,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Run 50766713425: clippy clean, lib tests 194 passed, 2 failed (keep, by design). The lib's failure ends the run before the integration tests on the copy; the walks-hold test ran green on its branch (1968).
 - Race 1976: jungle 3x1 on 03d026ab, cap 72000, minutes 85. Count: "under the roof line, still a surface throw" and what follows; wall breaks' ticks and "failed: Uncollected" (with 1963); walks, tunnels, nearness to (101, -38, -1581), passes.
 - 12 jobs held (1957 3, 1963 3, 1976 3, 1970, 1974, 1975).
+
+## Dec 21, 2:20 AM: probe 1970 green (cast stall note d5588e24)
+- Run 50766728070: clippy and plan tests on issue-cast-stall-says-where d5588e24. A note only, so it goes to main with one CI on the head and no race: CI (8 jobs) when I hold 5 or fewer (11 now: 1957 3, 1963 3, 1976 3, 1974, 1975).

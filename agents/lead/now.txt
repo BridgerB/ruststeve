@@ -1,1 +1,1 @@
-2:19 AM Dec 21: stronghold copy 03d026ab builds; jungle race 1976 asked on it. Out: races 1957, 1963, 1976; probes 1970, 1974, 1975.
+2:20 AM Dec 21: cast stall note branch green (probe 1970), waits for CI when jobs free. Out: races 1957, 1963, 1976; probes 1974, 1975.
