@@ -1242,3 +1242,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: races 2020 (rods copy from spawn, 1 lane left), 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086, iron_kit snapshot, blaze cue), 2043 (mountain-portal, copy c42cdb9c). 11 jobs held.
 - Next request when 10 or fewer held: jungle 3x1 cap 96000 on c42cdb9c (`snapshot=race-50446019020/snapshot-overworld-50446019020-race-50446019020-lane-0.tar.zst seed=jungle`).
 - CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6.
+
+## HANDOFF Dec 21, 7:00 AM
+- Out: races 2020 (rods copy 36dc2836 from spawn), 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c, 2 lanes). 13 jobs held: no new request until a race ends.
+- CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.

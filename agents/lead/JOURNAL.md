@@ -1535,3 +1535,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Asked 2043: the mountain-portal snapshot, 3 lanes of 1, cap 96000, on c42cdb9c (the director's second world). The jungle race on this head follows when 2020's last lane ends (jungle 2024 is still running on the older head and 3 more would make 14 jobs).
 - Count in both: "pickaxes first" / "pickaxes short", uses at the first leg and at the level, "no climb out for wood" against "climb out for wood" during the search, walls of 96, corridor walks, passes, start deaths on mountain-portal (2 of 6 before).
 - 11 jobs held (2020 1, 2024 3, 2036 4, 2043 3).
+
+## Dec 21, 7:00 AM: hourly nudge: four races in flight; jungle 2045 asked on c42cdb9c (2 lanes, the 13-job cap)
+- Board: 2020 (1 lane left), 2024, 2036 (begun) running; 2043 queued. 6 runners free, 11 jobs mine. A 2-lane jungle race on the new copy head fits under 13: asked.
