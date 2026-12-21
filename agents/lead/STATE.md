@@ -979,3 +979,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 11:01 PM
 - Next free 8 jobs: run-request ci.yml issue-reserve-search-descent --priority merge-ci (head 5745eb59, off main 8b90ff2b). On green: verified.txt line, READY line, gh pr create with the drafted body (agents/lead/pr-issue-reserve-search-descent.md), merge. The switch stays 0 on main.
 - Out: 1907, 1912, 1922, 1923.
+
+## HANDOFF Dec 20, 11:03 PM
+- CI 1924 out on issue-reserve-search-descent 5745eb59. On green: director/verified.txt line "issue-reserve-search-descent 5745eb59", READY line in agents/lead/ready.txt, gh pr create -R BridgerB/ruststeve --base main --head issue-reserve-search-descent with agents/lead/pr-issue-reserve-search-descent.md (put the CI run id in), gh pr merge N --merge. No more requests until something ends: 13 jobs held.
+- Out: 1907, 1912, 1923, 1924.

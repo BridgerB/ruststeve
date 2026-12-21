@@ -1123,3 +1123,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 11:01 PM: hourly nudge: four of my runs are in flight (1907, 1912, 1922, 1923; 6 jobs). PR body drafted for issue-reserve-search-descent 5745eb59
 - The branch is off main 8b90ff2b already (3 files, +63). Its evidence is in (1881, 1886). agents/lead/pr-issue-reserve-search-descent.md written. CI (8 jobs) not asked yet: 6 held + 8 is over the 13 bound with the sprint on the board's clock; ask when 1907 or 1922 ends.
+
+## Dec 20, 11:03 PM: probe 1922 as expected (rods copy 4e8f6840 builds); CI 1924 asked for issue-reserve-search-descent
+- Run 50738522987: clippy clean; the only failures are tests/cast_first.rs's two that fail on this copy by design. Race 1923 stands.
+- I held 5 jobs (1907 1, 1912 3, 1923 1); CI 1924 (8 jobs) on issue-reserve-search-descent 5745eb59 makes 13, at the bound.

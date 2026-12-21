@@ -1,1 +1,1 @@
-11:01 PM Dec 20: 4 runs in flight (1907, 1912, 1922, 1923). PR body drafted for the search-descent switch; its CI waits for 8 free jobs under my bound.
+11:03 PM Dec 20: rods copy builds; CI 1924 out for the search-descent switch (PR next). Racing: 1907, 1912, 1923. 13 jobs held.
