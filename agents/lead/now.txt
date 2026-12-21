@@ -1,1 +1,1 @@
-9:08 AM Dec 21: built issue-eyes-throw-climb (off): a bot whose stronghold search gave up underground now climbs to throw instead of waiting; probe 2081 out. Also out: jungle race 2067 (door step), race 2077 (blaze cue), why probe 2076.
+9:11 AM Dec 21: why probe 2076 read: the pond bot sat under its own cobblestone lid; extended the pocket-lid rule (ce90ca29), probe 2082 out. Also out: probe 2081, jungle race 2067 (door step), race 2077 (blaze cue).

@@ -1329,3 +1329,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: probe 2081 (issue-eyes-throw-climb dcf538ce); race 2067 (jungle 4x1, copy ee6d08e5 doors on); race 2077 (rods copy, gym fortress snapshot 4x1, blaze cue count); probe 2076 (why, pond: no message yet).
 - 2081 green → merge issue-eyes-throw-climb into the stronghold copy with `throw_climb = true` (after 2067 is read, so the copy's head changes once), probe, and it rides the next jungle race: count "stairs up to the sky".
 - The rest as in the 9:07 AM handoff.
+
+## HANDOFF Dec 21, 9:11 AM
+- Out: probes 2081 (issue-eyes-throw-climb dcf538ce) and 2082 (issue-escape-pocket-lid ce90ca29); race 2067 (jungle 4x1, copy ee6d08e5 doors on); race 2077 (rods copy 17842740, gym fortress snapshot 4x1, blaze cue count).
+- 2082 green → merge issue-escape-pocket-lid into issue-cast-first-food-on (the switch is already true there), probe the copy (2 cast_first failures expected). 2081 green → throw_climb into the stronghold copy after 2067 is read.
+- The rest as in the 9:08 AM and 9:07 AM handoffs.
