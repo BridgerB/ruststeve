@@ -1068,3 +1068,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 2:08 AM
 - 1966 read: the stalled surface cast's op is not readable from the files. issue-cast-stall-says-where d5588e24 (note only, off main 0b1159cc), probe 1970 out. On green: merge it into the rods copy (issue-cast-first-food-on 92624ca5) too; for main it needs CI (8 jobs, when I hold 5 or fewer) then PR + merge as usual.
 - Out: 1951, 1952, 1957, 1963, 1967, 1968, 1969, 1970. 13 jobs held.
+
+## HANDOFF Dec 21, 2:12 AM
+- 1951 and 1967 read. Out: 1952 (rods copy 1x14), 1957 (rods copy, iron_kit snapshot 4x1), 1963 (jungle, copy 327047f2), 1968 (probe walks hold), 1969 (probe copy 03d026ab), 1970 (probe cast stall note), 1971 (why: column over b10's lid, y 58 to 65: is ice the top?). 12 jobs held.
+- On 1971: if ice caps the column, pocket_lid's fourth test wants "water up to air or ice" (a new pure test + unit test on issue-escape-pocket-lid, then the rods copy); if not ice, read why the stuck branch was not reached (the loop is "sink to the bank" / "swim up to the lift's height", maybe never 'stuck').
+- 1951 still owes: the two NoProgress endings (defend, escape) and the in-wall death.
