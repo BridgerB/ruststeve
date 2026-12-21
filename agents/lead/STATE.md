@@ -1192,3 +1192,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 5:28 AM
 - Out: races 2004 (jungle, 8fa9f601), 2016 (fortress ON arm, 1 lane left), 2020 (rods copy 4x1 from spawn), 2024 (jungle, 6b3c8b58 with climb_not_wait). 11 jobs held.
 - When 5 or fewer held: CI for issue-cast-stall-says-where 70a705a1, then issue-stronghold-wall-no-collect bae31011. Wall 38 (fortress raised floors) is written after 2016 is read.
+
+## HANDOFF Dec 21, 5:33 AM
+- 2016 read: raised floors flat (0 of 4 both arms; note fired 7 times). issue-fortress-raised-floors 6e40bd16 stays off, unmerged; no second arm.
+- Fortress NEXT: read gym race 50727130086 lane 3 (the fortress snapshot's source; `gh release download race-50727130086 -p 'batches-*'`, lanes/race-50727130086-lane-3/rs-l03-b00.ledger.txt) from "portal lit" to "stage fortress": pickaxes held at entry, the nether-kit row's notes ("want StonePickaxe", "into the Nether short of food"), and what spent the pickaxes. That names whether the wall is the kit gate before the portal or the spend inside the Nether.
+- Out: races 2004 (jungle 8fa9f601), 2020 (rods copy 4x1 from spawn), 2024 (jungle 6b3c8b58). 10 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
