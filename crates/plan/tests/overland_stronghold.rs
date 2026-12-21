@@ -953,6 +953,32 @@ fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
 }
 
 #[test]
+fn the_corridor_tunnel_begins_only_when_asked_and_holds_its_goal_to_a_bound() {
+    use plan::stronghold::{
+        CORRIDOR_TUNNEL_TICKS, StrongholdRules, corridor_goal_kept, corridor_tunnel_on,
+    };
+    // Ships off.
+    assert_eq!(StrongholdRules::default().corridor_tunnels, 0);
+    assert!(!corridor_tunnel_on(0, 0));
+    assert!(corridor_tunnel_on(8, 0));
+    assert!(corridor_tunnel_on(8, 7));
+    assert!(!corridor_tunnel_on(8, 8));
+    // Race 50719279084 lane 1: the feet in the shaft, a room's cell three up and four west.
+    let feet = (101, -33, -1631);
+    let goal = (97, -30, -1633);
+    assert!(corridor_goal_kept(feet, goal, 59_000, 59_400));
+    // Its time spent: given up.
+    assert!(!corridor_goal_kept(
+        feet,
+        goal,
+        59_000,
+        59_000 + CORRIDOR_TUNNEL_TICKS
+    ));
+    // The feet beside it: reached, the walk takes over.
+    assert!(!corridor_goal_kept((98, -30, -1632), goal, 59_000, 59_400));
+}
+
+#[test]
 fn the_search_stairs_head_back_to_the_fix_when_they_drift() {
     use plan::stronghold::{STAIRS_HOLD, stairs_dir};
     let fix = (96, 30, -1632);

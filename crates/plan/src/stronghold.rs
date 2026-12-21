@@ -80,6 +80,8 @@ pub struct StrongholdRules {
     pub search_floor: i32,
     /// Walks along the stronghold's open corridors before the tunnels, at most; 0 is off.
     pub corridor_walks: u32,
+    /// Tunnels to a standing cell on masonry that no walk reaches, at most; 0 is off.
+    pub corridor_tunnels: u32,
     /// How far a log may be for the search's pickaxes on the surface (`wood_reach`); 24 is
     /// the trip home's `WOOD_REACH`, as before.
     pub tools_wood_reach: i32,
@@ -125,6 +127,7 @@ impl Default for StrongholdRules {
             search_y: 30,
             search_floor: 30,
             corridor_walks: 0,
+            corridor_tunnels: 0,
             tools_wood_reach: 24,
             spiral_first: 16,
             spiral_step: 8,
@@ -204,6 +207,9 @@ pub struct StrongholdState {
     /// again within `CORRIDOR_MARK`).
     pub corridor_walks: u32,
     pub corridor_marks: Vec<Cell>,
+    /// The corridor tunnel: tunnels begun, and the standing cell in hand with its first tick.
+    pub corridor_tunnels: u32,
+    pub corridor_goal: Option<(Cell, u64)>,
     /// The wall step's progress invariant: its brick, the nearest the feet came to it and the
     /// wall steps since with no block gained.
     pub wall_near: Option<(Cell, f64, u32)>,
@@ -630,6 +636,26 @@ pub const CORRIDOR_MIN: f64 = 5.0;
 pub const CORRIDOR_MARK: f64 = 5.0;
 /// Targets routed to in one choice at most (a route is a search).
 pub const CORRIDOR_TRIES: usize = 3;
+/// A corridor tunnel's goal is held this long at most (a progress bound: race 50719279084 lane 1
+/// spent its 24 wall breaks in 1,180 ticks; a tunnel of 5 to 14 blocks is cut in far less).
+pub const CORRIDOR_TUNNEL_TICKS: u64 = 1200;
+
+/// Is the corridor tunnel's goal still to be dug toward: the feet not yet within `CORRIDOR_MIN`
+/// of it and its time not spent? Pure.
+pub fn corridor_goal_kept(feet: Cell, goal: Cell, since: u64, tick: u64) -> bool {
+    let (dx, dy, dz) = (
+        f64::from(goal.0 - feet.0),
+        f64::from(goal.1 - feet.1),
+        f64::from(goal.2 - feet.2),
+    );
+    (dx * dx + dy * dy + dz * dz).sqrt() >= CORRIDOR_MIN
+        && tick.saturating_sub(since) < CORRIDOR_TUNNEL_TICKS
+}
+
+/// May a corridor tunnel begin: the switch's budget (0 is off) not spent? Pure.
+pub fn corridor_tunnel_on(budget: u32, begun: u32) -> bool {
+    begun < budget
+}
 /// Marks kept (the oldest go first).
 pub const CORRIDOR_MARKS_MAX: usize = 256;
 
@@ -1229,6 +1255,24 @@ impl Plan {
         if self.stronghold.corridor_walks >= rules.corridor_walks {
             return None;
         }
+        // A corridor tunnel in hand goes on to its standing cell, or is given up by its bound.
+        if let Some((g, since)) = self.stronghold.corridor_goal {
+            if corridor_goal_kept(feet, g, since, tick) {
+                let why = format!("a standing cell on masonry at {g:?} with no walk to it");
+                if let Some(t) = self.tunnel_toward(w, g, ("the corridor", &why), tick) {
+                    return Some(t);
+                }
+            }
+            self.stronghold.corridor_goal = None;
+            self.note(
+                tick,
+                format!("stronghold corridor tunnel to {g:?} over"),
+                format!(
+                    "feet {feet:?}, {} ticks after it began; the corridor walk from here",
+                    tick.saturating_sub(since)
+                ),
+            );
+        }
         let cells = corridor_cells(w, feet);
         if cells.is_empty() {
             return None;
@@ -1236,6 +1280,7 @@ impl Plan {
         self.corridor_mark(feet);
         let targets = corridor_targets(&cells, feet, &self.stronghold.corridor_marks);
         let seen = targets.len();
+        let nearest = targets.first().copied();
         for t in targets.into_iter().take(CORRIDOR_TRIES) {
             self.corridor_mark(t);
             let mut walk = Walk::new(
@@ -1264,6 +1309,32 @@ impl Plan {
                     ),
                 );
                 return Some(Task::Explore(walk));
+            }
+        }
+        // No walk to the nearest standing cells: the tunnel is cut to the nearest one instead of
+        // the nearest brick being broken (race 50719279084 lane 1 stood in its own shaft three
+        // under a room's floor, the room open beside it, and spent 24 wall breaks on the wall's
+        // thickness: probe 50729511738).
+        if let Some(g) = nearest
+            && corridor_tunnel_on(rules.corridor_tunnels, self.stronghold.corridor_tunnels)
+        {
+            let why = format!("a standing cell on masonry at {g:?} with no walk to it");
+            if let Some(t) = self.tunnel_toward(w, g, ("the corridor", &why), tick) {
+                self.stronghold.corridor_tunnels += 1;
+                self.stronghold.corridor_goal = Some((g, tick));
+                self.note(
+                    tick,
+                    format!(
+                        "stronghold corridor tunnel {} toward {g:?}",
+                        self.stronghold.corridor_tunnels
+                    ),
+                    format!(
+                        "{seen} standing cells on masonry not walked yet, none of the nearest \
+                         {CORRIDOR_TRIES} with a route; {}",
+                        self.stronghold_state(w)
+                    ),
+                );
+                return Some(t);
             }
         }
         if seen > 0 {
