@@ -146,6 +146,24 @@ pub fn standing_on(body: &physics::Body, c: Cell) -> bool {
     feet(body).1 == c.1 + 1 && overlaps(body, (c.0, c.1 + 1, c.2))
 }
 
+/// step-off: where a dig's step off its own floor `floor` walks to. As before (`level` false) the
+/// goal is away from the floor block itself, and `Goal::Away` adds the height to the distance: a
+/// feet cell beside the block's column is one over it and one aside, 2.0, "away" already, though
+/// the body's box still hangs over the block. With `level` it is away from the cell over the floor,
+/// the one the body overlaps, so a feet cell beside it (1.0, or 1.41 on the corner) is not yet off.
+/// Race 50803444095 lane 3: the body at x 233.7 in cell (233, -54, -11), its box a hair into x 234,
+/// the op a dig of (234, -55, -11); a walk that was done before a step, each tick, for 1,200 ticks,
+/// no try counted, until the watchdog ("cast stalled … at :dig :fall-clear … work idle, try 0").
+#[must_use]
+pub fn step_off_goal(floor: Cell, level: bool) -> Goal {
+    let pos = if level {
+        (floor.0, floor.1 + 1, floor.2)
+    } else {
+        floor
+    };
+    Goal::Away { pos, range: 1.5 }
+}
+
 /// Whether the player's box overlaps cell `c` (strictly: a box touching a face does not).
 pub fn overlaps(body: &physics::Body, (x, y, z): Cell) -> bool {
     let b = physics::aabb(body.pos);
@@ -352,6 +370,9 @@ pub struct Cast {
     /// Blocks dug on straight ways toward the op's stand (reset with the op).
     #[serde(default)]
     way_digs: u32,
+    /// step-off: steps off the floor begun for the op in hand.
+    #[serde(default)]
+    step_offs: u32,
     /// The refill's last steps and why each ended, for the failure note (the recording holds no
     /// planner state, and a refill that failed in 230 ticks left only a held bucket to read).
     #[serde(default)]
@@ -372,6 +393,10 @@ pub struct Cast {
     /// dry-wall: a water pour's wall that takes water is dug before the cell's lava goes in.
     #[serde(default)]
     pub dry_wall: bool,
+    /// step-off: a dig's step off its own floor is measured on the body's level
+    /// (`step_off_goal`), and a step that leaves the body on it spends a try.
+    #[serde(default)]
+    pub step_off: bool,
     /// The walls dug for it, each noted once.
     #[serde(default)]
     pub dried: Vec<Cell>,
@@ -558,6 +583,7 @@ impl Cast {
             regressions: 0,
             station_misses: 0,
             way_digs: 0,
+            step_offs: 0,
             refill_trail: Vec::new(),
             scoop_uses: [0; 4],
             sight_digs: 0,
@@ -573,6 +599,7 @@ impl Cast {
             walk_digs: 0,
             lava_first: LavaFirst::Off,
             dry_wall: false,
+            step_off: false,
             dried: Vec::new(),
             last_fill: None,
             answer_waits: 0,
@@ -598,6 +625,14 @@ impl Cast {
     pub fn with_sight_hold(self, hold: SightHold) -> Self {
         Self {
             sight_hold: Some(hold),
+            ..self
+        }
+    }
+
+    /// The cast with the step-off switch as the file has it.
+    pub fn with_step_off(self, on: bool) -> Self {
+        Self {
+            step_off: on,
             ..self
         }
     }
@@ -968,6 +1003,7 @@ impl Cast {
             self.tries = 0;
             self.op_trail.clear();
             self.way_digs = 0;
+            self.step_offs = 0;
         }
         if tick.saturating_sub(self.last_done) > STALL_TICKS {
             return (still, None, CastStatus::Failed(CastFailure::Stalled));
@@ -1217,7 +1253,27 @@ impl Cast {
         // lava sea's level, fell three blocks and died in lava, in 13 of 16 lanes).
         if !matches!(self.work, Work::Dig(_)) && standing_on(body, pos) {
             if !matches!(self.work, Work::Walk(_)) {
-                let mut walk = Walk::new(pos, Goal::Away { pos, range: 1.5 }, Arrive::Goal, tick);
+                // step-off: a second step for the same op means the first left the body on the
+                // floor: a try spent, not a walk begun again each tick for ever.
+                self.step_offs += 1;
+                if self.step_off && self.note.is_none() {
+                    self.note = Some((
+                        format!("cast: step off the floor to be dug at {pos:?}"),
+                        format!(
+                            "the body's box is over it, feet {:?}; to 1.5 off the cell over it; step {} for this op",
+                            feet(body),
+                            self.step_offs
+                        ),
+                    ));
+                }
+                if self.step_off
+                    && self.step_offs > 1
+                    && !self.try_again("a step off left the body on the floor to be dug".to_owned())
+                {
+                    return self.fail();
+                }
+                let mut walk =
+                    Walk::new(pos, step_off_goal(pos, self.step_off), Arrive::Goal, tick);
                 if !walk.route_now(w, tick) {
                     return if self.try_again("no step off the floor to be dug".to_owned()) {
                         (Controls::default(), None, CastStatus::Running)

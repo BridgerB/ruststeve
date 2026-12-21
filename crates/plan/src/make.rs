@@ -329,6 +329,9 @@ pub struct Survival {
     /// (`plan::blazes_together`).
     #[serde(default)]
     pub fortress_blaze_cue: bool,
+    /// step-off: a cast's dig steps off its own floor by the body's level (`cast::step_off_goal`).
+    #[serde(default)]
+    pub cast_step_off: bool,
     /// Pieces of meat (raw that cooks, or safe to eat) the race holds before it goes down, hunted
     /// on the stocking clock and then cooked (overworld-leg wall 4). 0: the reserve in points.
     #[serde(default)]
@@ -616,6 +619,7 @@ impl Default for Survival {
             escape_wall_clears: false,
             place_stand_cell: false,
             fortress_blaze_cue: false,
+            cast_step_off: false,
             meat_stock: 0,
             kit_ingots: 0,
             kit_shields: 0,
@@ -734,6 +738,7 @@ pub struct SurvivalRules {
     pub escape_wall_clears: bool,
     pub place_stand_cell: bool,
     pub fortress_blaze_cue: bool,
+    pub cast_step_off: bool,
     pub meat_stock: i32,
     pub kit_ingots: i32,
     pub kit_shields: i32,
@@ -1063,6 +1068,7 @@ impl Table {
                 escape_wall_clears: g.survival.escape_wall_clears,
                 place_stand_cell: g.survival.place_stand_cell,
                 fortress_blaze_cue: g.survival.fortress_blaze_cue,
+                cast_step_off: g.survival.cast_step_off,
                 meat_stock: g.survival.meat_stock,
                 kit_ingots: g.survival.kit_ingots,
                 kit_shields: g.survival.kit_shields,

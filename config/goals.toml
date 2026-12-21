@@ -552,6 +552,12 @@ place_stand_cell = true
 # spawner seen, three or more blazes in view within 6 of one of them are walked to (dug toward with
 # no walk). false: as before.
 fortress_blaze_cue = true
+# A cast's dig never takes the floor the body stands on: it steps off first. The step's goal was
+# "away from the floor block", height counted, so from the cell beside the column (the box still a
+# hair over it) the walk was done before it began, each tick: race 50803444095 lane 3 stood 1,200
+# ticks at :dig :fall-clear with no try counted. true: the goal is away from the cell over the
+# floor, and a step that ends still on it spends a try. false: as before.
+cast_step_off = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

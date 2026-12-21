@@ -160,3 +160,33 @@ fn the_wall_behind_the_top_cell_is_in_reach_by_its_box() {
     assert!(plan::cast::box_dist([0.5, 0.5, 0.5], (0, 0, 0)).abs() < 1e-9);
     assert!((plan::cast::box_dist([0.5, 2.5, 0.5], (0, 0, 0)) - 1.5).abs() < 1e-9);
 }
+
+/// step-off (race 50803444095 lane 3): the body at x 233.71 has its feet in cell (233, -54, -11)
+/// and its box a hair over the block to be dug, (234, -55, -11). The old goal is met from that
+/// cell (no step is taken); the level goal is not, and is met two cells off.
+#[test]
+fn a_step_off_the_floor_to_be_dug_is_not_done_from_beside_its_column() {
+    use plan::cast::{standing_on, step_off_goal};
+    let floor = (234, -55, -11);
+    let body = physics::Body {
+        pos: [233.71, -54.0, -10.5],
+        ..physics::Body::default()
+    };
+    assert!(standing_on(&body, floor));
+    let feet = (233, -54, -11);
+    assert!(
+        step_off_goal(floor, false).done(feet),
+        "as before: done unmoved"
+    );
+    assert!(!step_off_goal(floor, true).done(feet));
+    assert!(
+        !step_off_goal(floor, true).done((233, -54, -10)),
+        "the corner"
+    );
+    assert!(step_off_goal(floor, true).done((232, -54, -11)));
+    let off = physics::Body {
+        pos: [232.5, -54.0, -10.5],
+        ..physics::Body::default()
+    };
+    assert!(!standing_on(&off, floor));
+}

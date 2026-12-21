@@ -9200,7 +9200,8 @@ impl Plan {
             let cast = match self.table.as_ref() {
                 Some(t) => cast
                     .with_sight_hold(cast::SightHold::of(&t.survival))
-                    .with_dry_wall(t.survival.cast_dry_wall),
+                    .with_dry_wall(t.survival.cast_dry_wall)
+                    .with_step_off(t.survival.cast_step_off),
                 None => cast,
             };
             return Task::Cast(Box::new(cast));
