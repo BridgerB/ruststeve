@@ -1,1 +1,1 @@
-2:12 AM Dec 21: 1952 read: first blaze rod from spawn (1 rod, then killed at the spawner); dry wall asked in 3 surface casts so far, 3 lit. Out: 1957, 1963, 1968, 1969, 1970, 1971.
+2:18 AM Dec 21: ice caps the river over the pocket (why 1971); pocket lid now takes an ice cap (08a8d579), rods copy ceef16a7. Probes out: 1969, 1970, 1974, 1975; races out: 1957, 1963.
