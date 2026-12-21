@@ -1012,3 +1012,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 12:12 AM
 - Rods: issue-escape-wall-clears 3591f2cc (off), probe 1940 out. On green: merge into the rods copy (issue-cast-first-food-on 4e8f6840) with the switch on (same both-sides conflicts at the portal_food anchor), for the next crowd lane. It is rare (1 of 28 crowd bots), so it rides along with other switches; its count is the note.
 - Out: 1930, 1931 (dry-wall pair), 1937 (queued), 1940. 12 jobs.
+
+## HANDOFF Dec 21, 12:27 AM
+- Dry-wall pair is now from the cause's snapshot: ON = 1943 (out). OFF to ask when 12 jobs allow: run-request race.yml main --priority proof goal=race cap=24000 minutes=40 bots=1 lanes=4 start=snapshot snapshot=race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst seed=fresh-133717247670192304. Then a second 4 each. Count: casts begun at the surface, the wall note, "portal lit", "Exposed" and its op.
+- 1931 (OFF from spawn) will be thin like 1930; read it for the early deaths only.
+- Out: 1931, 1937, 1940, 1943. 12 jobs.

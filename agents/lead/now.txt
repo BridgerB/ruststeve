@@ -1,1 +1,1 @@
-12:12 AM Dec 21: ladder stall cause found (wall trap never let go on a ladder); fix issue-escape-wall-clears 3591f2cc off, probe 1940 out. Dry-wall pair 1930/1931 running; 1937 queued.
+12:27 AM Dec 21: 1930 gave no casts (from spawn at cap 36000 lone bots rarely get that far); dry-wall pair moved to the cause's iron_kit snapshot, ON arm 1943 out. Also out: 1931, 1937, 1940.
