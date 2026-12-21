@@ -42,6 +42,10 @@ pub struct Row {
     pub clock_ticks: u64,
     /// false: a table entry the step skips.
     pub read: bool,
+    /// Blocks from the feet within which the row's things are gone after on every overworld
+    /// step before the gate (for food: the hunt's radius); 0 when the row has none.
+    #[serde(default)]
+    pub reach: u32,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -70,6 +74,14 @@ impl GateRules {
             .iter()
             .find(|r| r.read && r.id == id)
             .map_or(0, |r| r.want)
+    }
+
+    /// A read row's reach in blocks; 0 for a row not in the table or not read.
+    pub fn reach(&self, id: RowId) -> u32 {
+        self.rows
+            .iter()
+            .find(|r| r.read && r.id == id)
+            .map_or(0, |r| r.reach)
     }
 }
 
@@ -173,12 +185,14 @@ mod tests {
                     want: 32,
                     clock_ticks: 100,
                     read: true,
+                    reach: 48,
                 },
                 Row {
                     id: RowId::Armour,
                     want: 4,
                     clock_ticks: 50,
                     read: true,
+                    reach: 0,
                 },
             ],
         }
@@ -203,6 +217,11 @@ mod tests {
         assert_eq!(r.rows[0].want, 32);
         assert_eq!(r.want(RowId::Food), 32);
         assert_eq!(r.want(RowId::Armour), 0, "not read yet");
+        assert!(
+            r.reach(RowId::Food) > 24,
+            "farther than goals.toml hunt_radius"
+        );
+        assert_eq!(r.reach(RowId::Armour), 0);
         assert!(r.rows.iter().all(|x| x.clock_ticks > 0 && x.want > 0));
         // With the file's rows a fed bot is through, whatever it wears.
         let fed = GateView {

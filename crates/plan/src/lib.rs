@@ -295,6 +295,13 @@ pub const LEAVE_TRIES: u32 = 12;
 pub const COVER_SEARCH_TICKS: u64 = 20;
 /// Ticks between putting on one piece of armour and the next.
 const EQUIP_TICKS: u64 = 20;
+
+/// Ticks between looks for food animals seen and not hunted (`Plan::game_sighted`): a second,
+/// the count's grain, not a threshold of the bot's choice.
+const GAME_SIGHT_TICKS: u64 = 20;
+
+/// Ids kept of animals already noted as seen and not hunted, so each is counted once.
+const GAME_SEEN_KEPT: usize = 256;
 /// An escape this long writes its trail to the ledger, and again each time as long (16e).
 const ESCAPE_REPORT_TICKS: u64 = 2400;
 /// Blocks from the feet a lying blaze rod is walked to (issue 16d).
@@ -1049,6 +1056,9 @@ pub struct Plan {
     /// What the gate keeps between ticks: each row's first tick and its end.
     #[serde(default)]
     pub gate: portal_gate::GateState,
+    /// Ids of food animals already noted as seen and not hunted (the last `GAME_SEEN_KEPT`).
+    #[serde(default)]
+    pub game_seen: Vec<i32>,
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
@@ -1644,6 +1654,7 @@ impl Plan {
             armour_over: false,
             portal_gate: portal_gate_default(),
             gate: portal_gate::GateState::default(),
+            game_seen: Vec::new(),
             cast_logs_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
@@ -3520,6 +3531,7 @@ impl Plan {
             return Some(c);
         }
         // <<< potions
+        self.game_sighted(w, &table.survival, tick);
         // Armour held and not worn goes on here in the Nether, ahead of the rows: `equip` runs
         // only when a task is chosen, and a defend cuts in before that (blaze-fight wall 1: three
         // bots fought their first blazes bare and put the armour on 220 ticks later).
@@ -4618,12 +4630,48 @@ impl Plan {
         Some(c)
     }
 
-    /// Starving hunts farther (clojurecraft's `starving-radius`).
+    /// Starving hunts farther (clojurecraft's `starving-radius`). With the portal gate on and
+    /// not ended, the food row's `reach` when it is the larger: animals passed on every
+    /// overworld step are taken, so the gate has little left to find (director Dec 21 2:10 PM).
     fn hunt_radius(&self, w: &World, rules: &make::SurvivalRules) -> f64 {
-        if w.player.food.is_some_and(|f| f <= rules.starving_below) {
+        let base = if w.player.food.is_some_and(|f| f <= rules.starving_below) {
             rules.starving_radius
         } else {
             rules.hunt_radius
+        };
+        if self.portal_gate && !self.gate.ended {
+            base.max(f64::from(
+                portal_gate::GateRules::compiled().reach(portal_gate::RowId::Food),
+            ))
+        } else {
+            base
+        }
+    }
+
+    /// Food animals seen and not hunted, counted (director Dec 21 2:10 PM): once a second in
+    /// the overworld while short of the meat stock, each animal in view beyond the hunt's
+    /// radius is noted once, with its kind and distance. A count only: nothing is chosen here.
+    fn game_sighted(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) {
+        if !tick.is_multiple_of(GAME_SIGHT_TICKS) || !self.provisioning(w, rules) {
+            return;
+        }
+        let radius = self.hunt_radius(w, rules);
+        for (id, kind, d) in hunt::game_beyond(w, rules, radius, &self.game_seen)
+            .into_iter()
+            .take(hunt::CANDIDATES)
+        {
+            if self.game_seen.len() >= GAME_SEEN_KEPT {
+                self.game_seen.remove(0);
+            }
+            self.game_seen.push(id);
+            self.note(
+                tick,
+                format!("food animal seen, not hunted: {kind:?} {id} at {d:.0}"),
+                format!(
+                    "beyond the hunt's {radius:.0} blocks; {} pieces of meat held",
+                    eat::meat_pieces(&held(w), rules)
+                ),
+            );
         }
     }
 

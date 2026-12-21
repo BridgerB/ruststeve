@@ -24,6 +24,13 @@ want = 32
 # took, and sets it from that.
 clock_ticks = 12000
 read = true
+# Blocks from the feet within which a food animal seen is hunted on every overworld step, from
+# the first log on, while the gate is on and not ended (director Dec 21 2:10 PM: "the cheap food
+# is the animal the bot passes at tick 2,000 and walks by"). config/goals.toml hunt_radius is 24;
+# probe 2166 (run 50890782682) found 0 animals within 24 of six bots at the kit. 48 is one leg of
+# the look for animals (ANIMAL_HOP's 48-block walks), a first number: the "food animal seen, not
+# hunted: <kind> <id> at <d>" notes give the distances it is set from.
+reach = 48
 
 [[row]]
 id = "armour"
