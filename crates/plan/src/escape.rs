@@ -448,6 +448,12 @@ pub struct Escape {
     /// with no bank, notch or swim to air (each noted).
     #[serde(default)]
     pub water_doors: u32,
+    /// pocket-lid: the switch (`[survival] escape_pocket_lid`), and lids dug out of an air pocket
+    /// under water open to the sky (each noted).
+    #[serde(default)]
+    pub pocket_lid_on: bool,
+    #[serde(default)]
+    pub pocket_lids: u32,
     /// The lava door that started a lava escape, and the health then (`Traps::fled_unsealed`).
     #[serde(default)]
     pub door: Option<Cell>,
@@ -636,6 +642,31 @@ pub fn water_door(
             let over = (c.0, c.1 + 1, c.2);
             full_at(*c) && water_at(over) && open_up(over)
         })
+}
+
+/// pocket-lid: lids an escape digs out of an air pocket at most.
+pub const MAX_POCKET_LIDS: u32 = 2;
+
+/// pocket-lid: the feet in water, the head in an air pocket, a full block over the head and over
+/// that water open straight up to the air (`open_up`): the lid, which dug lets the body swim up
+/// the column. Pure.
+pub fn pocket_lid(
+    feet: Cell,
+    full_at: impl Fn(Cell) -> bool,
+    water_at: impl Fn(Cell) -> bool,
+    open_up: impl Fn(Cell) -> bool,
+) -> Option<Cell> {
+    let (x, y, z) = feet;
+    let head = (x, y + 1, z);
+    let lid = (x, y + 2, z);
+    let over = (x, y + 3, z);
+    (water_at(feet)
+        && !water_at(head)
+        && !full_at(head)
+        && full_at(lid)
+        && water_at(over)
+        && open_up(over))
+    .then_some(lid)
 }
 
 /// Issue 186: searches with no bank or notch from one feet cell before the burrow (100 ticks at
@@ -848,6 +879,8 @@ impl Escape {
             doors: 0,
             sinks: 0,
             water_doors: 0,
+            pocket_lid_on: false,
+            pocket_lids: 0,
             ledges: 0,
             burrow: None,
             burrows: 0,
@@ -1645,6 +1678,31 @@ impl Escape {
                         format!(
                             "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}, nothing else in the way; door {}",
                             self.doors
+                        ),
+                    ));
+                    self.start_dig(w, cell, tick);
+                }
+                // pocket-lid: the feet in water under an air pocket of the bot's own making,
+                // its lid under a river open to the sky: every bank is a swim the head's cell
+                // blocks, and the lid "holds water back" so nothing above dug it (race 50723906230
+                // b04 and b09 at (36, 57, -51), 11,400 ticks each; probe 50735742988). Holding the
+                // water back is no bar here: the column over it is open to the air and swum up.
+                None if self.kind == TrapKind::Water
+                    && self.pocket_lid_on
+                    && self.pocket_lids < MAX_POCKET_LIDS
+                    && let Some(cell) = pocket_lid(
+                        feet,
+                        |c| full(kind_at(w, c)),
+                        |c| is_water(w, c),
+                        |c| crate::end::air_straight_up(w, c),
+                    ) =>
+                {
+                    self.pocket_lids += 1;
+                    self.notes.push((
+                        format!("escape: pocket lid dug at {cell:?}"),
+                        format!(
+                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}: the head in an air pocket, water over its lid open to the air; lid {}",
+                            self.pocket_lids
                         ),
                     ));
                     self.start_dig(w, cell, tick);

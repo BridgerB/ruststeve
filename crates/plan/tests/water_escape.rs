@@ -287,6 +287,34 @@ fn a_flooded_shaft_with_nowhere_to_swim_is_burrowed_out_of_and_shut() {
     );
 }
 
+/// pocket-lid: race 50723906230 b09 at (36, 57, -51): feet in water, head in air, a cobblestone
+/// lid, the river over it.
+#[test]
+fn a_pocket_lid_needs_an_air_pocket_and_water_open_to_the_air_over_the_lid() {
+    use plan::escape::pocket_lid;
+    let feet = (36, 57, -51);
+    let lid = (36, 59, -51);
+    let water = |c: (i32, i32, i32)| c == feet || (c.0 == 36 && c.2 == -51 && c.1 >= 60);
+    assert_eq!(pocket_lid(feet, |c| c == lid, water, |_| true), Some(lid));
+    // The water over the lid shut in under rock: never dug.
+    assert_eq!(pocket_lid(feet, |c| c == lid, water, |_| false), None);
+    // No water over the lid (a dry roof): not this case.
+    assert_eq!(
+        pocket_lid(feet, |c| c == lid, |c| c == feet, |_| true),
+        None
+    );
+    // The head under water: the other rules' case (a lid with the eyes under).
+    let sunk = |c: (i32, i32, i32)| c.0 == 36 && c.2 == -51 && c != lid;
+    assert_eq!(pocket_lid(feet, |c| c == lid, sunk, |_| true), None);
+    // The feet dry: no water escape's pocket.
+    assert_eq!(
+        pocket_lid(feet, |c| c == lid, |c| c.1 >= 60, |_| true),
+        None
+    );
+    // Ships off.
+    assert!(!plan::make::Survival::default().escape_pocket_lid);
+}
+
 #[test]
 fn a_water_door_needs_water_open_to_the_air_over_it() {
     use plan::escape::water_door;

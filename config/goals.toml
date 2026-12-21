@@ -527,6 +527,13 @@ pit_stairs_up = true
 # view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
 # that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
 cast_dry_wall = true
+# A water escape that comes no nearer its bank, the feet in water and the head in an air pocket
+# under a full block with water over it open straight up to the air, digs that lid and swims up
+# the column (two lids an escape at most). Race 50723906230 b04 and b09 both ended at
+# (36, 57, -51) under a river, a cobblestone lid at (36, 59, -51) (probe 50735742988): banks 30
+# off refused in turn for 11,400 ticks, NoProgress in escape. Off: as before, a lid that holds
+# water back is never dug.
+escape_pocket_lid = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
