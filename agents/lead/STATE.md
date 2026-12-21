@@ -1407,3 +1407,10 @@ THE LEG: spawner > rods_7.
 - Then the pair (director 1:00 PM): real iron_kit snapshots, 3 worlds, 12+ lone bots an arm, until=rods_7, on against off. Count on entry: food held, ticks kit to Nether, bots lost before the portal. /workspace/tools/food-road.ts gives food on entry and the ticks.
 - Open choices to judge in the pair: dusk ends the row (no night wait); cooked pieces only count as met (shield::COOKED; bread does not); clock 12,000.
 - Parked list and the cell design: the 9:23 AM HANDOFF.
+
+## HANDOFF Dec 21, 1:20 PM (the food gate; newest)
+- issue-food-gate b245eee8 (off): CI request 2164 = run 50888900954, in progress at 1:18 PM. Red: fix on issue-food-gate, merge into issue-food-gate-on, push both, request CI again.
+- issue-food-gate-on 8e734f92 (race copy, never merge; worktree /workspace/wt/issue-food-gate-on). Firing probe 2166 out: `run-request race.yml issue-food-gate-on --priority proof goal=race cap=60000 until=nether minutes=70 bots=8 lanes=1 start=snapshot snapshot=race-50796535952/snapshot-iron_kit-50796535952-race-50796535952-lane-4.tar.zst seed=fresh-107934366490280132`.
+- When 2166 ends: download its batches into /workspace/scratch, `node /workspace/tools/count-notes.ts` for the four "portal gate: food" notes, `node /workspace/tools/food-road.ts <lanes dir>` for food on entry and ticks, read 2 ledgers from the begin note on. Firing and cooking: request the pair. Not firing, or the cook stalls: fix first.
+- The pair (director 1:00 PM): iron_kit snapshots of 50796535952 lanes 3, 4, 5 (fresh-231857702983618108, fresh-107934366490280132, fresh-600186174023674798), lone bots, 12+ an arm = lanes=4 bots=1 per world per arm, and it runs past the Nether: until=rods_7, cap ~120000 (check minutes against the workflow's limit), ON = issue-food-gate-on, OFF = main. 24 jobs in all against my cap of 12: ON arm first (12 jobs), OFF when it frees, or ask whether the gym's main rows from these snapshots serve as OFF.
+- Open choices to judge: dusk ends the row; only shield::COOKED counts; clock 12,000.
