@@ -1,1 +1,1 @@
-4:29 PM Dec 20: 1804 read: lone bots hold food, food stock row dropped; lane 2's furnace loop and scoop NoWay are the next reads for rods_7. Out: 1817, 1821 (queued, 10 jobs). CI for restock-mark waits for 1817 to finish (ci is 8 jobs).
+5:05 PM Dec 20: cast first goes into the Nether with no food (29 of 32 sprint bots short, 15 with 0): issue-cast-first-food 282cc912 (off), probe 1837. Pair 1817/1821 running; copy c2bd1efc, probe 1836.

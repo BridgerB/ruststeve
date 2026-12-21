@@ -837,3 +837,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: 1817 (pair ON, jungle 6x1, copy 7f20d27b) and 1821 (pair OFF first 4, wall4 e4da0b80), both queued: 10 jobs held. The copy stays 7f20d27b until both have started.
 - ci.yml holds 8 jobs (1832 asked and cancelled: 18 with the pair while the sprint runs). Order when jobs free: (1) once 1817 has finished (4 held): run-request ci.yml issue-overland-restock-mark --priority merge-ci, then PR, ready.txt, verified.txt, merge; (2) OFF arm second half (same as 1821); (3) mountain-portal 3x1 cap 96000 on the copy.
 - After 1817 and 1821 have started: merge issue-stronghold-left-kept 372a776e into the copy with search_sidestep = 12.
+
+## HANDOFF Dec 20, 5:05 PM
+- Rods leg: the food stock row is live again (JOURNAL 5:05 PM): cast first sends bots down with 0 food. issue-cast-first-food 282cc912 (off), probe 1837 out. On green: a race copy issue-cast-first-food-on (the branch + cast_food = 36), then the pair from spawn, 4x1 an arm twice (8 an arm), seed fresh-133717247670192304 and one more, cap 60000, minutes 70: ON = the copy, OFF = main. Count: "cast first: food before the descent", "the food look is over" (food held), "into the Nether short of food" provisions, bots in the Nether, rest notes.
+- Stronghold: pair arms running: 1817 (run 50695237505, ON, 7f20d27b) and 1821 (run 50697594882, OFF first 4). Copy now c2bd1efc (sidestep 12), probe 1836 out (2 keep tests fail by design; read clippy).
+- Jobs: 10 held by the pair + 2 probes. ci.yml is 8 jobs: restock-mark's CI after 1817 finishes; then OFF arm second half; then mountain-portal 3x1 cap 96000 on copy c2bd1efc.
