@@ -1318,7 +1318,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Run 50775318743: error E0063, missing field `stand` in Place::into_cell's initializer (place.rs). My patch covered `new` only. Fixed in 58fa9338 (no other struct literal of Place: `with_headroom` spreads `..p`). Probe 1987 asked.
 - The hourly nudge said idle with no run in flight; four races were running (1963, 1976, 1980, 1981) and 1985 had just ended. 8 jobs held with 1987.
 
-## Dec 21, 3:04 AM: 1957's late nether entries read (lane 1): not the copy's switches; the bot found no lava and tunnelled 400 blocks at y -54
+## Dec 21, 3:02 AM: 1957's late nether entries read (lane 1): not the copy's switches; the bot found no lava and tunnelled 400 blocks at y -54
 - (1985's failure message arrived after its fix: see 3:02 AM.)
 - Lane 1 (nether at 60,820): 0 to 4,000 two water scoops in a lush cave at y 6; to 11,500 iron ore near the start; 11,920 to 15,100 stairs up to a log at y 69 and a table pressed for stone; at y -54 by 24,000; then one level tunnel north from z 55 to z -351 (32,000 ticks, about 80 ticks a block, 128 stairs tasks, 182 crafts) before lava was seen at (-12, -55, -356); cast 56,500, lit 60,300.
 - Main from the same snapshot (1946, cap 24000): 3 of 4 lit by 22,080 and the fourth stood with no lava in sight. So one bot in four meeting no lava near the descent is the snapshot's own rate; here it was two (lanes 1 and 2: 60,820 and 47,120). The other two entered at 27,400 and 29,060, 5,000 to 7,000 after main's. With 4 bots an arm I cannot call that a copy effect, and I do not.
