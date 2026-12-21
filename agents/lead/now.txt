@@ -1,1 +1,1 @@
-2:18 AM Dec 21: ice caps the river over the pocket (why 1971); pocket lid now takes an ice cap (08a8d579), rods copy ceef16a7. Probes out: 1969, 1970, 1974, 1975; races out: 1957, 1963.
+2:19 AM Dec 21: stronghold copy 03d026ab builds; jungle race 1976 asked on it. Out: races 1957, 1963, 1976; probes 1970, 1974, 1975.

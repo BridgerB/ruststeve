@@ -1086,3 +1086,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 2:18 AM
 - 1968 green, 1971 read (ice). issue-escape-pocket-lid is 08a8d579 (ice cap); rods copy head ceef16a7 (+ ice cap, + stall note). Probes out: 1969 (stronghold copy 03d026ab), 1970 (stall note branch), 1974 (pocket lid branch), 1975 (rods copy). Races out: 1957 (rods copy 92624ca5, iron_kit snapshot), 1963 (jungle, 327047f2). 10 jobs held.
 - On 1975 showing only the 2 cast_first failures: ask two 1x14 lanes from spawn on the rods copy (cap 60000, minutes 70, seed fresh-133717247670192304): count "pocket lid dug … under one cell of ice" and the 400 ticks after, "cast stalled … stood:", "cast: a wall that takes water" with the cast's end (3 of 8 so far), "escape: out of the wall".
+
+## HANDOFF Dec 21, 2:19 AM
+- 1969 read (fine), 1971 read. Out: races 1957, 1963, 1976 (jungle, copy 03d026ab); probes 1970, 1974, 1975. 12 jobs held. Rest as the 2:18 AM HANDOFF.

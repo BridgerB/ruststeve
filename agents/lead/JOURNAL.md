@@ -1286,3 +1286,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - What is not shown: that the bot, once up the column, gets through the ice (the escape's lift / lid rules are the ones that must dig it; ice broken by hand over water turns to water). If it does not, it is under ice with its breath running: count the firing's next 400 ticks (air, "lift lid", health) before anything else.
 - Rods copy issue-cast-first-food-on ceef16a7 = 92624ca5 + 08a8d579 + issue-cast-stall-says-where d5588e24. One conflict in tests/water_escape.rs (two tests at one anchor; brace put back; fmt clean). 1957 runs on 92624ca5.
 - Probes 1974 (branch) and 1975 (copy). 10 jobs held.
+
+## Dec 21, 2:19 AM: probe 1969 (stronghold copy 03d026ab): only the 2 keep tests fail, by design; race 1976 asked
+- Run 50766713425: clippy clean, lib tests 194 passed, 2 failed (keep, by design). The lib's failure ends the run before the integration tests on the copy; the walks-hold test ran green on its branch (1968).
+- Race 1976: jungle 3x1 on 03d026ab, cap 72000, minutes 85. Count: "under the roof line, still a surface throw" and what follows; wall breaks' ticks and "failed: Uncollected" (with 1963); walks, tunnels, nearness to (101, -38, -1581), passes.
+- 12 jobs held (1957 3, 1963 3, 1976 3, 1970, 1974, 1975).
