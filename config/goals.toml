@@ -514,6 +514,12 @@ portal_food = 36
 # view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
 # that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
 cast_dry_wall = false
+# A body on soul sand has its feet in the soul sand's own cell (the box is 0.875 high), and soul
+# sand is not a full block: the tool reserve's table found no floor and no wall round it and its
+# place failed NoRoom. Race 50762252670 lane 0: 16 such places in two rounds at (-521, 41, -40),
+# no pickaxe for its last 19,000 ticks, the fortress's bricks cut by hand. true: that place counts
+# its cells from the cell over the soul sand and takes soul sand as a floor. false: as before.
+place_stand_cell = false
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

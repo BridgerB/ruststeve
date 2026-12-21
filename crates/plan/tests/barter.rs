@@ -1912,6 +1912,35 @@ fn a_table_is_never_put_beside_a_nether_portal() {
     assert!(table.has_room(&w));
 }
 
+/// stand-cell: race 50762252670 lane 0 on a soul sand floor (feet at y + 0.875, in the soul
+/// sand's own cell): no room for the table as before, room when asked.
+#[test]
+fn a_table_has_room_on_soul_sand_only_when_asked() {
+    let mut w = floor_world(B);
+    for dx in -2..=2 {
+        for dz in -2..=2 {
+            set(
+                &mut w,
+                [B[0] + dx, B[1] - 1, B[2] + dz],
+                BlockKind::SoulSand,
+            );
+        }
+    }
+    if let Some(b) = w.body.as_mut() {
+        b.pos[1] = f64::from(B[1]) - 0.125;
+    }
+    let table = plan::place::Place::new(BlockKind::CraftingTable, 0)
+        .unwrap_or_else(|| panic!("a table place"));
+    assert!(!table.has_room(&w), "as before: no floor, no room");
+    assert!(table.clone().on_stand(true).has_room(&w));
+    assert!(!plan::place::floor_for(Some(BlockKind::SoulSand), false));
+    assert!(plan::place::floor_for(Some(BlockKind::SoulSand), true));
+    assert!(plan::place::floor_for(Some(BlockKind::Netherrack), false));
+    assert!(!plan::place::floor_for(Some(BlockKind::Air), true));
+    // Ships off.
+    assert!(!plan::make::Survival::default().place_stand_cell);
+}
+
 #[test]
 fn a_table_place_in_a_portal_fails_no_room_at_once() {
     // The bot stands in a portal two high, its obsidian frame on each side (race 47428491729).
