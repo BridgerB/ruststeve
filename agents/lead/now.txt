@@ -1,1 +1,1 @@
-7:44 PM Dec 20: 1857 read: the search under the fix is held by the climb reserve (wants 345 uses at y -39); issue-reserve-search-descent 5745eb59 (off), probe 1877. full_spill made its pickaxe. Out: 1855, 1863, 1871, 1877.
+7:57 PM Dec 20: search-digs probe green; copy 9fe03ee8; probe 1880 + jungle race 1881 on it. Out: 1855, 1863, 1871, 1880, 1881.

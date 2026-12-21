@@ -896,3 +896,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Stronghold: 1857 read (0 of 3, late arrivals). full_spill counted: 1 firing, pickaxe made. New cause: the climb reserve holds the search's digs under the fix. issue-reserve-search-descent 5745eb59 (off), probe 1877 out. On green: merge into copy (a26ac11b) with search_digs = 131 (after 1855 finishes or check it started: it did, on a26ac11b), probe, jungle 3x1 + mountain-portal 3x1.
 - Count in old races when there is time: "tool reserve: climb out for wood" after "overland arrived at the fix" (how many of the 35 jungle bots were held this way).
 - Out: 1855 (mountain-portal, a26ac11b), 1863 (rods ON), 1871 (rods OFF), 1877 (probe).
+
+## HANDOFF Dec 20, 7:57 PM
+- Copy 9fe03ee8 (search_digs 131 + full_spill + sidestep 12 + wall_breaks 24). Out: 1880 (probe on it), 1881 (jungle 3x1), 1855 (mountain-portal on a26ac11b), 1863 (rods ON), 1871 (rods OFF). 13 jobs.
+- If 1880 is a compile break: tools/run-mine cancel 1881, fix, probe again.
