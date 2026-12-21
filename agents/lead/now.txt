@@ -1,1 +1,1 @@
-2:10 AM Dec 21: why 1966 read: the stalled surface cast's op is not in the ledger; note-only branch issue-cast-stall-says-where d5588e24, probe 1970. Out: 1951, 1952, 1957, 1963, 1967, 1968, 1969.
+2:08 AM Dec 21: why 1966 read: the stalled surface cast's op is not in the ledger; note-only branch issue-cast-stall-says-where d5588e24, probe 1970. Out: 1951, 1952, 1957, 1963, 1967, 1968, 1969.
