@@ -1078,3 +1078,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1952 read. Out: 1957, 1963, 1968, 1969, 1970, 1971. 11 jobs held.
 - Next rods read: 1952 b04's spawner fight, 54,240 to 57,940 (scratch/r1952 is gone next turn: `gh release download race-50757860238 -R BridgerB/ruststeve -p 'batches-*'`, lanes/rs-l00-b04.*). One rod at 57,720, killed by a fireball at 57,940, six shooters in range.
 - When 1970 is green: merge issue-cast-stall-says-where into the rods copy, build probe, then two more 1x14 lanes on the copy (dry wall asked-casts: 3 of 8).
+
+## HANDOFF Dec 21, 2:17 AM
+- 1952 b04's fight read and journalled (nothing to turn on). In 1957 count: "fight post refused", defends begun "fight post at" after a refusal, health at each defend's start, "shooter fight given up", rods.
+- Out: 1957, 1963, 1968, 1969, 1970, 1971. 11 jobs held. Rest as the 2:12 AM HANDOFF.
