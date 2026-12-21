@@ -858,3 +858,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Stronghold: new branch issue-reserve-full-pack d1aa250a (off), probe 1850 out. On green: merge into copy issue-stronghold-practice-on (now c2bd1efc) with [tool_reserve] full_spill = true, probe the copy, then jungle 4x1 cap 72000 + mountain-portal 3x1 cap 96000 on it. Count "tool reserve step", "stone pickaxe made", "a full pack, a stack dropped".
 - Pair (wall_breaks): ON read (3 of 9). OFF: 1821 running, 1847 queued.
 - Rods: 1840 running (cast-first food ON). CI 1848 queued for restock-mark (PR on green).
+
+## HANDOFF Dec 20, 6:15 PM
+- main 8b90ff2b (PR #525 restock-mark merged). Branches off e21f3c7e need main merged in before their CI.
+- Out: 1847 (pair OFF second half, queued), 1840 (cast-first food ON, running), 1850 (probe, reserve full-pack).
+- Next: on 1850 green, merge issue-reserve-full-pack into the copy (c2bd1efc) with full_spill = true, probe, then mountain-portal 3x1 cap 96000 (also owes the restock-mark count) and jungle 4x1 cap 72000 on it.

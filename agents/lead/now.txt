@@ -1,1 +1,1 @@
-6:06 PM Dec 20: 1821 read: OFF arm 0 of 4 (2 arrived late, 2 never). Out: 1847 (OFF second half), 1840, 1848 (CI), 1850 (probe).
+6:15 PM Dec 20: PR #525 merged (restock-mark), main 8b90ff2b. Out: 1847, 1840, 1850.

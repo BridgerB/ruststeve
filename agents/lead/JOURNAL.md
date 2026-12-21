@@ -904,3 +904,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Lane 2: never arrived: the cap at (-121, 70, -740), 890 off. Lane 3: no-progress in explore at 47,080 in bamboo at (-25, 66, -352), 1,280 off.
 - Pair so far, jungle, bots that picked a brick level with 10,000 ticks or more left: ON (24) 1797 lanes 0, 1; 1817 lanes 0, 1, 3: 3 frames of 5. OFF (4) 1821 lane 0 (18,300 left) and lane 1 (9,900 left): 0 of 2. Too few on the OFF side; 1847 brings 4 more bots.
 - The same full-pack rounds on the OFF arm (22 rounds, 0 steps): the pickaxe fault is on every copy.
+
+## Dec 20, 6:15 PM: CI 1848 green; PR #525 merged (restock-mark), main 8b90ff2b
+- Run 50704788833 green on issue-overland-restock-mark b16b1eff. PR #525 merged: main 8b90ff2b. No behaviour change on main (the restock is off).
+- Said in the PR as unverified: no race has counted it. 1817 and 1821 (jungle, copies that hold it) began no restock at all. The count is owed from the next mountain-portal race on the copy: progress turns written while a restock is in hand, expected 0.
