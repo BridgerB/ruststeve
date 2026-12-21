@@ -1561,3 +1561,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Race 50803444095 lane 3 at tick 59,000: player at (233.74, -54.00, -10.50), standing on cobbled deepslate, no window, cursor empty. The box reaches x 234.04: 0.04 over the column of the block to be dug.
 - The y -55 row at z -11, x 230 to 238: gravel, gravel, cobbled deepslate, cobbled deepslate, gravel, gravel, gravel, gravel, lava. (234, -55, -11) is gravel (the fall-clear op's falling block); the bot's own cell is over cobbled deepslate at (233, -55, -11), one it had just laid.
 - Both things the reading needed are there: the box over the block by a hair with the feet in the next cell, and a falling block as the op's target. issue-cast-step-off-level 1030b9d8 stands; probe 2048 is out on it.
+
+## Dec 21, 7:27 AM: probe 2048 green (issue-cast-step-off-level 1030b9d8); rods copy 17842740 carries it on; probe 2051
+- Clippy and the plan tests pass with cast_step_off off by default.
+- Rods copy issue-cast-first-food-on f2585086 -> 17842740: merged, `cast_step_off = true` (conflicts in make.rs and goals.toml at the cast_dry_wall anchor, both kept, the duplicate key removed). 2036 runs on f2585086, begun before the merge.
+- The next rods race from spawn on the copy counts "cast: step off the floor to be dug" and "cast stalled" (4 lone bots, cap 72000), after 2051 is read.
+- 12 jobs held (2024 3, 2036 3, 2043 3, 2045 2, 2051 1).

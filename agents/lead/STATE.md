@@ -1261,3 +1261,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 7:12 AM
 - 2046 read: confirms the step-off cause (x 233.74, gravel at (234, -55, -11)). Probe 2048 out on issue-cast-step-off-level 1030b9d8; when green merge into the rods copy (f2585086) with cast_step_off = true.
 - Out: races 2024, 2036, 2043, 2045; probe 2048. 13 jobs held. CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.
+
+## HANDOFF Dec 21, 7:27 AM
+- Rods copy head 17842740 (+cast_step_off true). Probe 2051 out (expected: only the 2 cast_first failures). Then, jobs allowing (9 or fewer): `run-request race.yml issue-cast-first-food-on --priority proof goal=race cap=72000 minutes=85 bots=1 lanes=4 start=spawn seed=fresh-133717247670192304`.
+- Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c, running), 2045 (jungle c42cdb9c 2 lanes); probe 2051. 12 jobs held.
+- CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Off branches waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6, issue-cast-step-off-level 1030b9d8.

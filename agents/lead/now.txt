@@ -1,1 +1,1 @@
-7:12 AM Dec 21: a recording confirms the cast stall's cause; the fix is on probe 2048. Out: races 2024, 2036, 2043, 2045.
+7:27 AM Dec 21: the cast step-off fix passed its probe and is on the rods race copy (probe 2051). Out: races 2024, 2036, 2043, 2045.
