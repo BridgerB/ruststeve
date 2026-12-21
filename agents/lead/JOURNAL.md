@@ -1137,3 +1137,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - cast_food on lone bots: 3 looks, +56, +96, +52 points, 2,468 to 5,700 ticks each.
 - Verdict so far: the dry wall fires where the cause was read and the cast then completes. One bot is not the bar for turning it on; it is enough to put the switch on main off (CI + PR when 8 jobs are free: 12 held now), and the pair for ON is 8 lone bots an arm from spawn (two 4x1 races an arm, cap 36000 is enough: the cast comes at 20,000 to 26,000).
 - Next read on this race if time: lane 1's Exposed at a place op (which lava, whose).
+
+## Dec 20, 11:41 PM: CI 1924 green; PR #527 merged (search_digs, off), main 8cf52407; the dry-wall pair's first half asked (1930 ON, 1931 OFF)
+- CI run 50742926219 green on issue-reserve-search-descent 5745eb59 (checked: the run's head is the branch's head, main had not moved). verified.txt and READY lines written, PR #527 opened with the drafted body and merged. No behaviour change on main (search_digs = 0).
+- Dry-wall pair, first half: 1930 = issue-cast-dry-wall-on 18a8c0c3 (c27b66fe + switch on; off 8b90ff2b), 1931 = main 8cf52407; each 4 lone bots from spawn seed fresh-133717247670192304, cap 36000. The two differ by #527 too, which is dormant code. The second half (4 + 4) when these end. Count per arm: surface casts begun, "portal lit", "cast failed: Exposed" and the op it failed at, the wall note, nether entries by 36,000.
+- Jobs: 1912 (3), 1923 (1), 1930 (4), 1931 (4): 12.

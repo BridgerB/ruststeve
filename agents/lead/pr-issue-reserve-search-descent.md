@@ -9,6 +9,6 @@
 - Race 50721398164 (mountain-portal, 3 lone bots): lane 0 reached the stronghold with no climb after its arrival; lane 2, under the floor at 117 uses with no wood at all, climbed out as it should.
 - Neither race is a paired verdict on passes: the switch stays off here and goes on only with the stronghold set.
 
-**Checks.** Unit test `the_search_digs_past_the_climb_reserve_only_when_asked` (tests/overland_stronghold.rs). Probe run for request 1877: clippy clean, plan tests pass. Full CI on the head: see the READY line.
+**Checks.** Unit test `the_search_digs_past_the_climb_reserve_only_when_asked` (tests/overland_stronghold.rs). Probe run for request 1877: clippy clean, plan tests pass. Full CI on the head 5745eb59: run 50742926219, green.
 
 **Unverified.** No paired race on passes for this switch alone. 131 (a stone pickaxe's uses) is the only floor tried.

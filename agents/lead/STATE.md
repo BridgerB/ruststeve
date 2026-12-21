@@ -988,3 +988,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1907 read: dry wall fired 3 times in lane 2 and the surface portal was lit (first at this spawn). Next for it: (1) CI + PR for issue-cast-dry-wall c27b66fe (off) when 8 jobs are free; (2) the ON pair: 8 lone bots an arm from spawn seed fresh-133717247670192304, cap 36000 minutes 50, ON = a copy of main + c27b66fe with cast_dry_wall true and nothing else (new branch issue-cast-dry-wall-on), OFF = main. Count casts begun at the surface, "portal lit", "Exposed", the wall note.
 - Out: 1912 (3), 1923 (1), 1924 (8): 12 jobs.
 - (11:15 PM) ON arm ready: issue-cast-dry-wall-on 18a8c0c3 (c27b66fe + cast_dry_wall true; never merge; not probed on its own, the parent is green and the change is one config value). Pair requests when jobs free: "run-request race.yml issue-cast-dry-wall-on --priority proof goal=race cap=36000 minutes=50 bots=1 lanes=4 start=spawn seed=fresh-133717247670192304" twice, and the same on main twice.
+
+## HANDOFF Dec 20, 11:41 PM
+- main = 8cf52407 (#527 merged, search_digs off). Branches off 8b90ff2b that go to main next need main merged in first: issue-cast-dry-wall c27b66fe (then CI + PR, 8 jobs, when the bound allows), issue-escape-pocket-lid, issue-stronghold-corridor-tunnel, issue-reserve-full-pack.
+- Dry-wall pair: 1930 (ON) and 1931 (OFF) out; second half of each after. 8 an arm is the bar for turning it on.
+- Out: 1912, 1923, 1930, 1931. 12 jobs.

@@ -1,1 +1,1 @@
-11:15 PM Dec 20: 1907 read: with the dry wall on, a surface portal was lit at the spawn pool for the first time (3 leaf walls dug). Out: 1912, 1923, CI 1924.
+11:41 PM Dec 20: PR #527 merged (stronghold search-digs switch, off), main 8cf52407. Dry-wall pair's first half out (1930 ON, 1931 OFF). Also out: 1912, 1923.
