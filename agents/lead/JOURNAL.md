@@ -1556,3 +1556,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Built, off: `[survival] cast_step_off`; `cast::step_off_goal(floor, level)` (with level, away from the cell over the floor: a neighbour cell is 1.0, a corner 1.41, both under 1.5); a second step for the same op spends a try ("a step off left the body on the floor to be dug"); note "cast: step off the floor to be dug at …". Test in tests/rays.rs on the body's position: the old goal done unmoved, the new one not, done two cells off.
 - Why probe 2046 (asked before the code read): blocks round (234, -54, -11) at 59,000, to confirm the exact x and the block's kind. If x is not within the box's reach of 234 the reading is wrong and the branch is dropped.
 - The branch's own probe waits: 13 jobs held (2024 3, 2036 4, 2043 3, 2045 2, 2046 1).
+
+## Dec 21, 7:12 AM: why probe 2046 read: the step-off reading holds
+- Race 50803444095 lane 3 at tick 59,000: player at (233.74, -54.00, -10.50), standing on cobbled deepslate, no window, cursor empty. The box reaches x 234.04: 0.04 over the column of the block to be dug.
+- The y -55 row at z -11, x 230 to 238: gravel, gravel, cobbled deepslate, cobbled deepslate, gravel, gravel, gravel, gravel, lava. (234, -55, -11) is gravel (the fall-clear op's falling block); the bot's own cell is over cobbled deepslate at (233, -55, -11), one it had just laid.
+- Both things the reading needed are there: the box over the block by a hair with the feet in the next cell, and a falling block as the op's target. issue-cast-step-off-level 1030b9d8 stands; probe 2048 is out on it.

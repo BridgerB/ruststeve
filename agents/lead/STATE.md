@@ -1257,3 +1257,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Why probe 2046 out: in probe.log read the player's x at tick 59,000 (expect 233.70 to 233.75, box edge over 234.0) and the block at (234, -55, -11) (expect gravel or another falling block).
 - Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086, iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c, 2 lanes); probe 2046. 13 jobs held.
 - CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6.
+
+## HANDOFF Dec 21, 7:12 AM
+- 2046 read: confirms the step-off cause (x 233.74, gravel at (234, -55, -11)). Probe 2048 out on issue-cast-step-off-level 1030b9d8; when green merge into the rods copy (f2585086) with cast_step_off = true.
+- Out: races 2024, 2036, 2043, 2045; probe 2048. 13 jobs held. CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.

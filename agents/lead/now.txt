@@ -1,1 +1,1 @@
-7:06 AM Dec 21: found why a portal cast stood still 1,200 ticks (a step-off walk that counts as done before it moves); fix built off by default, its probe waits for a free job. Out: races 2024, 2036, 2043, 2045; probe 2046.
+7:12 AM Dec 21: a recording confirms the cast stall's cause; the fix is on probe 2048. Out: races 2024, 2036, 2043, 2045.
