@@ -1152,3 +1152,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Reading: the tunnel does what it was written for (a bot with masonry in view gets into it and walks) and that alone is not a pass. Two things cut it short: (a) the budget of 8 goes in 1,500 ticks, after which the 1881 loop is back for the remaining 10,000; (b) the spiral's leg pulls a bot that the corridors took down to y -40 back up to the level first picked.
 - Step now: (a) only. Copy issue-stronghold-practice-on f9f3c558 = 76cc6f46 with corridor_tunnels = 60 (one config value, not probed). Race 1937: jungle 3x1 cap 72000.
 - (b) is next if 1937 shows the same pull: the spiral's level should follow the feet when corridor walks have moved them 6 or more down (the level is where the masonry is, and the walks found masonry lower). To be read in stronghold.rs (search_at, level_down) before writing.
+
+## Dec 21, 12:01 AM: 1923 read (rods copy 4e8f6840: cast_food, pit, dry wall, pocket lid all on; 14 bots in one lane from spawn, cap 60000): a second surface portal after dry walls; the pocket lid never had its case
+- Race 50738531703 (success; read before its message). Legs: iron_kit 7 of 14 (6 killed by mobs before it, 1 in lava), nether 3 of 7, fortress 0 of 3.
+- Dry wall: b09 cast on the surface at (36, 66, 9) at 28,280, **7 walls that take water dug**, "portal lit (95 ops)" at 30,740 (2,460 ticks), nether 30,860. With 1907's lane 2 that is 2 surface casts where the note fired, 2 lit. b07 cast under ground at (-27, -54, 129): one "Exposed after 0 ops, at :pour :water" at 50,420 on a resumed cast (no leaf wall under ground: another exposure), then lit at 57,780.
+- Pocket lid: 0 firings. No bot ended in the river this time (1892: 2 of 14). No evidence either way; the switch stays on the copy.
+- A new escape ending: b03 "NoProgress 24,000 … escape", **escape-wall** ("trapped in wall; cut idle") 20 times from 29,800 to the end at (95, 16, -35) "in ladder over ladder", health 6.4. Not read further; a why probe at 40,000 is the next step for it when a job is free.
+- cast_food in this crowd: 3 looks; 2 of the 3 Nether entrants "short of food". As in 1892.
+- Early deaths weigh most in this lane: 5 bots killed by skeletons and zombies before the iron kit, at one crowded spawn at night.

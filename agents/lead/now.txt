@@ -1,1 +1,1 @@
-11:57 PM Dec 20: 1912 read: bots now walk the stronghold's corridors (38 walks in one lane) but 0 of 3; tunnel budget raised 8 to 60, race 1937 out. Also out: 1923, 1930, 1931.
+12:01 AM Dec 21: 1923 read: a second surface portal lit after dry walls (7 dug). Dry-wall pair 1930/1931 running; 1937 (stronghold, tunnels 60) queued.

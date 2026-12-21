@@ -997,3 +997,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 11:57 PM
 - 1912 read (journal): tunnel works, budget 8 too small, spiral pulls back up. Copy f9f3c558 (corridor_tunnels 60), race 1937 out (jungle 3x1). In 1937 count: tunnels begun, walks begun, the lowest y walked and how near (101, -38, -1581) the feet came, "stronghold search leg N toward (…, y, …)" with y over the feet's by 6 or more (the pull back up), passes.
 - Out: 1923 (1x14 pocket lid), 1930/1931 (dry-wall pair), 1937. 12 jobs.
+
+## HANDOFF Dec 21, 12:01 AM
+- 1923 read (its message will come later; no action). Dry wall: 2 of 2 surface casts lit where it fired (1907 lane 2, 1923 b09). Pair in flight: 1930 (ON, running), 1931 (OFF, running). Second half of each when they end.
+- New item for rods: b03 of 50738531703 escape-wall on a ladder at (95, 16, -35) to no-progress; why probe: "gh run download 50738531703 -n race-50738531703-lane-0 -D lane … why lane/rs-l00-b03.rsr --at 40000 --blocks 95,16,-35 --radius 3 --ys 13,20 --force".
+- Out: 1930, 1931, 1937 (queued). 11 jobs.
