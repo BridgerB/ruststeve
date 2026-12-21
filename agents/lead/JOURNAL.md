@@ -1203,3 +1203,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Decision: merge the switch off (CI when 8 jobs fit). For ON, count surface casts in crowd lanes on the rods copy (ON, 14 bots a lane: 1923 had 1, 1947 is running) against the sprints on main (OFF); when ON has 8 surface casts with the note, judge it. That is slower than a pair but it is the real place.
 - A by-product worth keeping: from this iron_kit snapshot 3 of 4 lone bots lit a portal by tick 22,360. It is a good start for the nether > fortress reads ("no fortress in view" twice at the cap).
 - (1:09 AM) Asked: 1951 (1 lane x 14 from spawn on main, the OFF count) and 1952 (a second lane on the rods copy, ON). 10 jobs held.
+
+## Dec 21, 1:23 AM: 1946 read (dry-wall OFF from the iron_kit snapshot, main, 4 lone bots, cap 24000): the same as ON under ground, 3 of 3 lit; CI 1954 asked for issue-cast-dry-wall
+- Race 50755772238 ("cancelled" is the publish step). Casts at y -54 only: lit at 20,380, 20,940 and 22,080 (3 of 3 bots that cast; lane 0 at the cap on stairs, no lava in sight, as in ON's lane 0). 3 in the Nether, one killed by a piglin's arrow at 22,020.
+- Pair from this snapshot, both arms: ON 3 of 3 lit, OFF 3 of 3 lit, the switch never asked. It shows only that the switch changes nothing under ground.
+- From this snapshot, 8 lone bots: 6 lit a portal by 22,400 and entered the Nether; 2 stood at the cap on stairs with "no exposed None in sight, at its depth". A usable start for nether > fortress.
+- CI 1954 (8 jobs) on issue-cast-dry-wall 2c28911a; I held 5 (1937 2, 1947 1, 1951 1, 1952 1), 13 with it.
