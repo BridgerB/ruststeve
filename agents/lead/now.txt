@@ -1,1 +1,1 @@
-8:59 AM Dec 21: rods race 2053 read: 0 rods; one bot stuck 24,000 ticks in a pond over its own stairs (why probe 2076 out), one killed by a hoglin. Out: jungle races 2067 (door step) and 2045.
+9:00 AM Dec 21: asked race 2077 to count the blaze cue on the gym's fortress snapshot. Also out: why probe 2076 (bot stuck in a pond), jungle races 2067 (door step) and 2045.

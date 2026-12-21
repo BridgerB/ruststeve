@@ -1314,3 +1314,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 2076: says what holds the bot at feet 59.20 in the pond over its own stairs (a lid at y 61, or a one-cell hole with no step). Then the fix in the escape (dig the lid / lay a block under the feet / climb the hole's side), with a unit test on that hand-built view.
 - 2053 gave no count for step-off, the stall note or the blaze cue. They need another rods race; hold it until the blaze cue's approach is changed (heal first, dig) so one race counts both.
 - The rest as in the 8:55 AM and 8:20 AM handoffs.
+
+## HANDOFF Dec 21, 9:00 AM
+- Out: race 2077 (rods copy 17842740, gym fortress snapshot 4x1 cap 24000: the blaze cue's count; OFF rows are 2008 and 2016, 0 of 8 to the spawner); probe 2076 (why, pond); race 2067 (jungle, doors); race 2045 (jungle, c42cdb9c). 11 jobs.
+- The blaze cue is not changed (journal 9:00 AM): the death in 2036 was the yard fight. 2077 better than 0 of 4 to the spawner → CI + PR for issue-fortress-blaze-cue b0378eeb (off by default; the PR turns nothing on without 8 an arm: ask a second 4 then).
+- The rest as in the 8:59 AM handoff.
