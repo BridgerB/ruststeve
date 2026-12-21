@@ -40,6 +40,18 @@ pub struct ReserveRules {
     /// search-digs: on the stronghold search (arrived at the fix, or a room known) the climb
     /// reserve holds only under this many uses, not a climb back to `climb_to`. 0: off.
     pub search_digs: i32,
+    /// climb-not-wait: a rising staircase the climb reserve would hold goes on when the wood
+    /// choice taken in its place only waits (`climb_goes_on`). Off: the hold as before.
+    pub climb_not_wait: bool,
+}
+
+/// climb-not-wait: whether the climb reserve lets its held task through: the switch set, the
+/// task held a staircase up, and the wood choice in its place a wait. The reserve holds a dig so
+/// that the bot climbs; a climb swapped for a wait is the hold against its own aim (race
+/// 50783191345 lane 1: no pickaxe at y 39, 24 under a log, every stairs up of the climb home
+/// swapped for the night's wait, each counted a stall, every heading refused, 19,400 ticks still).
+pub fn climb_goes_on(on: bool, rising: bool, wood_waits: bool) -> bool {
+    on && rising && wood_waits
 }
 
 /// full-spill: the kind a full pack drops a stack of for a pickaxe round's crafts: the keep
@@ -88,6 +100,7 @@ impl Default for ReserveRules {
             cast_digs: 131,
             full_spill: false,
             search_digs: 0,
+            climb_not_wait: false,
         }
     }
 }
@@ -145,6 +158,12 @@ pub struct ReserveState {
     /// search-digs: digs let on by the stronghold search where the climb reserve would hold.
     #[serde(default)]
     pub search_climbs_kept: u32,
+    /// climb-not-wait: rising staircases let on where the wood choice only waited, and when it
+    /// was last said.
+    #[serde(default)]
+    pub climbs_let: u32,
+    #[serde(default)]
+    pub climb_let_said: Option<u64>,
     #[serde(default)]
     pub descent_wood_said: Option<u64>,
     #[serde(default)]
@@ -639,6 +658,27 @@ impl Plan {
         // 188-table-dig idled so from 90,400 to its stop ("idle: nothing chosen ... climbing
         // true") and ran 14,599 ticks in 37 minutes of CI. The wait is `RETRY_TICKS` long, as
         // the wood choice's own waits are.
+        let rising = matches!(chosen, Task::Stairs(s) if s.up);
+        if climb_goes_on(rules.climb_not_wait, rising, matches!(t, Task::Idle)) {
+            self.reserve.climbs_let += 1;
+            if self
+                .reserve
+                .climb_let_said
+                .is_none_or(|at| tick >= at + rules.retry_ticks)
+            {
+                self.reserve.climb_let_said = Some(tick);
+                self.note(
+                    tick,
+                    "tool reserve: the stairs up go on".to_owned(),
+                    format!(
+                        "{uses} pickaxe uses left at {feet:?}, none makeable, and the wood choice \
+                         only waits: the climb is not held for a wait; {} in the run",
+                        self.reserve.climbs_let
+                    ),
+                );
+            }
+            return None;
+        }
         if matches!(t, Task::Idle) && self.retry_at <= tick {
             self.retry_at = tick + crate::RETRY_TICKS;
         }

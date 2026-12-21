@@ -901,7 +901,7 @@ fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
 /// its uses held.
 #[test]
 fn the_search_digs_past_the_climb_reserve_only_when_asked() {
-    use plan::reserve::{ReserveRules, search_digs_on};
+    use plan::reserve::{ReserveRules, climb_goes_on, search_digs_on};
     assert_eq!(ReserveRules::default().search_digs, 0, "ships off");
     assert!(!search_digs_on(true, 180, 0), "off");
     assert!(search_digs_on(true, 180, 131));
@@ -911,6 +911,18 @@ fn the_search_digs_past_the_climb_reserve_only_when_asked() {
         "under the search's uses: the climb"
     );
     assert!(!search_digs_on(false, 180, 131), "no search in hand");
+    // climb-not-wait: a held staircase up goes on only when asked and only in place of a wait.
+    assert!(!ReserveRules::default().climb_not_wait, "ships off");
+    assert!(!climb_goes_on(false, true, true), "off");
+    assert!(climb_goes_on(true, true, true));
+    assert!(
+        !climb_goes_on(true, false, true),
+        "a tunnel or stairs down stays held"
+    );
+    assert!(
+        !climb_goes_on(true, true, false),
+        "the wood choice has a task: it is taken"
+    );
 }
 
 /// Races 50764449059 lane 1 and 50772920874 lane 0: feet at y -46, the floor brick at y -47.
