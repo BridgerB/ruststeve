@@ -1192,3 +1192,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 21, 12:42 AM: probe 1945 as expected (rods copy 92624ca5 builds); crowd lane 1947
 - Run 50752109998: clippy clean; the only failures are tests/cast_first.rs's two by design.
 - Race 1947: 1 lane x 14 bots from spawn on 92624ca5, cap 60000. Count: "escape: out of the wall, the trap let go", "escape: pocket lid dug" and what follows, "cast: a wall that takes water" with the cast's end, endings NoProgress in escape (1892: 2 of 14; 1923: 1 of 14), nether entries.
+
+## Dec 21, 1:00 AM: hourly nudge: four runs of mine are in flight (1937, 1943, 1946, 1947; 9 jobs). PR body drafted for issue-cast-dry-wall
+- agents/lead/pr-issue-cast-dry-wall.md written (CI_LINE to fill). CI (8 jobs) fits when 1943 or 1946 ends.
