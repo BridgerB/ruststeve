@@ -934,3 +934,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Change (off): issue-relocate-pit 8dc4de11 off main 8b90ff2b. [survival] pit_stairs_up (false): relocate_up(under_sky, walled, on): issue 173's stairs up also under the sky when the four cells beside the feet are solid. The note "relocate: stairs up from ..., no walk off" says "walled in a pit under the sky". Test a_relocation_in_a_pit_under_the_sky_climbs_only_when_asked. Probe 1864.
 - Not known: whether stairs up cut their way out past sand and a water cell (they turn all four headings themselves); a race from spawn on the seed shows it, and only if a bot lands in such a pit: the firing may be rare (3 bots of about 90 seen). No race asked for this alone: it goes into the rods copy with cast_food and is counted when it fires.
 - Jobs: 13 in races + this probe.
+
+## Dec 20, 7:13 PM: probe 1864 green (relocate pit, off); rods copy 32f5311c; probe 1867
+- Run 50711466277 green on issue-relocate-pit 8dc4de11.
+- 1863 had started on 6e892cd0 (run 50712635510, checked) before the copy moved. Rods copy issue-cast-first-food-on is now 32f5311c = 6e892cd0 + issue-relocate-pit (which brings main 8b90ff2b) with pit_stairs_up = true and cast_food = 36. The merge conflicted in goals.toml, lib.rs and make.rs (both anchor after portal_food); resolve-both.ts dropped the closing brace of cooks_into, seen by cargo fmt and put back by hand. Probe 1867 on the copy.
+- The rods leg's OFF arm at cap 96000 (main, same seed) waits for jobs: 13 held in races.

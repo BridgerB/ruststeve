@@ -881,3 +881,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 7:02 PM
 - New (off): issue-relocate-pit 8dc4de11 (pit_stairs_up), probe 1864 out. On green: merge into the rods copy issue-cast-first-food-on with pit_stairs_up = true (after 1863 has started: check its head_sha is 6e892cd0 first).
 - Out: 1855 (mountain-portal, copy a26ac11b), 1857 (jungle, copy), 1847 (pair OFF second half), 1863 (cast-first food ON cap 96000), 1864 (probe).
+
+## HANDOFF Dec 20, 7:13 PM
+- Rods copy issue-cast-first-food-on 32f5311c (cast_food 36, pit_stairs_up true), probe 1867 out. 1863 runs the older 6e892cd0 (cast_food only), cap 96000.
+- Owed when jobs free: OFF arm from spawn on main, seed fresh-133717247670192304, cap 96000, minutes 100, 3 or 4 lanes.
+- Stronghold out: 1855 (mountain-portal), 1857 (jungle) on copy a26ac11b; 1847 (pair OFF second half).
+- Note for merges: resolve-both.ts can drop a closing brace when both sides add a function at one anchor; cargo fmt --all catches it.

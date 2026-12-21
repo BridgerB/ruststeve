@@ -1,1 +1,1 @@
-7:02 PM Dec 20: boxed-in-a-pit stall read; issue-relocate-pit 8dc4de11 (off), probe 1864. Out: 1855, 1857, 1847, 1863, 1864.
+7:13 PM Dec 20: pit probe green; rods copy 32f5311c, probe 1867. Out: 1855, 1857, 1847, 1863, 1867.
