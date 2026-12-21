@@ -4152,6 +4152,7 @@ impl Plan {
                     }
                     let mut e = escape::Escape::new(k, w, tick);
                     e.door = door_cell;
+                    e.pocket_lid_on = rules.escape_pocket_lid;
                     Some(Task::Escape(Box::new(e)))
                 }
                 make::Always::Defend => {
