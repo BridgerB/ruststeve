@@ -868,3 +868,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Copy a26ac11b (sidestep 12, full_spill true). Out: 1854 (probe on it), 1855 (mountain-portal 3x1 cap 96000), 1847 (pair OFF second half, running), 1840 (cast-first food ON, running). 11 jobs.
 - If 1854 is a compile break: tools/run-mine cancel 1855, fix, probe again. Expected failures on the copy: 2 keep tests + the reserve defaults test.
 - Then: jungle 4x1 cap 72000 on the copy when jobs free (13 bound from the 9 PM sprint).
+
+## HANDOFF Dec 20, 6:26 PM
+- Copy a26ac11b builds (probe 1854). Out: 1855 (mountain-portal 3x1 cap 96000), 1857 (jungle 3x1 cap 72000), both on the copy; 1847 (pair OFF second half); 1840 (cast-first food ON). 13 jobs.
+- Read each as it lands (counts listed in the JOURNAL entries that requested them).

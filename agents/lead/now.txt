@@ -1,1 +1,1 @@
-6:26 PM Dec 20: copy a26ac11b builds (probe 1854). Out: 1855 (mountain-portal 3x1), 1847 (pair OFF second half), 1840 (cast-first food).
+6:26 PM Dec 20: copy a26ac11b builds. Out: 1855 (mountain-portal 3x1), 1857 (jungle 3x1), 1847 (pair OFF second half), 1840 (cast-first food). 13 jobs.

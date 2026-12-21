@@ -917,3 +917,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 6:26 PM: probe 1854 on copy a26ac11b: builds, clippy clean, 194 of 196 (the 2 keep tests, by design)
 - Run 50706372880. Race 1855 (mountain-portal 3x1 on this head) stands.
+- 6:26 PM: race 1857 asked: jungle 3x1 cap 72000 on copy a26ac11b (13 jobs with 1855, 1847, 1840). Jungle is where the 49 dead pickaxe rounds were read, so this is full_spill's firing check: "tool reserve step" and "stone pickaxe made" against "a stone one made first".
