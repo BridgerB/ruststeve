@@ -821,8 +821,34 @@ impl Cast {
             Work::ToStation(_) => "to station",
             Work::WayDig(_) => "way dig",
         };
+        // A walk in hand says where it goes and how far it got (race 50779840419 lane 1: "work
+        // walk, try 0" for 1,200 ticks at a room dig four over the floor, and nothing more).
+        let walk = match &self.work {
+            Work::Walk(k) | Work::ToStation(k) => format!(
+                " to {:?} ({:?}), route {:?}, waypoint {} of {} (next {:?}), {} replans, nearest {:.1}, {} placed in {} tries, laying {:?}",
+                k.target,
+                k.goal,
+                k.route,
+                k.at,
+                k.waypoints.as_ref().map_or(0, Vec::len),
+                k.waypoints.as_ref().and_then(|p| p.get(k.at)),
+                k.replans,
+                k.best_distance,
+                k.more.placed,
+                k.more.place_tries,
+                k.more.laying
+            ),
+            Work::Idle
+            | Work::Dig(_)
+            | Work::Placed { .. }
+            | Work::Aim { .. }
+            | Work::Sent { .. }
+            | Work::Refill(_)
+            | Work::Tunnel(_)
+            | Work::WayDig(_) => String::new(),
+        };
         format!(
-            "{} ops done, at {}; work {work}, try {}; {}; {}",
+            "{} ops done, at {}; work {work}{walk}, try {}; {}; {}",
             self.done_ops,
             self.op
                 .and_then(|i| self.plan.get(i))
