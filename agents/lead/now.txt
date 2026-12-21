@@ -1,1 +1,1 @@
-5:04 AM Dec 21: race 2000 read (0 rods from spawn; two creepers cut one bot's surface cast 50 times). Out: races 2004, 2016, 2020; probe 2018.
+5:19 AM Dec 21: the climb-not-wait switch passed its probe and is on the stronghold race copy (probe 2023 checks the copy). Out: races 2004, 2016, 2020.

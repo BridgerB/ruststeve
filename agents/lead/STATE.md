@@ -1184,3 +1184,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: races 2004 (jungle, wall_floors false), 2016 (fortress ON arm), 2020 (rods copy 36dc2836, 4x1 from spawn cap 72000: count dry wall asked, "cast stalled … stood:", "defend Creeper … cut cast" per cast, nether ticks, rods); probe 2018 (climb-not-wait). 11 jobs held.
 - When 5 or fewer held: CI for issue-cast-stall-says-where 70a705a1 (probe green), then issue-stronghold-wall-no-collect bae31011.
 - When 2018 is green: merge issue-reserve-climb-not-wait into the stronghold copy, switch true, for the race after 2004.
+
+## HANDOFF Dec 21, 5:19 AM
+- Stronghold copy head 6b3c8b58 (+climb_not_wait true). Probe 2023 out on it: expected failures are the 2 keep tests only (cargo stops at the first failing binary); anything else is mine to fix.
+- Out: races 2004, 2016, 2020; probe 2023. 12 jobs held. After 2004 ends: jungle 3x1 cap 96000 on 6b3c8b58, and CI for issue-cast-stall-says-where 70a705a1 when 5 or fewer held.

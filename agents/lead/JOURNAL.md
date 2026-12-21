@@ -1453,3 +1453,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - b00's cast then failed Op at a pour at (31, 62, 11): "scoop failed Gone / walk to the stand failed NoPath". Unread.
 - Probe 2014 green: issue-cast-stall-says-where 70a705a1 is ready for CI.
 - Asked 2020: rods copy 36dc2836, 4 lanes of 1 from spawn, cap 72000 (plain rows). 11 jobs held with it.
+
+## Dec 21, 5:19 AM: probe 2018 green (climb-not-wait bda7cabf); stronghold copy 6b3c8b58 carries it on; probe 2023
+- issue-reserve-climb-not-wait bda7cabf: clippy and plan tests green, default off.
+- Stronghold copy issue-stronghold-practice-on 8fa9f601 -> 6b3c8b58: merged, `climb_not_wait = true` (one conflict in goals.toml at search_digs, both kept). Its own "ships off" line in tests/overland_stronghold.rs now fails on the copy by design, with the 2 keep tests. Probe 2023 checks it compiles.
+- 2004 runs on 8fa9f601 (begun before the merge). The next jungle race is on 6b3c8b58: count "tool reserve: the stairs up go on" and the staircase's end after it.
