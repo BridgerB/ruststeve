@@ -1313,3 +1313,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Fight facts wanted from this race (post refusals, health at a defend's start): no bot reached a spawner; nothing to count.
 - Not read: why the nether entries here are 5,000 to 38,000 ticks later than main's from this snapshot (1943/1946: 20,380 to 22,080); lane 0's hop from x -128 to x -558 between 46,820 and 49,900.
 - 9 jobs held (1963 3, 1976 3, 1980, 1981, 1985).
+
+## Dec 21, 3:02 AM: probe 1985 failed on my compile break (a second Place initializer); fixed 58fa9338, probe 1987
+- Run 50775318743: error E0063, missing field `stand` in Place::into_cell's initializer (place.rs). My patch covered `new` only. Fixed in 58fa9338 (no other struct literal of Place: `with_headroom` spreads `..p`). Probe 1987 asked.
+- The hourly nudge said idle with no run in flight; four races were running (1963, 1976, 1980, 1981) and 1985 had just ended. 8 jobs held with 1987.
