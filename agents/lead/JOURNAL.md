@@ -1341,5 +1341,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Race 1994: jungle 3x1 on 4362d020, cap 96000, minutes 100: the question is whether the search finds the frame given 30,000 ticks instead of 11,000. 1976 (cap 72000, 03d026ab, wall_breaks 24) is running.
 - 13 jobs held (1976 3, 1980, 1981, 1991, 1992 4, 1994 3).
 
-## Dec 21, 3:19 AM: probe 1991 (rods copy 90140070): only the 2 cast_first tests fail, by design; 1992 stays
+## Dec 21, 3:24 AM: probe 1991 (rods copy 90140070): only the 2 cast_first tests fail, by design; 1992 stays
 - Run 50778466498: clippy clean, the config loads (the duplicate key I removed would have failed every test that reads goals.toml), tests/barter.rs with the soul sand test ran before cast_first and is green.
