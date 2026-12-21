@@ -1154,6 +1154,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - issue-cast-stall-says-where is 70a705a1 (walk state in the note); rods copy head 36dc2836. Probes 2014, 2015 out. In the next stalled cast read "work walk to … route … waypoint …": if the walk ends Done short of reach each tick, the fix is a count of such rounds that spends a try (cast.rs `reach`, after `there`).
 - Out: races 1994, 2000 (rods copy 90140070), 2004; probes 2003, 2008 (fortress branch), 2014, 2015. 11 jobs held.
 
-## HANDOFF Dec 21, 4:55 AM
-- The copy-vs-main first-cast question is half read (JOURNAL 4:55 AM): no switch named; the lava search's straight tunnel heading is the large term. Next on it: find where "tunnel (no exposed None in sight, at its depth)" picks its heading (grep "at its depth" in crates/plan/src), and list the first heading of each late bot in 1957 / 1992 and of main's in 1943 / 1946.
+## HANDOFF Dec 21, 4:47 AM
+- The copy-vs-main first-cast question is half read (JOURNAL 4:47 AM): no switch named; the lava search's straight tunnel heading is the large term. Next on it: find where "tunnel (no exposed None in sight, at its depth)" picks its heading (grep "at its depth" in crates/plan/src), and list the first heading of each late bot in 1957 / 1992 and of main's in 1943 / 1946.
 - Out: races 1994, 2000, 2004; probes 2003, 2008, 2014, 2015. 11 jobs held.
