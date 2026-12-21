@@ -951,3 +951,10 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods: 1903 green. Copy issue-cast-first-food-on is 2df86667 (cast_food 36, pit_stairs_up, cast_dry_wall on). Out: probe 1906 (copy builds? 2 cast_first tests fail by design), race 1907 (3x1 from spawn, cap 60000). Cancel 1907 if 1906 breaks on compile. Counts for 1907 are in the journal's last entry.
 - Stronghold: probe 1905 (corridor tunnel 291a8e59) out; steps in the handoff before this one.
 - Out: 1886, 1892, 1905, 1906, 1907. About 8 jobs.
+
+## HANDOFF Dec 20, 10:01 PM
+- 1905 green, 1906 as expected: both read; their messages will come late and need no action.
+- Stronghold copy is 76cc6f46 (corridor_tunnels 8, sidestep 0). Out: probe 1911 (2 keep tests fail by design), race 1912 (jungle 3x1). Cancel 1912 if 1911 breaks on compile. Counts in the journal's last entry.
+- Rods: race 1907 queued on 2df86667 (dry wall on).
+- Out: 1886, 1892, 1907, 1911, 1912. 9 jobs.
+- Toward main when the races say so: issue-cast-dry-wall c27b66fe, issue-stronghold-corridor-tunnel 291a8e59, issue-reserve-search-descent 5745eb59, issue-reserve-full-pack fb5f8117 (each off; each needs main merged in and CI).

@@ -1076,3 +1076,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Rods copy issue-cast-first-food-on 2df86667 = 32f5311c + c27b66fe with cast_dry_wall = true (conflicts in goals.toml and make.rs were both sides adding a field at one anchor; both kept, fmt clean). 1892 had started on 32f5311c before the push.
 - Probe 1906 on the copy; race 1907: 3 lone bots from spawn seed fresh-133717247670192304, cap 60000. If 1906 shows a compile break, cancel 1907.
 - To count in 1907: "cast: a wall that takes water" (firings), "cast failed: Exposed" against casts begun (1871: 6 of 7 at the first water pour), portals lit, and whether a dug wall is followed by its place op (a "regression" in the cast's text is expected, one a wall).
+
+## Dec 20, 10:01 PM: probes 1905 green and 1906 as expected (read before their messages); stronghold copy 76cc6f46; probe 1911, race 1912
+- 1905 (run 50730655822): issue-stronghold-corridor-tunnel 291a8e59 clippy clean, plan tests pass.
+- 1906 (run 50730664258): the rods copy 2df86667 builds, clippy clean; the only failures are tests/cast_first.rs's two that fail there by design (4 passed, 2 failed). Race 1907 stands.
+- Stronghold copy issue-stronghold-practice-on 76cc6f46 = d97a1cfd + 291a8e59, corridor_tunnels = 8, **search_sidestep = 0** (0 firings in 1881, 0 feet moved in 1857: the sidestep is dropped from the set; issue-stronghold-left-kept stays unmerged). 1886 had started on d97a1cfd before the push.
+- Probe 1911 on the copy; race 1912: jungle 3x1 cap 72000. Cancel 1912 if 1911 breaks on compile.
+- To count in 1912: "stronghold corridor tunnel N toward", "corridor tunnel to … over" and the ticks in it, "stronghold corridor walk N to" after a tunnel, "wall broken", "corridor walk has no way", passes.

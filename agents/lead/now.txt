@@ -1,1 +1,1 @@
-9:48 PM Dec 20: dry-wall probe green; rods copy 2df86667 with it on, probe 1906 and race 1907 out. Also out: 1905 (corridor tunnel), 1886, 1892.
+10:01 PM Dec 20: both new fixes are on their race copies; races 1907 (rods, dry wall) and 1912 (stronghold, corridor tunnel) queued, probe 1911 out; 1886, 1892 racing.
