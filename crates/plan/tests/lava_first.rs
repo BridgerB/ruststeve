@@ -142,6 +142,10 @@ fn a_fresh_cast_with_no_lava_bucket_fills_one_first() {
     assert!(what.contains("(2, 64, 2)"), "filled on the landing: {what}");
     assert!(k.take_note().is_none());
     assert!(k.uses_text().contains("lava first filled at 40"));
+    // The watchdog's note says where a cast stands: its ops done, the work and the tries.
+    let stood = k.stood_text();
+    assert!(stood.contains("ops done, at "), "{stood}");
+    assert!(stood.contains("; work "), "{stood}");
     let _ = k.step(&w, 41);
     assert_eq!(k.lava_first, LavaFirst::Filled { at: 40, ticks: 39 });
 }

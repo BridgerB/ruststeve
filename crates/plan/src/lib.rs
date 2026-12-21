@@ -2787,6 +2787,9 @@ impl Plan {
                     // dry cell with nothing in the ledger to say why).
                     let trail = if let Task::Escape(e) = &self.task {
                         format!("; trail: {}", e.trail.join(" / "))
+                    } else if let Task::Cast(k) = &self.task {
+                        // A cast says where it stood (race 50753790137 b01).
+                        format!("; stood: {}", k.stood_text())
                     } else {
                         String::new()
                     };
