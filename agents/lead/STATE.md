@@ -1073,3 +1073,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1951 and 1967 read. Out: 1952 (rods copy 1x14), 1957 (rods copy, iron_kit snapshot 4x1), 1963 (jungle, copy 327047f2), 1968 (probe walks hold), 1969 (probe copy 03d026ab), 1970 (probe cast stall note), 1971 (why: column over b10's lid, y 58 to 65: is ice the top?). 12 jobs held.
 - On 1971: if ice caps the column, pocket_lid's fourth test wants "water up to air or ice" (a new pure test + unit test on issue-escape-pocket-lid, then the rods copy); if not ice, read why the stuck branch was not reached (the loop is "sink to the bank" / "swim up to the lift's height", maybe never 'stuck').
 - 1951 still owes: the two NoProgress endings (defend, escape) and the in-wall death.
+
+## HANDOFF Dec 21, 2:12 AM
+- 1952 read. Out: 1957, 1963, 1968, 1969, 1970, 1971. 11 jobs held.
+- Next rods read: 1952 b04's spawner fight, 54,240 to 57,940 (scratch/r1952 is gone next turn: `gh release download race-50757860238 -R BridgerB/ruststeve -p 'batches-*'`, lanes/rs-l00-b04.*). One rod at 57,720, killed by a fireball at 57,940, six shooters in range.
+- When 1970 is green: merge issue-cast-stall-says-where into the rods copy, build probe, then two more 1x14 lanes on the copy (dry wall asked-casts: 3 of 8).
