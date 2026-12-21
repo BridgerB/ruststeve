@@ -671,6 +671,32 @@ pub fn water_door(
         })
 }
 
+/// pocket-lid: cells of water over the lid looked through for an ice cap (a river's depth).
+pub const ICE_CAP_CELLS: i32 = 8;
+
+/// pocket-lid: the water straight up from `c` ends under one cell of ice with air over it: a
+/// frozen river. Ice broken by hand over water turns to water, so the column is a way up as an
+/// open one is. Race 50753790137 b10 (probes 50765399428, 50767030602): the pocket under
+/// (60, 58, -21), water from y 59 to 61, ice at y 62, air over it; `end::air_straight_up` says
+/// shut and the lid stayed, 24,000 ticks to no-progress. Pure.
+pub fn ice_cap_up(c: Cell, kind_at: impl Fn(Cell) -> Option<BlockKind>) -> bool {
+    (1..=ICE_CAP_CELLS)
+        .map(|d| (c.0, c.1 + d, c.2))
+        .find(|p| {
+            !matches!(
+                kind_at(*p),
+                Some(BlockKind::Water | BlockKind::BubbleColumn)
+            )
+        })
+        .is_some_and(|p| {
+            kind_at(p) == Some(BlockKind::Ice)
+                && matches!(
+                    kind_at((p.0, p.1 + 1, p.2)),
+                    Some(BlockKind::Air | BlockKind::CaveAir)
+                )
+        })
+}
+
 /// pocket-lid: lids an escape digs out of an air pocket at most.
 pub const MAX_POCKET_LIDS: u32 = 2;
 
@@ -1721,14 +1747,19 @@ impl Escape {
                         feet,
                         |c| full(kind_at(w, c)),
                         |c| is_water(w, c),
-                        |c| crate::end::air_straight_up(w, c),
+                        |c| crate::end::air_straight_up(w, c) || ice_cap_up(c, |p| kind_at(w, p)),
                     ) =>
                 {
                     self.pocket_lids += 1;
                     self.notes.push((
                         format!("escape: pocket lid dug at {cell:?}"),
                         format!(
-                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}: the head in an air pocket, water over its lid open to the air; lid {}",
+                            "no nearer {target:?} in {STUCK_TICKS} ticks from {feet:?}: the head in an air pocket, water over its lid open to the air{}; lid {}",
+                            if ice_cap_up((cell.0, cell.1 + 1, cell.2), |p| kind_at(w, p)) {
+                                " under one cell of ice"
+                            } else {
+                                ""
+                            },
                             self.pocket_lids
                         ),
                     ));
