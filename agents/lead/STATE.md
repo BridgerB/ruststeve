@@ -983,3 +983,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 11:03 PM
 - CI 1924 out on issue-reserve-search-descent 5745eb59. On green: director/verified.txt line "issue-reserve-search-descent 5745eb59", READY line in agents/lead/ready.txt, gh pr create -R BridgerB/ruststeve --base main --head issue-reserve-search-descent with agents/lead/pr-issue-reserve-search-descent.md (put the CI run id in), gh pr merge N --merge. No more requests until something ends: 13 jobs held.
 - Out: 1907, 1912, 1923, 1924.
+
+## HANDOFF Dec 20, 11:15 PM
+- 1907 read: dry wall fired 3 times in lane 2 and the surface portal was lit (first at this spawn). Next for it: (1) CI + PR for issue-cast-dry-wall c27b66fe (off) when 8 jobs are free; (2) the ON pair: 8 lone bots an arm from spawn seed fresh-133717247670192304, cap 36000 minutes 50, ON = a copy of main + c27b66fe with cast_dry_wall true and nothing else (new branch issue-cast-dry-wall-on), OFF = main. Count casts begun at the surface, "portal lit", "Exposed", the wall note.
+- Out: 1912 (3), 1923 (1), 1924 (8): 12 jobs.

@@ -1127,3 +1127,13 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 11:03 PM: probe 1922 as expected (rods copy 4e8f6840 builds); CI 1924 asked for issue-reserve-search-descent
 - Run 50738522987: clippy clean; the only failures are tests/cast_first.rs's two that fail on this copy by design. Race 1923 stands.
 - I held 5 jobs (1907 1, 1912 3, 1923 1); CI 1924 (8 jobs) on issue-reserve-search-descent 5745eb59 makes 13, at the bound.
+
+## Dec 20, 11:15 PM: 1907 read (rods copy 2df86667, dry wall ON, 3 lone bots from spawn, cap 60000): the first surface portal at this spawn, lit after three leaf walls were dug; 2 of 3 in the Nether with 65 and 70 food points
+- Race 50732709960 (success).
+- lane 2: cast at (12, 64, -2) facing east at 22,160; "cast: a wall that takes water … dug before the lava" at (11, 66, -2), (11, 66, -5), (11, 67, -5); **"portal lit (109 ops done)" at 25,200, 3,040 ticks**; nether at 28,020 with 65 food points and 18 pieces of meat (no look needed). Killed at 30,920 (fell, a ghast), "no fortress in view and no walk out".
+- lane 1: food look fired at 23,520 with 18 of 36, over at 26,000 with 70 points (2,468 ticks). Cast at the same site (12, 64, -2) at 26,000: "cast failed: Exposed after 25 ops, at :place :floor [15 66 -4]", no wall note before it (it had not reached a lava pour: this is lava seen in the footprint while the room was being built, another exposure than the leaf wall; lane 2 built the same frame 4,000 ticks earlier and its lava or its fetches may be what lane 1 saw: not read). Then down, cast at (38, -54, -189) lit at 50,480, nether 52,160, cap in the Nether at 60,000 with food 20.
+- lane 0: killed by a spider at 13,620 at y 24 before the iron kit.
+- Against before on this seed's lone bots: surface casts at this pool 0 of 7 lit (6 Exposed at the first water pour); with the switch 1 of 2, and the one that failed did not fail at a pour. Nether entries: 28,020 and 52,160 here against 30,040, 57,240, 60,020 before; 2 of 2 living bots entered within the cap of 60,000 (1840, same cap, cast_food only: 0 of 3).
+- cast_food on lone bots: 3 looks, +56, +96, +52 points, 2,468 to 5,700 ticks each.
+- Verdict so far: the dry wall fires where the cause was read and the cast then completes. One bot is not the bar for turning it on; it is enough to put the switch on main off (CI + PR when 8 jobs are free: 12 held now), and the pair for ON is 8 lone bots an arm from spawn (two 4x1 races an arm, cap 36000 is enough: the cast comes at 20,000 to 26,000).
+- Next read on this race if time: lane 1's Exposed at a place op (which lava, whose).
