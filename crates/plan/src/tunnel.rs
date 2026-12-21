@@ -700,6 +700,9 @@ pub struct Travel {
     /// Digs to the spawner's deck with no walk to its fight post (`Plan::spawner_task`, wall 15).
     #[serde(default)]
     pub deck_digs: u32,
+    /// blaze-cue: blazes seen together walked or dug to with no spawner seen (wall 39).
+    #[serde(default)]
+    pub blaze_cues: u32,
     /// Holds of a shooter kind out of reach after a "no way to" give-up (wall 16).
     #[serde(default)]
     pub no_way_holds: u32,

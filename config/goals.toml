@@ -546,6 +546,12 @@ escape_wall_clears = true
 # no pickaxe for its last 19,000 ticks, the fortress's bricks cut by hand. true: that place counts
 # its cells from the cell over the soul sand and takes soul sand as a floor. false: as before.
 place_stand_cell = true
+# The spawner search reads brick sightings only. Race 50727130086 rs-l04-b07 stood 22 blocks from
+# six blazes within two blocks of each other, on a spawner at (-174, 64, -216) it had not seen
+# (probe 50802098900), and searched bricks up to 110 blocks away for 52,000 ticks. true: with no
+# spawner seen, three or more blazes in view within 6 of one of them are walked to (dug toward with
+# no walk). false: as before.
+fortress_blaze_cue = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

@@ -777,3 +777,42 @@ fn the_last_pickaxe_is_kept_from_a_search_tunnel() {
         }
     }
 }
+
+/// blaze-cue (wall 39; race 50727130086 rs-l04-b07, probe 50802098900): the six blazes that bot
+/// saw give the cell of their spawner; one or two blazes, or three far apart, give nothing.
+#[test]
+fn blazes_seen_together_tell_where_a_spawner_is() {
+    use plan::blazes_together;
+    let seen = [
+        [-173.7, 64.0, -216.5],
+        [-174.3, 64.4, -215.3],
+        [-173.6, 65.0, -215.8],
+        [-173.0, 65.0, -215.9],
+        [-173.5, 65.0, -215.1],
+        [-173.2, 64.0, -213.3],
+    ];
+    let (c, n) = blazes_together(&seen).expect("six together");
+    assert_eq!(n, 6);
+    let spawner = (-174, 64, -216);
+    assert!(
+        (c.0 - spawner.0).abs() <= 1
+            && (c.1 - spawner.1).abs() <= 1
+            && (c.2 - spawner.2).abs() <= 1,
+        "{c:?}"
+    );
+    assert_eq!(
+        blazes_together(&seen[..2]),
+        None,
+        "two are a fortress's own"
+    );
+    let apart = [[0.0, 64.0, 0.0], [20.0, 64.0, 0.0], [40.0, 64.0, 0.0]];
+    assert_eq!(blazes_together(&apart), None, "three apart are no group");
+    // A far blaze does not move the middle of the group.
+    let mut with_far = seen.to_vec();
+    with_far.push([-140.0, 70.0, -260.0]);
+    assert_eq!(blazes_together(&with_far), Some((c, 6)));
+    // The order seen does not matter.
+    let mut back = seen.to_vec();
+    back.reverse();
+    assert_eq!(blazes_together(&back), Some((c, 6)));
+}
