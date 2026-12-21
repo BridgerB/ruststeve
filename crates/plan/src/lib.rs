@@ -1042,6 +1042,13 @@ pub struct Plan {
     /// The armour-after-kit row is done: made, or its clock ran out (noted once).
     #[serde(default)]
     pub armour_over: bool,
+    /// The portal step's gate (config/route.toml `portal_gate`, plan::portal_gate): the switch,
+    /// on the plan so a test can set it.
+    #[serde(default = "portal_gate_default")]
+    pub portal_gate: bool,
+    /// What the gate keeps between ticks: each row's first tick and its end.
+    #[serde(default)]
+    pub gate: portal_gate::GateState,
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
@@ -1635,6 +1642,8 @@ impl Plan {
             armour_after_kit: armour_after_kit_default(),
             armour_since: None,
             armour_over: false,
+            portal_gate: portal_gate_default(),
+            gate: portal_gate::GateState::default(),
             cast_logs_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
@@ -4754,7 +4763,15 @@ impl Plan {
                 .as_ref()
                 .is_some_and(|d| d.name == "minecraft:overworld")
             && if rules.meat_stock > 0 {
-                eat::meat_pieces(&held(w), rules) < rules.meat_stock
+                // With the portal gate on and not ended, its food row's count is the stock when
+                // it is the larger (config/portal_gate.toml).
+                let gate = if self.portal_gate && !self.gate.ended {
+                    i32::try_from(portal_gate::GateRules::compiled().want(portal_gate::RowId::Food))
+                        .unwrap_or(0)
+                } else {
+                    0
+                };
+                eat::meat_pieces(&held(w), rules) < rules.meat_stock.max(gate)
             } else {
                 eat::food_points(w, rules) < rules.food_reserve
             }
@@ -6517,6 +6534,10 @@ impl Plan {
                         );
                     }
                     return Flow::Stock;
+                }
+                // The portal step's gate (plan::portal_gate): food before the descent.
+                if let Some(f) = self.food_gate(w, rules, tick, food, raw) {
+                    return f;
                 }
                 self.readied = true;
                 self.note(
@@ -8628,6 +8649,122 @@ impl Plan {
             ),
         );
         true
+    }
+
+    /// The portal step's gate (plan::portal_gate, config/portal_gate.toml) where the cast's kit
+    /// comes whole, before the descent: while the pure step says Make(Food) the bot looks for
+    /// animals (the hunt row takes those in reach) and cooks the raw meat held; the row's begin
+    /// and its end (met, the clock out, or nothing left to do) are noted once each. `None`: the
+    /// gate does not hold the bot.
+    fn food_gate(
+        &mut self,
+        w: &World,
+        rules: &make::SurvivalRules,
+        tick: u64,
+        food: i32,
+        raw: i32,
+    ) -> Option<Flow> {
+        if !self.portal_gate || self.gate.ended {
+            return None;
+        }
+        let gate = portal_gate::GateRules::compiled();
+        let want = i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(i32::MAX);
+        let cooked: i32 = shield::COOKED.iter().map(|k| craft::count(w, *k)).sum();
+        let v = portal_gate::GateView {
+            on: self.portal_gate,
+            overworld: w
+                .dimension
+                .as_ref()
+                .is_some_and(|d| d.name == "minecraft:overworld"),
+            at_portal: true,
+            food: portal_gate::RowState {
+                held: u32::try_from(cooked).unwrap_or(0),
+                since: self.gate.food_since,
+            },
+            armour: portal_gate::RowState {
+                held: 0,
+                since: self.gate.armour_since,
+            },
+        };
+        let spent = self
+            .gate
+            .food_since
+            .map_or(0, |since| tick.saturating_sub(since));
+        match portal_gate::step(&v, tick, &gate) {
+            portal_gate::GateStep::Make(portal_gate::RowId::Food) => {
+                if self.gate.food_since.is_none() {
+                    self.gate.food_since = Some(tick);
+                    let near =
+                        hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey).len();
+                    self.note(
+                        tick,
+                        "portal gate: food begun".to_owned(),
+                        format!(
+                            "the cast's kit is whole at {:?} with {cooked} cooked and {raw} raw of {want} pieces, under the open sky {}, {near} animals in reach: food before the descent",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            world::stage::open_sky(w)
+                        ),
+                    );
+                }
+                let dusk = self.dusk_near(w, tick);
+                if cooked + raw < want && !dusk {
+                    let why = format!(
+                        "portal gate: food {} of {want}: look for animals",
+                        cooked + raw
+                    );
+                    if let Some(t) = self.animal_look(w, tick, &why, food) {
+                        return Some(Flow::Task(Box::new(t)));
+                    }
+                }
+                if raw > 0 {
+                    return Some(Flow::Cook);
+                }
+                self.gate.ended = true;
+                self.note(
+                    tick,
+                    "portal gate: food over".to_owned(),
+                    format!(
+                        "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
+                        if dusk {
+                            "dusk near, no walk out for animals"
+                        } else {
+                            "no walk to look for animals from here"
+                        }
+                    ),
+                );
+                None
+            }
+            // The armour row is in the table and not read: nothing here makes it yet.
+            portal_gate::GateStep::Make(portal_gate::RowId::Armour) => None,
+            portal_gate::GateStep::Over(row) => {
+                self.gate.ended = true;
+                self.note(
+                    tick,
+                    format!("portal gate: {} over", row.name()),
+                    format!(
+                        "{cooked} of {want} cooked pieces and {raw} raw after {spent} ticks; the clock ran out: down without the rest"
+                    ),
+                );
+                None
+            }
+            portal_gate::GateStep::Off => {
+                self.gate.ended = true;
+                if self.gate.food_since.is_some() {
+                    self.note(
+                        tick,
+                        "portal gate: food met".to_owned(),
+                        format!("{cooked} cooked pieces held (of {want}) after {spent} ticks"),
+                    );
+                } else if v.overworld {
+                    self.note(
+                        tick,
+                        "portal gate: food held".to_owned(),
+                        format!("{cooked} cooked pieces (of {want}) as the kit came whole"),
+                    );
+                }
+                None
+            }
+        }
     }
 
     /// Armour after the kit (plan::armour): the row runs while the pure step says Make; the
@@ -11289,6 +11426,11 @@ pub fn cast_first_default() -> bool {
 /// The plan's armour-after-kit default: the compiled switch (config/route.toml).
 pub fn armour_after_kit_default() -> bool {
     world::stage::ROUTE_ARMOUR_AFTER_KIT
+}
+
+/// The plan's portal-gate default: the compiled switch (config/route.toml).
+pub fn portal_gate_default() -> bool {
+    world::stage::ROUTE_PORTAL_GATE
 }
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or

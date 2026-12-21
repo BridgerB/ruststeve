@@ -63,6 +63,14 @@ impl GateRules {
     pub fn compiled() -> Self {
         Self::parse(PORTAL_GATE_TOML).unwrap_or_default()
     }
+
+    /// How many a read row wants; 0 for a row not in the table or not read.
+    pub fn want(&self, id: RowId) -> u32 {
+        self.rows
+            .iter()
+            .find(|r| r.read && r.id == id)
+            .map_or(0, |r| r.want)
+    }
 }
 
 /// What the step reads of one row.
@@ -74,6 +82,20 @@ pub struct RowState {
     pub since: Option<u64>,
 }
 
+/// What the plan keeps of the gate between ticks (recorded with the plan).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, Deserialize)]
+pub struct GateState {
+    /// The first tick the food row was chosen.
+    #[serde(default)]
+    pub food_since: Option<u64>,
+    /// The first tick the armour row was chosen.
+    #[serde(default)]
+    pub armour_since: Option<u64>,
+    /// The gate's end (met, or a clock out) was noted: it holds the bot no more.
+    #[serde(default)]
+    pub ended: bool,
+}
+
 /// What the step reads of the plan and the world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GateView {
@@ -81,8 +103,10 @@ pub struct GateView {
     pub on: bool,
     /// In the overworld.
     pub overworld: bool,
-    /// The portal step runs: the cast's kit is whole and the bot is about to make or enter its
-    /// portal.
+    /// The portal step begins: the cast's kit is whole and the descent to the cast has not
+    /// begun. 35 of the 38 Nether entrants of sprint 50796535952 stood at y 60 or higher then
+    /// (lead JOURNAL Dec 21 12:50 PM); at the lit portal they are under rock, where no animal
+    /// lives.
     pub at_portal: bool,
     /// The food row.
     pub food: RowState,
@@ -177,6 +201,8 @@ mod tests {
         let ids: Vec<(RowId, bool)> = r.rows.iter().map(|x| (x.id, x.read)).collect();
         assert_eq!(ids, [(RowId::Food, true), (RowId::Armour, false)]);
         assert_eq!(r.rows[0].want, 32);
+        assert_eq!(r.want(RowId::Food), 32);
+        assert_eq!(r.want(RowId::Armour), 0, "not read yet");
         assert!(r.rows.iter().all(|x| x.clock_ticks > 0 && x.want > 0));
         // With the file's rows a fed bot is through, whatever it wears.
         let fed = GateView {
