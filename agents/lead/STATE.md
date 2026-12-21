@@ -1450,3 +1450,7 @@ THE LEG: spawner > rods_7.
 - Then: a probe 3 on edc0b360 only if probe 2's bots still reach the kit short (the new look and the night wait are unproven: no run has fired them); else straight to the pair from stone_pickaxe snapshots (ask.txt 2:03 PM), lanes 3, 4, 5, 4 x 1 a world an arm, cap 140000, minutes 140, ON = issue-food-gate-on, OFF = issue-food-gate (so the OFF arm writes the seen-not-hunted count too), my cap of 12 jobs: one arm at a time or 2 worlds each.
 - Still to build: raw meat into a furnace whenever one burns (travel.cook_due / cook_held, lib.rs ~8119 and 2411).
 - race.yml pre-flight: minutes >= cap / 1200 + 20.
+
+## HANDOFF Dec 21, 2:25 PM (addendum to 2:16 PM)
+- CI 2180 cancelled (8 jobs do not fit under my cap while the OFF arm runs). Out instead: probe 2183 (plan clippy + tests on issue-food-gate 8b0358f1, 1 job). Full ci.yml before any READY line.
+- Probe 2 interim: animals stand 59 to 128 blocks from the start on lane 3's world; reach 48 took none of them at tick 60. At its end: per bot, the nearest "seen, not hunted" distances while short, hunts, food at the kit. Likely change: reach 64 (one number in config/portal_gate.toml), judged on those distances.
