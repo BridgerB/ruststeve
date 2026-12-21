@@ -1477,3 +1477,7 @@ THE LEG: spawner > rods_7.
   3. Raw meat into a furnace whenever one burns (director 2:10 PM): travel.cook_due / cook_held (lib.rs ~8119, 2411).
   4. The bow kit stays open while the row holds `readied` false (b05 was making arrows at 36,000 after the row): check clean_flow's cast_first branch order: bow_kit_close runs only at "cast first: no second stocking". Decide whether that is wanted (it was closed on purpose on the lean route).
 - Reads owed: run 50904511014's evidence (new look, night wait: have they fired?), probe 2's final report, the baseline.
+
+## HANDOFF Dec 21, 3:05 PM (addendum; the 2:50 PM HOLD and build list stand)
+- Pair: ON 2185 = run 50904511014 (lane 3 world), ON 2186 = run 50908278621 (lane 4 world), both on 96d05b4e. Queued: ON 2187, OFF 2188, 2189, 2190.
+- issue-food-gate-next 7a99a5c3 (worktree /workspace/wt/issue-food-gate-next): build step 1 done (cook past the clock). Steps 2 to 4 of the 2:50 PM list remain. Then one probe: `run-request probe.yml issue-food-gate-next --priority proof "command=cargo clippy -p plan --all-targets -- -D warnings && cargo test -q --release -p plan"`, when the pair's races have all started.
