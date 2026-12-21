@@ -391,6 +391,16 @@ fn the_search_makes_its_pickaxes_before_the_stairs() {
     p.stronghold.at_fix = Some([10, 0]);
     let want = stronghold::search_uses(64, 30);
     assert_eq!(want, 34 * stronghold::SEARCH_USES_A_BLOCK + 60);
+    assert_eq!(
+        stronghold::search_uses_at(64, 30, 2),
+        want,
+        "as before at 2"
+    );
+    assert_eq!(stronghold::search_uses_at(88, -40, 3), 128 * 3 + 60);
+    assert_eq!(
+        stronghold::StrongholdRules::default().tools_uses_a_block,
+        stronghold::SEARCH_USES_A_BLOCK
+    );
     let t = p.stronghold_task(&w, 1);
     assert!(
         !matches!(t, Some(Task::Stairs(_))),
@@ -882,9 +892,16 @@ fn the_search_reaches_further_for_wood_only_while_it_wants_pickaxes() {
 
 #[test]
 fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
-    use plan::stronghold::tools_step;
+    use plan::stronghold::{StrongholdRules, tools_again, tools_step};
     // As before: only before the first leg, only under the open sky.
     assert!(tools_step(0, 17, true, false));
+    // tools-tries: asked again only with nothing got, tries left and the uses short.
+    assert_eq!(StrongholdRules::default().tools_tries, 1, "ships as before");
+    assert!(!tools_again(false, 1, 1, 281, 316), "one ask, as before");
+    assert!(tools_again(false, 1, 8, 281, 316));
+    assert!(!tools_again(true, 1, 8, 281, 316), "a task got");
+    assert!(!tools_again(false, 8, 8, 281, 316), "tries spent");
+    assert!(!tools_again(false, 1, 8, 316, 316), "the uses held");
     assert!(!tools_step(0, 17, false, false));
     assert!(
         !tools_step(12, 0, true, false),

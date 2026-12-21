@@ -1202,6 +1202,16 @@ corridor_tunnels = 60
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
 # about 50 off); both ran out at y 35 and 41. Raised only after a race counts the wood walks.
 tools_wood_reach = 64
+# Logs that step asks for in one choice. The nearest log on the plane may be up a tree with no
+# walk; the step then got nothing, said nothing, and the stairs began short. Race 50792971160 lane
+# 0 (jungle): 281 uses of 316 wanted at the fix, then three climbs back out for wood, 19,000 ticks.
+# 1: one ask, as before. Raised only after a race counts "pickaxes first" against "pickaxes short".
+tools_tries = 8
+# Pickaxe uses a block of the stairs down that step counts on. 2 is one leg's 1.7 rounded up (race
+# 47762261621 lane 2). Race 50792971160 lane 0 spent 157 uses on 54 blocks (2.9) and was held by
+# the climb reserve at y 34 with 124 left. 3 is the climb reserve's own climb_digs. Raised only
+# after a race shows the descent ending with uses to spare.
+tools_uses_a_block = 3
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12
@@ -1469,7 +1479,7 @@ full_spill = true
 # (jungle): one bot at y 10 with 180 uses against 198 "to climb to y 64" had every stairs leg held
 # back for 5,000 ticks and climbed out; one at y -39 was held with 339 against 345. The number to
 # try is cast_digs' own, a stone pickaxe's 131. 0: off.
-search_digs = 131
+search_digs = 1
 # climb-not-wait: a staircase up that the climb reserve holds goes on when the wood choice taken in
 # its place only waits (night, no log with a way). Race 50783191345 lane 1 (jungle): no pickaxe at
 # y 39, every stairs up of the climb home swapped for the night's wait and counted a stall, every
