@@ -1,1 +1,1 @@
-8:27 AM Dec 21: stronghold copy with the door step compiles (probe 2064); jungle race 2067 asked on it. Also out: races 2043, 2045, 2053.
+8:55 AM Dec 21: mountain-portal race 2043 read: 2 of 3 bots reached the portal room, depth picked from the world (y -17, -15). Out: jungle race 2067 with the door step, 2045, 2053.

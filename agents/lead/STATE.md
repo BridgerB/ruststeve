@@ -1302,3 +1302,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 8:27 AM
 - Out: race 2067 (jungle 4x1 cap 96000, stronghold copy ee6d08e5 with doors on); races 2043 (run 50820861034, mountain-portal, c42cdb9c), 2045 (50824717222, jungle, c42cdb9c), 2053 (50829793889, rods copy 17842740 from spawn). 11 jobs.
 - 2067 counts: door notes, targets north of z -1602, passes. The other reads and next steps as in the 8:20 AM and 8:03 AM handoffs (blaze cue approach; the lava search read on main; CI for issue-cast-stall-says-where and issue-stronghold-wall-no-collect when 5 or fewer jobs are held).
+
+## HANDOFF Dec 21, 8:55 AM
+- Out: race 2067 (jungle 4x1, stronghold copy ee6d08e5, doors on, run 50838677972); race 2045 (jungle 2 lanes, c42cdb9c, run 50824717222); race 2053 (rods copy 17842740 from spawn, run 50829793889). 8 jobs by lanes.
+- 2043 read: mountain-portal 2 of 3 to the portal room on c42cdb9c (journal 8:55 AM). The stronghold set that did it: search_floor from the bricks, corridor walks + tunnels, wall_floors false, search_digs 1, climb_not_wait, tools tries. Next for the leg: 2067's door result on jungle, then assemble ONE clean branch of that set for main (each switch on in goals.toml needs its paired evidence written in the PR body: jungle + mountain-portal rows), CI, PR. tools_tries: ship 2, not 8.
+- Free capacity now: CI for issue-cast-stall-says-where 70a705a1 (8 jobs) fits only when I hold 5 or fewer.
+- The rest as in the 8:20 AM handoff (blaze cue approach; the lava search read on main).
