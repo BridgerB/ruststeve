@@ -100,6 +100,9 @@ pub struct StrongholdRules {
     pub wall_breaks: u32,
     /// The wall breaks wait for their drops (as every dig does); false leaves the bricks lying.
     pub wall_collect: bool,
+    /// A brick under the feet's level is a wall to tunnel to and break (as before); false passes
+    /// floors over (`wall_brick`).
+    pub wall_floors: bool,
     pub wall_stalls: u32,
     pub pick_tasks: u32,
     /// The Nether's leftovers, dropped like `[survival] junk` (item name, count kept) in the
@@ -140,6 +143,7 @@ impl Default for StrongholdRules {
             descent_stalls: 4,
             wall_breaks: 4,
             wall_collect: true,
+            wall_floors: true,
             wall_stalls: 8,
             pick_tasks: 8,
             junk: Vec::new(),
@@ -197,6 +201,9 @@ pub struct StrongholdState {
     pub junk_places: u32,
     /// Stone bricks broken in reach of the tunnel's end.
     pub wall_breaks: u32,
+    /// The tick floors were last noted as passed over (`wall_brick`), and how often.
+    #[serde(default)]
+    pub floors_passed: (u64, u32),
     /// Bricks left with the breaks spent (`wall_left`).
     pub walls_left: u32,
     /// The bricks left (`wall_left`), kept for the run: at most `LEFT_KEPT`, the oldest out.
@@ -432,6 +439,19 @@ pub fn wood_reach(want: i32, trip: i32, search: i32) -> i32 {
 #[must_use]
 pub fn tools_step(legs: u32, uses: i32, open_sky: bool, on: bool) -> bool {
     open_sky && (legs == 0 || (on && uses <= 0))
+}
+
+/// Ticks between notes of floor bricks passed over.
+pub const FLOOR_NOTE_TICKS: u64 = 600;
+
+/// Whether a brick seen is a wall for the search to tunnel to and break: any brick (as before),
+/// or, with `floors` false, only one at the feet's level or over it. Races 50764449059 lane 1
+/// and 50772920874 lane 0 (jungle), the same cell both times: every corridor cell walked, the
+/// nearest brick left was the floor at (52, -47, -1629) under feet at y -46; broken ("1 of 24"),
+/// it opened a zombie dungeon under the corridor and the bot was dead 1,100 and 500 ticks on.
+#[must_use]
+pub fn wall_brick(feet_y: i32, brick_y: i32, floors: bool) -> bool {
+    floors || brick_y >= feet_y
 }
 
 /// Whether a brick the tunnel ends at is left (refused) instead of aimed at again: the wall
@@ -1545,10 +1565,27 @@ impl Plan {
         {
             return Some(t);
         }
-        if let Some(b) = bricks
-            .into_iter()
-            .find(|b| !self.refused_now(*b, tick) && !self.stronghold.left_at.contains(b))
-        {
+        // wall-not-floor: a floor's brick opens the room under the corridor, not its side.
+        let floors = bricks
+            .iter()
+            .filter(|b| !wall_brick(feet.1, b.1, rules.wall_floors))
+            .count();
+        if floors > 0 && tick >= self.stronghold.floors_passed.0 + FLOOR_NOTE_TICKS {
+            self.stronghold.floors_passed = (tick, self.stronghold.floors_passed.1 + 1);
+            self.note(
+                tick,
+                "stronghold floor bricks passed over".to_owned(),
+                format!(
+                    "{floors} of {seen} bricks seen lie under the feet's level (y {}): no wall; {} in the run",
+                    feet.1, self.stronghold.floors_passed.1
+                ),
+            );
+        }
+        if let Some(b) = bricks.into_iter().find(|b| {
+            !self.refused_now(*b, tick)
+                && !self.stronghold.left_at.contains(b)
+                && wall_brick(feet.1, b.1, rules.wall_floors)
+        }) {
             let why = format!("stone bricks seen at {b:?}: the stronghold's wall");
             if let Some(t) = self.tunnel_toward(w, b, ("stone bricks", &why), tick) {
                 return Some(t);

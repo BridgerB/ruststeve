@@ -1217,6 +1217,11 @@ wall_breaks = 96
 # "failed: Uncollected" after 300 to 320 ticks each; race 50719279084 lane 0 spent 6,940 ticks on
 # 24. A search has about 12,000 ticks after its level.
 wall_collect = false
+# A brick under the feet's level counts as a wall to tunnel to and break. False: floors are passed
+# over. Races 50764449059 lane 1 and 50772920874 lane 0 broke the corridor's floor at
+# (52, -47, -1629), the nearest brick once the corridor was walked out, into a zombie dungeon under
+# it; both died there.
+wall_floors = false
 # Wall steps no nearer their brick before the step is left for the stairs (two digs and a walk gain a
 # block, with each tried twice and two spare: ours; docs/problems/end-kit-down.md wall 3).
 wall_stalls = 8
