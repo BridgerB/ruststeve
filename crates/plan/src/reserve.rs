@@ -211,17 +211,33 @@ impl Plan {
         // 50695237505: 49 "a stone one made first" rounds in 5 bots made no pickaxe, each pack
         // full; lane 5 dug its stairs by hand from y 41, lane 2 stood 18,000 ticks.
         let full = (9i16..=44).all(|s| w.inventory.slots.contains_key(&s));
-        let spill = if full && rules.full_spill {
-            let least = self
-                .table
+        let least = if full && rules.full_spill {
+            self.table
                 .as_ref()
                 .and_then(|t| crate::junk_slot(&w.inventory.slots, &t.survival.junk))
-                .map(|(_, k)| k);
-            spill_kind(least, least.map_or(0, |k| crate::craft::count(w, k)))
+                .map(|(_, k)| k)
         } else {
             None
         };
-        if tick < self.reserve.retry_at || (full && spill.is_none()) {
+        let spill = spill_kind(least, least.map_or(0, |k| crate::craft::count(w, k)));
+        if tick < self.reserve.retry_at {
+            return chosen;
+        }
+        if full && spill.is_none() {
+            // Said, and the round put off a retry, so a full pack with nothing to drop is in the
+            // ledger (race 50706821464 lane 1: 4 rounds with the switch on and no line).
+            if rules.full_spill {
+                self.reserve.retry_at = tick + rules.retry_ticks;
+                self.note(
+                    tick,
+                    "tool reserve: a full pack, nothing to drop".to_owned(),
+                    format!(
+                        "no main slot free; the least needed junk is {least:?}: none, or the \
+                         round's own makings; again in {} ticks",
+                        rules.retry_ticks
+                    ),
+                );
+            }
             return chosen;
         }
         let table_cell = self.at_hand(w, data::BlockKind::CraftingTable, tick);
