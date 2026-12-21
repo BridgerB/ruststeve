@@ -1152,6 +1152,11 @@ descent_stalls = 4
 # Stone bricks broken where the tunnel ends in reach of the wall (race 45689919380 lane 0 stood at
 # the wall at (1646, 29, -8) and turned away): four opens a corridor's side, then the spiral.
 wall_breaks = 4
+# A wall break waits for the brick's drop like any dig. False: the drop is left lying. Race
+# 50751516723 lane 1 (pack full, 0 free slots) spent 5,400 ticks on its 24 breaks, 15 of them
+# "failed: Uncollected" after 300 to 320 ticks each; race 50719279084 lane 0 spent 6,940 ticks on
+# 24. A search has about 12,000 ticks after its level.
+wall_collect = true
 # Wall steps no nearer their brick before the step is left for the stairs (two digs and a walk gain a
 # block, with each tried twice and two spare: ours; docs/problems/end-kit-down.md wall 3).
 wall_stalls = 8

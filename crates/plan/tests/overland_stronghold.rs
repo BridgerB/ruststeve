@@ -925,6 +925,15 @@ fn a_brick_is_left_once_the_wall_breaks_are_spent() {
 }
 
 #[test]
+fn a_wall_break_leaves_its_drop_only_when_asked() {
+    use plan::stronghold::{StrongholdRules, wall_drop_left};
+    // Ships as before: the drop is waited for.
+    assert!(StrongholdRules::default().wall_collect);
+    assert!(!wall_drop_left(true));
+    assert!(wall_drop_left(false));
+}
+
+#[test]
 fn the_corridor_walk_aims_at_the_nearest_masonry_not_walked_yet() {
     use plan::stronghold::{StrongholdRules, corridor_floor, corridor_targets};
     // Ships off.
