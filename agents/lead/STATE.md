@@ -1463,3 +1463,7 @@ THE LEG: spawner > rods_7.
 - The pair's counts (director): animals seen and not hunted before the gate (per bot), food when the kit comes whole, food on entry, ticks kit to Nether, bots lost before the portal, rods. Bots that see no animal all run: count them before any second source. Tools: /workspace/tools/food-road.ts, count-notes.ts; extend food-road.ts with the seen-not-hunted count and food at "portal gate: food begun".
 - Still to build: raw meat into a furnace whenever one burns.
 - race.yml pre-flight: minutes >= cap / 1200 + 20.
+
+## HANDOFF Dec 21, 2:45 PM (addendum to 2:32 PM, which stands)
+- Probe 1 final read (journal 2:45 PM): 1 of 8 to the Nether, 0 food; rs-l00-b00 lost in the row's walk at health 6. To build with the furnace step: the row does not walk out hurt (a health floor from config, eat/heal first).
+- At 2:40 PM the six pair requests were still queued with 4 runners free and 8 of my 14 jobs held; probe 2183 (run 50903760468, head 8b0358f1) in progress. If the pair has not started by the next turn, write it in ask.txt (the scheduler's limit for lead may still read 12).
