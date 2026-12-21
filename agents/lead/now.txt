@@ -1,1 +1,1 @@
-6:39 AM Dec 21: the surface wood fix passed its probe and is on the stronghold race copy (probe 2039). Out: races 2020, 2024, 2036.
+6:52 AM Dec 21: the stronghold copy passed its probe; mountain-portal race 2043 asked on it. Out: races 2020, 2024, 2036, 2043.

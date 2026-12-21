@@ -1529,3 +1529,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Stronghold copy 6b3c8b58 -> c42cdb9c: merged (conflicts in goals.toml at tools_wood_reach and in stronghold.rs beside `wall_brick`, both kept). The copy's values: tools_tries 8, tools_uses_a_block 3, search_digs 1 (was 131), with wall_breaks 96, wall_floors false, climb_not_wait true, tools_wood_reach 64 as before.
 - Probe 2039 on the copy; the jungle and mountain-portal races follow it. 2024 (running) stays on 6b3c8b58.
 - 12 jobs held (2020 4, 2024 3, 2036 4, 2039 1).
+
+## Dec 21, 6:52 AM: probe 2039 read (stronghold copy c42cdb9c): only the 2 keep failures; mountain-portal race 2043 asked
+- Clippy clean, 194 of 196 lib tests; the copy compiles with tools_tries 8, tools_uses_a_block 3, search_digs 1.
+- Asked 2043: the mountain-portal snapshot, 3 lanes of 1, cap 96000, on c42cdb9c (the director's second world). The jungle race on this head follows when 2020's last lane ends (jungle 2024 is still running on the older head and 3 more would make 14 jobs).
+- Count in both: "pickaxes first" / "pickaxes short", uses at the first leg and at the level, "no climb out for wood" against "climb out for wood" during the search, walls of 96, corridor walks, passes, start deaths on mountain-portal (2 of 6 before).
+- 11 jobs held (2020 1, 2024 3, 2036 4, 2043 3).
