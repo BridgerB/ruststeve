@@ -1,1 +1,1 @@
-4:16 AM Dec 21: wall-not-floor branch green (probe 2002); fortress branch's probe 2008 asked. Out: races 1992, 1994, 2000, 2004; probes 2003, 2008.
+4:46 AM Dec 21: 1992 read: all 4 lone bots reached the Nether late and died there; the rods copy is slower than main to its first portal from this snapshot (cause not read yet). Out: races 1994, 2000, 2004; probes 2003, 2008, 2014, 2015.
