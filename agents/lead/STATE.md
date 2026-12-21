@@ -853,3 +853,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - New cause from 1817 lanes 2, 5: arrived with worn wooden pickaxes, no wood, no stone pickaxe made: one stood 18,000 ticks, one dug by hand. Read the "stronghold pickaxes" rows (stronghold.rs) and what the snapshot bot holds before changing anything.
 - Rods: 1840 out (cast-first food ON, 3 lone bots).
 - Jobs 11. When 1821 finishes: run-request ci.yml issue-overland-restock-mark --priority merge-ci (8 jobs). Then mountain-portal 3x1 cap 96000 on copy c2bd1efc.
+
+## HANDOFF Dec 20, 6:04 PM
+- Stronghold: new branch issue-reserve-full-pack d1aa250a (off), probe 1850 out. On green: merge into copy issue-stronghold-practice-on (now c2bd1efc) with [tool_reserve] full_spill = true, probe the copy, then jungle 4x1 cap 72000 + mountain-portal 3x1 cap 96000 on it. Count "tool reserve step", "stone pickaxe made", "a full pack, a stack dropped".
+- Pair (wall_breaks): ON read (3 of 9). OFF: 1821 running, 1847 queued.
+- Rods: 1840 running (cast-first food ON). CI 1848 queued for restock-mark (PR on green).
