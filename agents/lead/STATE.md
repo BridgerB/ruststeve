@@ -1169,3 +1169,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 
 ## HANDOFF Dec 21, 4:54 AM
 - 2015 read (fine). Out: races 1994, 2000, 2004, 2016; probe 2014. 12 jobs held. Rest as the 4:53 AM HANDOFF.
+
+## HANDOFF Dec 21, 5:00 AM
+- 1994 read: 1 of 3 passed (jungle copies 5 of 62). Stronghold NEXT: (1) read 2004 (wall_floors false, cap 96000) when it lands; (2) the climb home at 0 pickaxe uses: grep "no stairs up from here" and "stairs held back" in crates/plan/src (arrival.rs, reserve.rs `climb_reserve`): race 50783191345 lane 1 stood 24 blocks under the surface from 12,400 to no-progress. Candidate: with no pickaxe and none makeable, the climb digs by hand (a switch, off by default; unit test on a hand-built shaft; note when it fires).
+- Out: races 2000, 2004, 2016; probe 2014. 9 jobs held. With 5 or fewer held: CI for issue-stronghold-wall-no-collect bae31011 and issue-cast-stall-says-where 70a705a1 (after 2014).

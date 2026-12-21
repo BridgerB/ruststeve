@@ -1,1 +1,1 @@
-4:54 AM Dec 21: rods copy 36dc2836 builds (probe 2015, by-design failures only). Out: races 1994, 2000, 2004, 2016; probe 2014.
+5:00 AM Dec 21: 1994 read: 1 of 3 reached the portal room (jungle, copy with 96 wall breaks); one lane stuck 24 blocks under ground with no pickaxe. Out: races 2000, 2004, 2016; probe 2014.
