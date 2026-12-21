@@ -1308,3 +1308,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 2043 read: mountain-portal 2 of 3 to the portal room on c42cdb9c (journal 8:55 AM). The stronghold set that did it: search_floor from the bricks, corridor walks + tunnels, wall_floors false, search_digs 1, climb_not_wait, tools tries. Next for the leg: 2067's door result on jungle, then assemble ONE clean branch of that set for main (each switch on in goals.toml needs its paired evidence written in the PR body: jungle + mountain-portal rows), CI, PR. tools_tries: ship 2, not 8.
 - Free capacity now: CI for issue-cast-stall-says-where 70a705a1 (8 jobs) fits only when I hold 5 or fewer.
 - The rest as in the 8:20 AM handoff (blaze cue approach; the lava search read on main).
+
+## HANDOFF Dec 21, 8:59 AM
+- Out: probe 2076 (why on race 50829793889 lane 0 at 30,000, blocks round (-23, 60, -30)); race 2067 (jungle 4x1, copy ee6d08e5 doors on, run 50838677972); race 2045 (jungle 2 lanes c42cdb9c, run 50824717222). 7 jobs.
+- 2076: says what holds the bot at feet 59.20 in the pond over its own stairs (a lid at y 61, or a one-cell hole with no step). Then the fix in the escape (dig the lid / lay a block under the feet / climb the hole's side), with a unit test on that hand-built view.
+- 2053 gave no count for step-off, the stall note or the blaze cue. They need another rods race; hold it until the blaze cue's approach is changed (heal first, dig) so one race counts both.
+- The rest as in the 8:55 AM and 8:20 AM handoffs.

@@ -1,1 +1,1 @@
-8:55 AM Dec 21: mountain-portal race 2043 read: 2 of 3 bots reached the portal room, depth picked from the world (y -17, -15). Out: jungle race 2067 with the door step, 2045, 2053.
+8:59 AM Dec 21: rods race 2053 read: 0 rods; one bot stuck 24,000 ticks in a pond over its own stairs (why probe 2076 out), one killed by a hoglin. Out: jungle races 2067 (door step) and 2045.
