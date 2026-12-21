@@ -197,7 +197,7 @@ during = [["nether", 1]]
 # 64 in the overworld for the overland's bridges (bridge_keep 32, bridge_max 40; race
 # 45695074789 lane 0 came up with 67 and took no cobblestone from nine stair legs).
 [[item]]
-# RACE COPY: 256 (race 50594419531 lane 1 dropped nine stacks of its 580, then stood out of
+# 256 (race 50594419531 lane 1 dropped nine stacks of its 580, then stood out of
 # filler on a 42-wide lake).
 name = "netherrack"
 when = ["stronghold_aim"]

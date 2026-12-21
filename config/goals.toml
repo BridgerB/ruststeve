@@ -1202,7 +1202,7 @@ corridor_tunnels = 60
 # doors were closed to every walk. Race 50809419864 (jungle): three bots with 96 wall breaks and
 # 84 to 100 corridor walks each never aimed north of z -1602; probe 50827029418 shows an oak door
 # at (99, -40, -1612) with a hall, a room and the portal room behind it. false: as before.
-doors = true
+doors = false
 # How far off a log may be for the pickaxes the search makes on the surface before its stairs.
 # 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
@@ -1212,7 +1212,7 @@ tools_wood_reach = 64
 # walk; the step then got nothing, said nothing, and the stairs began short. Race 50792971160 lane
 # 0 (jungle): 281 uses of 316 wanted at the fix, then three climbs back out for wood, 19,000 ticks.
 # 1: one ask, as before. Raised only after a race counts "pickaxes first" against "pickaxes short".
-tools_tries = 8
+tools_tries = 2
 # Pickaxe uses a block of the stairs down that step counts on. 2 is one leg's 1.7 rounded up (race
 # 47762261621 lane 2). Race 50792971160 lane 0 spent 157 uses on 54 blocks (2.9) and was held by
 # the climb reserve at y 34 with 124 left. 3 is the climb reserve's own climb_digs. Raised only
@@ -1248,7 +1248,7 @@ pick_tasks = 8
 # stronghold is the aim: the frontier's pack came up full (67 netherrack, 50 soul soil, warped
 # blocks and roots) and took no cobblestone from nine stair legs (race 45695074789 lane 0). 64
 # netherrack covers the overland's bridges (bridge_keep 32 and bridge_max 40).
-# RACE COPY: 256 kept. Race 50594419531 lane 1 came up with 580 netherrack, dropped nine stacks
+# 256 kept. Race 50594419531 lane 1 came up with 580 netherrack, dropped nine stacks
 # of it by tick 25,120 and stood out of filler on a 42-wide lake at 45,240 (31 held, keep 32).
 junk = [
   ["netherrack", 256], ["soul_soil", 0], ["soul_sand", 0], ["warped_roots", 0],

@@ -842,7 +842,7 @@ mod tests {
         assert_eq!(count(&[Context::Always], Netherrack), None);
         assert_eq!(
             count(&[Context::Always, Context::StrongholdAim], Netherrack),
-            Some(64)
+            Some(256)
         );
         assert_eq!(
             count(&[Context::Always, Context::FortressTunnel], Netherrack),
@@ -1145,7 +1145,7 @@ mod tests {
         assert_eq!(k.need_in(Gravel, &leg), 16);
         assert_eq!(k.need_in(Bucket, &after), 0, "no row");
         // Every context: netherrack's home-leg row names 192 by win.
-        assert_eq!(k.need_in(Netherrack, &after), 192);
+        assert_eq!(k.need_in(Netherrack, &after), 256);
         let two = Keep::parse(
             "[[item]]\nname = \"dirt\"\nneeds = [[\"win\", 8]]\nduring = [[\"nether\", 32], [\"spawner\", 48]]\n",
         )
