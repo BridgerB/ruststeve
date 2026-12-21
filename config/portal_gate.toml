@@ -35,6 +35,10 @@ read = true
 # chickens out to 128. The "food animal seen, not hunted: <kind> <id> at <d>" notes count what
 # the bound still leaves.
 reach = 96
+# Ticks past the clock the row may still cook the raw meat it holds before it lets go: `want`
+# pieces at a furnace's 200 ticks a piece (the generated smelting recipes' time for raw food).
+# Probe run 50898735777's rs-l00-b05 ended the row on the clock with 24 cooked and 8 raw.
+cook_ticks = 6400
 
 [[row]]
 id = "armour"

@@ -46,6 +46,9 @@ pub struct Row {
     /// step before the gate (for food: the hunt's radius); 0 when the row has none.
     #[serde(default)]
     pub reach: u32,
+    /// Ticks past the clock the row may still cook what it holds raw; 0 when it cooks nothing.
+    #[serde(default)]
+    pub cook_ticks: u64,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -74,6 +77,15 @@ impl GateRules {
             .iter()
             .find(|r| r.read && r.id == id)
             .map_or(0, |r| r.want)
+    }
+
+    /// Whether a row whose clock ran out still cooks: raw pieces held and its cook allowance
+    /// (`cook_ticks` past the clock) not spent. `spent` is the ticks since the row began.
+    pub fn cooks_past_clock(&self, id: RowId, raw: u32, spent: u64) -> bool {
+        self.rows
+            .iter()
+            .find(|r| r.read && r.id == id)
+            .is_some_and(|r| raw > 0 && spent < r.clock_ticks + r.cook_ticks)
     }
 
     /// A read row's reach in blocks; 0 for a row not in the table or not read.
@@ -112,6 +124,9 @@ pub struct GateState {
     /// The food row has waited a night: it waits one, and a second dusk ends it.
     #[serde(default)]
     pub night_waited: bool,
+    /// "cooks past the clock" was noted (once).
+    #[serde(default)]
+    pub cook_noted: bool,
 }
 
 impl GateState {
@@ -217,6 +232,7 @@ mod tests {
                     clock_ticks: 100,
                     read: true,
                     reach: 48,
+                    cook_ticks: 30,
                 },
                 Row {
                     id: RowId::Armour,
@@ -224,6 +240,7 @@ mod tests {
                     clock_ticks: 50,
                     read: true,
                     reach: 0,
+                    cook_ticks: 0,
                 },
             ],
         }
@@ -370,6 +387,22 @@ mod tests {
         // No wait: nothing moves.
         s.resume(2000);
         assert_eq!(s.food_since, Some(1010));
+    }
+
+    #[test]
+    fn a_row_over_its_clock_cooks_what_it_holds_for_its_allowance() {
+        let r = rules();
+        // The food row: clock 100, cook allowance 30.
+        assert!(r.cooks_past_clock(RowId::Food, 8, 100));
+        assert!(r.cooks_past_clock(RowId::Food, 1, 129));
+        assert!(
+            !r.cooks_past_clock(RowId::Food, 8, 130),
+            "the allowance spent"
+        );
+        assert!(!r.cooks_past_clock(RowId::Food, 0, 100), "nothing raw");
+        assert!(!r.cooks_past_clock(RowId::Armour, 8, 50), "no allowance");
+        let file = GateRules::compiled();
+        assert!(file.cooks_past_clock(RowId::Food, 1, file.rows[0].clock_ticks));
     }
 
     #[test]

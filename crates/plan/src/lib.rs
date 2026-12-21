@@ -8816,6 +8816,22 @@ impl Plan {
             // The armour row is in the table and not read: nothing here makes it yet.
             portal_gate::GateStep::Make(portal_gate::RowId::Armour) => None,
             portal_gate::GateStep::Over(row) => {
+                // The clock out with raw meat held: it is cooked before the row lets go, for
+                // the row's cook allowance (probe 50898735777's rs-l00-b05 left with 24 cooked
+                // and 8 raw).
+                if gate.cooks_past_clock(row, u32::try_from(raw).unwrap_or(0), spent) {
+                    if !self.gate.cook_noted {
+                        self.gate.cook_noted = true;
+                        self.note(
+                            tick,
+                            format!("portal gate: {} cooks past the clock", row.name()),
+                            format!(
+                                "{cooked} of {want} cooked pieces and {raw} raw after {spent} ticks: the raw meat cooked before the descent"
+                            ),
+                        );
+                    }
+                    return Some(Flow::Cook);
+                }
                 self.gate.ended = true;
                 self.note(
                     tick,
