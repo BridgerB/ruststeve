@@ -1,1 +1,1 @@
-1:48 AM Dec 21: 1937 read: wall breaks waste ~5,400 ticks waiting for bricks a full pack can't take; fix on the copy 327047f2, probes 1961/1962 and race 1963 out. Also out: 1947, 1951, 1952, 1957.
+2:00 AM Dec 21: 1947 read (0 rods; wall-clears fired once and worked; one surface cast stalled a new way). Why probes 1966/1967 out; also out 1951, 1952, 1957, 1961, 1963.

@@ -1225,3 +1225,12 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Copy issue-stronghold-practice-on 327047f2 = f9f3c558 + bae31011 (and main 0b1159cc with it), wall_collect = false. Conflicts in goals.toml (wall_breaks 24 kept) and stronghold.rs (two functions at one anchor; brace put back; fmt clean).
 - Probes 1961 (branch) and 1962 (copy); race 1963 jungle 3x1 cap 72000. Cancel 1963 if 1962 breaks on compile.
 - Only 1 of 3 lanes arrived this time and 2 of 3 in 1886: the overland leg in front of the search loses bots too (lane 0 here idle near the start for 24,000 ticks). Its read is owed.
+
+## Dec 21, 2:00 AM: 1947 read (rods copy 92624ca5, 14 bots from spawn, cap 60000): 0 rods; 1 surface cast, the wall note not asked, stood 1,200 ticks with the water bucket; wall clears fired once and worked; probe 1962 fails only by design; why probes 1966 / 1967
+- Race 50753790137. Legs: gear 12/14, ready 11/12, iron_kit 11/11, nether 3/11, fortress 0/3. Endings: 7 at the cap, 6 killed (zombie 2, skeleton, creeper, a fall, a piglin's spear), 1 NoProgress in escape (b10).
+- Casts: 6 begun, 5 under ground at y -52 to -54 (4 lit: b04, b07, b08 on its second try, b11; b01's second at the cap). One on the surface: b01 at (12, 60, 0), lava (20, 63, 3), 29,860. "cast: a wall that takes water" 0: no leaf wall there. Lava first filled, 4 pours fizzed by 31,160, then it stood at (16, 60, 1) holding the water bucket until "cast stalled (no progress for 1200 ticks)" at 32,400, with no note in between. A new way for a surface cast to end, not the leaf wall. Why probe 1966 at 31,400.
+- Dry-wall ON count so far in crowd lanes: 1923 1 surface cast (note fired, lit), 1947 1 (note not asked, stalled). 2 of the 8 wanted.
+- "escape: out of the wall, the trap let go": 1 (b11, 13,420, eyes out at (-170, 58, 80)). The next escape ended in 60 ticks, it was crafting at 13,500 and on stairs at 13,560; it lit a portal at 40,340. The path does what it was written for (1923's b03 stood for good in that state).
+- "escape: pocket lid dug": 0 again (0 in 1923 too). b10 is the escape ending here: 24,000 ticks at (60, 56, -21) in a frozen river, "swim up to the lift's height (feet at 56.20 under 56.40, the water's top 57…)" 1,240 ticks, then "sink to the bank under the feet", in turns; 126 "no scoop routes". Whether ice is the lid is not read: why probe 1967 at 41,000.
+- Probe 1962 (stronghold copy 327047f2): clippy clean, 194 passed, the 2 keep tests fail by design. Race 1963 runs on.
+- (2:00 AM) I hold 12 jobs with the two probes.

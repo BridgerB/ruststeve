@@ -1048,3 +1048,10 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Stronghold: 1937 read. New: wall breaks leave their drops (issue-stronghold-wall-no-collect bae31011, default as before; copy 327047f2 has it false). Out: probes 1961, 1962, race 1963 (jungle 3x1). In 1963 count: ticks from the first to the last wall break, "failed: Uncollected" on wall breaks (expect 0), walks, tunnels, how near (101, -38, -1581), passes. (b) "level follows the feet" still unwritten: 1937's one lane stayed at y -40 to -46 on its own, so no evidence for it yet.
 - Owed read: 1937 lane 0 (NoProgress idle at (-177, 56, -163) from the jungle snapshot) and lane 2 (cap 500 blocks short): the overland leg.
 - Out: 1947, 1951, 1952, 1957, 1961, 1962, 1963. 12 jobs.
+
+## HANDOFF Dec 21, 2:00 AM
+- 1947 read and journalled. Out: 1951 (main 1x14, OFF surface-cast count), 1952 (rods copy 1x14, ON count), 1957 (rods copy from the iron_kit snapshot 4x1: nether > fortress > spawner reads), 1961 (probe, wall no-collect bae31011), 1963 (jungle 3x1 on copy 327047f2; 1962 was fine), 1966 (why: 1947 b01 at 31,400, the surface cast that stood with the water bucket), 1967 (why: 1947 b10 at 41,000, the frozen river cell).
+- On 1966: name the op the cast stood on and what blocked it; if it is a cast fault, unit test + switch as for the dry wall. On 1967: if ice is the lid over the head, see why pocket_lid did not ask (head water?) and whether a lid of ice over water needs its own arm.
+- Dry-wall ON count: 2 surface casts in crowd lanes so far (1 note + lit, 1 not asked + stalled); judge at 8.
+- Wall clears: 1 firing, worked. Pocket lid: 0 firings in 2 lanes.
+- All else as in the 1:48 AM HANDOFF.
