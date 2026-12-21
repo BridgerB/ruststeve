@@ -1173,3 +1173,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 5:00 AM
 - 1994 read: 1 of 3 passed (jungle copies 5 of 62). Stronghold NEXT: (1) read 2004 (wall_floors false, cap 96000) when it lands; (2) the climb home at 0 pickaxe uses: grep "no stairs up from here" and "stairs held back" in crates/plan/src (arrival.rs, reserve.rs `climb_reserve`): race 50783191345 lane 1 stood 24 blocks under the surface from 12,400 to no-progress. Candidate: with no pickaxe and none makeable, the climb digs by hand (a switch, off by default; unit test on a hand-built shaft; note when it fires).
 - Out: races 2000, 2004, 2016; probe 2014. 9 jobs held. With 5 or fewer held: CI for issue-stronghold-wall-no-collect bae31011 and issue-cast-stall-says-where 70a705a1 (after 2014).
+
+## HANDOFF Dec 21, 5:03 AM
+- New: issue-reserve-climb-not-wait bda7cabf (off main 0b1159cc; `[tool_reserve] climb_not_wait = false`), probe 2018 out. When green: merge it into the stronghold copy (issue-stronghold-practice-on 8fa9f601) with the switch true for the race after 2004; count "tool reserve: the stairs up go on" and the stairs' ends after it (a stall by hand would show as "stairs … no progress").
+- Out: races 2000 (rods copy from spawn), 2004 (jungle, wall_floors false), 2016 (fortress raised floors ON arm); probes 2014 (stall note), 2018. 10 jobs held.
+- Still owed: wall 38 in docs/problems/fortress-search.md; CI for issue-stronghold-wall-no-collect bae31011 and issue-cast-stall-says-where 70a705a1 once 5 or fewer jobs are held; `why` on race 50762252670 lane 0 at 62,000.
