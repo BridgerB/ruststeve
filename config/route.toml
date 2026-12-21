@@ -43,4 +43,4 @@ travel_target_by_dimension = false
 # took nether > fortress from 2 of 8 to 5 of 8. With this true the portal step holds the bot
 # until each read row is met (the first: 32 cooked food) or its clock runs out. false: the portal
 # step as before.
-portal_gate = false
+portal_gate = true
