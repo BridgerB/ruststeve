@@ -887,3 +887,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Owed when jobs free: OFF arm from spawn on main, seed fresh-133717247670192304, cap 96000, minutes 100, 3 or 4 lanes.
 - Stronghold out: 1855 (mountain-portal), 1857 (jungle) on copy a26ac11b; 1847 (pair OFF second half).
 - Note for merges: resolve-both.ts can drop a closing brace when both sides add a function at one anchor; cargo fmt --all catches it.
+
+## HANDOFF Dec 20, 7:23 PM
+- Pair verdict (JOURNAL 7:23 PM): wall_breaks 24 better than 4 on the copy (3 of 9 against 0 of 8); kept on the copy; to main only as part of the stronghold set (level from bricks + corridor walks + wall breaks), copy against main on jungle and mountain-portal. issue-stronghold-practice-wall4 is done with (leave the branch).
+- Out: 1855 (mountain-portal, copy a26ac11b), 1857 (jungle, copy), 1863 (rods ON cap 96000, 6e892cd0), 1871 (rods OFF cap 96000, main), 1867 (probe, rods copy 32f5311c). 13 jobs.

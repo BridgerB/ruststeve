@@ -939,3 +939,17 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Run 50711466277 green on issue-relocate-pit 8dc4de11.
 - 1863 had started on 6e892cd0 (run 50712635510, checked) before the copy moved. Rods copy issue-cast-first-food-on is now 32f5311c = 6e892cd0 + issue-relocate-pit (which brings main 8b90ff2b) with pit_stairs_up = true and cast_food = 36. The merge conflicted in goals.toml, lib.rs and make.rs (both anchor after portal_food); resolve-both.ts dropped the closing brace of cooks_into, seen by cargo fmt and put back by hand. Probe 1867 on the copy.
 - The rods leg's OFF arm at cap 96000 (main, same seed) waits for jobs: 13 held in races.
+
+## Dec 20, 7:23 PM: 1847 read (pair OFF arm, second 4: jungle, e4da0b80, wall_breaks 4): 0 of 4; the pair's verdict; 1871
+- Race 50706155636 ("cancelled" is the publish step). overworld > stronghold 0 of 4.
+- Lane 0: arrived 53,860; level y -25 at 63,340, down to -33 at 67,220; 5 walls left; the cap on stone bricks at y -31.
+- Lane 1: killed by a skeleton at 49,820 in a cave at (11, 13, -288) on the way ("6 far walks failed in a row").
+- Lane 2: arrived 50,640; no level; the cap at y 39 in a defence; 5 weak-pickaxe rounds, 0 steps.
+- Lane 3: arrived 33,000; level y -37 at 40,300, down to -40 at 56,020; 15 walls left, 14 corridor walks with no way; at the cap idle at (79, 47, -1635): back up at y 47, 31,700 ticks after its level and no frame.
+- The pair, jungle, 1 bot a lane, copies that differ in wall_breaks only (1817 against 1821 + 1847), with 1797 (ON, two fixes older) beside it:
+  - ON (24): 1817 1 of 6; with 1797 3 of 9. Arrived 8 of 9, a brick level 6, frame 3.
+  - OFF (4): 0 of 8. Arrived 5 of 8, a brick level 4, frame 0.
+  - Of bots with a level and 10,000 ticks or more left: ON 3 of 5, OFF 0 of 3 (1821 lane 0 with 18,300; 1847 lane 3 with 31,700; 1821 lane 1 with 9,900).
+- Verdict: 24 is better than 4 on the copy's search (level from bricks, corridor walks on): kept on the copy. Small numbers (3 against 0), and one world.
+- Not merged alone, and why: on main the corridor walk is off (corridor_walks 0), so there "wall_breaks spent" goes to the spiral, not to "wall left" and the next brick; the pair says nothing about 24 in that setting. It goes to main with the search switches it was proven with, as one stronghold set, judged copy against main on both worlds (the gym's main rows are the OFF side). Also still true: with 24 the breaks are spent within 7,500 ticks of the level and "wall left" follows 59 to 101 times; a budget may be the wrong shape (a break that opens nothing should cost, one that opens a corridor should not). Read after 1855 / 1857.
+- 1871: the rods leg's OFF arm: main 8b90ff2b, 3 lone bots from spawn, seed fresh-133717247670192304, cap 96000 (pair with 1863). 13 jobs.

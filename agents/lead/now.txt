@@ -1,1 +1,1 @@
-7:13 PM Dec 20: pit probe green; rods copy 32f5311c, probe 1867. Out: 1855, 1857, 1847, 1863, 1867.
+7:23 PM Dec 20: pair read: wall_breaks 24 gives 3 of 9 against 0 of 8; kept on the copy, to main with the stronghold set. Out: 1855, 1857, 1863, 1871, 1867.
