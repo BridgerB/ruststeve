@@ -1,1 +1,1 @@
-7:57 PM Dec 20: search-digs probe green; copy 9fe03ee8; probe 1880 + jungle race 1881 on it. Out: 1855, 1863, 1871, 1880, 1881.
+8:01 PM Dec 20: climb reserve under the fix counted: 5 of 15 arrived bots held (1798's 'cavern' stall was this). Out: 1855, 1863, 1871, 1880 (probe), 1881 (jungle on copy 9fe03ee8).
