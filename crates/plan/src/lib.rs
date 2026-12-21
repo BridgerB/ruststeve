@@ -300,6 +300,34 @@ const ESCAPE_REPORT_TICKS: u64 = 2400;
 const ROD_REACH: f64 = 8.0;
 /// A brick within this of a trail mark has been visited (issue 16b, the spawner search).
 const VISITED_NEAR: f64 = 8.0;
+/// raised-floors: a floor brick this many cells or fewer over the feet's own (and at least one)
+/// has its top over the eye: a step up, a platform behind its ring. A corridor's roof is three
+/// or more over the feet and stays as it was (the walk's breaches went to roofs once: wall 7).
+pub const RAISED_MAX: i32 = 2;
+
+/// raised-floors: whether a brick's top is hidden from a body with its feet at `feet_y`: the
+/// brick is 1 to `RAISED_MAX` cells over the feet's cell (the eye is 1.62 over the feet).
+#[must_use]
+pub fn raised(brick_y: i32, feet_y: f64) -> bool {
+    (1..=RAISED_MAX).contains(&(brick_y - path::feet_cell([0.0, feet_y, 0.0]).1))
+}
+
+/// Whether a trail mark makes a brick "stood near": within `VISITED_NEAR` of it, and, with
+/// `level`, not a floor (`floor`) raised over the mark's feet. Fortress-search.md wall 38: race
+/// 50770915883 b12 stood at (229, 84, -105), two blocks outside a blaze spawner's platform (its
+/// floor at y 85, a ring of bricks at y 86 and fences at y 87, the spawner at (230, 86, -110)
+/// behind them; probe 50784825448). Every platform brick was within 8 and struck off; the search
+/// went down the pillars for 14,000 ticks and memory never held the spawner.
+#[must_use]
+pub fn stood_near(brick: Cell, mark: [f64; 3], floor: impl FnOnce() -> bool, level: bool) -> bool {
+    let d = [
+        f64::from(brick.0) + 0.5 - mark[0],
+        f64::from(brick.1) + 0.5 - mark[1],
+        f64::from(brick.2) + 0.5 - mark[2],
+    ];
+    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= VISITED_NEAR
+        && !(level && raised(brick.1, mark[1]) && floor())
+}
 /// What a shelter is made of, the first held: cobblestone does not burn on; netherrack burns for
 /// ever once a fireball lights it, so it is the last.
 const SHELTER_BLOCKS: &[data::ItemKind] = &[
@@ -6023,15 +6051,16 @@ impl Plan {
             .iter()
             .map(|e| [f64::from(e.0) + 0.5, f64::from(e.1), f64::from(e.2) + 0.5]);
         let stood: Vec<[f64; 3]> = feet.into_iter().chain(ends).collect();
+        // raised-floors (wall 38): a floor over the eye is not known from under or beside it.
+        let level = self
+            .table
+            .as_ref()
+            .is_some_and(|t| t.survival.fortress_raised_floors);
         let visited = |c: Cell| {
-            self.trail.iter().chain(stood.iter()).any(|t| {
-                let d = [
-                    f64::from(c.0) + 0.5 - t[0],
-                    f64::from(c.1) + 0.5 - t[1],
-                    f64::from(c.2) + 0.5 - t[2],
-                ];
-                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() <= VISITED_NEAR
-            })
+            self.trail
+                .iter()
+                .chain(stood.iter())
+                .any(|t| stood_near(c, *t, || fortress_floor(w, c), level))
         };
         // gen-g4 (fortress-search.md wall 6): a try goes on the corridor's own list; `refuse`
         // here left the dig below and the breach with every brick refused.
@@ -6052,22 +6081,29 @@ impl Plan {
         }
         bricks.truncate(CANDIDATES_PER_TICK);
         for c in &bricks {
-            let mut walk = Walk::new(
-                *c,
+            // raised-floors: a floor raised over the feet is stood on, not walked to within 2 of
+            // (the walk would end under it and leave it unknown again).
+            let onto = level && feet.is_some_and(|f| raised(c.1, f[1])) && fortress_floor(w, *c);
+            let goal = if onto {
+                Goal::Block {
+                    pos: (c.0, c.1 + 1, c.2),
+                }
+            } else {
                 Goal::Near {
                     pos: *c,
                     range: 2.0,
-                },
-                Arrive::Goal,
-                tick,
-            );
+                }
+            };
+            let mut walk = Walk::new(*c, goal, Arrive::Goal, tick);
             self.travel
                 .corridor_tried
                 .push((*c, tick + FAILURE_MEMORY_TICKS));
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
                 self.travel.corridor_walks += 1;
-                let why = if self.travel.floors_first && fortress_floor(w, *c) {
+                let why = if onto {
+                    "no spawner seen; a raised floor not yet stood on"
+                } else if self.travel.floors_first && fortress_floor(w, *c) {
                     "no spawner seen; a floor brick not yet stood near"
                 } else {
                     "no spawner seen; a brick not yet stood near"

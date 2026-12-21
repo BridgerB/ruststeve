@@ -777,3 +777,93 @@ fn the_last_pickaxe_is_kept_from_a_search_tunnel() {
         }
     }
 }
+
+/// Fortress-search.md wall 38 (race 50770915883 b12, probe 50784825448): a deck at y 56 with the
+/// feet on it, and beside it a platform two bricks high (x 4 to 8, its floor at y 58, a step up
+/// to it at x 3), all seen and all within 8 of the feet. As before the platform is "stood near"
+/// from the deck and no walk goes to it; asked, its floor is walked onto.
+#[test]
+fn a_raised_floor_is_stood_on_only_when_asked() {
+    use plan::{RAISED_MAX, raised, stood_near};
+    assert!(
+        raised(85, 84.0),
+        "b12: the platform's floor over feet at y 84"
+    );
+    assert!(!raised(84, 84.0), "a block at the feet shows its top");
+    assert!(!raised(83, 84.0), "the deck under the feet");
+    assert!(!raised(84 + RAISED_MAX + 1, 84.0), "a roof stays as it was");
+    let mark = [229.6, 84.0, -104.5];
+    assert!(
+        stood_near((230, 85, -109), mark, || true, false),
+        "as before"
+    );
+    assert!(!stood_near((230, 85, -109), mark, || true, true));
+    assert!(
+        stood_near((230, 85, -109), mark, || false, true),
+        "no floor: as before"
+    );
+    assert!(
+        stood_near((230, 85, -109), [230.5, 86.0, -108.5], || true, true),
+        "stood on"
+    );
+    assert!(!stood_near((230, 85, -129), mark, || true, false), "far");
+
+    let mut s = Stage::over((-8, 24), (-8, 8), 56, 70);
+    s.bricks((-8, 3), (56, 56), (-2, 2));
+    s.bricks((4, 8), (56, 58), (-2, 2));
+    s.set((3, 57, 0), data::BlockKind::NetherBricks);
+    let mut w = load(&s, [0.5, 57.0, 0.5]);
+    let state = data::BlockKind::NetherBricks
+        .info()
+        .map_or(0, |i| i.default_state);
+    let mut see = |c: (i32, i32, i32)| {
+        let seen = memory::Seen::check(
+            NETHER,
+            c,
+            state,
+            [Some(0); 6],
+            Some(memory::sight::Source::Walked),
+        )
+        .unwrap_or_else(|| panic!("seen"));
+        w.memory.record(seen, 1);
+    };
+    for x in -8..=3 {
+        for z in -2..=2 {
+            see((x, 56, z));
+        }
+    }
+    for x in 4..=8 {
+        for z in -2..=2 {
+            see((x, 58, z));
+        }
+    }
+    see((3, 57, 0));
+    assert!(plan::fortress_floor(&w, (5, 58, 0)));
+    let onto = |n: &[String]| {
+        n.iter()
+            .any(|n| n.starts_with("walk the fortress to (") && n.contains(", 58, "))
+    };
+    // As before: every brick is within 8 of the feet, none is walked to.
+    let mut off = searcher();
+    let _ = off.spawner_task(&w, 0);
+    assert!(!onto(&notes(&off)), "{:#?}", notes(&off));
+    // Asked: the platform's floor is walked onto.
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let mut goals: plan::make::Goals =
+        toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert!(!goals.survival.fortress_raised_floors, "ships off");
+    goals.survival.fortress_raised_floors = true;
+    let mut on = Plan::with_table(
+        Aim::Race,
+        std::sync::Arc::new(plan::make::Table::new(&goals).unwrap()),
+    );
+    on.travel.heading = Some((1, 0));
+    let t = on.spawner_task(&w, 0);
+    let n = notes(&on);
+    assert!(onto(&n), "{t:?} {n:#?}");
+    assert!(
+        n.iter()
+            .any(|n| n.ends_with("(no spawner seen; a raised floor not yet stood on)")),
+        "{n:#?}"
+    );
+}
