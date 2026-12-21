@@ -1055,3 +1055,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Dry-wall ON count: 2 surface casts in crowd lanes so far (1 note + lit, 1 not asked + stalled); judge at 8.
 - Wall clears: 1 firing, worked. Pocket lid: 0 firings in 2 lanes.
 - All else as in the 1:48 AM HANDOFF.
+
+## HANDOFF Dec 21, 2:03 AM
+- New: issue-eyes-walks-hold 7e4965c6 (off; `[eyes] walks_hold`), probe 1968 out. On green: merge it into the stronghold copy (issue-stronghold-practice-on 327047f2), set walks_hold = true there and use `on_surface(...)` in the copy's sky-wait waive too (eyes.rs, the `waive` line with roof_min_y); build probe; it rides the next jungle race. Count "under the roof line, still a surface throw" and what follows (a walk, a dig-out, a waive, or the wait again).
+- 1962 read (fails only by design). Out: 1951, 1952, 1957, 1961, 1963, 1966, 1967, 1968. 13 jobs held: ask nothing until one ends.
+- Still owed: 1937 lane 2 (cap on the surface 500 short).

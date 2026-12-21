@@ -1234,3 +1234,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - "escape: pocket lid dug": 0 again (0 in 1923 too). b10 is the escape ending here: 24,000 ticks at (60, 56, -21) in a frozen river, "swim up to the lift's height (feet at 56.20 under 56.40, the water's top 57…)" 1,240 ticks, then "sink to the bank under the feet", in turns; 126 "no scoop routes". Whether ice is the lid is not read: why probe 1967 at 41,000.
 - Probe 1962 (stronghold copy 327047f2): clippy clean, 194 passed, the 2 keep tests fail by design. Race 1963 runs on.
 - (2:00 AM) I hold 12 jobs with the two probes.
+
+## Dec 21, 2:03 AM: 1937 lane 0's overland loss read: a pit 4 under roof_min_y switches off every way out of "no open sky"; issue-eyes-walks-hold 7e4965c6 (off), probe 1968
+- Race 50751516723 lane 0 (copy f9f3c558): throw 1's walk to open ground at 20,140 (walk 1 of 12), the walk to open sky at 20,220 (walk 2 of 12) ended at 20,320 with the feet at (-177, 56, -163), on stone, under the jungle's canopy. From there "eye throw 1 (first) waits (no open sky over the feet)" to NoProgress at 44,240; no other note.
+- Cause, from the code: the roof rule, the walks to open sky and the sky wait's end (sky_wait_max, on the copy) each ask feet y >= roof_min_y (60). At y 56 all three are off, with 10 walks unspent. roof_min_y was written to keep the rule out of the bot's own shaft at y 43; a pit met on a walk is not that.
+- Change: issue-eyes-walks-hold 7e4965c6 off main 0b1159cc: `[eyes] walks_hold = false`; pure `on_surface(feet_y, roof_min_y, hold, walks)`: over the line, or with the switch any of this throw's walks made. Note once a throw: "under the roof line, still a surface throw". Test in tests/eyes_drop.rs. On main it changes nothing twice over (roof_digs is 0 there). The copy's sky-wait waive has the same height test and takes on_surface when this merges into the copy.
+- Not known: whether a route leads out of that pit (the walks may each fail; then the 2 dig-outs, then the wait again, since the waive wants the walks spent). To be seen in a race's notes.
+- Probe 1968 asked. 13 jobs held.

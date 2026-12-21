@@ -1,1 +1,1 @@
-2:00 AM Dec 21: 1947 read (0 rods; wall-clears fired once and worked; one surface cast stalled a new way). Why probes 1966/1967 out; also out 1951, 1952, 1957, 1961, 1963.
+2:03 AM Dec 21: 1937 lane 0 read (pit under the roof line, waited 24,000 ticks); fix branch issue-eyes-walks-hold 7e4965c6 (off), probe 1968. Out: 1951, 1952, 1957, 1961, 1963, 1966, 1967.
