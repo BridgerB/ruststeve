@@ -1805,6 +1805,7 @@ pub struct EyeState {
     #[serde(default)]
     pub open_walks: u32,
     /// The throw count at which `on_surface` last held under the line (noted once a throw).
+    #[serde(default)]
     pub held_under: Option<u32>,
     /// The points the roof's walks to open sky were sent to (`open_side_untried`).
     #[serde(default)]
