@@ -1395,3 +1395,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Not shown: that a route onto a real platform exists past its ring and fences (the east side is open in b12's view), and what the rule costs inside corridors where steps up are common. A race from a fortress snapshot judges both; the note's count is the walk's own line.
 - docs/problems/fortress-search.md wall 38 is not written yet: it goes in with the pair's numbers before any PR.
 - 13 jobs held (1992 4, 1994 3, 2000, 2002, 2003, 2004 3): the probe for 6e40bd16 is asked when one ends.
+
+## Dec 21, 4:16 AM: probe 2002 green (wall not floor b241b8d3); probe 2008 asked for the fortress branch
+- Run 50786515521: clippy and plan tests on issue-stronghold-wall-not-floor b241b8d3. Its firings are counted in 2004 (the copy, wall_floors false).
+- Probe 2008: issue-fortress-raised-floors 6e40bd16. 13 jobs held (1992 4, 1994 3, 2000, 2003, 2004 3, 2008).

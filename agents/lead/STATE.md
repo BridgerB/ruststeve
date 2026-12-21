@@ -1145,3 +1145,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 4:06 AM
 - New: issue-fortress-raised-floors 6e40bd16 (off; `[survival] fortress_raised_floors`). NOT probed yet (13 jobs held). When a job frees: `run-request probe.yml issue-fortress-raised-floors --priority proof "command=cargo clippy -p plan --all-targets -- -D warnings && cargo test -q --release -p plan"`. On green: merge into the rods copy (90140070) with the switch true; build probe; race from a fortress snapshot (the gym's fortress>spawner start: see config/starts.toml in ruststeve for its snapshot asset and seed) 4x1, and the iron_kit snapshot lone bots. Count "a raised floor not yet stood on", spawner stage, ticks fortress→spawner. Write fortress-search.md wall 38 with the numbers.
 - Out: races 1992, 1994, 2000, 2004; probes 2002, 2003.
+
+## HANDOFF Dec 21, 4:16 AM
+- 2002 green. Probe 2008 out on issue-fortress-raised-floors 6e40bd16 (next steps on green: the 4:06 AM HANDOFF). Out: races 1992, 1994, 2000, 2004; probes 2003, 2008. 13 jobs held.
