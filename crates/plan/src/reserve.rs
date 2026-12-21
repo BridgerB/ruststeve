@@ -34,6 +34,36 @@ pub struct ReserveRules {
     /// fx-ready (#167, docs/problems/lean-gate.md wall 6): on cast first's descent the climb
     /// reserve holds only under the digs a cast takes, not a climb back to `climb_to`.
     pub cast_digs: i32,
+    /// full-spill: with no main slot free a round still runs, each craft dropping one stack of
+    /// the least needed junk for its result. Off: a full pack ends the round before it begins.
+    pub full_spill: bool,
+}
+
+/// full-spill: the kind a full pack drops a stack of for a pickaxe round's crafts: the keep
+/// rule's least needed junk, never the round's own makings (sticks, planks, logs, a table), and
+/// a pickaxe's stone only while three stay after a whole stack is gone.
+pub fn spill_kind(least: Option<data::ItemKind>, held: i32) -> Option<data::ItemKind> {
+    let k = least?;
+    let tagged = |tag: &str| {
+        data::generated::tags::item_tag(tag)
+            .unwrap_or(&[])
+            .contains(&k)
+    };
+    if matches!(k, data::ItemKind::Stick | data::ItemKind::CraftingTable)
+        || tagged("planks")
+        || tagged("logs")
+        || tagged("pickaxes")
+    {
+        return None;
+    }
+    let stone = matches!(
+        k,
+        data::ItemKind::Cobblestone | data::ItemKind::CobbledDeepslate | data::ItemKind::Blackstone
+    );
+    if stone && held - data::generated::item_props::max_stack(k) < 3 {
+        return None;
+    }
+    Some(k)
 }
 
 impl Default for ReserveRules {
@@ -46,6 +76,7 @@ impl Default for ReserveRules {
             weak_uses: 100,
             climb_margin: 36,
             cast_digs: 131,
+            full_spill: false,
         }
     }
 }
@@ -175,7 +206,22 @@ impl Plan {
         if !waits {
             return chosen;
         }
-        if tick < self.reserve.retry_at || (9i16..=44).all(|s| w.inventory.slots.contains_key(&s)) {
+        // A full pack: no round (wall 10: a craft into one failed twelve times running), unless
+        // full-spill is on and the keep rule has a stack to drop for each craft's result. Race
+        // 50695237505: 49 "a stone one made first" rounds in 5 bots made no pickaxe, each pack
+        // full; lane 5 dug its stairs by hand from y 41, lane 2 stood 18,000 ticks.
+        let full = (9i16..=44).all(|s| w.inventory.slots.contains_key(&s));
+        let spill = if full && rules.full_spill {
+            let least = self
+                .table
+                .as_ref()
+                .and_then(|t| crate::junk_slot(&w.inventory.slots, &t.survival.junk))
+                .map(|(_, k)| k);
+            spill_kind(least, least.map_or(0, |k| crate::craft::count(w, k)))
+        } else {
+            None
+        };
+        if tick < self.reserve.retry_at || (full && spill.is_none()) {
             return chosen;
         }
         let table_cell = self.at_hand(w, data::BlockKind::CraftingTable, tick);
@@ -222,11 +268,13 @@ impl Plan {
         let task = match choice {
             crate::make::Choice::Act(row) => match row.act {
                 Some(crate::make::Act::Craft(r)) if !crate::make::fits_grid(r) => {
-                    table_cell.map(|t| Task::Craft(crate::craft::Craft::at_table(r, t, tick)))
+                    table_cell.map(|t| {
+                        Task::Craft(crate::craft::Craft::at_table(r, t, tick).spilling(spill))
+                    })
                 }
-                Some(crate::make::Act::Craft(r)) => {
-                    Some(Task::Craft(crate::craft::Craft::new(r, tick)))
-                }
+                Some(crate::make::Act::Craft(r)) => Some(Task::Craft(
+                    crate::craft::Craft::new(r, tick).spilling(spill),
+                )),
                 Some(crate::make::Act::Place(b)) => {
                     crate::place::Place::new(b, tick).map(Task::Place)
                 }
@@ -245,6 +293,15 @@ impl Plan {
                         _ => "a craft toward a stone pickaxe".to_owned(),
                     },
                 );
+                if let Some(k) = spill {
+                    self.note(
+                        tick,
+                        "tool reserve: a full pack, a stack dropped for the craft".to_owned(),
+                        format!(
+                            "no main slot free; a stack of {k:?} goes if the result has no slot"
+                        ),
+                    );
+                }
                 t
             }
             None => {
