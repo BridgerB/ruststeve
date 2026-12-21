@@ -1177,6 +1177,13 @@ corridor_walks = 60
 # portal room (race 50615546019 lane 2) had picked y -38. 8 is how far under the feet the stairs
 # look for bricks (SIGHT_UNDER). 0: off.
 search_down = 8
+# Search stairs stalled at one cell past twice descent_stalls looks (the tunnel's own way down
+# went nowhere too) take a level tunnel this far to a side, away from the fix first, and begin
+# again; four a run at most. Race 50679958333 lane 1 (mountain-portal) stood at (-511, 14, -2404)
+# a block over a dripstone cavern open to under y 10 (probe 50692135029) for 25 looks, then the
+# plain log walk cut stairs 76 blocks up to a log: 19,000 ticks. 12 is past a cavern's lip and
+# under a chunk. 0: off.
+search_sidestep = 12
 # How far off a log may be for the pickaxes the search makes on the surface before its stairs.
 # 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen

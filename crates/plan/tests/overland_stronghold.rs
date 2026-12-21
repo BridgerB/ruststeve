@@ -1019,6 +1019,28 @@ fn the_search_stairs_stalled_at_one_cell_hand_over_to_the_tunnel() {
 }
 
 #[test]
+fn the_search_stairs_sidestep_a_cavern_only_when_asked() {
+    use plan::stronghold::{SIDESTEPS, StrongholdRules, sidestep_dir, sidestep_due};
+    let r = StrongholdRules::default();
+    assert_eq!(r.search_sidestep, 0, "ships off");
+    let stalls = r.descent_stalls;
+    assert!(!sidestep_due(25, stalls, 0, 0), "off: never");
+    assert!(
+        !sidestep_due(stalls * 2, stalls, 12, 0),
+        "the tunnel's looks first"
+    );
+    assert!(sidestep_due(stalls * 2 + 1, stalls, 12, 0));
+    assert!(!sidestep_due(25, stalls, 12, SIDESTEPS), "four a run");
+    // Away from the centre on the longer axis, then a quarter turn each time.
+    let (feet, centre) = ((-511, 14, -2404), (-496, -40, -2401));
+    assert_eq!(sidestep_dir(feet, centre, 0), (-1, 0));
+    assert_eq!(sidestep_dir(feet, centre, 1), (0, -1));
+    assert_eq!(sidestep_dir(feet, centre, 2), (1, 0));
+    assert_eq!(sidestep_dir(feet, centre, 3), (0, 1));
+    assert_eq!(sidestep_dir((0, 0, 9), (0, 0, 0), 0), (0, 1));
+}
+
+#[test]
 fn the_search_steps_down_after_the_first_ring_at_a_brick_level() {
     use plan::stronghold::{RING_LEGS, StrongholdRules, level_down};
     // Ships off.
