@@ -1330,3 +1330,13 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Probe 1991 (copy builds) and race 1992: the copy from the iron_kit snapshot, 4 lone bots, cap 72000, minutes 85. Cancel 1992 if 1991 shows a compile or config break (`tools/run-mine cancel 1992`).
 - Count in 1992: "tool reserve step" places on soul sand that end placed vs "NoRoom"; picks at the fortress; "no fortress in view" ticks; at a spawner: "fight post refused", defends begun "fight post at" after a refusal, health at each defend's start, rods.
 - 12 jobs held (1963 2, 1976 3, 1980, 1981, 1991, 1992 4).
+
+## Dec 21, 3:17 AM: 1963 read (jungle 3x1, copy 327047f2, wall no-collect): 0 of 3, all three at the stronghold; the 24 wall breaks now take 380 ticks (5,500 before); copy 4362d020 (wall_breaks 96), race 1994 at cap 96000
+- Race 50764449059. Tally on copies, jungle: 4 of 56.
+- Wall no-collect, counted: lane 2's 24 "stronghold wall broken" digs ran 61,500 to 61,880, about 16 ticks each, none "failed: Uncollected" (1937 lane 1: 5,500 ticks, 15 Uncollected). Lane 1 the same pace (1 of 24 at 40,880). The switch does what it was written for. issue-stronghold-wall-no-collect bae31011 can go to main as it is (default as before); the value false belongs to the stronghold set.
+- lane 2: arrived 49,440, level y -37 at 60,640 (11,200 on the descent), then 11,360 ticks of search to the cap: 36 corridor walks (130 marks, "10 standing cells on masonry not walked yet" by 68,220: the masonry in view is walked out), 30 tunnels, 0 "no way", 7 "stronghold wall left" after the 24 were spent, the first ring over at 71,320 ("steps down to y -40"). It ranged x 93 to 146, z -1650 to -1610; the frame is at (101, -38, -1581), 29 blocks north of its nearest point. It ran out of time, not of things to do: the search had 11,000 ticks.
+- lane 1: level y -39 at 39,360 (the earliest yet), a corridor tunnel toward a cell at (39, -52, -1617) brought it onto mossy cobblestone at (50, -51, -1627): a dungeon. Zombies from 41,260; 20.0 to dead in the last 320-tick defend at 41,980 (three blows in 40 ticks at the end). A spawner room met under ground, 2,600 ticks after the level.
+- lane 0: at the fix late (stairs down leg at 70,640 from y 57, pickaxe uses 58); the overland leg took it to about 60,000. Not read.
+- Change on the copy: 4362d020 = 03d026ab + wall_breaks 96 (a break costs 16 ticks and one pickaxe use now; 24 were spent in one spot in 380 ticks and 7 walls were left after).
+- Race 1994: jungle 3x1 on 4362d020, cap 96000, minutes 100: the question is whether the search finds the frame given 30,000 ticks instead of 11,000. 1976 (cap 72000, 03d026ab, wall_breaks 24) is running.
+- 13 jobs held (1976 3, 1980, 1981, 1991, 1992 4, 1994 3).

@@ -1110,3 +1110,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 3:13 AM
 - 1987 green. Rods copy head 90140070 (place_stand_cell on). Out: probe 1991 (copy; a break means cancel 1992), races 1963, 1976, 1980, 1981 (both on ceef16a7), 1992 (copy 90140070, iron_kit snapshot 4x1). 12 jobs held.
 - Off branches green and waiting for counted firings: issue-place-stand-cell 58fa9338, issue-escape-pocket-lid 08a8d579, issue-escape-wall-clears 3591f2cc (1 firing, worked), issue-eyes-walks-hold 7e4965c6, issue-stronghold-wall-no-collect bae31011, issue-stronghold-corridor-tunnel 291a8e59. Note-only, waiting for CI: issue-cast-stall-says-where d5588e24.
+
+## HANDOFF Dec 21, 3:17 AM
+- 1963 read. Stronghold copy head 4362d020 (wall_breaks 96). Out: races 1976 (03d026ab, cap 72000), 1994 (4362d020, cap 96000), 1980, 1981 (rods copy ceef16a7), 1992 (rods copy 90140070, iron_kit snapshot); probe 1991 (rods copy; a break means cancel 1992). 13 jobs held: ask nothing.
+- In 1976 / 1994 count: level tick, ticks of search, walks, "wall broken" count and "wall left", nearest point to (101, -38, -1581), "under the roof line, still a surface throw", deaths under ground (lane 1 of 1963 died in a dungeon).
+- Wall no-collect is counted and works: issue-stronghold-wall-no-collect bae31011 is ready for CI + PR (default unchanged) when 8 jobs fit; so is the note-only issue-cast-stall-says-where d5588e24.
