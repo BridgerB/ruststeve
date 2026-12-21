@@ -1,1 +1,1 @@
-9:01 PM Dec 20: gym board read (my three legs are the plain rows at 0); pearls race 50555717422 read: the provoke is what is missing. Out: 1881, 1886, 1871, 1892.
+9:01 PM Dec 20: out: 1881, 1886 (stronghold copy), 1871, 1892 (rods), 1895 (pearls why probe). 11 jobs.

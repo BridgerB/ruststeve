@@ -913,3 +913,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods: 1863 read: no firing (bots held food). 1892 out: 14 bots in 1 lane from spawn on rods copy 32f5311c (the crowd is where packs are empty). 1871 (OFF, main, 3 lone bots) still running: read it for the cast (lava portal) failures, the largest loss for lone bots before the Nether (3 of 11 reached it).
 - Stronghold: 1881 (jungle, 9fe03ee8), 1886 (mountain-portal, d97a1cfd) out.
 - Jobs: 3 + 3 + 3 + 1 = 10.
+
+## HANDOFF Dec 20, 9:01 PM
+- Out: 1881 (jungle, copy 9fe03ee8), 1886 (mountain-portal, copy d97a1cfd), 1871 (rods OFF, main, 3 lone bots cap 96000), 1892 (rods copy 32f5311c, 14 bots in 1 lane), 1895 (why probe, pearls race 50555717422 lane 0). 11 jobs.
+- Pearls: read in JOURNAL (9 PM entry): the provoke is missing (no line from the burrow). 1895 shows the blocks round the look-out; read the endermen's positions at 68,880 in the lane's senses beside it.
+- Rods: read 1871 for the cast failures (Exposed at the water pour, scoop NoWay at the lava); 1892 for cast-first entries by food held.
+- Stronghold: 1881 / 1886 counts listed in the JOURNAL entries that requested them; sidestep dropped if it never moves a bot.
