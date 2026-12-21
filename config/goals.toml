@@ -513,7 +513,7 @@ portal_food = 36
 # tick 20,700 both buckets were empty, the wall at (7, 65, 5) was spruce leaves, no water stood in
 # view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
 # that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
-cast_dry_wall = false
+cast_dry_wall = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
