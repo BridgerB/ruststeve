@@ -961,3 +961,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 
 ## HANDOFF Dec 20, 10:09 PM
 - 1886 read (1 of 3; journal). Out: 1892 (rods, 14 bots), 1907 (rods, dry wall), 1911 probe, 1912 (jungle, corridor tunnel). After 1912: the same copy on mountain-portal 3x1 cap 96000 minutes 100.
+
+## HANDOFF Dec 20, 10:29 PM
+- 1892 read (journal). Rods next: why probe 1916 (river stall of b04/b09 at (36, 57, -51)); on its view read escape.rs 1685-1760 (rise / jump rule) and Traps::tick's SWIM_PACE (lib.rs 3557, escape.rs 114): candidate is a progress bound on "swimming on" that counts distance gained, not speed. Unit test on a hand-built river, off by default.
+- cast_food: fires, gains nothing in a 14-bot crowd (0 of 6 looks); lone bots +56/+96 (2 of 2). No verdict; next evidence is 1907's 3 lone bots (the copy has it on).
+- Out: 1907 (rods, dry wall), 1912 (jungle, corridor tunnel), 1916.

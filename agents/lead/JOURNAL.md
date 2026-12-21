@@ -1096,3 +1096,14 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 10:14 PM: probe 1911 as expected (stronghold copy 76cc6f46 builds)
 - Run 50732466567: clippy clean, 194 of 196 lib tests; the two failures are the keep tests that fail on this copy by design. Race 1912 stands.
+
+## Dec 20, 10:29 PM: 1892 read (rods copy 32f5311c: cast_food 36 + pit_stairs_up, 14 bots in one lane from spawn, cap 96000): the food look gained nothing in a crowd; two bots ended in one river cell; why probe 1916
+- Race 50723906230 (success). Legs: iron_kit 10 of 14, nether 4 of 10, fortress 1 of 4, spawner 0 of 1. 0 rods.
+- cast_food: 7 bots took cast first; the look fired in 6 ("cast first: food before the descent", 0 or 6 of 36 points held) and **gained 0 points in all 6**. It ended on "look over true" after 861, 1,054 and 1,349 ticks (no animal left to hunt) or on dusk after 1,381 to 3,081. All 4 bots that entered the Nether wrote "into the Nether short of food (provisions 0 of 36)". With 14 bots at one spawn the animals are gone by tick 25,000.
+- Against the lone bots (1840: 2 looks, +56 and +96 points): the look works where animals are left and does nothing in a crowd. By the director's rule the crowd row is a hint, so no verdict to merge or drop yet; what it does say is that animals alone cannot feed a sprint's bots at tick 25,000 to 55,000, whatever the switch. Not counted yet: what else the bots walked past (crops, a village, kelp, fish).
+- pit_stairs_up: 0 firings ("walled in a pit under the sky" 0). No evidence either way.
+- Casts: 5 failed (3 Exposed: b01 twice, b13 once), this copy without the dry wall.
+- "no scoop routes": 928 notes, 246 / 289 / 200 / 143 in b04, b09, b10, b12.
+- **b04 and b09 ended at the same cell** (36, 57, -51), "in water over cobblestone", NoProgress 24,000 ticks in escape: "escape: swim up to the lift's height (feet at 57.20 under 57.40, the water's top 58 less the lift's probe)", then only "escape: afloat but swimming on, no trap (eyes out, 0.053 to 0.055 a tick on the plane (at least 0.05))" to the end. The feet biome is river. b09 from 28,880 to 40,280: 11,400 ticks. Before it, 20-odd rounds of "no scoop routes … / stairs up toward the bank … / stairs failed: Boxed … water beside" at (35, 57, -52).
+- Guess, not shown: a river's current moves the body at just over SWIM_PACE (0.05), so the afloat count never runs and the trap is never called, while the rise to the lift's height (57.40) never comes in water one deep. The earlier "ended beside water" bots (sprint 50622495641 l04-b10, l01-b01; 1840 lane 2) may be the same. Why probe 1916 asked: b09 at 35,000, blocks round (36, 58, -51), radius 5, y 55 to 61.
+- b12: ended idle at health 1, food 0 on sand (starved, then stood): the same food row.

@@ -1,1 +1,1 @@
-10:14 PM Dec 20: stronghold copy 76cc6f46 builds; race 1912 (jungle, corridor tunnel) stands. Also out: 1907 (rods, dry wall), 1892.
+10:29 PM Dec 20: 1892 read: food look gains nothing in a crowd; two bots stuck in one river cell, why probe 1916 out. Also out: 1907, 1912.
