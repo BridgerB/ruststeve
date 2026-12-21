@@ -1147,6 +1147,11 @@ tools_wood_reach = 24
 # 0 (jungle): 281 uses of 316 wanted at the fix, then three climbs back out for wood, 19,000 ticks.
 # 1: one ask, as before. Raised only after a race counts "pickaxes first" against "pickaxes short".
 tools_tries = 1
+# Pickaxe uses a block of the stairs down that step counts on. 2 is one leg's 1.7 rounded up (race
+# 47762261621 lane 2). Race 50792971160 lane 0 spent 157 uses on 54 blocks (2.9) and was held by
+# the climb reserve at y 34 with 124 left. 3 is the climb reserve's own climb_digs. Raised only
+# after a race shows the descent ending with uses to spare.
+tools_uses_a_block = 2
 spiral_first = 16
 spiral_step = 8
 spiral_legs = 12

@@ -391,6 +391,16 @@ fn the_search_makes_its_pickaxes_before_the_stairs() {
     p.stronghold.at_fix = Some([10, 0]);
     let want = stronghold::search_uses(64, 30);
     assert_eq!(want, 34 * stronghold::SEARCH_USES_A_BLOCK + 60);
+    assert_eq!(
+        stronghold::search_uses_at(64, 30, 2),
+        want,
+        "as before at 2"
+    );
+    assert_eq!(stronghold::search_uses_at(88, -40, 3), 128 * 3 + 60);
+    assert_eq!(
+        stronghold::StrongholdRules::default().tools_uses_a_block,
+        stronghold::SEARCH_USES_A_BLOCK
+    );
     let t = p.stronghold_task(&w, 1);
     assert!(
         !matches!(t, Some(Task::Stairs(_))),

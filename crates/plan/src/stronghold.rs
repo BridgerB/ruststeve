@@ -86,6 +86,8 @@ pub struct StrongholdRules {
     /// tools-tries: logs the search's pickaxes-first step asks for in one choice before its
     /// first stairs leg (`tools_again`). 1: one, as before.
     pub tools_tries: u32,
+    /// tools-tries: pickaxe uses a block of the stairs down is counted at (`search_uses_at`).
+    pub tools_uses_a_block: i32,
     pub spiral_first: i32,
     pub spiral_step: i32,
     pub spiral_legs: u32,
@@ -123,6 +125,7 @@ impl Default for StrongholdRules {
             corridor_walks: 0,
             tools_wood_reach: 24,
             tools_tries: 1,
+            tools_uses_a_block: SEARCH_USES_A_BLOCK,
             spiral_first: 16,
             spiral_step: 8,
             spiral_legs: 12,
@@ -690,7 +693,7 @@ impl Plan {
             self.stronghold.tools_want = 0;
             return None;
         }
-        let want = search_uses(feet.1, search_floor(rules));
+        let want = search_uses_at(feet.1, search_floor(rules), rules.tools_uses_a_block);
         self.stronghold.tools_want = want;
         let mut t = self.home_surface_tools(w, tick);
         let mut tried = 1;
@@ -1800,7 +1803,14 @@ pub const SEARCH_USES_A_BLOCK: i32 = 2;
 /// stairs at `SEARCH_USES_A_BLOCK` and, for the spiral's tunnels and the way into the bricks
 /// after them, the trip's own floor (`home::WOOD_SHORT_USES`).
 pub fn search_uses(surface_y: i32, search_y: i32) -> i32 {
-    (surface_y - search_y).max(0) * SEARCH_USES_A_BLOCK + crate::home::WOOD_SHORT_USES
+    search_uses_at(surface_y, search_y, SEARCH_USES_A_BLOCK)
+}
+
+/// `search_uses` at `a_block` uses a block (`[stronghold] tools_uses_a_block`). Race 50792971160
+/// lane 0 (jungle) went from 281 uses at y 88 to 124 at y 34: 157 uses for 54 blocks, 2.9 a block.
+#[must_use]
+pub fn search_uses_at(surface_y: i32, search_y: i32, a_block: i32) -> i32 {
+    (surface_y - search_y).max(0) * a_block + crate::home::WOOD_SHORT_USES
 }
 
 /// A junk kind that came back is held back this long (the coordinator's rule, 2026-11-25): the
