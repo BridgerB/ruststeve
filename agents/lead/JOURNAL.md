@@ -1711,3 +1711,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 3:37 PM Dec 21: issue-food-gate-next 34018441 adds docs/problems/portal-gate.md; the bow kit is left open during the food row (written there).
 - 3:46 PM Dec 21: ON arm interim over three worlds: the food row met 32 in 6 of 6 ended rows (3,560 to 11,080 ticks); first ON entrant holds 33 food. on2 l01 is stuck in a ladder climb loop of the water search's explore (not the gate).
 - 3:51 PM Dec 21: iron_kit OFF baseline 50897596509 (lane 5 world, main) final: Nether 0/4; cap in stairs x2, stray arrow, no-progress in defend; food at the kit 11, 10, 7, 7.
+- 3:58 PM Dec 21: issue-food-gate-next 4e10ad25 adds the gate's paragraph to brain food-and-hunting (pin 34018441). OFF 2189 = run 50917180059 verified on da1b8119.
