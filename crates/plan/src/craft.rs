@@ -100,6 +100,32 @@ pub struct Craft {
     /// `container_set_content`), waited out rather than read as empty.
     #[serde(default)]
     pub content_waits: u32,
+    /// full-spill: a kind one stack of which is dropped from the store when the result has no
+    /// slot to go to (`spill_slot`), and the stacks dropped so.
+    #[serde(default)]
+    pub spill: Option<ItemKind>,
+    #[serde(default)]
+    pub spilled: u32,
+}
+
+/// The store slot a craft empties before it takes its result: none while the result has a slot
+/// (an empty one, or a stack of its kind with room); else the first slot holding `spill`.
+pub fn spill_slot(
+    store: &[(i16, Option<(ItemKind, i32)>)],
+    result: ItemKind,
+    spill: ItemKind,
+) -> Option<i16> {
+    let max = data::generated::item_props::max_stack(result);
+    let room = store
+        .iter()
+        .any(|(_, held)| held.is_none_or(|(k, n)| k == result && n < max));
+    if room || spill == result {
+        return None;
+    }
+    store
+        .iter()
+        .find(|(_, held)| held.is_some_and(|(k, _)| k == spill))
+        .map(|(s, _)| *s)
 }
 
 /// The recipe's layout at the top left of a grid `side` cells wide (2: window 0, 3: a table):
@@ -187,7 +213,16 @@ impl Craft {
             walk: None,
             opens: 0,
             content_waits: 0,
+            spill: None,
+            spilled: 0,
         }
+    }
+
+    /// The craft with a kind to drop a stack of when its result has no slot (full-spill).
+    #[must_use]
+    pub fn spilling(mut self, kind: Option<ItemKind>) -> Self {
+        self.spill = kind;
+        self
     }
 
     /// A craft at the crafting table at `table` (a 3x3 recipe).
@@ -406,6 +441,16 @@ impl Craft {
             Stage::Verify { since } => {
                 let want = (recipe.result, i32::from(recipe.count));
                 if self.held(w, RESULT) == Some(want) {
+                    // full-spill: no slot for the result, and a kind to drop: its stack out of
+                    // the store first (ctrl+Q on the slot), the take on the next step.
+                    if let Some(kind) = self.spill {
+                        let slots: Vec<(i16, Option<(ItemKind, i32)>)> =
+                            store.clone().map(|s| (s, self.held(w, s))).collect();
+                        if let Some(s) = spill_slot(&slots, recipe.result, kind) {
+                            self.spilled += 1;
+                            return self.click(s, 1, 4);
+                        }
+                    }
                     self.stage = Stage::Take {
                         before: count(w, recipe.result),
                     };
@@ -435,6 +480,55 @@ mod tests {
 
     fn recipe(id: &str) -> &'static Recipe {
         recipe_of(id).unwrap()
+    }
+
+    /// full-spill (race 50695237505: 49 pickaxe rounds in 5 bots made nothing, each pack full):
+    /// a stack is dropped only when the result has no slot, and the reserve names no kind the
+    /// round is made of.
+    #[test]
+    fn a_full_store_spills_a_stack_only_when_the_result_has_no_slot() {
+        use crate::reserve::spill_kind;
+        let cob = Some((ItemKind::Cobblestone, 64));
+        let full: Vec<(i16, Option<(ItemKind, i32)>)> = (9..=44).map(|s| (s, cob)).collect();
+        assert_eq!(
+            spill_slot(&full, ItemKind::StonePickaxe, ItemKind::Cobblestone),
+            Some(9)
+        );
+        let mut one_free = full.clone();
+        one_free[5].1 = None;
+        assert_eq!(
+            spill_slot(&one_free, ItemKind::StonePickaxe, ItemKind::Cobblestone),
+            None,
+            "an empty slot takes the result"
+        );
+        let mut sticks = full.clone();
+        sticks[3].1 = Some((ItemKind::Stick, 2));
+        assert_eq!(
+            spill_slot(&sticks, ItemKind::Stick, ItemKind::Cobblestone),
+            None,
+            "a stack of the result with room takes it"
+        );
+        assert_eq!(
+            spill_slot(&full, ItemKind::StonePickaxe, ItemKind::Diorite),
+            None,
+            "none of the kind held"
+        );
+        assert_eq!(spill_kind(None, 0), None);
+        assert_eq!(
+            spill_kind(Some(ItemKind::Diorite), 5),
+            Some(ItemKind::Diorite)
+        );
+        assert_eq!(spill_kind(Some(ItemKind::Stick), 64), None, "the makings");
+        assert_eq!(spill_kind(Some(ItemKind::OakLog), 64), None, "the makings");
+        assert_eq!(
+            spill_kind(Some(ItemKind::Cobblestone), 66),
+            None,
+            "two would stay"
+        );
+        assert_eq!(
+            spill_kind(Some(ItemKind::Cobblestone), 81),
+            Some(ItemKind::Cobblestone)
+        );
     }
 
     #[test]

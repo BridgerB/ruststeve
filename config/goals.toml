@@ -1368,6 +1368,12 @@ climb_margin = 36
 # A stone pickaxe's uses (131): a cast digs up to 131 times (spare_pickaxes above);
 # race 49131515250's cast-first bots held 149 to 383 uses at y -54 against the climb's 390.
 cast_digs = 131
+# With no main slot free a round did not begin (a craft into a full pack fails). On: each craft of
+# the round drops one stack of the keep rule's least needed junk when its result has no slot, never
+# the round's own makings. Race 50695237505 (jungle, 6 bots): 49 "a worn wooden pickaxe, a stone one
+# made first" rounds in 5 bots, 0 pickaxes made, every pack full; one bot dug its stairs by hand,
+# one stood 18,000 ticks with a pickaxe of 1 use.
+full_spill = false
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid
