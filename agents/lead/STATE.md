@@ -1205,3 +1205,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 5:35 AM
 - Fortress NEXT (replaces the 5:34 AM next): read race 50727130086's rs-l04-b07 (fortress 78,280 to end 147,900, 4 pickaxes, no spawner) and rs-l05-b06 (72,420 to 107,100): what the search did for 30,000+ ticks with tools and food (count "walk the fortress", "no walk to its bricks", stairs ticks, "floors first", deaths). Ask for a second fortress snapshot is in ask.txt.
 - Out: races 2004, 2020, 2024. 10 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
+
+## HANDOFF Dec 21, 5:36 AM
+- Fortress: probe 2026 out (why on race 50727130086 lane 4 rs-l04-b07 at 95,700 round (-190, 61, -230)). Read probe-<run>/probe.log for a `spawner` cell. If one is within ~8 of the 7-blaze cluster: build the cue in `Plan::spawner_task` (lib.rs ~5870): 3 or more blazes in view within 8 of each other and no spawner seen → walk to the brick nearest their centre; pure function over entity positions; note "no spawner seen; N blazes together at …"; `[survival]` switch off. Also the other cost in that bot: 17,000 ticks of stairs under the bridge before floors first (CORRIDOR_FLOOR_WALKS 48).
+- Out: races 2004 (jungle 8fa9f601), 2020 (rods copy 4x1 from spawn), 2024 (jungle 6b3c8b58); probe 2026. 11 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.

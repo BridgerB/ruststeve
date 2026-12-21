@@ -1484,3 +1484,11 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - So "stone and no wood at the fortress" is 1 of 19, and it is the one the gym's snapshot was cut from. The nether-kit sticks are not built: the count does not carry it. The raised floors verdict stands as flat on this snapshot and unjudged on a typical arrival.
 - Asked the manager (ask.txt) for a second fortress snapshot from a typical arrival.
 - What the 13 arrivals with no spawner show instead is unread: their ends are the leg's real causes (pickaxes broken after arrival 0 to 6 each). That reading is the fortress leg's next step, starting with l04-b07 (4 pickaxes, food 20, 69,600 ticks at the fortress, no spawner) and l05-b06 (34,700 ticks).
+
+## Dec 21, 5:36 AM: a well-equipped arrival read (50727130086 l04-b07: 4 pickaxes, food 20, fortress 78,280, no spawner by 147,900); why probe 2026
+- 78,280 to 95,460 (17,000 ticks): "stairs down toward the fortress … no walk to its bricks" to y 32 to 44 under the bridge (its pillars), then "stairs up toward the fortress breach … every brick seen stood near" back to y 61, four rounds; a pickaxe made by the tool reserve at 91,840. 79 stairs tasks against 66 walks at the fortress in all.
+- 95,800: the first "a floor brick not yet stood near" (floors first, once the 48 walks and digs were spent), and from there level walks at y 60 to 61.
+- 95,660 to 96,340: "walk: no ladders under a shooter (7 shooters in range)" 8 times at about (-188, 58..62, -228..-233), two bow volleys at blazes 13 and 18 off. Then the search went on to bricks 30 to 110 blocks away (z -262, -277, -340) and never came back. Shooter counts after: 1 to 4.
+- Seven blazes in range in one place is what a blaze spawner makes (it keeps spawning within 4 of itself while a player is within 16). `Plan::spawner_task` reads brick sightings only; nothing in it reads where the blazes are. If a spawner sits within a few cells of that cluster, the entities the bot already sees are the cue the search lacks: no X-ray, a mob in view.
+- Probe 2026 asks the recording: blocks within 20 of (-190, 61, -230), y 50 to 75, at 95,700. A spawner there → build "blazes seen together: the search walks to them" (unit test on a hand-built view, a ledger note, a switch, off). None there → drop the idea and write that.
+- 11 jobs held (2004 3, 2020 4, 2024 3, 2026 1).

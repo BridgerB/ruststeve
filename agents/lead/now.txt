@@ -1,1 +1,1 @@
-5:35 AM Dec 21: fortress leg: the gym's fortress snapshot is the poorest of 19 arrivals (asked the manager for a typical one); reading the well-equipped bots that still found no spawner next. Out: races 2004, 2020, 2024.
+5:36 AM Dec 21: fortress leg: a well-equipped bot saw 7 blazes in one place and walked on without finding the spawner; probe 2026 checks whether the spawner was there. Out: races 2004, 2020, 2024; probe 2026.
