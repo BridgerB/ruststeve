@@ -1119,6 +1119,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 3:24 AM
 - 1991 read (fine). Out: races 1976, 1980, 1981, 1992, 1994. 12 jobs held. Rest as the 3:17 AM HANDOFF.
 
-## HANDOFF Dec 21, 3:35 AM
+## HANDOFF Dec 21, 3:45 AM
 - 1980 read. Out: races 1976, 1981, 1992, 1994. 11 jobs held. Stall-note CI and wall-no-collect CI (8 jobs each) wait for 5 or fewer held.
 - Owed read: 1980 b12's fortress time 45,840 to 60,000 (one rod, no spawner seen: what it walked, picks, health) — `gh release download race-50770915883 -R BridgerB/ruststeve -p 'batches-*'`, lanes/rs-l00-b12.*.

@@ -1344,7 +1344,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 21, 3:24 AM: probe 1991 (rods copy 90140070): only the 2 cast_first tests fail, by design; 1992 stays
 - Run 50778466498: clippy clean, the config loads (the duplicate key I removed would have failed every test that reads goals.toml), tests/barter.rs with the soul sand test ran before cast_first and is green.
 
-## Dec 21, 3:35 AM: 1980 read (rods copy ceef16a7, 14 from spawn): a thin lane, 11 of 14 killed; none of the new paths asked; a second rod from spawn (b12, 1 rod)
+## Dec 21, 3:45 AM: 1980 read (rods copy ceef16a7, 14 from spawn): a thin lane, 11 of 14 killed; none of the new paths asked; a second rod from spawn (b12, 1 rod)
 - Race 50770915883. Legs: gear 8/14, ready 8/8, iron_kit 8/8, nether 2/8, fortress 1/2, spawner 0/1. Endings: 2 cap, 1 NoProgress idle, 11 killed (skeleton 5, creeper 3, drowned, a fall, in a wall).
 - Where the 11 died: 9 in the overworld, 8 of them under ground, 6 in the caves under the spawn between y 18 and 24 within 60 blocks of (0, 20, 55), ticks 10,460 to 20,800, in defend or idle with a stone pickaxe or cobblestone in hand. That is the iron leg in one cave that 14 bots share with its skeletons and creepers: a crowd row, a hint, not a verdict (director, Dec 19 11:05 AM). Lone bots from spawn: 1907 lost 1 of 3 this way.
 - Casts: 1, on the surface: b12 at (22, 61, 11), lava (20, 63, 3), 25,960, **lit in 2,220 ticks**, no leaf wall asked (a third site at the spawn pool; (12, 60, 0) and (11, 61, -2) were the others). "cast: a wall that takes water" 0, "cast stalled" 0, "pocket lid dug" 0, "out of the wall" 0.
