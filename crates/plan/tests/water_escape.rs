@@ -315,6 +315,41 @@ fn a_pocket_lid_needs_an_air_pocket_and_water_open_to_the_air_over_the_lid() {
     assert!(!plan::make::Survival::default().escape_pocket_lid);
 }
 
+/// Race 50753790137 b10: water from y 59 to 61 over the lid, ice at y 62, air over it.
+#[test]
+fn a_frozen_rivers_ice_is_no_roof_over_the_pockets_column() {
+    use plan::escape::ice_cap_up;
+    let river = |ice: BlockKind, over: BlockKind| {
+        move |c: (i32, i32, i32)| match c.1 {
+            59..=61 => Some(BlockKind::Water),
+            62 => Some(ice),
+            63 => Some(over),
+            _ => None,
+        }
+    };
+    assert!(ice_cap_up(
+        (60, 59, -21),
+        river(BlockKind::Ice, BlockKind::Air)
+    ));
+    // Rock over the water: shut.
+    assert!(!ice_cap_up(
+        (60, 59, -21),
+        river(BlockKind::Stone, BlockKind::Air)
+    ));
+    // Ice with a block on it: no way up.
+    assert!(!ice_cap_up(
+        (60, 59, -21),
+        river(BlockKind::Ice, BlockKind::Stone)
+    ));
+    // Open water to the air: the other test's case, not this one.
+    assert!(!ice_cap_up(
+        (60, 59, -21),
+        river(BlockKind::Air, BlockKind::Air)
+    ));
+    // Water deeper than the look: not known.
+    assert!(!ice_cap_up((60, 59, -21), |_| Some(BlockKind::Water)));
+}
+
 #[test]
 fn a_water_door_needs_water_open_to_the_air_over_it() {
     use plan::escape::water_door;
