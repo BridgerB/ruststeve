@@ -1,1 +1,1 @@
-7:23 PM Dec 20: pair read: wall_breaks 24 gives 3 of 9 against 0 of 8; kept on the copy, to main with the stronghold set. Out: 1855, 1857, 1863, 1871, 1867.
+7:30 PM Dec 20: rods copy 32f5311c builds (probe 1867; 2 cast_first tests fail by design). Out: 1855, 1857, 1863, 1871.
