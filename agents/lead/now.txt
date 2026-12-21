@@ -1,1 +1,1 @@
-5:12 PM Dec 20: copy c2bd1efc builds (probe 1836). Out: pair 1817/1821 running, probe 1837 (cast-first food).
+5:21 PM Dec 20: cast-first food probe green; ON copy 6e892cd0 racing as 1840 (3 lone bots from spawn). Pair 1817/1821 running. 13 jobs held.

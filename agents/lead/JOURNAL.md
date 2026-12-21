@@ -868,3 +868,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 20, 5:12 PM: probe 1836 on copy c2bd1efc: builds, clippy clean, 193 of 195 (the copy's 2 keep tests, by design)
 - Run 50698204509: "failure" is keep::tests::a_legs_need_is_the_largest_count_in_its_span and the_contexts_keep_the_old_gates only (the copy's netherrack keep 256). The copy with search_sidestep = 12 is fit to race: mountain-portal 3x1 cap 96000 once the pair's jobs free.
+
+## Dec 20, 5:21 PM: probe 1837 green (cast-first food, off); ON copy 6e892cd0; race 1840
+- Run 50698634252 green on issue-cast-first-food 282cc912.
+- Race copy issue-cast-first-food-on 6e892cd0 (= 282cc912 + cast_food = 36; never merge). Request 1840: 3 lone bots from spawn, seed fresh-133717247670192304, cap 60000 (3 lanes: 13 jobs with the pair). OFF arm so far: 1804's 4 bots on main e21f3c7e, same seed and cap (2 in the Nether, one at "provisions 12 of 36"; deaths at 12,000, 42,280, 45,620).
+- To count in 1840: "cast first: food before the descent" (firings, food held, under the sky or not), "cast first: the food look is over" (food and raw held, ticks spent), stage nether tick against 1804's 32,320 and 44,520, "into the Nether short of food". This is the firing check, not the verdict: 8 an arm on two seeds comes after.

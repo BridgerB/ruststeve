@@ -842,3 +842,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods leg: the food stock row is live again (JOURNAL 5:05 PM): cast first sends bots down with 0 food. issue-cast-first-food 282cc912 (off), probe 1837 out. On green: a race copy issue-cast-first-food-on (the branch + cast_food = 36), then the pair from spawn, 4x1 an arm twice (8 an arm), seed fresh-133717247670192304 and one more, cap 60000, minutes 70: ON = the copy, OFF = main. Count: "cast first: food before the descent", "the food look is over" (food held), "into the Nether short of food" provisions, bots in the Nether, rest notes.
 - Stronghold: pair arms running: 1817 (run 50695237505, ON, 7f20d27b) and 1821 (run 50697594882, OFF first 4). Copy now c2bd1efc (sidestep 12), probe 1836 out (2 keep tests fail by design; read clippy).
 - Jobs: 10 held by the pair + 2 probes. ci.yml is 8 jobs: restock-mark's CI after 1817 finishes; then OFF arm second half; then mountain-portal 3x1 cap 96000 on copy c2bd1efc.
+
+## HANDOFF Dec 20, 5:21 PM
+- Rods leg: probe 1837 green. ON copy issue-cast-first-food-on 6e892cd0 (cast_food 36). Out: 1840 (3x1 from spawn, seed fresh-133717247670192304, cap 60000). OFF so far = 1804 (main, 4 bots). If the look fires and bots still reach the Nether: 5 more ON and 4 more OFF (a second seed too) for 8 an arm.
+- Stronghold: pair 1817 (ON) / 1821 (OFF first 4) running. Copy c2bd1efc fit to race (probe 1836).
+- Jobs: 13 held. After 1817 finishes: restock-mark CI (8 jobs), OFF arm second half, mountain-portal 3x1 cap 96000 on c2bd1efc.
