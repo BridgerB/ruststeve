@@ -1,1 +1,1 @@
-3:17 AM Dec 21: 1963 read: 0 of 3 but wall breaks now take 380 ticks instead of 5,500; the search ran out of time 29 blocks from the frame. Longer jungle race 1994 (cap 96000) asked. Out: 1976, 1980, 1981, 1991, 1992, 1994.
+3:19 AM Dec 21: rods copy 90140070 builds (probe 1991, only the by-design failures). Out: races 1976, 1980, 1981, 1992, 1994.
