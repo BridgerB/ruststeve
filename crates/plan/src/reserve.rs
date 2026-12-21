@@ -37,6 +37,9 @@ pub struct ReserveRules {
     /// full-spill: with no main slot free a round still runs, each craft dropping one stack of
     /// the least needed junk for its result. Off: a full pack ends the round before it begins.
     pub full_spill: bool,
+    /// search-digs: on the stronghold search (arrived at the fix, or a room known) the climb
+    /// reserve holds only under this many uses, not a climb back to `climb_to`. 0: off.
+    pub search_digs: i32,
 }
 
 /// full-spill: the kind a full pack drops a stack of for a pickaxe round's crafts: the keep
@@ -66,6 +69,13 @@ pub fn spill_kind(least: Option<data::ItemKind>, held: i32) -> Option<data::Item
     Some(k)
 }
 
+/// search-digs: whether the stronghold search digs on where the climb reserve would hold it: the
+/// search in hand, the switch set, and its uses still held. The search ends at the portal, not
+/// back on the surface.
+pub fn search_digs_on(searching: bool, uses: i32, floor: i32) -> bool {
+    floor > 0 && searching && uses >= floor
+}
+
 impl Default for ReserveRules {
     fn default() -> Self {
         Self {
@@ -77,6 +87,7 @@ impl Default for ReserveRules {
             climb_margin: 36,
             cast_digs: 131,
             full_spill: false,
+            search_digs: 0,
         }
     }
 }
@@ -131,6 +142,9 @@ pub struct ReserveState {
     pub descent_climb_said: Option<u64>,
     #[serde(default)]
     pub descent_climbs_kept: u32,
+    /// search-digs: digs let on by the stronghold search where the climb reserve would hold.
+    #[serde(default)]
+    pub search_climbs_kept: u32,
     #[serde(default)]
     pub descent_wood_said: Option<u64>,
     #[serde(default)]
@@ -551,6 +565,32 @@ impl Plan {
                             "{uses} pickaxe uses left at {feet:?}, {need} to climb to y {}, a cast's {}: \
                              the descent goes on; {} held so far",
                             rules.climb_to, rules.cast_digs, self.reserve.descent_climbs_kept
+                        ),
+                    );
+                }
+                return None;
+            }
+            // search-digs: the same on the stronghold search. Race 50708597840 (jungle): lane 1
+            // held 180 uses at y 10 against 198 "to climb to y 64" and its search cut nothing
+            // from (92, 10, -1639) for 5,000 ticks, then climbed to y 69; lane 0 at y -39 was
+            // held back with 339 uses against 345.
+            let searching =
+                overworld && (self.stronghold.at_fix.is_some() || self.stronghold.room.is_some());
+            if search_digs_on(searching, uses, rules.search_digs) {
+                self.reserve.search_climbs_kept += 1;
+                if self
+                    .reserve
+                    .descent_climb_said
+                    .is_none_or(|t| tick >= t + rules.retry_ticks)
+                {
+                    self.reserve.descent_climb_said = Some(tick);
+                    self.note(
+                        tick,
+                        "stronghold search: no climb out for wood".to_owned(),
+                        format!(
+                            "{uses} pickaxe uses left at {feet:?}, {need} to climb to y {}, the search's {}: \
+                             the search goes on; {} held so far",
+                            rules.climb_to, rules.search_digs, self.reserve.search_climbs_kept
                         ),
                     );
                 }

@@ -1441,6 +1441,12 @@ cast_digs = 131
 # made first" rounds in 5 bots, 0 pickaxes made, every pack full; one bot dug its stairs by hand,
 # one stood 18,000 ticks with a pickaxe of 1 use.
 full_spill = true
+# The same for the stronghold search (arrived at the fix, or a room known): it ends at the portal,
+# not back on the surface, so the climb reserve holds only under this many uses. Race 50708597840
+# (jungle): one bot at y 10 with 180 uses against 198 "to climb to y 64" had every stairs leg held
+# back for 5,000 ticks and climbed out; one at y -39 was held with 339 against 345. The number to
+# try is cast_digs' own, a stone pickaxe's 131. 0: off.
+search_digs = 131
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid
