@@ -1008,3 +1008,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - issue-cast-dry-wall 2c28911a (main merged in): run-request ci.yml issue-cast-dry-wall --priority merge-ci when 8 jobs fit; PR body to write then from the journal entries of 9:34 PM, 1907 and 1923 (and the pair if read).
 - Stronghold (b) "level follows the feet": write on the copy's stack after 1937. The stronghold set for main will need one clean branch built from: corridor walks (on main, off), wall_breaks 24, level from bricks + search_down, search_digs (merged), full_spill, corridor tunnel; the sidestep left out.
 - Out: 1930, 1931, 1937, 1938. 12 jobs.
+
+## HANDOFF Dec 21, 12:12 AM
+- Rods: issue-escape-wall-clears 3591f2cc (off), probe 1940 out. On green: merge into the rods copy (issue-cast-first-food-on 4e8f6840) with the switch on (same both-sides conflicts at the portal_food anchor), for the next crowd lane. It is rare (1 of 28 crowd bots), so it rides along with other switches; its count is the note.
+- Out: 1930, 1931 (dry-wall pair), 1937 (queued), 1940. 12 jobs.

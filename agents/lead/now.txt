@@ -1,1 +1,1 @@
-12:02 AM Dec 21: waiting on the dry-wall pair (1930/1931), 1937 (stronghold, tunnels 60) and why probe 1938. Dry-wall branch is merged up to main and ready for CI.
+12:12 AM Dec 21: ladder stall cause found (wall trap never let go on a ladder); fix issue-escape-wall-clears 3591f2cc off, probe 1940 out. Dry-wall pair 1930/1931 running; 1937 queued.
