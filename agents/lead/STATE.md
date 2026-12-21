@@ -1454,3 +1454,12 @@ THE LEG: spawner > rods_7.
 ## HANDOFF Dec 21, 2:25 PM (addendum to 2:16 PM)
 - CI 2180 cancelled (8 jobs do not fit under my cap while the OFF arm runs). Out instead: probe 2183 (plan clippy + tests on issue-food-gate 8b0358f1, 1 job). Full ci.yml before any READY line.
 - Probe 2 interim: animals stand 59 to 128 blocks from the start on lane 3's world; reach 48 took none of them at tick 60. At its end: per bot, the nearest "seen, not hunted" distances while short, hunts, food at the kit. Likely change: reach 64 (one number in config/portal_gate.toml), judged on those distances.
+
+## HANDOFF Dec 21, 2:32 PM (the food gate; newest)
+- Heads: issue-food-gate da1b8119 (off; reach 96 as a bound, look toward covers, one night waited, seen-not-hunted count). Copy issue-food-gate-on 96d05b4e. My job limit is 14 (director 2:30 PM).
+- THE PAIR (stone_pickaxe snapshots of race-50796535952 lanes 3, 4, 5 = fresh-231857702983618108, fresh-107934366490280132, fresh-600186174023674798; 4 x 1, until=rods_7, cap 140000, minutes 140): ON 2185, 2186, 2187 (issue-food-gate-on); OFF 2188, 2189, 2190 (issue-food-gate). Queued in that order.
+- FIRST THING next turn: probe 2183 (run 50903760468, plan clippy + tests): red = fix on issue-food-gate, merge into the copy, push; a compile error means the six races fail fast: request them again after the fix. Then, once the first ON race is ~15 minutes in, its evidence-lane-N: hunts and their distances, "food animal seen, not hunted", any "food: walk toward" / "portal gate:" notes, deaths in hunts. Misbehaving (hunts that never end, bots lost chasing): `run-mine cancel` the queued ones, `gh run cancel` my running ones, fix, request again.
+- Also to read: probe 1's final report (run 50890782682: b00/b01's ends, Nether entries, ticks); probe 2 (run 50898735777) at its end; the iron_kit OFF baseline 2173 = run 50897572485, 2174 = run 50897596509.
+- The pair's counts (director): animals seen and not hunted before the gate (per bot), food when the kit comes whole, food on entry, ticks kit to Nether, bots lost before the portal, rods. Bots that see no animal all run: count them before any second source. Tools: /workspace/tools/food-road.ts, count-notes.ts; extend food-road.ts with the seen-not-hunted count and food at "portal gate: food begun".
+- Still to build: raw meat into a furnace whenever one burns.
+- race.yml pre-flight: minutes >= cap / 1200 + 20.
