@@ -1500,7 +1500,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Judging it needs a bot at a fortress with tools. The gym's fortress snapshot is the destitute one; asked the manager (ask.txt) for one cut from this very bot at 78,280. Until then: the switch goes on the rods copy (from spawn and from the iron_kit snapshot, where 3 to 4 bots a race reach a fortress) to count firings, once 2031 is green.
 - 11 jobs held (2004 3, 2020 4, 2024 3, 2031 1).
 
-## Dec 21, 6:01 AM: hourly nudge: three races and a probe are in flight; the rods copy carries the blaze cue (f2585086), probe 2033
+## Dec 21, 6:01 AM: hourly nudge: three races and a probe are in flight; the rods copy carries the blaze cue (f2585086), probe 2032
 - Board: 2004 (jungle) and 2020 (rods copy from spawn) running, 2031 (blaze cue probe) running, 2024 queued. Not idle.
-- Rods copy issue-cast-first-food-on 36dc2836 -> f2585086: merged issue-fortress-blaze-cue, `fortress_blaze_cue = true` (conflicts in goals.toml and make.rs at the cast_dry_wall anchor, both kept; the duplicate cast_dry_wall key removed). 2020 runs on 36dc2836, begun before the merge. Probe 2033 on the copy.
+- Rods copy issue-cast-first-food-on 36dc2836 -> f2585086: merged issue-fortress-blaze-cue, `fortress_blaze_cue = true` (conflicts in goals.toml and make.rs at the cast_dry_wall anchor, both kept; the duplicate cast_dry_wall key removed). 2020 runs on 36dc2836, begun before the merge. Probe 2032 on the copy.
 - Next race on the copy when 2004 ends and jobs allow: the iron_kit snapshot, 4 lanes of 1, cap 72000 (4 of 4 reach the Nether there), counting "walk to the blazes at" / "dig to the blazes at".

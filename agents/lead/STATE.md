@@ -1216,6 +1216,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: races 2004 (jungle 8fa9f601), 2020 (rods copy 36dc2836 4x1 from spawn), 2024 (jungle 6b3c8b58); probe 2031. 11 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
 
 ## HANDOFF Dec 21, 6:01 AM
-- Rods copy head f2585086 (+fortress_blaze_cue true); probe 2033 out on it (expected failures: the 2 cast_first tests only). Blaze cue branch probe 2031 running.
-- When 2031 and 2033 are read and 9 or fewer jobs held: `run-request race.yml issue-cast-first-food-on --priority proof goal=race cap=72000 minutes=85 bots=1 lanes=4 start=snapshot snapshot=race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst seed=fresh-133717247670192304`; count the blaze notes and the spawner stage.
-- Out: races 2004, 2020 (on 36dc2836), 2024; probes 2031, 2033. 12 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
+- Rods copy head f2585086 (+fortress_blaze_cue true); probe 2032 out on it (expected failures: the 2 cast_first tests only). Blaze cue branch probe 2031 running.
+- When 2031 and 2032 are read and 9 or fewer jobs held: `run-request race.yml issue-cast-first-food-on --priority proof goal=race cap=72000 minutes=85 bots=1 lanes=4 start=snapshot snapshot=race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst seed=fresh-133717247670192304`; count the blaze notes and the spawner stage.
+- Out: races 2004, 2020 (on 36dc2836), 2024; probes 2031, 2032. 12 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
