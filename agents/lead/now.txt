@@ -1,1 +1,1 @@
-5:36 AM Dec 21: fortress leg: a well-equipped bot saw 7 blazes in one place and walked on without finding the spawner; probe 2026 checks whether the spawner was there. Out: races 2004, 2020, 2024; probe 2026.
+5:50 AM Dec 21: fortress leg: a recording shows a bot 22 blocks from six blazes sitting on the spawner it never found; a switch that sends the search to such a group is built (probe 2031). Out: races 2004, 2020, 2024.
