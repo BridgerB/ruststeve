@@ -1301,5 +1301,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Count: "pocket lid dug … under one cell of ice" and the 400 ticks after (air, health, "lift lid", the ending); "cast stalled … stood:"; "cast: a wall that takes water" with the cast's end (3 of 8); "escape: out of the wall".
 - 12 jobs held (1957 3, 1963 3, 1976 3, 1975, 1980, 1981).
 
-## Dec 21, 2:33 AM: probe 1975 (rods copy ceef16a7): only the 2 cast_first tests fail, by design
+## Dec 21, 2:42 AM: probe 1975 (rods copy ceef16a7): only the 2 cast_first tests fail, by design
 - Run 50770890218: clippy clean; every test binary before tests/cast_first.rs green; there under_rock_there_is_no_climb_to_the_sky and with_the_kit_whole_the_descent_begins_at_once fail as on every copy with cast_food on. tests/water_escape.rs sorts after it and did not run on the copy; its tests ran green on the branch (1974). 1980 and 1981 stay.

@@ -1096,5 +1096,5 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 2:30 AM
 - 1974 green. Out: races 1957, 1963, 1976, 1980, 1981 (rods copy ceef16a7, 1x14 each); probe 1975 (rods copy; a compile break there means cancel 1980/1981). 12 jobs held. Stall-note CI still waits for 5 or fewer held.
 
-## HANDOFF Dec 21, 2:33 AM
+## HANDOFF Dec 21, 2:42 AM
 - 1975 read (fine). Out: races 1957, 1963, 1976, 1980, 1981. 11 jobs held. Stall-note CI (issue-cast-stall-says-where d5588e24) when I hold 5 or fewer.
