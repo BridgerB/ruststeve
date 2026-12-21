@@ -1414,3 +1414,8 @@ THE LEG: spawner > rods_7.
 - When 2166 ends: download its batches into /workspace/scratch, `node /workspace/tools/count-notes.ts` for the four "portal gate: food" notes, `node /workspace/tools/food-road.ts <lanes dir>` for food on entry and ticks, read 2 ledgers from the begin note on. Firing and cooking: request the pair. Not firing, or the cook stalls: fix first.
 - The pair (director 1:00 PM): iron_kit snapshots of 50796535952 lanes 3, 4, 5 (fresh-231857702983618108, fresh-107934366490280132, fresh-600186174023674798), lone bots, 12+ an arm = lanes=4 bots=1 per world per arm, and it runs past the Nether: until=rods_7, cap ~120000 (check minutes against the workflow's limit), ON = issue-food-gate-on, OFF = main. 24 jobs in all against my cap of 12: ON arm first (12 jobs), OFF when it frees, or ask whether the gym's main rows from these snapshots serve as OFF.
 - Open choices to judge: dusk ends the row; only shield::COOKED counts; clock 12,000.
+
+## HANDOFF Dec 21, 1:35 PM (the food gate; newest; the 1:20 PM entry's steps stand)
+- issue-food-gate b245eee8: CI green (run 50888900954). issue-food-gate-on 8e734f92: race copy.
+- Out: probe 2166 = run 50890782682 (ON, lane 4 world, 8 bots, until=nether). Pair OFF on main: 2168 (lane 3 world), 2169 (lane 5 world), 4 x 1, until=rods_7, cap 120000, minutes 115. 9 jobs held.
+- Owed: OFF lane 4 world (same inputs, snapshot ...-lane-4.tar.zst seed=fresh-107934366490280132) when 3 jobs free under my 12; the three ON races on issue-food-gate-on (same inputs as the OFF ones) once 2166 shows the row firing and cooking.
