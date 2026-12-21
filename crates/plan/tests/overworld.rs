@@ -276,6 +276,21 @@ fn a_hunt_never_cuts_a_scoop() {
     assert!(hunt_may_cut(&Task::Idle));
 }
 
+/// pit-up (race 50702632007 lane 2, boxed in a pit on a beach to no-progress): a relocation with
+/// no walk takes stairs up under rock always, under the sky only when asked and walled in.
+#[test]
+fn a_relocation_in_a_pit_under_the_sky_climbs_only_when_asked() {
+    use plan::relocate_up;
+    assert!(relocate_up(false, false, false), "under rock, as before");
+    assert!(relocate_up(false, true, false), "under rock, as before");
+    assert!(!relocate_up(true, true, false), "off");
+    assert!(relocate_up(true, true, true));
+    assert!(
+        !relocate_up(true, false, true),
+        "open ground under the sky is no pit"
+    );
+}
+
 /// The review of 2026-11-24: the portal's food check looks for animals only before the surface
 /// stocking is over, under the open sky, and on its clock; a bot readied with its cooked meat
 /// never walks away from its lit portal.

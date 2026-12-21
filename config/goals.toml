@@ -507,6 +507,12 @@ kit_iron_pickaxe = 1
 # the bots of race 45204423376 stood at their portals with 21 to 30, two of them hunting at y -53
 # for 24,000 ticks at 24 and 21. 36 since the reserve is 48: the trip down eats two to four pieces.
 portal_food = 36
+# A relocation that finds no walk and no swim takes stairs up when no sky is over the feet (issue
+# 173). On: also from a pit under the open sky (the four cells beside the feet solid). Race
+# 50702632007 lane 2 stood in a one-deep pit on a beach, sand over three sides and water over the
+# fourth, 833 "stairs down" refused Boxed and 59 relocations with no walk, to no-progress; sprint
+# 50622495641 l04-b10 and l01-b01 ended the same way beside water.
+pit_stairs_up = false
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
