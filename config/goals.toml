@@ -1189,7 +1189,7 @@ search_sidestep = 0
 # down a room's wall to three under its floor, the room open beside its shaft from y -30 to -26
 # (probe 50729511738), wrote "corridor walk has no way" 40-odd times and spent 24 wall breaks in
 # 1,180 ticks on the wall's thickness. 0: off. Counts only with corridor_walks on.
-corridor_tunnels = 8
+corridor_tunnels = 60
 # How far off a log may be for the pickaxes the search makes on the surface before its stairs.
 # 24 is the trip home's reach (as before). Races 50611492555 lane 1 and 50609765561 lane 0 began
 # the stairs with 168 and 175 wooden uses of 270 wanted and no log within 24 (the nearest seen
