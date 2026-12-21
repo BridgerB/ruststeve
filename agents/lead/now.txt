@@ -1,1 +1,1 @@
-8:01 PM Dec 20: climb reserve under the fix counted: 5 of 15 arrived bots held (1798's 'cavern' stall was this). Out: 1855, 1863, 1871, 1880 (probe), 1881 (jungle on copy 9fe03ee8).
+8:05 PM Dec 20: 1855 read: mountain-portal 1 of 3; restock-mark counted (0 turns in 5 restocks). Out: 1880, 1881, 1863, 1871.

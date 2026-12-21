@@ -900,3 +900,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 7:57 PM
 - Copy 9fe03ee8 (search_digs 131 + full_spill + sidestep 12 + wall_breaks 24). Out: 1880 (probe on it), 1881 (jungle 3x1), 1855 (mountain-portal on a26ac11b), 1863 (rods ON), 1871 (rods OFF). 13 jobs.
 - If 1880 is a compile break: tools/run-mine cancel 1881, fix, probe again.
+
+## HANDOFF Dec 20, 8:05 PM
+- 1855 read: mountain-portal 1 of 3 (second pass there). restock-mark counted (0 turns over 5 restocks). Owed on issue-reserve-full-pack: a note when the full pack has nothing the spill may drop (4 silent rounds on 1855 lane 1); read why spill_kind was None there (what the keep rule's least needed stack was).
+- Out: 1880 (probe, copy 9fe03ee8), 1881 (jungle 3x1 on it), 1863 (rods ON), 1871 (rods OFF). 10 jobs. Next request when the sprint allows: mountain-portal 3x1 cap 96000 on 9fe03ee8.
