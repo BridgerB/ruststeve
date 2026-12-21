@@ -193,6 +193,7 @@ impl Place {
             falling_digs: 0,
             only: Some(cell),
             headroom: false,
+            stand: false,
         }
     }
 
