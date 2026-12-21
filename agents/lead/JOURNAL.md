@@ -990,3 +990,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - full_spill: lane 1 had 4 weak-pickaxe rounds (70,780 to 71,560, at the level) and no step, no spill note: the gate found no kind to drop (spill_kind None) and said nothing. A silent path: owed, a note "a full pack, nothing to drop" with the least needed kind, on issue-reserve-full-pack. So the switch stands at 1 firing that made a pickaxe (1857) and 4 rounds where it could not (here).
 - Sidestep: 4 more firings, 0 moved (8 of 8 so far).
 - Mountain-portal tally on copies: 28 bots, 10 arrived, 5 with a brick level, 2 passed.
+
+## Dec 20, 8:11 PM: probe 1880 on copy 9fe03ee8: builds, clippy clean, 194 of 196 (the 2 keep tests); the nothing-to-drop note, probe 1883
+- Run 50718095858. Race 1881 (jungle 3x1 on 9fe03ee8) stands.
+- issue-reserve-full-pack fb5f8117 (d1aa250a + this): with full_spill on, a full pack and no kind the spill may drop, the gate writes "tool reserve: a full pack, nothing to drop" with the keep list's least needed kind and puts the round off retry_ticks. Off: as before. Probe 1883. Into the copy after 1881 has started.
