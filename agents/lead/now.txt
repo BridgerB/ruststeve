@@ -1,1 +1,1 @@
-9:11 AM Dec 21: why probe 2076 read: the pond bot sat under its own cobblestone lid; extended the pocket-lid rule (ce90ca29), probe 2082 out. Also out: probe 2081, jungle race 2067 (door step), race 2077 (blaze cue).
+9:20 AM Dec 21: on the director's order: inventory written (STATE), two switch-on branches built (issue-switches-on, issue-stronghold-set-on), full-test probes 2087 and 2088 out; CI and merges next, before the 1 PM sprint.

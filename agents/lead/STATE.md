@@ -1334,3 +1334,38 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: probes 2081 (issue-eyes-throw-climb dcf538ce) and 2082 (issue-escape-pocket-lid ce90ca29); race 2067 (jungle 4x1, copy ee6d08e5 doors on); race 2077 (rods copy 17842740, gym fortress snapshot 4x1, blaze cue count).
 - 2082 green → merge issue-escape-pocket-lid into issue-cast-first-food-on (the switch is already true there), probe the copy (2 cast_first failures expected). 2081 green → throw_climb into the stronghold copy after 2067 is read.
 - The rest as in the 9:08 AM and 9:07 AM handoffs.
+
+## HANDOFF Dec 21, 9:20 AM (the director's inventory: every off switch and kept copy, its evidence, its fate)
+Out: probes 2087 (issue-switches-on 97f58cdd) and 2088 (issue-stronghold-set-on e3fcc3c7), both "clippy --workspace + cargo test -p plan -p world --no-fail-fast"; probes 2081, 2082; race 2067 (jungle 4x1, copy ee6d08e5, doors on). 2077 cancelled.
+NEXT: read each probe's failing tests, fix on the branch, `run-request ci.yml <branch> --priority merge-ci`, PR (body in agents/lead/pr-<branch>.md, ready.txt, director/verified.txt), merge; switches first, then rebase the set on the new main (merge main in; goals.toml will conflict at the five keys) and its own CI. Both in main before 1 PM.
+
+A. ON in main via issue-switches-on (proven by their own measure):
+- [pearls] restock_floor_reach 8: race 50452247639 on (6 lone bots) against 50435183072 off (6): pearls picked 6 against 0, floor digs 103 against 405, no-progress ends 1 against 6.
+- [pearls] hole_cells 4: race 50464835833 (5 bots) against 50452247639 (6): pearls_9 2 of 5 against 0 of 6, NoPaths 69 against 317.
+- [survival] cast_dry_wall true: surface casts that asked for it lit 5 of 5 (1907, 1923, 1952, 1981, 2053); off, 6 of 7 casts at that spawn ended Exposed (1871); under ground no difference (1943 against 1946, 3 of 3 both).
+- route.toml travel_target_by_dimension true: race 50467358763: fired in 2 of 9 Nether bots, both reached the fortress; the cause was 10 of 39 Nether bots in the Dec 18 9 PM sprint.
+- [pearls] look_line true: FLAT by my count (1594 + 1612 on, 8 bots; 1559 + 1582 off, 6: pearls a bot 1.0 against 1.0; provokes 3.75 against 3.0 in the first four). On because the director's entry names it. Flat on the gym's forest rows after the sprint → delete code and switch.
+
+B. ON in main via issue-stronghold-set-on (proven as a set, copy against main: jungle 5 of 70, mountain-portal 5 of 34, main's gym rows 0 of 60; 2043: 2 of 3 to the portal room, levels y -17 / -15 from the bricks against jungle's -40):
+- [stronghold] search_floor -40 as the bound with the level from exposed bricks, search_down 8, corridor_walks 60, corridor_tunnels 60, wall_breaks 96 (pair 24 against 4: 3 of 9 against 0 of 8), wall_floors false, wall_collect false, tools_wood_reach 64, tools_tries 2, tools_uses_a_block 3, search_sidestep 0 (code in, off: 0 firings counted).
+- [tool_reserve] search_digs 1 (2043 lane 2 passed by it; 2045 lane 1 ended with no pickaxe by it: issue-eyes-throw-climb is its mend), climb_not_wait true (2043: 3 of 3 at the start, all left alive; 2 of 6 died there before), full_spill true (fired once, made its pickaxe).
+- [overland] hold_near/hold_share, ocean_wide 97, bridge_max 96, bridge_fits, filler_min 104 / filler_to 160, pocket_expansions 64, wet_plants, bridge_air_drop 3, afloat_no_turn, stairs_edge_step, shaft_sky_rises 4, night_push 192 (flat on 1 bot, helped 2 of 3 in 1797: stays in the set as raced; first to delete if the gym says flat); [boat] open_water 2000, cross_min 8.
+- [eyes] roof_digs 4, open_walks_max 12, drop_behind, walks_hold, open_dry, sky_wait_max 1200, cap_needs_fix.
+- keep.toml netherrack 256 at stronghold_aim.
+- Not proven piece by piece: only as the set. The risk to earlier legs is climb_not_wait and full_spill (they act before the overworld return too); the sprint is their check.
+- doors: OFF in the set until 2067 is read. On if a door is dug and a bot passes north of z -1602.
+
+C. Stays off / on a copy, not proven yet (keep, with what each waits for):
+- issue-fortress-blaze-cue b0378eeb: found the spawner 1 of 1 (2036 lane 1); needs 4+ arrivals (2077 to be asked again after CI).
+- issue-escape-pocket-lid ce90ca29: the case seen on 3 worlds, 0 firings (the rule missed each time for a different reason: ice, then water in the head's cell).
+- issue-escape-wall-clears 3591f2cc: fired once and worked (1947).
+- issue-cast-step-off-level 1030b9d8, issue-cast-stall-says-where 70a705a1 (a note only: merge), issue-place-stand-cell 58fa9338, issue-relocate-pit 8dc4de11 (0 firings), issue-eyes-throw-climb dcf538ce, issue-stronghold-doors 1f97eda6, issue-stronghold-left-kept 372a776e.
+- Older switches on main never judged by me: [survival] bow_answer, [eyes] night_throws, [end_kit] dragon_helmet / whom_behaviour, [barter] enabled / stand, route armour_after_kit, the always ladder (race 1096 on against the 9 AM Dec 18 sprint: nether 44 against 40, fortress 15 against 20, spawner 5 against 9, deaths 57 against 47: mixed, stays off).
+
+D. FLAT or worse → delete (after the two ON PRs; code and switch):
+- [pearls] site_level (1534: flat, 0 passes in 6) and [pearls] descend (parked with it): on main as code, off.
+- cast_food 36 / issue-cast-first-food 282cc912 (1863: the look did not fire; 1892: gained nothing; the copy is worse than main at the first cast, 2 of 8 lit by 30,000 against 6 of 8 by 22,400, and sends bots down to tunnel blind for lava: 2 of 4 in 2020 and 2036): branch only; the rods copy issue-cast-first-food-on is retired with it.
+- issue-fortress-raised-floors 6e40bd16 and its -on copy (2016: 0 of 4 against 0 of 4): branch only.
+- night_push if the gym row says flat.
+
+E. Then the three zeros in the director's order: spawner > rods_7 (read 6 gym lanes locally: one cause, one fix), forest > pearls_6, portal_room > armed (0 of 48 real, 1 of 1 practice: what differs; 2043's two bots both ended at the cap in "end kit": start there).

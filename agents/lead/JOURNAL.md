@@ -1653,3 +1653,12 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - issue-escape-pocket-lid 08a8d579 -> ce90ca29: `pocket_lid` takes `eyes_out`; with the eyes out the head's cell may hold water. The rest of the rule stands (a full lid, water over it open straight up to the air or one cell of ice). Test line added for this case. Still off.
 - This is the third world with a bot under its own lid in water (36, 57, -51 river; 60, 58, -21 frozen river; this pond), each 11,000 to 24,000 ticks.
 - Probe 2082 (clippy + plan tests). Green → into the rods copy with the next merge.
+
+## Dec 21, 9:20 AM: the director's 9:20 AM order: the inventory of off switches and kept copies; two switch-on branches built; probes 2087, 2088
+- Read the entry. Before any new idea: list, switch on the proven, delete the flat, for the 1 PM sprint. Race 2077 (my queued blaze-cue count) cancelled to make room for CI.
+- The inventory, with each one's own evidence, is in STATE's HANDOFF of this time.
+- issue-switches-on 97f58cdd (from main 0b1159cc, config only + the travel test): restock_floor_reach 8, hole_cells 4, cast_dry_wall true, travel_target_by_dimension true, look_line true. Probe 2087: clippy on the workspace and every plan and world test with no fail fast (to see every test a shipped value breaks in one run).
+- issue-stronghold-set-on e3fcc3c7 (the stronghold copy ee6d08e5, which holds main, made mergeable): the copy's code and switches as raced, with doors off (2067 not read), tools_tries 2 (8 bought nothing), the RACE COPY marks gone, the two keep tests following the netherrack row at 256 (my guess at both values; the probe prints the real ones). Probe 2088, the same command.
+- A slip caught before the push: the dry wall's config comment first named run ids I had not looked up. Replaced with the ids in the journal (50732709960, 50738531703, 50829793889, 50752387397, 50755772238).
+- look_line: my own count is flat (pearls a bot 1.0 on against 1.0 off, 8 bots against 6). It is on in the branch because the director's entry names it; the config comment says flat and that a flat gym row deletes it.
+- Then: each probe's failures fixed, CI on each head (8 jobs; one at a time under 13 with 2067's 4 lanes), PR, merge. The switches PR first (small, safe), the stronghold set second.
