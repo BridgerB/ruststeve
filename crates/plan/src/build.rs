@@ -356,6 +356,23 @@ fn cell_ops(f: Frame, (dx, dy): (i32, i32)) -> Vec<Op> {
     out
 }
 
+/// The block a cell's water pour is used on: the wall behind the cell over its hole. The game
+/// puts a water bucket's water INTO a block that can hold water (leaves, a slab), not beside it.
+pub fn water_wall(plan: &[Op], cell: (i32, i32)) -> Option<Cell> {
+    plan.iter()
+        .find(|o| {
+            o.kind == OpKind::Pour && o.item == Some(ItemKind::WaterBucket) && o.cell == Some(cell)
+        })
+        .and_then(|o| o.aim)
+        .map(crate::path::feet_cell)
+}
+
+/// Does a block of this state take a water bucket's water into itself (it has the game's
+/// `waterlogged` property)?
+pub fn takes_water(state: u32) -> bool {
+    data::state_property(state, "waterlogged").is_some()
+}
+
 /// The steps from the top of the stair up to `h` over the room's floor (`access`).
 pub fn access(h: i32) -> Vec<(i32, i32, i32)> {
     (1..=(h - 3)).map(|i| (2, 3 + i, 3 + i)).collect()
