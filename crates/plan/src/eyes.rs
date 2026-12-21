@@ -81,6 +81,9 @@ pub struct EyeRules {
     /// none).
     pub roof_digs: u32,
     pub roof_min_y: i32,
+    /// A throw whose walks to open ground have begun stays a surface throw under `roof_min_y`
+    /// (`on_surface`): a pit met on a walk is no cave. Off: the height alone decides, as before.
+    pub walks_hold: bool,
     /// The open-side walk takes a dry point over a wet one (water at the point's feet or the two
     /// cells under them).
     #[serde(default)]
@@ -147,6 +150,7 @@ impl Default for EyeRules {
             note_every: 600,
             roof_digs: 0,
             roof_min_y: 60,
+            walks_hold: false,
             open_dry: false,
             cap_needs_fix: false,
             sky_wait_max: 0,
@@ -770,6 +774,15 @@ pub const NO_SKY: &str = "no open sky over the feet";
 #[must_use]
 pub fn sky_waived(max: u64, waited: u64, walks_left: bool, day: bool) -> bool {
     max > 0 && day && !walks_left && waited >= max
+}
+
+/// Whether a due throw under cover is a surface throw: the feet at `roof_min_y` or over it, or,
+/// with `hold`, any of this throw's walks to open ground made. Race 50751516723 lane 0 (jungle):
+/// its second walk ended in a pit at (-177, 56, -163), 4 under the line, and with the roof rule,
+/// the walks and the wait's end all off there it waited 23,900 ticks to no-progress.
+#[must_use]
+pub fn on_surface(feet_y: i32, roof_min_y: i32, hold: bool, walks: u32) -> bool {
+    feet_y >= roof_min_y || (hold && walks > 0)
 }
 
 /// Whether a throw just made gives the next one its walks and roof digs back: any were spent.
@@ -1825,6 +1838,9 @@ pub struct EyeState {
     /// Walks out from trees before the first throw (`open_side`).
     #[serde(default)]
     pub open_walks: u32,
+    /// The throw count at which `on_surface` last held under the line (noted once a throw).
+    #[serde(default)]
+    pub held_under: Option<u32>,
     /// The points the roof's walks to open sky were sent to (`open_side_untried`).
     #[serde(default)]
     pub open_tried: Vec<path::Cell>,
@@ -2048,7 +2064,12 @@ impl Plan {
         let sky_from = *self.eyes.sky_from.get_or_insert(tick);
         // On the surface only (`roof_min_y`): a cave's roof is no canopy.
         let waive = no_sky
-            && path::feet_cell(feet).1 >= rules.roof_min_y
+            && on_surface(
+                path::feet_cell(feet).1,
+                rules.roof_min_y,
+                rules.walks_hold,
+                self.eyes.open_walks,
+            )
             && sky_waived(
                 rules.sky_wait_max,
                 tick.saturating_sub(sky_from),
@@ -2083,7 +2104,32 @@ impl Plan {
                 && craft::count(w, ItemKind::EnderEye) > 0
                 && w.is_night() == Some(false)
                 && !world::stage::open_sky(w)
-                && path::feet_cell(feet).1 >= rules.roof_min_y;
+                && on_surface(
+                    path::feet_cell(feet).1,
+                    rules.roof_min_y,
+                    rules.walks_hold,
+                    self.eyes.open_walks,
+                );
+            if under
+                && path::feet_cell(feet).1 < rules.roof_min_y
+                && self.eyes.held_under != Some(self.eyes.thrown)
+            {
+                self.eyes.held_under = Some(self.eyes.thrown);
+                self.note(
+                    tick,
+                    format!(
+                        "eye throw {} ({}): under the roof line, still a surface throw",
+                        self.eyes.thrown + 1,
+                        why.name()
+                    ),
+                    format!(
+                        "feet at y {} under {} with {} of its walks made: the walks and the roof rule go on",
+                        path::feet_cell(feet).1,
+                        rules.roof_min_y,
+                        self.eyes.open_walks
+                    ),
+                );
+            }
             // Nothing in reach to dig (vines or a canopy higher up: race 50528246690 lane 3 spent
             // its digs on vines under a jungle tree and waited on to no-progress): out from under
             // it, as the first throw's walk to open ground goes.

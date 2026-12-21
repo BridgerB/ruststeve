@@ -270,6 +270,19 @@ fn a_walk_inside_an_enclosure_is_no_way_out() {
 }
 
 #[test]
+fn a_pit_on_a_walk_is_still_the_surface_only_when_asked() {
+    use plan::eyes::on_surface;
+    assert!(on_surface(64, 60, false, 0), "over the line");
+    assert!(
+        !on_surface(56, 60, false, 2),
+        "off: the height alone decides"
+    );
+    assert!(!on_surface(56, 60, true, 0), "no walk made: a cave");
+    assert!(on_surface(56, 60, true, 2), "race 50751516723 lane 0's pit");
+    assert!(!EyeRules::default().walks_hold, "ships off");
+}
+
+#[test]
 fn a_throw_gives_the_next_its_walks_and_roof_digs_back() {
     use plan::eyes::throw_resets;
     assert!(!throw_resets(0, 0), "nothing spent, nothing to note");

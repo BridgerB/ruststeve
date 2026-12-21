@@ -1597,6 +1597,11 @@ roof_digs = 4
 # 50528246690 lane 2 dug the "roof" of its own shaft at y 43 to 45, 35 from the fix. With nothing
 # to dig in reach (vines, a canopy: lane 3 of that race) the bot walks to open sky instead.
 roof_min_y = 60
+# Race 50751516723 lane 0 (jungle): the second walk to open sky ended in a pit at (-177, 56, -163),
+# 4 under roof_min_y, where the roof rule and the walks are both off; "eye throw 1 (first) waits
+# (no open sky over the feet)" to no-progress 23,900 ticks later. true: a throw with any of its
+# walks made stays a surface throw under the line. false: as before.
+walks_hold = true
 # The first throw's walk to the open side takes a dry point over a wet one. Race 50560223331
 # lanes 1 and 3: the most open point 16 out lay in a pool at (-93, 63, -166); each throw begun
 # there was cut by escape-water, 3 eyes lost, and after 12 walks the bot idled to no-progress.
