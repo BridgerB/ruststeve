@@ -1093,3 +1093,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - lane 2: arrived only at 78,020 (18 blocks from the fix, err 24); at 82,660 "tool reserve: climb out for wood (117 uses …, 0 sticks' worth)": under search_digs' floor of 131 with no wood at all, so the hold is right to let it climb; cap at y 13 on stairs toward a log.
 - Reading: the pass came, but the level-to-frame time (27,000 ticks, with 41 "no way" and all 24 breaks spent) is the same wall as 1881's two bots. 1912 (corridor tunnel) is the test of it on jungle; mountain-portal after.
 - Two of six lanes on this snapshot now died within 1,400 ticks of waking (1855 lane 2, this lane 1). Worth a line to the manager: the mountain-portal snapshot wakes at y -55 at night beside lava with a zombie near.
+
+## Dec 20, 10:14 PM: probe 1911 as expected (stronghold copy 76cc6f46 builds)
+- Run 50732466567: clippy clean, 194 of 196 lib tests; the two failures are the keep tests that fail on this copy by design. Race 1912 stands.
