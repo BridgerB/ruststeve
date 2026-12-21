@@ -1324,3 +1324,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: race 2067 (jungle 4x1, copy ee6d08e5 doors on, run 50838677972); race 2077 queued (rods copy, gym fortress snapshot 4x1, blaze cue count); probe 2076 (why, pond; not on the board at 9:05, no message yet: if no message comes, `tools/run-mine list`).
 - 2045 read: jungle 0 of 2 on c42cdb9c, the door as in 2024. New dead end: "stronghold search over" → "eye throw 3 (refine) waits (no open sky over the feet)" forever; needs a climb to the sky in that state (build after 2067 is read; unit test: under rock with the search over, the task is stairs up, not idle).
 - The rest as in the 9:00 AM handoff.
+
+## HANDOFF Dec 21, 9:08 AM
+- Out: probe 2081 (issue-eyes-throw-climb dcf538ce); race 2067 (jungle 4x1, copy ee6d08e5 doors on); race 2077 (rods copy, gym fortress snapshot 4x1, blaze cue count); probe 2076 (why, pond: no message yet).
+- 2081 green → merge issue-eyes-throw-climb into the stronghold copy with `throw_climb = true` (after 2067 is read, so the copy's head changes once), probe, and it rides the next jungle race: count "stairs up to the sky".
+- The rest as in the 9:07 AM handoff.
