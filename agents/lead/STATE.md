@@ -1270,3 +1270,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 7:40 AM
 - Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c 2 lanes), 2053 (rods copy 17842740 from spawn 2 lanes, step off). 13 jobs held: nothing more until a race ends.
 - CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Off branches waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6, issue-cast-step-off-level 1030b9d8.
+
+## HANDOFF Dec 21, 7:51 AM
+- 2024 read: 0 of 3; the search covers south and east of the fix and never north of z -1602; the frame is at z -1581 (journal 7:51 AM). Probe 2056 out (why, lane 0 at 75,000, blocks round (110, -38, -1592) radius 24, y -40..-36): read whether stone-brick corridors lie between z -1602 and z -1585 and where they join the walked part (the bot's walked region is x 81..142, z -1688..-1602).
+- Out: races 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c 2 lanes), 2053 (rods copy 17842740 from spawn 2 lanes); probe 2056. 11 jobs held.
+- CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Off branches waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf (0 firings in 2024), issue-stronghold-tools-tries 77fc88d6, issue-cast-step-off-level 1030b9d8.
