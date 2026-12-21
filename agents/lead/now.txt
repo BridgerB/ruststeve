@@ -1,1 +1,1 @@
-4:10 AM Dec 21: fortress fix written (issue-fortress-raised-floors 6e40bd16, off): a platform over the eye is stood on before it counts as visited. Probe waits for a free job (13 held). Out: races 1992, 1994, 2000, 2004; probes 2002, 2003.
+4:06 AM Dec 21: fortress fix written (issue-fortress-raised-floors 6e40bd16, off): a platform over the eye is stood on before it counts as visited. Probe waits for a free job (13 held). Out: races 1992, 1994, 2000, 2004; probes 2002, 2003.

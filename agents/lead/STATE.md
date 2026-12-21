@@ -1142,6 +1142,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Also to check on 1957 lane 0: `why` at 62,000 round its feet for a spawner in the loaded world (race 50762252670 lane 0, rs-l00-b00.rsr, artifact race-50762252670-lane-0).
 - Out: races 1992, 1994, 2000, 2004; probes 2002, 2003. 13 jobs held.
 
-## HANDOFF Dec 21, 4:10 AM
+## HANDOFF Dec 21, 4:06 AM
 - New: issue-fortress-raised-floors 6e40bd16 (off; `[survival] fortress_raised_floors`). NOT probed yet (13 jobs held). When a job frees: `run-request probe.yml issue-fortress-raised-floors --priority proof "command=cargo clippy -p plan --all-targets -- -D warnings && cargo test -q --release -p plan"`. On green: merge into the rods copy (90140070) with the switch true; build probe; race from a fortress snapshot (the gym's fortress>spawner start: see config/starts.toml in ruststeve for its snapshot asset and seed) 4x1, and the iron_kit snapshot lone bots. Count "a raised floor not yet stood on", spawner stage, ticks fortress→spawner. Write fortress-search.md wall 38 with the numbers.
 - Out: races 1992, 1994, 2000, 2004; probes 2002, 2003.
