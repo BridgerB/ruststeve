@@ -177,6 +177,16 @@ pub struct OverlandState {
     pub restock_pit: Option<(Cell, bool)>,
 }
 
+/// The progress mark while walking: none while a filler restock is in hand, so it starts again
+/// at the restock's end as it does at a hut's. A restock's digs are not walking: race
+/// 50671188841 lane 1 (mountain-portal) dug 41 blocks in 3,915 ticks and 48 in 15,811 where it
+/// stood, and the progress rule turned the way three times in each ("the fix came 3 nearer in
+/// 1200 walking ticks"); 13 turns in all, 245 to 305 off its fix from 50,040 to the cap.
+#[must_use]
+pub fn mark_walking(mark: Option<(f64, u64)>, restocking: bool) -> Option<(f64, u64)> {
+    if restocking { None } else { mark }
+}
+
 /// Digs of one filler restock at most, and restocks a run.
 pub const RESTOCK_DIGS: u32 = 96;
 pub const RESTOCKS_MAX: u32 = 12;
@@ -490,6 +500,7 @@ impl Plan {
         }
         // The progress invariant over the whole way: the fix nearer by `progress_blocks` every
         // `progress_ticks` of walking (a hut's time is not walking: its end resets the mark).
+        self.overland.mark = mark_walking(self.overland.mark, self.overland.restock.is_some());
         match self.overland.mark {
             None => self.overland.mark = Some((d, tick)),
             Some((best, _)) if d <= best - rules.progress_blocks => {
@@ -1249,5 +1260,12 @@ mod tests {
         assert_eq!(restock_next(&[(-198, 93, -1657)], (-224, 74, -1610)), None);
         assert_eq!(restock_next(&cells, (0, 70, 0)), None);
         assert_eq!(restock_next(&cells, (9, 64, 0)), None);
+        // A restock's ticks are not walking: no mark is held through one.
+        assert_eq!(mark_walking(Some((300.0, 50_000)), true), None);
+        assert_eq!(
+            mark_walking(Some((300.0, 50_000)), false),
+            Some((300.0, 50_000))
+        );
+        assert_eq!(mark_walking(None, false), None);
     }
 }

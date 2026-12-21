@@ -10084,12 +10084,28 @@ impl Plan {
         // "stairs down" into the water 893 times, refused each time, for 24,000 ticks: every
         // relocation found no walk and planned the same stairs again.
         let feet = path::feet_cell(body.pos);
-        if why.starts_with("relocate") && !arrival::sky_over(w, feet) {
+        // pit-up: the same from a pit under the open sky (`pit_stairs_up`): all four cells beside
+        // the feet solid. Race 50702632007 lane 2 dug one stair down on a beach into
+        // (58, 57, -59), sand over three sides and water over the fourth, and planned "stairs
+        // down" 833 times, each refused Boxed, 59 relocations with no walk, to no-progress.
+        let under_sky = arrival::sky_over(w, feet);
+        let walled = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .all(|(dx, dz)| w.solid(feet.0 + dx, feet.1, feet.2 + dz).is_some());
+        let pit_on = self
+            .table
+            .as_ref()
+            .is_some_and(|t| t.survival.pit_stairs_up);
+        if why.starts_with("relocate") && relocate_up(under_sky, walled, pit_on) {
             let dir = heading_dir(self.heading);
             self.note(
                 tick,
                 format!("relocate: stairs up from {feet:?}, no walk off"),
-                format!("no walk, no swim, no sky over the feet; heading {dir:?}"),
+                if under_sky {
+                    format!("no walk, no swim, walled in a pit under the sky; heading {dir:?}")
+                } else {
+                    format!("no walk, no swim, no sky over the feet; heading {dir:?}")
+                },
             );
             return Some(Task::Stairs(Box::new(Stairs::up(dir, tick))));
         }
@@ -10977,6 +10993,13 @@ pub fn cooks_into(counts: &make::Counts, rules: &make::SurvivalRules) -> i32 {
             data::generated::item_props::food_of(r.result).map(|f| i32::from(f.nutrition) * n)
         })
         .sum()
+}
+
+/// Whether a relocation with no walk and no swim takes stairs up: always with no sky over the
+/// feet (issue 173); under the sky only when asked (`pit_stairs_up`) and walled in on all four
+/// sides at the feet's level (a pit).
+pub fn relocate_up(under_sky: bool, walled: bool, pit_on: bool) -> bool {
+    !under_sky || (pit_on && walled)
 }
 
 /// The hunger points a portal is entered with: `portal_food`, or the whole reserve when unset.
