@@ -993,3 +993,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main = 8cf52407 (#527 merged, search_digs off). Branches off 8b90ff2b that go to main next need main merged in first: issue-cast-dry-wall c27b66fe (then CI + PR, 8 jobs, when the bound allows), issue-escape-pocket-lid, issue-stronghold-corridor-tunnel, issue-reserve-full-pack.
 - Dry-wall pair: 1930 (ON) and 1931 (OFF) out; second half of each after. 8 an arm is the bar for turning it on.
 - Out: 1912, 1923, 1930, 1931. 12 jobs.
+
+## HANDOFF Dec 20, 11:57 PM
+- 1912 read (journal): tunnel works, budget 8 too small, spiral pulls back up. Copy f9f3c558 (corridor_tunnels 60), race 1937 out (jungle 3x1). In 1937 count: tunnels begun, walks begun, the lowest y walked and how near (101, -38, -1581) the feet came, "stronghold search leg N toward (…, y, …)" with y over the feet's by 6 or more (the pull back up), passes.
+- Out: 1923 (1x14 pocket lid), 1930/1931 (dry-wall pair), 1937. 12 jobs.
