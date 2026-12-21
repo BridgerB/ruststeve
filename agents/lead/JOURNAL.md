@@ -1591,3 +1591,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Not checked by any run yet: that the door is in memory's sightings from the corridor (a door in a doorway one cell back has an exposed face, so it should be), and that the dig of a two-cell door goes through.
 - Probe 2061 on 1f97eda6 (clippy + plan tests). Green → merge into the stronghold copy with doors = true, probe, race jungle.
 - 12 jobs held by the board's count plus queue (2036 2 left running, 2043 3, 2045 2, 2053 2 queued, 2061 1).
+
+## Dec 21, 8:15 AM: probe 2061 green (issue-stronghold-doors 1f97eda6); stronghold copy ee6d08e5 carries doors on; probe 2064
+- Clippy and the plan tests pass with doors off by default.
+- Stronghold copy issue-stronghold-practice-on c42cdb9c -> ee6d08e5: merged, `doors = true` (conflicts in goals.toml and stronghold.rs beside corridor_tunnels, both kept; corridor_walks stays 60). One difference on the copy from the merge: a corridor tunnel already in hand now goes on to its bound after the walk cap is reached, where before the cap returned first.
+- 2043 and 2045 run on c42cdb9c, begun before the merge: no door notes in them.
+- Probe 2064 on the copy (only the 2 keep failures expected). Then the jungle race, 3 lanes of 1, cap 96000.
+- 9 jobs held (2036 1 left, 2043 3, 2045 2, 2053 2, 2064 1).

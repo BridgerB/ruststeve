@@ -1,1 +1,1 @@
-8:03 AM Dec 21: probe 2056 read: the portal room on jungle is behind an oak door no route passes. Built issue-stronghold-doors 1f97eda6 (off), probe 2061 out. Also out: races 2036, 2043, 2045, 2053.
+8:15 AM Dec 21: doors probe 2061 green. Stronghold copy ee6d08e5 has doors on; its probe 2064 is out, then a jungle race. Also out: races 2036, 2043, 2045, 2053.

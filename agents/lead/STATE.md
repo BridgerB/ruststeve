@@ -1284,3 +1284,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Ready for CI (8 jobs, when I hold 5 or fewer) then PR + merge: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.
 - Waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6, issue-cast-step-off-level 1030b9d8, issue-stronghold-doors 1f97eda6.
 - Still owed: the director's depth-from-the-world for the stronghold search; the manager's answer on a second fortress snapshot (ask.txt Dec 21 5:35 / 5:50 AM); a why on 1957 lane 0; pearls ON arms 1594 / 1612 "line look-out".
+
+## HANDOFF Dec 21, 8:15 AM
+- Out: probe 2064 (stronghold copy ee6d08e5 = c42cdb9c + doors on); races 2036 (run 50816611770), 2043 (50820861034), 2045 (50824717222), 2053 (50829793889, rods copy 17842740 from spawn).
+- 2064 with only the 2 keep failures → `run-request race.yml issue-stronghold-practice-on --priority proof goal=race cap=96000 minutes=100 bots=1 lanes=3 start=snapshot snapshot=race-50446019020/snapshot-overworld-50446019020-race-50446019020-lane-0.tar.zst seed=jungle` (check the earlier jungle request's exact form in the journal first; keep under 13 jobs). Count "stronghold door dug at", "stronghold door walk to", "…: no walk", targets north of z -1602, passes.
+- The rest as in the 8:03 AM handoff.
