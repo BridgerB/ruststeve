@@ -1017,3 +1017,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Dry-wall pair is now from the cause's snapshot: ON = 1943 (out). OFF to ask when 12 jobs allow: run-request race.yml main --priority proof goal=race cap=24000 minutes=40 bots=1 lanes=4 start=snapshot snapshot=race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst seed=fresh-133717247670192304. Then a second 4 each. Count: casts begun at the surface, the wall note, "portal lit", "Exposed" and its op.
 - 1931 (OFF from spawn) will be thin like 1930; read it for the early deaths only.
 - Out: 1931, 1937, 1940, 1943. 12 jobs.
+
+## HANDOFF Dec 21, 12:28 AM
+- Rods copy 92624ca5 (five switches on), probe 1945 out (2 cast_first tests fail by design; anything else is mine to fix).
+- Out: 1931, 1937, 1943, 1945. 12 jobs. Next asks in order as jobs free: dry-wall OFF arm from the iron_kit snapshot (4), CI for issue-cast-dry-wall 2c28911a (8), a crowd lane on the rods copy (1).

@@ -1176,3 +1176,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - So this half says nothing about the switch: from spawn at cap 36000 on plain main a lone bot seldom reaches a cast at all (the copies cast at 22,000 to 28,000 with cast_food and the rest on; this arm has only the dry wall). 1931 (OFF, the same design, running) will say as little. My design was wrong: the bar's own words are "on the cause's snapshots".
 - The cause's snapshot exists: race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst (1871's lane 2, the bot whose cast failed at the leaf wall at 20,700). Race 1943: issue-cast-dry-wall-on 18a8c0c3 from it, 4 lone bots, cap 24000. The OFF arm (main, same inputs) when 1931 ends and jobs allow. One world, one pool: said with the verdict.
 - Seen on the way, for the rods leg: 3 of 4 lone bots on main dead or idle before any cast (skeleton, zombie, drowned at y 16 "2 cells through water … air -12").
+
+## Dec 21, 12:28 AM: probe 1940 green (wall clears, off); rods copy 92624ca5; probe 1945
+- Run 50749232104: clippy clean, plan tests pass on issue-escape-wall-clears 3591f2cc.
+- Rods copy issue-cast-first-food-on 92624ca5 = 4e8f6840 + 3591f2cc (which brings main 8cf52407 too), escape_wall_clears = true. Conflicts: goals.toml and make.rs (both sides adding at the portal_food anchor: both kept) and tests/water_escape.rs (two new tests at one anchor sharing a closing brace: both kept, the brace put back by hand; fmt clean). The copy now has on: cast_food 36, pit_stairs_up, cast_dry_wall, escape_pocket_lid, escape_wall_clears.
+- Probe 1945 on the copy. No race on it yet: 12 jobs held; the next crowd lane on it after the dry-wall pair.
