@@ -513,7 +513,7 @@ portal_food = 36
 # took cast first, 24 with 0 food points; 32 entered the Nether, 29 under portal_food and 15 with
 # none; 5 ended resting in a fortress at 1 to 8 health with nothing to eat. The number to try is
 # portal_food's own (36). 0: off.
-cast_food = 0
+cast_food = 36
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
