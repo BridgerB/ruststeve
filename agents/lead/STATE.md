@@ -1319,3 +1319,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Out: race 2077 (rods copy 17842740, gym fortress snapshot 4x1 cap 24000: the blaze cue's count; OFF rows are 2008 and 2016, 0 of 8 to the spawner); probe 2076 (why, pond); race 2067 (jungle, doors); race 2045 (jungle, c42cdb9c). 11 jobs.
 - The blaze cue is not changed (journal 9:00 AM): the death in 2036 was the yard fight. 2077 better than 0 of 4 to the spawner → CI + PR for issue-fortress-blaze-cue b0378eeb (off by default; the PR turns nothing on without 8 an arm: ask a second 4 then).
 - The rest as in the 8:59 AM handoff.
+
+## HANDOFF Dec 21, 9:07 AM
+- Out: race 2067 (jungle 4x1, copy ee6d08e5 doors on, run 50838677972); race 2077 queued (rods copy, gym fortress snapshot 4x1, blaze cue count); probe 2076 (why, pond; not on the board at 9:05, no message yet: if no message comes, `tools/run-mine list`).
+- 2045 read: jungle 0 of 2 on c42cdb9c, the door as in 2024. New dead end: "stronghold search over" → "eye throw 3 (refine) waits (no open sky over the feet)" forever; needs a climb to the sky in that state (build after 2067 is read; unit test: under rock with the search over, the task is stairs up, not idle).
+- The rest as in the 9:00 AM handoff.

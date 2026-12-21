@@ -1,1 +1,1 @@
-9:00 AM Dec 21: asked race 2077 to count the blaze cue on the gym's fortress snapshot. Also out: why probe 2076 (bot stuck in a pond), jungle races 2067 (door step) and 2045.
+9:07 AM Dec 21: jungle race 2045 read: 0 of 2, blocked by the same door as before. Out: jungle race 2067 with the door step, race 2077 (blaze cue), why probe 2076.
