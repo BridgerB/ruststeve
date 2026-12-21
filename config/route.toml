@@ -34,5 +34,7 @@ armour_after_kit = false
 # of them under y 0; rs-l02-b10: (-133, -43, 64), named for a heard spider 5,880 ticks before),
 # for 460 to 5,120 ticks, and 1 of the 10 reached a fortress; the 1 PM sprint (50389769705) 2 of
 # 37 and 0. With this true the target keeps the dimension it was set in, and the fortress search
-# drops one set in another. false: held whatever it was set for, as before.
-travel_target_by_dimension = false
+# drops one set in another. false: held whatever it was set for, as before. On since Dec 21:
+# race 50467358763 (on, 14 from spawn): "travel target dropped" in 2 of the 9 Nether bots, both
+# then reached the fortress; no stale target carried.
+travel_target_by_dimension = true

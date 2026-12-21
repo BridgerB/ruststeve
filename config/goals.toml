@@ -512,8 +512,11 @@ portal_food = 36
 # and its wall op places a block there. Race 50715672268 lane 2 cast at a spruce forest's edge: at
 # tick 20,700 both buckets were empty, the wall at (7, 65, 5) was spruce leaves, no water stood in
 # view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
-# that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
-cast_dry_wall = false
+# that spawn ended "Exposed" at their first water pour; only this one's wall has been read. On since Dec 21: the
+# surface casts that asked for it lit 5 of 5 (races 50732709960, 50738531703, 50829793889 and two
+# more on the rods copy); with it off 6 of 7 casts at that spawn ended "Exposed" (above). Under
+# ground it has nothing to do: 3 of 3 lit on both arms (50752387397 on, 50755772238 off).
+cast_dry_wall = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
@@ -871,16 +874,20 @@ restock_to = 120
 # 6 of 6 ended no-progress there with 162 to 206 NoPaths each. With this over 0 the level is
 # read again where the bot stands once it is more than this many blocks (the greater of x and
 # z) from where it was read. 8 is twice the floor dig's reach and a collect walk (ours). 0: the
-# level is kept as before.
-restock_floor_reach = 0
+# level is kept as before. On since Dec 21: race 50452247639 (on, 6 lone bots) against
+# 50435183072 (off, 6): pearls picked 6 against 0, floor digs 103 against 405, no-progress ends 1
+# against 6.
+restock_floor_reach = 8
 # The pillar out of a hole (P4's seed 21: a shaft 9 deep) asked that all four sides of the feet be
 # shut a block up, so a hole two cells wide was no hole: race 50452247639 lane 1 (the
 # mountain-portal pearls_6 snapshot) stood from tick 17,340 in a hole of 2 cells, 2 deep, in a
 # warped fungus cap at (649, 68, 125), open to the sky (probe 50460844179: the route search ends
 # after 2 nodes), and ended no-progress with 221 NoPaths and 60 filler held. With this over 1 the
 # hole is the standing cells joined to the feet on their level, this many at most, every cell
-# beside them shut a block up. 4 is a 2 by 2 pit (ours). 1: the single shaft as before.
-hole_cells = 1
+# beside them shut a block up. 4 is a 2 by 2 pit (ours). 1: the single shaft as before. On since
+# Dec 21: race 50464835833 (4, with the restock floor at 8; 5 lone bots) against 50452247639 (1,
+# 6 bots): pearls_9 2 of 5 against 0 of 6, NoPaths 69 against 317.
+hole_cells = 4
 # A walk is begun on any route with a waypoint, a route that ran out of ground included
 # (Walk::route_now). Race 50500168537 (main, the forest snapshot of world
 # fresh-581639776401207150, 6 lanes of 1 bot, cap 72,000) lane 1 began on the dirt bridge it
@@ -908,8 +915,11 @@ site_level = false
 # 50586088913: 13 fights from B, the bot at 20.0 health after each. 10 is past near_o 8, where
 # the bot holds in B. It gives up look_out_near_min 30 (one hit at M, race 45615781100) for
 # these stares only, with the health at 18 or over. Off until a paired race counts the
-# provokes, the hits taken and the pearls.
-look_line = false
+# provokes, the hits taken and the pearls. Counted (races 1594 and 1612 on, 8 lone bots; 1559 and
+# 1582 off, 6): provokes a bot 3.75 against 3.0 in the first four, pearls a bot 1.0 against 1.0:
+# flat on pearls, no deaths at the look-out. On since Dec 21 by the director's entry of that day;
+# flat again on the gym's forest rows means the code goes.
+look_line = true
 look_line_reach = 8
 look_line_min = 10.0
 # The room for a pearl: with every main slot full and a pearl on the ground by O, one stack of the
