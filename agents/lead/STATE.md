@@ -975,3 +975,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 10:51 PM
 - Rods copy is 4e8f6840 (cast_food 36, pit_stairs_up, cast_dry_wall, escape_pocket_lid all on). Out: 1907 (3x1 on 2df86667), probe 1922, race 1923 (1x14 on 4e8f6840; cancel if 1922 breaks on compile). Counts in the journal's last entry; read drownings after a pocket lid first.
 - Stronghold: 1912 queued (jungle, corridor tunnel).
+
+## HANDOFF Dec 20, 11:01 PM
+- Next free 8 jobs: run-request ci.yml issue-reserve-search-descent --priority merge-ci (head 5745eb59, off main 8b90ff2b). On green: verified.txt line, READY line, gh pr create with the drafted body (agents/lead/pr-issue-reserve-search-descent.md), merge. The switch stays 0 on main.
+- Out: 1907, 1912, 1922, 1923.

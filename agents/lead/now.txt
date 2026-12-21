@@ -1,1 +1,1 @@
-10:51 PM Dec 20: pocket-lid probe green; rods copy 4e8f6840 with it on, probe 1922 and 14-bot race 1923 out. Also out: 1907, 1912.
+11:01 PM Dec 20: 4 runs in flight (1907, 1912, 1922, 1923). PR body drafted for the search-descent switch; its CI waits for 8 free jobs under my bound.

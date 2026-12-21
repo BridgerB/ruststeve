@@ -1120,3 +1120,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Rods copy issue-cast-first-food-on 4e8f6840 = 2df86667 + 87f8c199, escape_pocket_lid = true (the same both-sides conflicts at the portal_food anchor; both kept; fmt clean). 1907 was in progress on 2df86667 before the push (checked).
 - Probe 1922 on the copy; race 1923: 1 lane x 14 bots from spawn, cap 60000 (1 job). Cancel 1923 if 1922 breaks on compile.
 - To count in 1923: "escape: pocket lid dug" and what follows each within 400 ticks (a rise, a bank reached, or a death by drowning: the risk of this switch), endings "NoProgress … escape" (1892: 2 of 14), "cast: a wall that takes water", "cast failed: Exposed".
+
+## Dec 20, 11:01 PM: hourly nudge: four of my runs are in flight (1907, 1912, 1922, 1923; 6 jobs). PR body drafted for issue-reserve-search-descent 5745eb59
+- The branch is off main 8b90ff2b already (3 files, +63). Its evidence is in (1881, 1886). agents/lead/pr-issue-reserve-search-descent.md written. CI (8 jobs) not asked yet: 6 held + 8 is over the 13 bound with the sprint on the board's clock; ask when 1907 or 1922 ends.
