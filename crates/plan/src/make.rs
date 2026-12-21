@@ -322,6 +322,9 @@ pub struct Survival {
     /// wall-clears: a wall trap ends once the eyes are out of the block, dry land or not.
     #[serde(default)]
     pub escape_wall_clears: bool,
+    /// stand-cell: the tool reserve's table is placed round `path::stand_cell`, soul sand a floor.
+    #[serde(default)]
+    pub place_stand_cell: bool,
     /// Pieces of meat (raw that cooks, or safe to eat) the race holds before it goes down, hunted
     /// on the stocking clock and then cooked (overworld-leg wall 4). 0: the reserve in points.
     #[serde(default)]
@@ -607,6 +610,7 @@ impl Default for Survival {
             cast_dry_wall: false,
             escape_pocket_lid: false,
             escape_wall_clears: false,
+            place_stand_cell: false,
             meat_stock: 0,
             kit_ingots: 0,
             kit_shields: 0,
@@ -723,6 +727,7 @@ pub struct SurvivalRules {
     pub cast_dry_wall: bool,
     pub escape_pocket_lid: bool,
     pub escape_wall_clears: bool,
+    pub place_stand_cell: bool,
     pub meat_stock: i32,
     pub kit_ingots: i32,
     pub kit_shields: i32,
@@ -1050,6 +1055,7 @@ impl Table {
                 cast_dry_wall: g.survival.cast_dry_wall,
                 escape_pocket_lid: g.survival.escape_pocket_lid,
                 escape_wall_clears: g.survival.escape_wall_clears,
+                place_stand_cell: g.survival.place_stand_cell,
                 meat_stock: g.survival.meat_stock,
                 kit_ingots: g.survival.kit_ingots,
                 kit_shields: g.survival.kit_shields,

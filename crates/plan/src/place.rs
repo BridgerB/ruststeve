@@ -60,6 +60,10 @@ pub struct Place {
     /// pickaxe cache (issue 81). No wall is dug for room then.
     #[serde(default)]
     pub headroom: bool,
+    /// stand-cell: the cells round the body are counted from `path::stand_cell` (the cell over
+    /// soul sand the feet rest in), and soul sand is a floor (`floor_for`). Off: `feet_cell`.
+    #[serde(default)]
+    pub stand: bool,
 }
 
 /// Wall cells dug to make room before the task fails `NoRoom`.
@@ -130,6 +134,17 @@ fn full(k: Option<BlockKind>) -> bool {
     k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
 }
 
+/// stand-cell: a block a placed block rests on, and a wall dug for its room: a full block, or,
+/// when asked, soul sand (a box 0.875 high, so not `full`). Race 50762252670 lane 0 stood in its
+/// tunnel through a soul sand valley at (-521, 41.9, -40) with no pickaxe, 45 cobblestone, 3
+/// sticks and a table: the feet floored into the soul sand's own cell, no cell round it was a
+/// floor or a wall, and the table's place failed `NoRoom` 16 times in two rounds; it cut the
+/// fortress's bricks by hand, 600 ticks a stair, for the last 13,000 ticks.
+#[must_use]
+pub fn floor_for(k: Option<BlockKind>, stand: bool) -> bool {
+    full(k) || (stand && k == Some(BlockKind::SoulSand))
+}
+
 impl Place {
     pub fn new(block: BlockKind, tick: u64) -> Option<Self> {
         let item = block.info().and_then(|i| ItemKind::from_name(i.name))?;
@@ -144,7 +159,24 @@ impl Place {
             falling_digs: 0,
             only: None,
             headroom: false,
+            stand: false,
         })
+    }
+
+    /// stand-cell: asked for by the planner (`[survival] place_stand_cell`).
+    #[must_use]
+    pub fn on_stand(mut self, on: bool) -> Self {
+        self.stand = on;
+        self
+    }
+
+    /// The body's cell for the cells round it.
+    fn feet(&self, w: &World, pos: [f64; 3]) -> Cell {
+        if self.stand {
+            crate::path::stand_cell(w, pos)
+        } else {
+            crate::path::feet_cell(pos)
+        }
     }
 
     /// Issue 85c: `item` used on the floor under `cell` puts `block` there (a water bucket's
@@ -161,6 +193,7 @@ impl Place {
             falling_digs: 0,
             only: Some(cell),
             headroom: false,
+            stand: false,
         }
     }
 
@@ -181,7 +214,7 @@ impl Place {
     /// has a full block under it and is not one the body's box is in.
     fn choose(&self, w: &World) -> Option<Cell> {
         let body = w.body?;
-        let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+        let (fx, fy, fz) = self.feet(w, body.pos);
         let b = physics::aabb(body.pos);
         let in_body = |(x, y, z): Cell| {
             let c = [
@@ -213,7 +246,7 @@ impl Place {
         .find(|c| {
             !self.tried.contains(c)
                 && (empty(kind(w, *c)) || one_snow_layer(w, *c))
-                && full(kind(w, (c.0, c.1 - 1, c.2)))
+                && floor_for(kind(w, (c.0, c.1 - 1, c.2)), self.stand)
                 && !kind(w, (c.0, c.1 - 1, c.2)).is_some_and(|k| OPENS.contains(&k))
                 && !in_body(*c)
                 && (!self.headroom || !full(kind(w, (c.0, c.1 + 1, c.2))))
@@ -228,13 +261,13 @@ impl Place {
             return None;
         }
         let body = w.body?;
-        let (fx, fy, fz) = crate::path::feet_cell(body.pos);
+        let (fx, fy, fz) = self.feet(w, body.pos);
         [(1, 0), (-1, 0), (0, 1), (0, -1)]
             .into_iter()
             .map(|(dx, dz)| (fx + dx, fy, fz + dz))
             .find(|c| {
-                full(kind(w, *c))
-                    && full(kind(w, (c.0, c.1 - 1, c.2)))
+                floor_for(kind(w, *c), self.stand)
+                    && floor_for(kind(w, (c.0, c.1 - 1, c.2)), self.stand)
                     // Wall 18: never a portal's frame dug for a table's room (race 47428491729
                     // lane 0 stood in its portal and its place ran 4,700 ticks on the frame).
                     && !(TAKEN_BACK.contains(&self.block) && by_portal(w, *c))

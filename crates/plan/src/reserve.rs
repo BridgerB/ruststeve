@@ -241,9 +241,9 @@ impl Plan {
                 Some(crate::make::Act::Craft(r)) => {
                     Some(Task::Craft(crate::craft::Craft::new(r, tick)))
                 }
-                Some(crate::make::Act::Place(b)) => {
-                    crate::place::Place::new(b, tick).map(Task::Place)
-                }
+                Some(crate::make::Act::Place(b)) => crate::place::Place::new(b, tick)
+                    .map(|p| p.on_stand(table.survival.place_stand_cell))
+                    .map(Task::Place),
                 Some(_) | None => None,
             },
             crate::make::Choice::Done | crate::make::Choice::Stuck => None,
