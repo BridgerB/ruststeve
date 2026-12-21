@@ -923,3 +923,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 9:07 PM
 - Rods: 1871 read (JOURNAL). Lone bots cannot judge cast_food (they hold food); 1892 (14 bots, 1 lane, copy 32f5311c) is its test. New reads: surface cast "Exposed" at the first water pour (6 of 7 casts at the spawn's lava pool on seed fresh-133717247670192304): why probe 1898 out. And: 1871 lane 0 lit its portal at 69,300 and left for the nether kit's wood (never entered): read the nether-kit rows' gate after a lit portal.
 - Out: 1881, 1886 (stronghold copy), 1892 (rods crowd), 1895 (pearls why), 1898 (cast why).
+
+## HANDOFF Dec 20, 9:19 PM
+- Rods, the surface cast: 1898 read (no lava in view 20 ticks before Exposed; both buckets poured inside those ticks). 1900 out (why at 20,720 and 20,760). Then read cast.rs exposed() / footprint / cast_cells and the ledger of race 50715672268 lane 2 from 20,235 to 20,720 (ops in order).
+- Out: 1881, 1886 (stronghold copy), 1892 (rods crowd), 1900 (probe).
