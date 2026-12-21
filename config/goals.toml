@@ -534,6 +534,12 @@ cast_dry_wall = true
 # off refused in turn for 11,400 ticks, NoProgress in escape. Off: as before, a lid that holds
 # water back is never dug.
 escape_pocket_lid = true
+# A wall trap (the eyes in a full block) was held, like a water trap, until dry land had been
+# stood on for 6 ticks. On: it ends the tick the eyes are out. Race 50738531703 b03 stood on a
+# ladder at (95, 16, -35) with gravel beside it (probe 50747835610: air at the eyes, a ladder
+# under the feet, so never dry land): "escape-wall" 20 times over 22,700 ticks with nothing to
+# dig, NoProgress in escape.
+escape_wall_clears = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
@@ -1395,6 +1401,12 @@ climb_margin = 36
 # A stone pickaxe's uses (131): a cast digs up to 131 times (spare_pickaxes above);
 # race 49131515250's cast-first bots held 149 to 383 uses at y -54 against the climb's 390.
 cast_digs = 131
+# The same for the stronghold search (arrived at the fix, or a room known): it ends at the portal,
+# not back on the surface, so the climb reserve holds only under this many uses. Race 50708597840
+# (jungle): one bot at y 10 with 180 uses against 198 "to climb to y 64" had every stairs leg held
+# back for 5,000 ticks and climbed out; one at y -39 was held with 339 against 345. The number to
+# try is cast_digs' own, a stone pickaxe's 131. 0: off.
+search_digs = 0
 # <<< G4
 
 # >>> eyes (Q3, issue 19c, docs/problems/eyes-throw.md): the eyes of ender, crafted in the 2x2 grid

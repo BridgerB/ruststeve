@@ -3545,7 +3545,20 @@ impl Plan {
             // >>> E2 (wall 11): lava under the lit end portal's cells is not at the door.
             && !end_portal::over_portal(w, body.pos);
         // <<< E2
+        self.traps.wall_clears = table.survival.escape_wall_clears;
+        let walls_cleared = self.traps.walls_cleared;
         let trap = self.traps.tick(w, body, door);
+        if self.traps.walls_cleared > walls_cleared {
+            self.note(
+                tick,
+                "escape: out of the wall, the trap let go".to_owned(),
+                format!(
+                    "the eyes are out of the block at {:?} with no dry land under the feet; {} in the run",
+                    path::feet_cell(body.pos),
+                    self.traps.walls_cleared
+                ),
+            );
+        }
         // Issue 71: in water too long without dry land is a trap however it swims.
         if self.traps.soaked == escape::SOAK_AFTER_TICKS {
             self.note(
