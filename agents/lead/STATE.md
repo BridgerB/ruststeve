@@ -1043,3 +1043,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main = 0b1159cc (#528 merged: cast_dry_wall off). Out: 1937, 1947, 1951, 1952 (5 jobs).
 - Free jobs: 8. Next candidates, in order: (1) after 1937: stronghold (b) "level follows the feet" on the copy, or tunnels' merge; (2) nether > fortress read from the iron_kit snapshot's bots (1943/1946: "no fortress in view" at the cap, deaths to piglins) - the rods leg's next wall after the cast.
 - (1:39 AM) 1957 out (rods copy from the iron_kit snapshot, 4x1, cap 72000): the rods leg past the portal. Out: 1937, 1947, 1951, 1952, 1957. 9 jobs.
+
+## HANDOFF Dec 21, 1:48 AM
+- Stronghold: 1937 read. New: wall breaks leave their drops (issue-stronghold-wall-no-collect bae31011, default as before; copy 327047f2 has it false). Out: probes 1961, 1962, race 1963 (jungle 3x1). In 1963 count: ticks from the first to the last wall break, "failed: Uncollected" on wall breaks (expect 0), walks, tunnels, how near (101, -38, -1581), passes. (b) "level follows the feet" still unwritten: 1937's one lane stayed at y -40 to -46 on its own, so no evidence for it yet.
+- Owed read: 1937 lane 0 (NoProgress idle at (-177, 56, -163) from the jungle snapshot) and lane 2 (cap 500 blocks short): the overland leg.
+- Out: 1947, 1951, 1952, 1957, 1961, 1962, 1963. 12 jobs.

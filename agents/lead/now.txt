@@ -1,1 +1,1 @@
-1:39 AM Dec 21: PR #528 merged (cast dry wall, off), main 0b1159cc. Racing: 1937 (stronghold), 1947/1951/1952 (crowd lanes for the surface-cast count).
+1:48 AM Dec 21: 1937 read: wall breaks waste ~5,400 ticks waiting for bricks a full pack can't take; fix on the copy 327047f2, probes 1961/1962 and race 1963 out. Also out: 1947, 1951, 1952, 1957.
