@@ -966,3 +966,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1892 read (journal). Rods next: why probe 1916 (river stall of b04/b09 at (36, 57, -51)); on its view read escape.rs 1685-1760 (rise / jump rule) and Traps::tick's SWIM_PACE (lib.rs 3557, escape.rs 114): candidate is a progress bound on "swimming on" that counts distance gained, not speed. Unit test on a hand-built river, off by default.
 - cast_food: fires, gains nothing in a 14-bot crowd (0 of 6 looks); lone bots +56/+96 (2 of 2). No verdict; next evidence is 1907's 3 lone bots (the copy has it on).
 - Out: 1907 (rods, dry wall), 1912 (jungle, corridor tunnel), 1916.
+
+## HANDOFF Dec 20, 10:38 PM
+- Rods: river stall cause read (1916: air pocket under a river, own lid). Fix issue-escape-pocket-lid 87f8c199 (off), probe 1918 out. On green: merge into issue-cast-first-food-on (2df86667) with escape_pocket_lid = true (expect the same both-sides conflicts in goals.toml and make.rs at the portal_food anchor: resolve-both.ts, then flip the switch), probe, and after 1907 is read a 1 lane x 14 bots from-spawn race cap 60000 (6 jobs? check: 1892 held 1 job as 1x14) on seed fresh-133717247670192304.
+- Out: 1907 (rods 3x1, dry wall), 1912 (jungle, corridor tunnel), 1918.
+- Branches off main waiting on race evidence: cast-dry-wall c27b66fe, stronghold-corridor-tunnel 291a8e59, escape-pocket-lid 87f8c199, reserve-search-descent 5745eb59 (evidence in: 1881, 0 climbs after arrival in 3 lanes vs 5 of 15 before; candidate for CI + PR as an off switch), reserve-full-pack fb5f8117 (fired 4 times across 1857/1886, made a pickaxe each time it dropped).
