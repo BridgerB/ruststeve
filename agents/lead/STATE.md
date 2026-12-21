@@ -1467,3 +1467,13 @@ THE LEG: spawner > rods_7.
 ## HANDOFF Dec 21, 2:45 PM (addendum to 2:32 PM, which stands)
 - Probe 1 final read (journal 2:45 PM): 1 of 8 to the Nether, 0 food; rs-l00-b00 lost in the row's walk at health 6. To build with the furnace step: the row does not walk out hurt (a health floor from config, eat/heal first).
 - At 2:40 PM the six pair requests were still queued with 4 runners free and 8 of my 14 jobs held; probe 2183 (run 50903760468, head 8b0358f1) in progress. If the pair has not started by the next turn, write it in ask.txt (the scheduler's limit for lead may still read 12).
+
+## HANDOFF Dec 21, 2:50 PM (the food gate; newest; 2:32 PM's pair details stand)
+- HOLD: do NOT push to issue-food-gate or issue-food-gate-on until 2186, 2187, 2188, 2189, 2190 have all started (check run-board): a queued race takes the branch head at dispatch; the ON arm is 96d05b4e, the OFF arm da1b8119. Verify each run's head_sha when it starts (`gh api repos/BridgerB/ruststeve/actions/runs/<id> --jq .head_sha`).
+- Running: pair ON 2185 = run 50904511014 (lane 3 world). Probe 2 = run 50898735777. iron_kit OFF baseline 2173 = run 50897572485, 2174 = run 50897596509.
+- Next build, on a NEW branch issue-food-gate-next (off issue-food-gate; push that, not the pair's branches):
+  1. Over with raw meat held: cook first (Flow::Cook) for an allowance past the clock: a row field `cook_ticks` (32 pieces x a furnace's 200 ticks = 6,400), note "portal gate: food cooked" at its end. Probe 2's b05 left with 24 cooked + 8 raw.
+  2. The row does not walk out hurt (probe 1's b00 shot at health 6 in the row's walk): a health floor from config (see what `eat::eat_to_heal` / heal rules give), eat first.
+  3. Raw meat into a furnace whenever one burns (director 2:10 PM): travel.cook_due / cook_held (lib.rs ~8119, 2411).
+  4. The bow kit stays open while the row holds `readied` false (b05 was making arrows at 36,000 after the row): check clean_flow's cast_first branch order: bow_kit_close runs only at "cast first: no second stocking". Decide whether that is wanted (it was closed on purpose on the lean route).
+- Reads owed: run 50904511014's evidence (new look, night wait: have they fired?), probe 2's final report, the baseline.
