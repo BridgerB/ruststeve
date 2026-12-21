@@ -937,3 +937,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1881 read (0 of 3; search_digs works: keep it in the stronghold set; sidestep never fired: drop search_sidestep and issue-stronghold-left-kept from the set). Next stronghold step is the room after the level: why probe 1904 (1881 lane 1 at 59,880). On its result read stronghold.rs's corridor walk ("none of the nearest 3 with a route") and the wall-break rule ("stone bricks in reach, the tunnel at its end"): candidates are (a) a break only where air is seen behind or the brick is on the search's line, not every brick in reach; (b) the corridor walk trying more than the nearest 3 or digging one block to join a standing cell. Compare with the passes 1817 lane 0 and 1855 lane 1 first.
 - Rods: probe 1903 (issue-cast-dry-wall c27b66fe) out; steps on green are in the 9:34 PM handoff.
 - Out: 1886, 1892, 1903, 1904. About 6 jobs held.
+
+## HANDOFF Dec 20, 9:34 PM
+- 1881's message came after its read (journalled 9:4x PM). Code read done for the room step: see the journal's last entry (marks before routes; breaks not aimed). Write the change after 1904's view: branch issue-stronghold-break-toward off main (needs the copy's corridor code: check what of corridor_walk is on main first; if it is copy-only, branch off the copy's parent branch that carries it).
+- Out: 1886, 1892, 1903, 1904.
