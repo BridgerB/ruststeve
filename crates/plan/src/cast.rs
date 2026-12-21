@@ -805,6 +805,34 @@ impl Cast {
         )
     }
 
+    /// Where the cast stands, for the watchdog's note: the op in hand, the work on it and its
+    /// tries. Race 50753790137 b01: a surface cast stood 1,200 ticks at (16, 60, 1) with the
+    /// water bucket in hand, 4 obsidian made, and "cast stalled" said nothing of the op.
+    pub fn stood_text(&self) -> String {
+        let work = match &self.work {
+            Work::Idle => "idle",
+            Work::Walk(_) => "walk",
+            Work::Dig(_) => "dig",
+            Work::Placed { .. } => "placed",
+            Work::Aim { .. } => "aim",
+            Work::Sent { .. } => "sent",
+            Work::Refill(_) => "refill",
+            Work::Tunnel(_) => "tunnel",
+            Work::ToStation(_) => "to station",
+            Work::WayDig(_) => "way dig",
+        };
+        format!(
+            "{} ops done, at {}; work {work}, try {}; {}; {}",
+            self.done_ops,
+            self.op
+                .and_then(|i| self.plan.get(i))
+                .map_or_else(|| "no op".to_owned(), crate::build::op_text),
+            self.tries,
+            self.tries_text(),
+            self.refill_text()
+        )
+    }
+
     pub fn tries_text(&self) -> String {
         if self.op_trail.is_empty() {
             "no failed try".to_owned()
