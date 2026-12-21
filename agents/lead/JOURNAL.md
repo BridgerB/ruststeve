@@ -1480,7 +1480,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 21, 5:35 AM: the count over 50727130086's 19 fortress arrivals: the snapshot bot is the poorest; no nether-kit sticks build
 - tools/fortress-arrival.ts (held at "stage fortress" from the item lines). 19 of 84 reached a fortress; 6 a spawner (l02-b02, l02-b10, l05-b01, l05-b03, l05-b11, l05-b13).
-- Pickaxes held at arrival: 1 in 7 bots, 3 to 6 in 12. Sticks under 2 AND planks under 1: none but... b07 holds 0 sticks and 1 plank (no pickaxe makeable); l04-b09 1 stick, 0 planks, 7 logs (makeable); every other holds 2 sticks' worth or more. Food: b07 4, l00-b08 9, the rest 14 to 20.
+- Pickaxes held at arrival: 1 in 7 bots, 3 to 6 in 12. Wood: b07 holds 0 sticks and 1 plank (no pickaxe makeable); l04-b09 1 stick, 0 planks, 7 logs (makeable); every other holds 2 sticks' worth or more. Food: b07 4, l00-b08 9, the rest 14 to 20.
 - So "stone and no wood at the fortress" is 1 of 19, and it is the one the gym's snapshot was cut from. The nether-kit sticks are not built: the count does not carry it. The raised floors verdict stands as flat on this snapshot and unjudged on a typical arrival.
 - Asked the manager (ask.txt) for a second fortress snapshot from a typical arrival.
 - What the 13 arrivals with no spawner show instead is unread: their ends are the leg's real causes (pickaxes broken after arrival 0 to 6 each). That reading is the fortress leg's next step, starting with l04-b07 (4 pickaxes, food 20, 69,600 ticks at the fortress, no spawner) and l05-b06 (34,700 ticks).
