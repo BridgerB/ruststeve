@@ -1709,3 +1709,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 3:40 PM Dec 21: ON race 1 (run 50904511014) interim: the gate met its 32 in 2 of 2 bots that reached the kit (11,080 and 5,778 ticks; 6 and 35 pieces at the kit); the night wait and the look toward covers have no note yet. tools/food-pair.ts written for the pair's counts.
 - 3:36 PM Dec 21: probe 2193 (run 50914271511) success on issue-food-gate-next db8fd0ca. OFF 2188 started as run 50915732089 on da1b8119.
 - 3:37 PM Dec 21: issue-food-gate-next 34018441 adds docs/problems/portal-gate.md; the bow kit is left open during the food row (written there).
+- 3:46 PM Dec 21: ON arm interim over three worlds: the food row met 32 in 6 of 6 ended rows (3,560 to 11,080 ticks); first ON entrant holds 33 food. on2 l01 is stuck in a ladder climb loop of the water search's explore (not the gate).
