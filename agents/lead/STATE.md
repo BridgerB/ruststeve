@@ -1162,3 +1162,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 2003 read (fine). The copy-vs-main first-cast question is closed as chance + ~9,000 ticks of order (JOURNAL 4:47 and 4:50 AM); reopen only on a third bad race.
 - Out: races 1994, 2000, 2004; probes 2008 (fortress branch), 2014, 2015. 10 jobs held.
 - Waiting for 5 or fewer held: CI for issue-cast-stall-says-where 70a705a1 (after 2014 green) and issue-stronghold-wall-no-collect bae31011.
+
+## HANDOFF Dec 21, 4:53 AM
+- 2008 green. Fortress pair: OFF = gym run 50770876459 (main, 0 of 4, read). ON = race 2016 on issue-fortress-raised-floors-on 6ec13edb, snapshot race-50727130086/snapshot-fortress-50727130086-race-50727130086-lane-3.tar.zst seed fresh-137458625616272612 4x1 cap 24000 minutes 40. If the note fires: a second 4 ON and a second 4 OFF on main (same inputs) for 8 an arm; then fortress-search.md wall 38, CI, PR.
+- Out: races 1994, 2000, 2004, 2016; probes 2014, 2015. 13 jobs held: ask nothing.
