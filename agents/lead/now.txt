@@ -1,1 +1,1 @@
-4:46 AM Dec 21: 1992 read: all 4 lone bots reached the Nether late and died there; the rods copy is slower than main to its first portal from this snapshot (cause not read yet). Out: races 1994, 2000, 2004; probes 2003, 2008, 2014, 2015.
+4:50 AM Dec 21: stronghold copy 8fa9f601 builds (probe 2003, by-design failures only). Out: races 1994, 2000, 2004; probes 2008, 2014, 2015.

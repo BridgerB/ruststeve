@@ -1157,3 +1157,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 4:47 AM
 - The copy-vs-main first-cast question is half read (JOURNAL 4:47 AM): no switch named; the lava search's straight tunnel heading is the large term. Next on it: find where "tunnel (no exposed None in sight, at its depth)" picks its heading (grep "at its depth" in crates/plan/src), and list the first heading of each late bot in 1957 / 1992 and of main's in 1943 / 1946.
 - Out: races 1994, 2000, 2004; probes 2003, 2008, 2014, 2015. 11 jobs held.
+
+## HANDOFF Dec 21, 4:50 AM
+- 2003 read (fine). The copy-vs-main first-cast question is closed as chance + ~9,000 ticks of order (JOURNAL 4:47 and 4:50 AM); reopen only on a third bad race.
+- Out: races 1994, 2000, 2004; probes 2008 (fortress branch), 2014, 2015. 10 jobs held.
+- Waiting for 5 or fewer held: CI for issue-cast-stall-says-where 70a705a1 (after 2014 green) and issue-stronghold-wall-no-collect bae31011.
