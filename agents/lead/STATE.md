@@ -1369,3 +1369,17 @@ D. FLAT or worse → delete (after the two ON PRs; code and switch):
 - night_push if the gym row says flat.
 
 E. Then the three zeros in the director's order: spawner > rods_7 (read 6 gym lanes locally: one cause, one fix), forest > pearls_6, portal_room > armed (0 of 48 real, 1 of 1 practice: what differs; 2043's two bots both ended at the cap in "end kit": start there).
+
+## HANDOFF Dec 21, 9:23 AM box clock (after the director's 9:45 AM entry: ONE leg, spawner > rods_7)
+PARKED, one line each (do not work these today):
+- issue-switches-on 97f58cdd: five proven switches on in config; probe 2087 out; needs its failing tests fixed, CI, PR.
+- issue-stronghold-set-on e3fcc3c7: the stronghold copy made mergeable (doors off, tools_tries 2); probe 2088 out; needs CI, PR.
+- issue-stronghold-practice-on ee6d08e5 (copy, doors on): race 2067 running on jungle; read after this leg.
+- issue-cast-first-food-on 17842740 (rods copy): retire (cast-first is worse than main at the first cast); its good parts are separate branches.
+- issue-eyes-throw-climb dcf538ce (probe 2081), issue-escape-pocket-lid ce90ca29 (probe 2082), issue-stronghold-doors 1f97eda6, issue-fortress-blaze-cue b0378eeb: built, off, unraced.
+- The full inventory with evidence: HANDOFF Dec 21, 9:20 AM above.
+THE LEG: spawner > rods_7.
+- Table done (journal, this time): fed 4 of 6 against real 0 of 8. Causes in order: arrival at health 15 with no shield beside a blaze (real A: dead in 160 ticks); food (3 beef against 32: no healing, rest to no-progress); the fight on the open deck. Shields are not the difference.
+- Design (director): a walled 1x2 cell with a roof beside the spawner, one opening at head height toward it; hit through it, shield up between swings, eat inside, rods through the opening or one step out with no blaze in sight; a pure chooser; notes for cell built, hit, rod taken, step out. Prior nook (issue-built-post) failed: 0 swings from a cell on the deck's edge, and it could not begin under the defend row. Answers: built before the fight from the tunnel's end, beside the spawner block (blazes appear within 4 of it), the defend row does not pull the bot out.
+- NEXT: `git show origin/issue-built-post:crates/plan/src/post.rs`, cover::nook_block, defend's Stance::Fight entry and the spawner task (lib.rs ~5663 spawner_task; "fight post" in defend.rs); write `crates/plan/src/cell.rs` + config switch (off), unit tests, probe, then a 1-bot firing run on real B's snapshot (find its name in /workspace/scratch/rods/b/report-50565980035.toml: re-download with `gh release download race-50565980035 -R BridgerB/ruststeve -p 'report-*'`), cap 6000. Then the proof: 3 worlds, 4 lanes of 1, on against off (the gym's main rows are OFF). Bar: 4 of 12 with 7 rods, then ON in main.
+- Tools: /workspace/tools/arrival-table.ts <lanes dir>, blaze-fight.ts, spawner-fights.ts.

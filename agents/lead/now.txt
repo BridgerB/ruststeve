@@ -1,1 +1,1 @@
-9:20 AM Dec 21: on the director's order: inventory written (STATE), two switch-on branches built (issue-switches-on, issue-stronghold-set-on), full-test probes 2087 and 2088 out; CI and merges next, before the 1 PM sprint.
+9:23 AM (box clock) Dec 21: on the director's 9:45 entry: only spawner > rods_7 now. Copies parked. Difference table done (fed 4 of 6 against real 0 of 8: arrival health, food, open-deck fight). Next: build the walled cell beside the spawner.

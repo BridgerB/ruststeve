@@ -1662,3 +1662,27 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - A slip caught before the push: the dry wall's config comment first named run ids I had not looked up. Replaced with the ids in the journal (50732709960, 50738531703, 50829793889, 50752387397, 50755772238).
 - look_line: my own count is flat (pearls a bot 1.0 on against 1.0 off, 8 bots against 6). It is on in the branch because the director's entry names it; the config comment says flat and that a flat gym row deletes it.
 - Then: each probe's failures fixed, CI on each head (8 jobs; one at a time under 13 with 2067's 4 lanes), PR, merge. The switches PR first (small, safe), the stronghold set second.
+
+## Dec 21, 9:23 AM by this box's clock (the manager's message is stamped 9:45 AM): the director's 9:45 entry read: one leg, spawner > rods_7. The copies parked; the difference table
+- Stopped: stronghold, pearls, overland. The two switch-on branches (issue-switches-on 97f58cdd, issue-stronghold-set-on e3fcc3c7) are parked with their probes out; nothing merged. Race 2067 (jungle, doors) is left to finish since no rods race is ready to take its four runners; it is read only after this leg.
+- (1) The table (tools/arrival-table.ts over each race's ledgers). Fed start, race 1426 (50514437307), 4 of 6 with 7 rods; real arrivals, gym races 50547937556 (badlands snapshot of race 50531893019 lane 2) and 50565980035 (fresh-142151121364923274), 0 of 8:
+
+| | fed (6 bots) | real A, badlands (4) | real B, fresh-1421 (4) |
+|---|---|---|---|
+| health / food at the start | 20 / 14 | 15 / 12 | 20 / 20 |
+| shield | 1 | none | 2 |
+| armour | none | none | none |
+| sword | stone | stone | stone |
+| food held | 32 cooked beef (4 bots), none (2) | none | 3 cooked beef |
+| blocks held | 431 | 690 | 532 |
+| nearest blaze at the first tick | 1 to 8 blocks | 2 to 4 | 7 to 8 |
+| blazes seen in 600 ticks | 2 to 7 | 2 to 3 | 5 to 6 |
+| health at 600 | 20, 19, 20, 12, 20, 13 | dead by 160 (3), 5 (1) | 14.9, 19, 16.7, 20 |
+| blows on blazes, whole run | 59, 21, 98, 58, 64, 73 | 4, 5, 4, 1 | 33, 4, 16, 27 |
+| rods | 7, 2, 3, 7, 7, 7 | 0 | 2, 0, 0, 1 |
+| ending | 4 pass, 1 fireball at 3,300 (an unfed one), 1 cap | blaze at 120 to 160 (3), idle to no-progress at health 5 with no food (1) | burned at 2,000 and 3,280; idle to no-progress at health 4.3 (2) |
+
+- What differs, in the order it kills: (a) real A wakes at health 15 with no shield and a blaze 2 to 4 blocks off: three are dead inside 160 ticks, before any design could act: that snapshot measures the arrival, not the fight. (b) Food: the fed bots that passed held 32 beef; real B's 3 beef are gone by 2,440 and from then the bot "rest (health 4.3 under 18; out of sight of 7 shooters)" every 20 ticks to no-progress: it cannot heal, so it never fights again. The unfed fed-start bots: one dead at 3,300, one passed. (c) Shields are not it: real B holds two and lands 4 to 33 blows against 58 to 98. (d) In every arm the fight is on the open deck: "fight post refused" 21 to 111 times a bot.
+- (2) Tried before, one line each as asked: the built nook (issue-built-post; firing runs 50460674944 and 50465009195): a pocket with one side open went up on the deck and the bot took no hit for 4,000 ticks but swung 0 times, because the blazes hover out of reach of a cell on the deck and nothing brought them to it; in runs 50467543869 and 50482740045 it never began, because it started only from the spawner task with the feet on the deck and the defend row held every tick. The heal pocket (race 50480366474): alive longer, fewer blows (46 against 101), dropped.
+- What this version must answer from that: the cell goes up before the fight is joined (from the tunnel's end, under cover, not from the deck under fire); it stands within sword reach of where blazes appear (a spawner makes them within 4 blocks of itself on its own level: the cell is beside the spawner block, not on the deck's edge), so they are in reach without being called; the defend row does not take the bot out of it (inside the cell the only fight is the swing through the opening); it eats inside, and it does not begin without food to heal with.
+- Next: read plan::post / cover::nook_block on issue-built-post and the defend row's entry, then write the cell as its own task with a pure cell chooser, unit tests, a probe, a 1-bot firing run on real B's snapshot.
