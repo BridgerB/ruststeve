@@ -8157,8 +8157,14 @@ impl Plan {
                 // the furnace just used, before it is eaten raw. Race 46226837408 lane 1 b11
                 // smelted iron four times at (-110, 13, 123) holding 2 raw mutton and ate both
                 // raw (2 food points each, cooked 6), then went into the Nether with none.
+                // With the portal gate on (config/route.toml portal_gate) and its food not yet
+                // held, a cook's own end goes on to the next raw meat too (a second kind, or
+                // what the fuel then held did not reach): a done cook leaves less raw meat held
+                // each time, so the chain ends.
+                let gate_chain = self.portal_gate && !self.gate.ended;
                 if let Task::Smelt(sm) = done
-                    && shield::cook_after(sm.result, &held(w)).is_some()
+                    && (shield::cook_after(sm.result, &held(w)).is_some()
+                        || (gate_chain && shield::cook_choice(&held(w)).is_some()))
                 {
                     self.travel.side_cooks += 1;
                     // Begun at the next choice, once the batch's window is shut: begun in the
