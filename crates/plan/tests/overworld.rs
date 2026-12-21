@@ -288,6 +288,30 @@ fn the_portal_food_look_is_bounded() {
     assert!(!portal_food_look(true, 0, 6000, true), "readied");
 }
 
+/// cast-food (sprint 50622495641: 24 of 48 bots took cast first with 0 food points): cast first
+/// looks for animals only when asked, under the floor, on the clock, while the look's walks go
+/// somewhere, and never with dusk near.
+#[test]
+fn cast_first_looks_for_food_only_when_asked() {
+    use plan::cast_food_look;
+    assert!(!cast_food_look(0, 0, 0, 6000, false, false), "off");
+    assert!(cast_food_look(36, 0, 0, 6000, false, false));
+    assert!(cast_food_look(36, 35, 5999, 6000, false, false));
+    assert!(
+        !cast_food_look(36, 36, 0, 6000, false, false),
+        "the floor held"
+    );
+    assert!(
+        !cast_food_look(36, 0, 6000, 6000, false, false),
+        "the clock"
+    );
+    assert!(
+        !cast_food_look(36, 0, 0, 6000, true, false),
+        "the look over"
+    );
+    assert!(!cast_food_look(36, 0, 0, 6000, false, true), "dusk near");
+}
+
 /// Wall 27 of fortress-search (#215: race 47924750683's rs-l04-b08 "stocked again" with 0 pieces
 /// at night, then went down and into the Nether with nothing): short of half the stock at dusk,
 /// the night is waited out, that night only; with the stock half held, or by day, not.

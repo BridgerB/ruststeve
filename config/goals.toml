@@ -507,6 +507,13 @@ kit_iron_pickaxe = 1
 # the bots of race 45204423376 stood at their portals with 21 to 30, two of them hunting at y -53
 # for 24,000 ticks at 24 and 21. 36 since the reserve is 48: the trip down eats two to four pieces.
 portal_food = 36
+# Cast first (config/route.toml) goes down from where the kit was made with no second stocking.
+# Under this much food (held, or raw that cooks) it first climbs under the open sky and looks for
+# animals for provision_ticks at most, never near dusk, then cooks. Sprint 50622495641: 48 bots
+# took cast first, 24 with 0 food points; 32 entered the Nether, 29 under portal_food and 15 with
+# none; 5 ended resting in a fortress at 1 to 8 health with nothing to eat. The number to try is
+# portal_food's own (36). 0: off.
+cast_food = 0
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

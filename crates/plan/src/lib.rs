@@ -1281,6 +1281,9 @@ pub struct Plan {
     pub portal_food_since: Option<u64>,
     #[serde(default)]
     pub portal_food_noted: bool,
+    /// cast-food: the cast-first food look wrote its note (it ran this run).
+    #[serde(default)]
+    pub cast_food_noted: bool,
     /// Meals eaten and hunts that ended in a kill (issue 12c); an eat or hunt row is not
     /// chosen again before `always_retry_at` after it failed, and animals a hunt failed on are
     /// refused until then too.
@@ -1654,6 +1657,7 @@ impl Plan {
             descent_legs: 0,
             portal_food_since: None,
             portal_food_noted: false,
+            cast_food_noted: false,
             cook_tasks: 0,
             cook_over: false,
             home_cook: false,
@@ -6517,6 +6521,77 @@ impl Plan {
                     }
                     return Flow::Stock;
                 }
+                // >>> cast-food: cast first keeps a floor of food (`cast_food`, 0: off). Sprint
+                // 50622495641: 48 bots took this branch, 24 of them with 0 food points; 32 went
+                // into the Nether, 29 under `portal_food` and 15 with none, and 5 ended resting
+                // at 1 to 8 health in a fortress with nothing to eat (no healing under 18 food).
+                // Under the floor: up under the open sky, a look for animals on the stocking's
+                // clock (never near dusk), then the cook; then the descent as before.
+                if rules.cast_food > 0 {
+                    let coming = food + cooks_into(&counts, rules);
+                    let since = *self.provision_since.get_or_insert(tick);
+                    let spent = tick.saturating_sub(since);
+                    if !self.hunt_over && self.failed_in_row >= HUNT_WALK_FAILS {
+                        self.hunt_over = true;
+                    }
+                    let dusk = self.dusk_near(w, tick);
+                    if cast_food_look(
+                        rules.cast_food,
+                        coming,
+                        spent,
+                        rules.provision_ticks,
+                        self.hunt_over,
+                        dusk,
+                    ) {
+                        if !self.cast_food_noted {
+                            self.cast_food_noted = true;
+                            self.note(
+                                tick,
+                                "cast first: food before the descent".to_owned(),
+                                format!(
+                                    "{coming} of {} food points held or to cook at {:?}, under the open sky {}: animals first, {} ticks at most",
+                                    rules.cast_food,
+                                    w.body.map(|b| path::feet_cell(b.pos)),
+                                    world::stage::open_sky(w),
+                                    rules.provision_ticks
+                                ),
+                            );
+                        }
+                        let sheltered = self.night_shelter_held(w, tick);
+                        if !world::stage::open_sky(w) && self.hut_blocks == 0 && !sheltered {
+                            if let Some(t) = self.stairs_to_surface_for(
+                                w,
+                                "cast first: up under the open sky for food",
+                                tick,
+                            ) {
+                                return Flow::Task(Box::new(t));
+                            }
+                        } else {
+                            let why = format!(
+                                "cast first: {coming} of {} food points: look for animals",
+                                rules.cast_food
+                            );
+                            if let Some(t) = self.animal_look(w, tick, &why, food) {
+                                return Flow::Task(Box::new(t));
+                            }
+                        }
+                    }
+                    if self.cast_food_noted {
+                        if to_cook && !self.cook_over && raw > 0 {
+                            return Flow::Cook;
+                        }
+                        self.note(
+                            tick,
+                            "cast first: the food look is over".to_owned(),
+                            format!(
+                                "{food} food points and {raw} raw held of {} after {spent} ticks (look over {}, dusk near {dusk})",
+                                rules.cast_food, self.hunt_over
+                            ),
+                        );
+                    }
+                    self.provision_since = None;
+                }
+                // <<< cast-food
                 self.readied = true;
                 self.note(
                     tick,
@@ -10878,6 +10953,30 @@ pub fn hunt_may_cut(task: &Task) -> bool {
 /// walked 48-block legs away from its lit portal for the whole run).
 pub fn portal_food_look(readied: bool, spent: u64, clock: u64, open_sky: bool) -> bool {
     !readied && open_sky && spent < clock
+}
+
+/// Whether cast first looks for animals before its descent (`cast_food`, 0: never): while the
+/// food held and to cook is under the floor, on the stocking's clock, until the look's walks fail
+/// in a row, and never with dusk near.
+pub fn cast_food_look(
+    floor: i32,
+    coming: i32,
+    spent: u64,
+    clock: u64,
+    hunt_over: bool,
+    dusk: bool,
+) -> bool {
+    floor > 0 && coming < floor && spent < clock && !hunt_over && !dusk
+}
+
+/// The hunger points the raw food held cooks into (safe results only).
+pub fn cooks_into(counts: &make::Counts, rules: &make::SurvivalRules) -> i32 {
+    eat::raw_held(counts, rules)
+        .into_iter()
+        .filter_map(|(_, n, r)| {
+            data::generated::item_props::food_of(r.result).map(|f| i32::from(f.nutrition) * n)
+        })
+        .sum()
 }
 
 /// The hunger points a portal is entered with: `portal_food`, or the whole reserve when unset.
