@@ -1294,3 +1294,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 ## Dec 21, 2:20 AM: probe 1970 green (cast stall note d5588e24)
 - Run 50766728070: clippy and plan tests on issue-cast-stall-says-where d5588e24. A note only, so it goes to main with one CI on the head and no race: CI (8 jobs) when I hold 5 or fewer (11 now: 1957 3, 1963 3, 1976 3, 1974, 1975).
+
+## Dec 21, 2:30 AM: probe 1974 green (pocket lid's ice cap 08a8d579); two 14-bot lanes asked on the rods copy (1980, 1981)
+- Run 50768749846: clippy and plan tests on issue-escape-pocket-lid 08a8d579.
+- 1980 and 1981: rods copy ceef16a7 from spawn, 14 bots a lane, cap 60000. Asked ahead of the copy's own probe 1975 (queued in front of them): both merged branches are green and the copy's one conflict was in a test file. If 1975 shows a compile break, cancel 1980 and 1981 (`tools/run-mine cancel <id>`).
+- Count: "pocket lid dug … under one cell of ice" and the 400 ticks after (air, health, "lift lid", the ending); "cast stalled … stood:"; "cast: a wall that takes water" with the cast's end (3 of 8); "escape: out of the wall".
+- 12 jobs held (1957 3, 1963 3, 1976 3, 1975, 1980, 1981).
