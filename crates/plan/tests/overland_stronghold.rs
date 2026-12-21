@@ -913,6 +913,17 @@ fn the_search_digs_past_the_climb_reserve_only_when_asked() {
     assert!(!search_digs_on(false, 180, 131), "no search in hand");
 }
 
+/// Races 50764449059 lane 1 and 50772920874 lane 0: feet at y -46, the floor brick at y -47.
+#[test]
+fn a_floor_brick_is_no_wall_only_when_asked() {
+    use plan::stronghold::{StrongholdRules, wall_brick};
+    assert!(wall_brick(-46, -47, true), "as before: any brick");
+    assert!(!wall_brick(-46, -47, false), "the floor is passed over");
+    assert!(wall_brick(-46, -46, false), "a wall at the feet");
+    assert!(wall_brick(-46, -44, false), "and over the head");
+    assert!(StrongholdRules::default().wall_floors, "ships as before");
+}
+
 #[test]
 fn a_brick_is_left_once_the_wall_breaks_are_spent() {
     use plan::stronghold::wall_left;
