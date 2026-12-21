@@ -1,6 +1,6 @@
 # The stage gym's board
 
-Updated Dec 21, 9:07 AM Denver by hal's tracker (no model). 465 gym races read, 11 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
+Updated Dec 21, 9:13 AM Denver by hal's tracker (no model). 466 gym races read, 11 sent and not finished. Step success per leg, from each race's report-<run>.toml. "real": resumed from a real bot's stage snapshot on a world other than typecraft. "practice": a made-up kit on a fresh world (never evidence).
 
 | leg | start | passed/tries | step success | worlds | median ticks | top causes (bots; a bot to read) |
 |---|---|---|---|---|---|---|
@@ -37,5 +37,5 @@ Updated Dec 21, 9:07 AM Denver by hal's tracker (no model). 465 gym races read, 
 | island > crystals_5 | practice | 1/139 | 1% | 49 | 32400 | Bot stops at crystals_5: the cap in explore (55; rs-l00-b00 on fresh-894287646887047695, race 50425220955); Bot stops at crystals_5: the cap in stairs (30; rs-l01-b00 on fresh-988977105747116849, race 50440234484); Bot stops at crystals_5: the cap in dig (24; rs-l02-b00 on fresh-894287646887047695, race 50425220955) |
 | crystals_5 > crystals_1 | practice | 1/1 | 100% | 1 | 0 | - |
 | crystals_1 > crystals | practice | 1/1 | 100% | 1 | 0 | - |
-| crystals > dragon_dead | practice | 8/101 | 8% | 35 | 14180 | Bot stops at dragon_dead: killed by ender_dragon (43; rs-l01-b00 on fresh-455632667538364724, race 50421950060); Bot stops at dragon_dead: the cap in dragon (27; rs-l02-b00 on fresh-455632667538364724, race 50421950060); Bot stops at dragon_dead: killed by ender_dragon (indirectmagic) (8; rs-l00-b00 on fresh-345679193391264100, race 50471020264) |
+| crystals > dragon_dead | practice | 8/104 | 8% | 36 | 14180 | Bot stops at dragon_dead: killed by ender_dragon (45; rs-l01-b00 on fresh-455632667538364724, race 50421950060); Bot stops at dragon_dead: the cap in dragon (28; rs-l02-b00 on fresh-455632667538364724, race 50421950060); Bot stops at dragon_dead: killed by ender_dragon (indirectmagic) (8; rs-l00-b00 on fresh-345679193391264100, race 50471020264) |
 | dragon_dead > win | practice | 6/8 | 75% | 7 | 220 | Bot stops at win: killed by ender_dragon (fell.assist) (2; rs-l03-b00 on fresh-130753804883387959, race 50455057618) |
