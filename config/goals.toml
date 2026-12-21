@@ -1211,7 +1211,7 @@ nook_max = 24
 descent_stalls = 4
 # Stone bricks broken where the tunnel ends in reach of the wall (race 45689919380 lane 0 stood at
 # the wall at (1646, 29, -8) and turned away): four opens a corridor's side, then the spiral.
-wall_breaks = 24
+wall_breaks = 96
 # A wall break waits for the brick's drop like any dig. False: the drop is left lying. Race
 # 50751516723 lane 1 (pack full, 0 free slots) spent 5,400 ticks on its 24 breaks, 15 of them
 # "failed: Uncollected" after 300 to 320 ticks each; race 50719279084 lane 0 spent 6,940 ticks on
