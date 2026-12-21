@@ -1458,3 +1458,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - issue-reserve-climb-not-wait bda7cabf: clippy and plan tests green, default off.
 - Stronghold copy issue-stronghold-practice-on 8fa9f601 -> 6b3c8b58: merged, `climb_not_wait = true` (one conflict in goals.toml at search_digs, both kept). Its own "ships off" line in tests/overland_stronghold.rs now fails on the copy by design, with the 2 keep tests. Probe 2023 checks it compiles.
 - 2004 runs on 8fa9f601 (begun before the merge). The next jungle race is on 6b3c8b58: count "tool reserve: the stairs up go on" and the staircase's end after it.
+
+## Dec 21, 5:28 AM: probe 2023 read (stronghold copy 6b3c8b58): only the 2 keep failures; jungle race 2024 asked on it
+- Clippy clean, 194 of 196 lib tests, the two that fail are the copy's own keep numbers. The copy compiles with climb_not_wait on.
+- Asked 2024: jungle 3x1 cap 96000 on 6b3c8b58. Count in it: "tool reserve: the stairs up go on" and the end of the staircase after it; wall breaks of 96; "stronghold floor bricks passed over"; passes. 11 jobs held (2004 3, 2016 1, 2020 4, 2024 3).

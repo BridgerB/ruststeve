@@ -1,1 +1,1 @@
-5:19 AM Dec 21: the climb-not-wait switch passed its probe and is on the stronghold race copy (probe 2023 checks the copy). Out: races 2004, 2016, 2020.
+5:28 AM Dec 21: the stronghold race copy passed its probe; jungle race 2024 asked on it. Out: races 2004, 2016, 2020, 2024.

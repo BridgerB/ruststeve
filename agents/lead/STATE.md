@@ -1188,3 +1188,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 5:19 AM
 - Stronghold copy head 6b3c8b58 (+climb_not_wait true). Probe 2023 out on it: expected failures are the 2 keep tests only (cargo stops at the first failing binary); anything else is mine to fix.
 - Out: races 2004, 2016, 2020; probe 2023. 12 jobs held. After 2004 ends: jungle 3x1 cap 96000 on 6b3c8b58, and CI for issue-cast-stall-says-where 70a705a1 when 5 or fewer held.
+
+## HANDOFF Dec 21, 5:28 AM
+- Out: races 2004 (jungle, 8fa9f601), 2016 (fortress ON arm, 1 lane left), 2020 (rods copy 4x1 from spawn), 2024 (jungle, 6b3c8b58 with climb_not_wait). 11 jobs held.
+- When 5 or fewer held: CI for issue-cast-stall-says-where 70a705a1, then issue-stronghold-wall-no-collect bae31011. Wall 38 (fortress raised floors) is written after 2016 is read.
