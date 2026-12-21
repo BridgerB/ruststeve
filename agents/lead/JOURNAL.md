@@ -1425,3 +1425,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - ON arm: issue-fortress-raised-floors-on 6ec13edb = 6e40bd16 + fortress_raised_floors = true (never merge; its "ships off" assert fails there by design). Race 2016: the same snapshot and seed, 4x1, cap 24000, minutes 40.
 - Count in 2016: "a raised floor not yet stood on" walks and how each ends, "walk to the spawner" / the spawner stage, "no walk to its bricks", deaths. 4 bots an arm is half the bar: a second 4 each if the first shows the note firing.
 - 13 jobs held (1994 3, 2000, 2004 3, 2014, 2015, 2016 4).
+
+## Dec 21, 4:56 AM: probe 2015 (rods copy 36dc2836, the stall note's walk state): only the 2 cast_first tests fail, by design
+- Run 50793639096: clippy clean; the copy builds with the walk's state in the stall note. The next rods-copy races carry it (2000 runs 90140070, without it).

@@ -1,1 +1,1 @@
-4:53 AM Dec 21: fortress fix green (probe 2008); ON arm raced from the gym's fortress snapshot (2016) against main's 0 of 4. Out: races 1994, 2000, 2004, 2016; probes 2014, 2015.
+4:56 AM Dec 21: rods copy 36dc2836 builds (probe 2015, by-design failures only). Out: races 1994, 2000, 2004, 2016; probe 2014.

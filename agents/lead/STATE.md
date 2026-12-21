@@ -1166,3 +1166,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 4:53 AM
 - 2008 green. Fortress pair: OFF = gym run 50770876459 (main, 0 of 4, read). ON = race 2016 on issue-fortress-raised-floors-on 6ec13edb, snapshot race-50727130086/snapshot-fortress-50727130086-race-50727130086-lane-3.tar.zst seed fresh-137458625616272612 4x1 cap 24000 minutes 40. If the note fires: a second 4 ON and a second 4 OFF on main (same inputs) for 8 an arm; then fortress-search.md wall 38, CI, PR.
 - Out: races 1994, 2000, 2004, 2016; probes 2014, 2015. 13 jobs held: ask nothing.
+
+## HANDOFF Dec 21, 4:56 AM
+- 2015 read (fine). Out: races 1994, 2000, 2004, 2016; probe 2014. 12 jobs held. Rest as the 4:53 AM HANDOFF.
