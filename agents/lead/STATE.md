@@ -1003,3 +1003,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - New item for rods: b03 of 50738531703 escape-wall on a ladder at (95, 16, -35) to no-progress; why probe: "gh run download 50738531703 -n race-50738531703-lane-0 -D lane … why lane/rs-l00-b03.rsr --at 40000 --blocks 95,16,-35 --radius 3 --ys 13,20 --force".
 - Out: 1930, 1931, 1937 (queued). 11 jobs.
 - (12:01 AM) why probe 1938 asked for the ladder stall (b03 at 40,000). Out: 1930, 1931, 1937, 1938: 12 jobs.
+
+## HANDOFF Dec 21, 12:02 AM
+- issue-cast-dry-wall 2c28911a (main merged in): run-request ci.yml issue-cast-dry-wall --priority merge-ci when 8 jobs fit; PR body to write then from the journal entries of 9:34 PM, 1907 and 1923 (and the pair if read).
+- Stronghold (b) "level follows the feet": write on the copy's stack after 1937. The stronghold set for main will need one clean branch built from: corridor walks (on main, off), wall_breaks 24, level from bricks + search_down, search_digs (merged), full_spill, corridor tunnel; the sidestep left out.
+- Out: 1930, 1931, 1937, 1938. 12 jobs.

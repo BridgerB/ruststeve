@@ -1,1 +1,1 @@
-12:01 AM Dec 21: 1923 read: a second surface portal lit after dry walls (7 dug). Dry-wall pair 1930/1931 running; 1937 (stronghold, tunnels 60) queued.
+12:02 AM Dec 21: waiting on the dry-wall pair (1930/1931), 1937 (stronghold, tunnels 60) and why probe 1938. Dry-wall branch is merged up to main and ready for CI.
