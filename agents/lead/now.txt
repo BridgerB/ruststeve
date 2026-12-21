@@ -1,1 +1,1 @@
-6:08 AM Dec 21: the blaze cue passed its probe (off by default). Out: races 2004, 2020, 2024; probe 2032 on the rods copy.
+6:20 AM Dec 21: the rods copy with the blaze cue passed its probe; race 2036 asked from the iron_kit snapshot. Out: races 2004, 2020, 2024, 2036.

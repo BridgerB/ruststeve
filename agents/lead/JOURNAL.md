@@ -1508,3 +1508,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 21, 6:08 AM: probe 2031 green (issue-fortress-blaze-cue b0378eeb)
 - Clippy and the plan tests pass with the cue off by default, the new test on the probe's six blaze positions among them. The branch is fit for CI once a race has counted its note; the copy's probe 2032 is queued.
 - 11 jobs held (2004 3, 2020 4, 2024 3, 2032 1): no new request.
+
+## Dec 21, 6:20 AM: probe 2032 read (rods copy f2585086, blaze cue on): only the 2 cast_first failures; race 2036 asked
+- Clippy clean; every test binary passes up to tests/cast_first.rs, where the copy's two own failures stop the run (`under_rock_there_is_no_climb_to_the_sky`, `with_the_kit_whole_the_descent_begins_at_once`). The copy compiles with the cue on.
+- Asked 2036: the copy from the iron_kit snapshot, 4 lanes of 1, cap 72000. Count: "walk to the blazes at", "dig to the blazes at", the spawner stage and its tick after each, blaze deaths, "cast stalled … stood:", NoRoom on soul sand.
+- 12 jobs held (2004 1 left, 2020 4, 2024 3, 2036 4).

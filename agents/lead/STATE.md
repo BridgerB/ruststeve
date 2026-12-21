@@ -1222,3 +1222,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 
 ## HANDOFF Dec 21, 6:08 AM
 - 2031 green. Unchanged otherwise: out are races 2004, 2020, 2024 and probe 2032 (rods copy f2585086); 11 jobs held. Next steps as in the 6:01 AM block (iron_kit snapshot race on the copy once 2032 is read and 9 or fewer held; the two CI runs at 5 or fewer).
+
+## HANDOFF Dec 21, 6:20 AM
+- Out: races 2004 (jungle 8fa9f601, 1 lane left), 2024 (jungle 6b3c8b58, running), 2020 (rods copy 36dc2836 from spawn), 2036 (rods copy f2585086 from the iron_kit snapshot, blaze cue on). 12 jobs held.
+- CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held. issue-fortress-blaze-cue b0378eeb and issue-reserve-climb-not-wait bda7cabf wait for their notes to be counted in a race.
