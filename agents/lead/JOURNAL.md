@@ -908,3 +908,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 ## Dec 20, 6:15 PM: CI 1848 green; PR #525 merged (restock-mark), main 8b90ff2b
 - Run 50704788833 green on issue-overland-restock-mark b16b1eff. PR #525 merged: main 8b90ff2b. No behaviour change on main (the restock is off).
 - Said in the PR as unverified: no race has counted it. 1817 and 1821 (jungle, copies that hold it) began no restock at all. The count is owed from the next mountain-portal race on the copy: progress turns written while a restock is in hand, expected 0.
+
+## Dec 20, 6:16 PM: probe 1850 green (reserve full-pack, off); copy a26ac11b; probe 1854, race 1855
+- Run 50705028133 green on issue-reserve-full-pack d1aa250a.
+- Copy issue-stronghold-practice-on a26ac11b = c2bd1efc + issue-reserve-full-pack (clean merge) + [tool_reserve] full_spill = true. Probe 1854 on it (the reserve's defaults-equal-config test will fail there with the 2 keep tests: the copy's own numbers). Race 1855: mountain-portal 3x1 cap 96000 on the copy.
+- To count in 1855: "tool reserve step", "tool reserve: stone pickaxe made", "a full pack, a stack dropped for the craft" against "a stone one made first" rounds (1817: 49 rounds, 0 steps); "stronghold search stairs sidestep to"; progress turns during a restock (restock-mark, expected 0); arrivals and levels as before.
+- If 1854 shows a compile break, cancel 1855 before it starts.

@@ -863,3 +863,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - main 8b90ff2b (PR #525 restock-mark merged). Branches off e21f3c7e need main merged in before their CI.
 - Out: 1847 (pair OFF second half, queued), 1840 (cast-first food ON, running), 1850 (probe, reserve full-pack).
 - Next: on 1850 green, merge issue-reserve-full-pack into the copy (c2bd1efc) with full_spill = true, probe, then mountain-portal 3x1 cap 96000 (also owes the restock-mark count) and jungle 4x1 cap 72000 on it.
+
+## HANDOFF Dec 20, 6:16 PM
+- Copy a26ac11b (sidestep 12, full_spill true). Out: 1854 (probe on it), 1855 (mountain-portal 3x1 cap 96000), 1847 (pair OFF second half, running), 1840 (cast-first food ON, running). 11 jobs.
+- If 1854 is a compile break: tools/run-mine cancel 1855, fix, probe again. Expected failures on the copy: 2 keep tests + the reserve defaults test.
+- Then: jungle 4x1 cap 72000 on the copy when jobs free (13 bound from the 9 PM sprint).
