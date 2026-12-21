@@ -1419,3 +1419,8 @@ THE LEG: spawner > rods_7.
 - issue-food-gate b245eee8: CI green (run 50888900954). issue-food-gate-on 8e734f92: race copy.
 - Out: probe 2166 = run 50890782682 (ON, lane 4 world, 8 bots, until=nether). Pair OFF on main: 2168 (lane 3 world), 2169 (lane 5 world), 4 x 1, until=rods_7, cap 120000, minutes 115. 9 jobs held.
 - Owed: OFF lane 4 world (same inputs, snapshot ...-lane-4.tar.zst seed=fresh-107934366490280132) when 3 jobs free under my 12; the three ON races on issue-food-gate-on (same inputs as the OFF ones) once 2166 shows the row firing and cooking.
+
+## HANDOFF Dec 21, 1:43 PM (the food gate; newest; the 1:20 PM entry's steps stand)
+- Out: probe 2166 = run 50890782682 (ON, lane 4 world, 8 bots, until=nether; interim evidence on release race-50890782682). Pair OFF on main: 2173 (lane 3 world), 2174 (lane 5 world), 4 x 1, until=rods_7, cap 120000, minutes=125. 2168/2169 failed the pre-flight (minutes 115): ignore their messages.
+- race.yml pre-flight: minutes >= cap / 1200 + 20. Every cap 120000 request carries minutes=125.
+- Owed: OFF on lane 4's world and the three ON races (issue-food-gate-on), same inputs, after the probe shows the row firing and cooking.
