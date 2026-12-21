@@ -1201,3 +1201,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 5:34 AM
 - Fortress leg: the snapshot's poverty is the heading tunnels' spend plus no sticks in the nether-kit (journal 5:34 AM). NEXT reading: over race 50727130086 (84 bots; re-download, `-p 'batches-*'`), for every bot with "stage fortress": pickaxes and uses at that tick, sticks/planks held (item lines summed to that tick), ticks to its last "tool broke", and whether it saw a spawner. If most arrive with stone and no wood: build `nether-kit` sticks behind a switch (make.rs kit row / goals.toml `spares`; see how portal-kit's `spares` is honoured: lib.rs ~7416 `spares_need`).
 - Out: races 2004 (jungle 8fa9f601), 2020 (rods copy 4x1 from spawn), 2024 (jungle 6b3c8b58). 10 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
+
+## HANDOFF Dec 21, 5:35 AM
+- Fortress NEXT (replaces the 5:34 AM next): read race 50727130086's rs-l04-b07 (fortress 78,280 to end 147,900, 4 pickaxes, no spawner) and rs-l05-b06 (72,420 to 107,100): what the search did for 30,000+ ticks with tools and food (count "walk the fortress", "no walk to its bricks", stairs ticks, "floors first", deaths). Ask for a second fortress snapshot is in ask.txt.
+- Out: races 2004, 2020, 2024. 10 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
