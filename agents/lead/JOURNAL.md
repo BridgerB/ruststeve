@@ -1083,3 +1083,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Stronghold copy issue-stronghold-practice-on 76cc6f46 = d97a1cfd + 291a8e59, corridor_tunnels = 8, **search_sidestep = 0** (0 firings in 1881, 0 feet moved in 1857: the sidestep is dropped from the set; issue-stronghold-left-kept stays unmerged). 1886 had started on d97a1cfd before the push.
 - Probe 1911 on the copy; race 1912: jungle 3x1 cap 72000. Cancel 1912 if 1911 breaks on compile.
 - To count in 1912: "stronghold corridor tunnel N toward", "corridor tunnel to … over" and the ticks in it, "stronghold corridor walk N to" after a tunnel, "wall broken", "corridor walk has no way", passes.
+
+## Dec 20, 10:02 PM: messages for 1905 and 1906 arrived; both were read at 10:0x PM (entry above). Nothing new on the board: runners 20 of 20, my 1907, 1911, 1912 queued behind two gym races; 1886 and 1892 racing. The cast_food margin mend waits on 1892's count (no point shaping a margin before the switch itself is judged).
