@@ -1002,3 +1002,4 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - 1923 read (its message will come later; no action). Dry wall: 2 of 2 surface casts lit where it fired (1907 lane 2, 1923 b09). Pair in flight: 1930 (ON, running), 1931 (OFF, running). Second half of each when they end.
 - New item for rods: b03 of 50738531703 escape-wall on a ladder at (95, 16, -35) to no-progress; why probe: "gh run download 50738531703 -n race-50738531703-lane-0 -D lane … why lane/rs-l00-b03.rsr --at 40000 --blocks 95,16,-35 --radius 3 --ys 13,20 --force".
 - Out: 1930, 1931, 1937 (queued). 11 jobs.
+- (12:01 AM) why probe 1938 asked for the ladder stall (b03 at 40,000). Out: 1930, 1931, 1937, 1938: 12 jobs.
