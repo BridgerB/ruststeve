@@ -1,1 +1,1 @@
-5:03 AM Dec 21: found why a jungle bot stood 19,400 ticks under ground (the tool reserve swapped its stairs up for a night wait); a switch for it is on probe 2018. Out: races 2000, 2004, 2016; probes 2014, 2018.
+5:04 AM Dec 21: race 2000 read (0 rods from spawn; two creepers cut one bot's surface cast 50 times). Out: races 2004, 2016, 2020; probe 2018.

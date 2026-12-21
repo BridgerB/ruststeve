@@ -1178,3 +1178,9 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - New: issue-reserve-climb-not-wait bda7cabf (off main 0b1159cc; `[tool_reserve] climb_not_wait = false`), probe 2018 out. When green: merge it into the stronghold copy (issue-stronghold-practice-on 8fa9f601) with the switch true for the race after 2004; count "tool reserve: the stairs up go on" and the stairs' ends after it (a stall by hand would show as "stairs … no progress").
 - Out: races 2000 (rods copy from spawn), 2004 (jungle, wall_floors false), 2016 (fortress raised floors ON arm); probes 2014 (stall note), 2018. 10 jobs held.
 - Still owed: wall 38 in docs/problems/fortress-search.md; CI for issue-stronghold-wall-no-collect bae31011 and issue-cast-stall-says-where 70a705a1 once 5 or fewer jobs are held; `why` on race 50762252670 lane 0 at 62,000.
+
+## HANDOFF Dec 21, 5:04 AM
+- 2000 read (0 rods, nothing counted for any switch; creepers cut surface casts 65 times in the crowd). 2014 green.
+- Out: races 2004 (jungle, wall_floors false), 2016 (fortress ON arm), 2020 (rods copy 36dc2836, 4x1 from spawn cap 72000: count dry wall asked, "cast stalled … stood:", "defend Creeper … cut cast" per cast, nether ticks, rods); probe 2018 (climb-not-wait). 11 jobs held.
+- When 5 or fewer held: CI for issue-cast-stall-says-where 70a705a1 (probe green), then issue-stronghold-wall-no-collect bae31011.
+- When 2018 is green: merge issue-reserve-climb-not-wait into the stronghold copy, switch true, for the race after 2004.
