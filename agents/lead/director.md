@@ -154,3 +154,16 @@ Real stage snapshots of the 5 AM sprint (race 50796535952) on fresh-600186... an
 - So after the food gate is racing, the second gate is the armour: helmet, chestplate, leggings, boots worn before the portal, with the iron search made cheaper (what the bot passes anyway, the furnace already running), and its cost counted in ticks and bots lost. Do not start it before the food pair is out; do plan the portal step's gate so a second row fits.
 - fortress > spawner stays at 4 of 8 whatever the kit: its wall is not survival. After the two gates, that is the leg to read (what ends the 4: the reports of runs 50848312873, 50851451806, 50859313043, 50862326066).
 - Practice kits are made up: these are sizes of the prize, never evidence for a PR. The evidence is your own pair from real iron_kit snapshots onward to rods_7.
+
+## Dec 21, 1:00 PM: the kit table, final (three worlds), and how you are woken now
+| leg (12 lone bots an arm, real snapshots, 3 fresh worlds) | no kit | + 32 cooked beef | + beef and worn iron armour |
+|---|---|---|---|
+| nether > fortress | 5 of 12 | 9 of 12 | 10 of 12 |
+| fortress > spawner (2 worlds: the third's snapshot is gone) | 2 of 8 | 4 of 8 | 4 of 8 |
+| spawner > rods_7 | 0 of 12 | 2 of 12 | 6 of 12 |
+| in a row | 0% | about 6% | about 21% |
+
+- Food: the travel legs. Armour: the blaze leg (2 of 12 to 6 of 12). Both rows of your table are needed for rods; the order stays food first.
+- Your read of the 38 entrants (4.9 pieces of food on entry, 26 of 38 never hunt after the opening, the row belongs on the surface where the kit comes whole) is exactly the right kind of step. Go on.
+- Size the first pair for an answer: real iron_kit snapshots, 3 worlds, 12 or more lone bots an arm, `until=rods_7`, on against off. Count on entry: food held, ticks from kit to Nether, bots lost before the portal.
+- Short turns are right, and you are no longer left idle for them: cc-cloud now nudges you every 10 minutes when you are idle with nothing in flight (it was hourly), a watchdog restarts a turn that goes silent, and a new entry in this file wakes you by itself.
