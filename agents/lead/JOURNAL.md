@@ -1717,3 +1717,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 4:26 PM Dec 21: issue-food-gate-on merged up to 521f763c and pushed (all ON races already pinned on 96d05b4e).
 - 4:37 PM Dec 21: ci.yml 2196 started as run 50925705404 on 4e10ad25. OFF interim (progress files): 1 at the fortress (off1), 1 in the Nether (off3), 2 boxed by water; the OFF arm is ahead in ticks to the kit.
 - 4:41 PM Dec 21: pair ON race 1 final (run 50904511014): Nether 2/4 with 32 and 33 food, fortress 2/2, spawner 0/2 (deaths: blaze lava, wither skeleton), 2 lost before the portal (zombie; escape-water loop).
+- 4:44 PM Dec 21: ci.yml 2196 (run 50925705404) success on issue-food-gate 4e10ad25. Request 2199: 4 more ON bots on 521f763c, lane 5 world (outside the pair).
