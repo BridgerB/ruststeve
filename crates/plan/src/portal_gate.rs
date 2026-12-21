@@ -106,6 +106,37 @@ pub struct GateState {
     /// The gate's end (met, or a clock out) was noted: it holds the bot no more.
     #[serde(default)]
     pub ended: bool,
+    /// The tick the food row began waiting a night out; its clock does not run while it waits.
+    #[serde(default)]
+    pub paused_at: Option<u64>,
+    /// The food row has waited a night: it waits one, and a second dusk ends it.
+    #[serde(default)]
+    pub night_waited: bool,
+}
+
+impl GateState {
+    /// The food row's first tick as the step reads it at `tick`: later by the night waited so
+    /// far, so the clock stands still through the wait.
+    pub fn food_since_at(&self, tick: u64) -> Option<u64> {
+        match (self.food_since, self.paused_at) {
+            (Some(s), Some(p)) => Some(s + tick.saturating_sub(p)),
+            (s, _) => s,
+        }
+    }
+
+    /// The night's wait begins (once: a wait running is left as it is).
+    pub fn pause(&mut self, tick: u64) {
+        if self.paused_at.is_none() {
+            self.paused_at = Some(tick);
+            self.night_waited = true;
+        }
+    }
+
+    /// Day came: the wait's ticks are taken off the clock for good.
+    pub fn resume(&mut self, tick: u64) {
+        self.food_since = self.food_since_at(tick);
+        self.paused_at = None;
+    }
 }
 
 /// What the step reads of the plan and the world.
@@ -302,6 +333,43 @@ mod tests {
             ..short
         };
         assert_eq!(step(&worn, 220, &r), GateStep::Over(RowId::Food));
+    }
+
+    #[test]
+    fn a_night_waited_does_not_run_the_food_rows_clock() {
+        let r = rules();
+        let mut s = GateState {
+            food_since: Some(10),
+            ..GateState::default()
+        };
+        let at = |s: &GateState, tick| {
+            let v = GateView {
+                food: RowState {
+                    held: 3,
+                    since: s.food_since_at(tick),
+                },
+                armour: RowState {
+                    held: 4,
+                    since: None,
+                },
+                ..view()
+            };
+            step(&v, tick, &r)
+        };
+        // 60 ticks of the clock's 100 spent, then a night of 1,000.
+        s.pause(70);
+        s.pause(500);
+        assert_eq!(s.paused_at, Some(70));
+        assert!(s.night_waited);
+        assert_eq!(at(&s, 1070), GateStep::Make(RowId::Food));
+        s.resume(1070);
+        assert_eq!(s.food_since, Some(1010));
+        assert_eq!(s.paused_at, None);
+        assert_eq!(at(&s, 1109), GateStep::Make(RowId::Food));
+        assert_eq!(at(&s, 1110), GateStep::Over(RowId::Food));
+        // No wait: nothing moves.
+        s.resume(2000);
+        assert_eq!(s.food_since, Some(1010));
     }
 
     #[test]
