@@ -1219,3 +1219,6 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods copy head f2585086 (+fortress_blaze_cue true); probe 2032 out on it (expected failures: the 2 cast_first tests only). Blaze cue branch probe 2031 running.
 - When 2031 and 2032 are read and 9 or fewer jobs held: `run-request race.yml issue-cast-first-food-on --priority proof goal=race cap=72000 minutes=85 bots=1 lanes=4 start=snapshot snapshot=race-50715672268/snapshot-iron_kit-50715672268-race-50715672268-lane-2.tar.zst seed=fresh-133717247670192304`; count the blaze notes and the spawner stage.
 - Out: races 2004, 2020 (on 36dc2836), 2024; probes 2031, 2032. 12 jobs held. CI for issue-cast-stall-says-where 70a705a1 and issue-stronghold-wall-no-collect bae31011 when 5 or fewer held.
+
+## HANDOFF Dec 21, 6:08 AM
+- 2031 green. Unchanged otherwise: out are races 2004, 2020, 2024 and probe 2032 (rods copy f2585086); 11 jobs held. Next steps as in the 6:01 AM block (iron_kit snapshot race on the copy once 2032 is read and 9 or fewer held; the two CI runs at 5 or fewer).

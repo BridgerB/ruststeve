@@ -1504,3 +1504,7 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Board: 2004 (jungle) and 2020 (rods copy from spawn) running, 2031 (blaze cue probe) running, 2024 queued. Not idle.
 - Rods copy issue-cast-first-food-on 36dc2836 -> f2585086: merged issue-fortress-blaze-cue, `fortress_blaze_cue = true` (conflicts in goals.toml and make.rs at the cast_dry_wall anchor, both kept; the duplicate cast_dry_wall key removed). 2020 runs on 36dc2836, begun before the merge. Probe 2032 on the copy.
 - Next race on the copy when 2004 ends and jobs allow: the iron_kit snapshot, 4 lanes of 1, cap 72000 (4 of 4 reach the Nether there), counting "walk to the blazes at" / "dig to the blazes at".
+
+## Dec 21, 6:08 AM: probe 2031 green (issue-fortress-blaze-cue b0378eeb)
+- Clippy and the plan tests pass with the cue off by default, the new test on the probe's six blaze positions among them. The branch is fit for CI once a race has counted its note; the copy's probe 2032 is queued.
+- 11 jobs held (2004 3, 2020 4, 2024 3, 2032 1): no new request.
