@@ -1,1 +1,1 @@
-5:05 PM Dec 20: cast first goes into the Nether with no food (29 of 32 sprint bots short, 15 with 0): issue-cast-first-food 282cc912 (off), probe 1837. Pair 1817/1821 running; copy c2bd1efc, probe 1836.
+5:12 PM Dec 20: copy c2bd1efc builds (probe 1836). Out: pair 1817/1821 running, probe 1837 (cast-first food).

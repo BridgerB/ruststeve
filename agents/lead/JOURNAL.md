@@ -865,3 +865,6 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - The number for the copy: portal_food's own 36, not a new one.
 - Risk known from lean-gate wall 2: the old second stocking was 0 of 8 into the Nether against cast first's 5. This look has a clock (provision_ticks) and keeps the rest of cast first; the pair must show Nether entries do not drop.
 - Stronghold copy: 1817 (7f20d27b) and 1821 (e4da0b80) both started on the right heads; copy is now c2bd1efc (left-kept 372a776e merged, search_sidestep = 12), probe 1836.
+
+## Dec 20, 5:12 PM: probe 1836 on copy c2bd1efc: builds, clippy clean, 193 of 195 (the copy's 2 keep tests, by design)
+- Run 50698204509: "failure" is keep::tests::a_legs_need_is_the_largest_count_in_its_span and the_contexts_keep_the_old_gates only (the copy's netherrack keep 256). The copy with search_sidestep = 12 is fit to race: mountain-portal 3x1 cap 96000 once the pair's jobs free.
