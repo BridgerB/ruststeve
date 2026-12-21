@@ -1,1 +1,1 @@
-9:34 PM Dec 20: surface cast cause found (water went into a leaf wall); fix issue-cast-dry-wall c27b66fe off, probe 1903 out. Also out: 1881, 1886, 1892.
+9:33 PM Dec 20: 1881 read (0 of 3, search_digs works, room not found after the level); why probe 1904 out. Cast fix issue-cast-dry-wall c27b66fe, probe 1903 out. Also out: 1886, 1892.
