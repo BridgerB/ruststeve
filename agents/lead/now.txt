@@ -1,1 +1,1 @@
-9:19 PM Dec 20: cast why probe read: no lava in view 20 ticks before Exposed; probe 1900 for the ticks after. Out: 1881, 1886, 1892, 1900.
+9:34 PM Dec 20: surface cast cause found (water went into a leaf wall); fix issue-cast-dry-wall c27b66fe off, probe 1903 out. Also out: 1881, 1886, 1892.

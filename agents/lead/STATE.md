@@ -927,3 +927,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 20, 9:19 PM
 - Rods, the surface cast: 1898 read (no lava in view 20 ticks before Exposed; both buckets poured inside those ticks). 1900 out (why at 20,720 and 20,760). Then read cast.rs exposed() / footprint / cast_cells and the ledger of race 50715672268 lane 2 from 20,235 to 20,720 (ops in order).
 - Out: 1881, 1886 (stronghold copy), 1892 (rods crowd), 1900 (probe).
+
+## HANDOFF Dec 20, 9:34 PM
+- Rods, the surface cast: cause read (1900): the water pour's wall was spruce leaves and the water went into the leaf block; lava ran to the door, "Exposed". Fix issue-cast-dry-wall c27b66fe (off, `[survival] cast_dry_wall`), probe 1903 out. On green: merge into issue-cast-first-food-on (head 32f5311c) with cast_dry_wall = true, probe (2 cast_first tests fail there by design), then race 3x1 from spawn seed fresh-133717247670192304 cap 60000 minutes 70; count "cast: a wall that takes water" and "cast failed: Exposed" (1871: 6 of 7 casts). If 1903 fails on tests/dry_wall.rs's third test, the likely reason is the hand-built view not seeing the wall (body position / look_round), not the code.
+- Out: 1881 (jungle, copy 9fe03ee8; not on the board at 9:32 PM and no message yet), 1886 (mountain-portal, copy d97a1cfd), 1892 (14 bots from spawn, rods copy 32f5311c), 1903. What to count in each: the 9:19 PM HANDOFF's list stands.
+- I hold about 4 jobs; the 13-job bound is on (sprint e2).
