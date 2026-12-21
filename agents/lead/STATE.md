@@ -1064,3 +1064,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 ## HANDOFF Dec 21, 2:05 AM
 - 1961 green. Stronghold copy head is now 03d026ab (walks_hold on); probe 1969 out on it, 1968 on the branch. 1963 runs 327047f2 (no walks hold). The next jungle race is on 03d026ab once 1969 shows only the 2 keep failures and 1963 is read.
 - Out: 1951, 1952, 1957, 1963, 1966, 1967, 1968, 1969. 13 jobs held.
+
+## HANDOFF Dec 21, 2:10 AM
+- 1966 read: the stalled surface cast's op is not readable from the files. issue-cast-stall-says-where d5588e24 (note only, off main 0b1159cc), probe 1970 out. On green: merge it into the rods copy (issue-cast-first-food-on 92624ca5) too; for main it needs CI (8 jobs, when I hold 5 or fewer) then PR + merge as usual.
+- Out: 1951, 1952, 1957, 1963, 1967, 1968, 1969, 1970. 13 jobs held.

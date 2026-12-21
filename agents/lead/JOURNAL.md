@@ -1247,3 +1247,10 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Copy issue-stronghold-practice-on 03d026ab = 327047f2 + issue-eyes-walks-hold 7e4965c6, walks_hold = true, and the sky wait's end (the waive) asks on_surface instead of the height alone. One conflict in eyes.rs (two functions at one anchor; brace put back; fmt clean). Pushed after 1963 had started, so 1963 is on 327047f2.
 - The local copy branch tracked origin/main; a pull began a rebase onto main. Aborted with nothing changed, upstream set to the copy's own branch.
 - Probe 1969 on the copy (ahead of 1968's result: the copy needs its own build either way). 13 jobs held.
+
+## Dec 21, 2:10 AM: why probe 1966 read (1947 b01's surface cast): 4 obsidian made, no lava bucket, stood in the room; the stall note names no op, so the cause is not readable. issue-cast-stall-says-where d5588e24 (a note only), probe 1970
+- Run 50765384116. At 31,400 the bot stands in its cut room at (16, 60, 1), water bucket in hand, an empty bucket in the pack, no lava bucket. Obsidian at (13, 60, 0), (14, 60, 0), (12, 61, 0), (15, 61, 0): 4 of 10. Cobblestone in the floor at y 59 under the room (lava that flowed met the water). The pool is east of the room: lava at x 17 to 22, y 61 to 63, the nearest (18, 61, 1) behind a grass block at (17, 61, 1).
+- What it does not say: which op the cast held for 1,200 ticks (a water pour, a refill with no stand, a wait). The ledger has no note from 31,180 to the watchdog's "cast stalled (no progress for 1200 ticks; choose again)". That is a blind spot, and it comes before any behaviour change: I will not guess the cause.
+- Change: issue-cast-stall-says-where d5588e24 off main 0b1159cc: Cast::stood_text (ops done, the op in hand, the work on it, try count, failed tries, the refill's trail) rides on the watchdog's stall note for a cast, as the escape's trail does. No switch: it is a note. Test line in tests/lava_first.rs. Probe 1970.
+- Stalled casts so far with this blank ending: this one. Surface casts in 1930/1931 ended Exposed (named). When the note is on main, the sprints' stalled casts read themselves.
+- 13 jobs held.
