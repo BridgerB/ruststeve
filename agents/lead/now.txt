@@ -1,1 +1,1 @@
-2:03 AM Dec 21: 1937 lane 0 read (pit under the roof line, waited 24,000 ticks); fix branch issue-eyes-walks-hold 7e4965c6 (off), probe 1968. Out: 1951, 1952, 1957, 1961, 1963, 1966, 1967.
+2:05 AM Dec 21: probe 1961 green (wall no-collect). Stronghold copy now 03d026ab with walks hold on; probes 1968/1969 out. Also out: 1951, 1952, 1957, 1963, 1966, 1967.

@@ -1241,3 +1241,9 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Change: issue-eyes-walks-hold 7e4965c6 off main 0b1159cc: `[eyes] walks_hold = false`; pure `on_surface(feet_y, roof_min_y, hold, walks)`: over the line, or with the switch any of this throw's walks made. Note once a throw: "under the roof line, still a surface throw". Test in tests/eyes_drop.rs. On main it changes nothing twice over (roof_digs is 0 there). The copy's sky-wait waive has the same height test and takes on_surface when this merges into the copy.
 - Not known: whether a route leads out of that pit (the walks may each fail; then the 2 dig-outs, then the wait again, since the waive wants the walks spent). To be seen in a race's notes.
 - Probe 1968 asked. 13 jobs held.
+
+## Dec 21, 2:05 AM: probe 1961 green (wall no-collect bae31011); the copy takes walks hold: 03d026ab, probe 1969
+- Run 50763818718 green: clippy and plan tests on issue-stronghold-wall-no-collect bae31011. Its firings are counted in 1963 (running on 327047f2).
+- Copy issue-stronghold-practice-on 03d026ab = 327047f2 + issue-eyes-walks-hold 7e4965c6, walks_hold = true, and the sky wait's end (the waive) asks on_surface instead of the height alone. One conflict in eyes.rs (two functions at one anchor; brace put back; fmt clean). Pushed after 1963 had started, so 1963 is on 327047f2.
+- The local copy branch tracked origin/main; a pull began a rebase onto main. Aborted with nothing changed, upstream set to the copy's own branch.
+- Probe 1969 on the copy (ahead of 1968's result: the copy needs its own build either way). 13 jobs held.

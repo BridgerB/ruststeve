@@ -1060,3 +1060,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - New: issue-eyes-walks-hold 7e4965c6 (off; `[eyes] walks_hold`), probe 1968 out. On green: merge it into the stronghold copy (issue-stronghold-practice-on 327047f2), set walks_hold = true there and use `on_surface(...)` in the copy's sky-wait waive too (eyes.rs, the `waive` line with roof_min_y); build probe; it rides the next jungle race. Count "under the roof line, still a surface throw" and what follows (a walk, a dig-out, a waive, or the wait again).
 - 1962 read (fails only by design). Out: 1951, 1952, 1957, 1961, 1963, 1966, 1967, 1968. 13 jobs held: ask nothing until one ends.
 - Still owed: 1937 lane 2 (cap on the surface 500 short).
+
+## HANDOFF Dec 21, 2:05 AM
+- 1961 green. Stronghold copy head is now 03d026ab (walks_hold on); probe 1969 out on it, 1968 on the branch. 1963 runs 327047f2 (no walks hold). The next jungle race is on 03d026ab once 1969 shows only the 2 keep failures and 1963 is read.
+- Out: 1951, 1952, 1957, 1963, 1966, 1967, 1968, 1969. 13 jobs held.
