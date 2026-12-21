@@ -98,6 +98,8 @@ pub struct StrongholdRules {
     pub nook_max: u32,
     pub descent_stalls: u32,
     pub wall_breaks: u32,
+    /// The wall breaks wait for their drops (as every dig does); false leaves the bricks lying.
+    pub wall_collect: bool,
     pub wall_stalls: u32,
     pub pick_tasks: u32,
     /// The Nether's leftovers, dropped like `[survival] junk` (item name, count kept) in the
@@ -137,6 +139,7 @@ impl Default for StrongholdRules {
             nook_max: 24,
             descent_stalls: 4,
             wall_breaks: 4,
+            wall_collect: true,
             wall_stalls: 8,
             pick_tasks: 8,
             junk: Vec::new(),
@@ -605,6 +608,11 @@ pub const RING_LEGS: u32 = 4;
 #[must_use]
 pub fn level_down(level: i32, floor: i32, step: i32, legs: u32) -> Option<i32> {
     (step > 0 && legs == RING_LEGS && level > floor).then(|| (level - step).max(floor))
+}
+
+/// Does a wall break leave its drop lying (the dig ends when the block is gone)? Pure.
+pub fn wall_drop_left(collect: bool) -> bool {
+    !collect
 }
 
 /// A corridor's floor: the stronghold's own masonry (a cave's stone floor is not one).
@@ -1567,7 +1575,14 @@ impl Plan {
                         self.stronghold_state(w)
                     ),
                 );
-                return Some(Task::Dig(crate::dig::Dig::new(w, b, tick)));
+                let mut d = crate::dig::Dig::new(w, b, tick);
+                // A brick is nothing the run needs, and with the pack full its drop is never
+                // picked up: the dig then waits its whole collect time (race 50751516723 lane 1:
+                // 15 of 24 breaks "failed: Uncollected" after 300 to 320 ticks each).
+                if wall_drop_left(rules.wall_collect) {
+                    d.drop = None;
+                }
+                return Some(Task::Dig(d));
             }
             // The breaks spent and the tunnel with no step further: the brick is left, so the
             // next one or the spiral's leg is not undone by a tunnel back to it.
