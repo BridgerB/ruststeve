@@ -1106,3 +1106,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 
 ## HANDOFF Dec 21, 3:02 AM
 - issue-place-stand-cell is 58fa9338 (compile fix); probe 1987 out. Out: races 1963, 1976, 1980, 1981. 8 jobs held. Rest as the 2:55 AM HANDOFF.
+
+## HANDOFF Dec 21, 3:13 AM
+- 1987 green. Rods copy head 90140070 (place_stand_cell on). Out: probe 1991 (copy; a break means cancel 1992), races 1963, 1976, 1980, 1981 (both on ceef16a7), 1992 (copy 90140070, iron_kit snapshot 4x1). 12 jobs held.
+- Off branches green and waiting for counted firings: issue-place-stand-cell 58fa9338, issue-escape-pocket-lid 08a8d579, issue-escape-wall-clears 3591f2cc (1 firing, worked), issue-eyes-walks-hold 7e4965c6, issue-stronghold-wall-no-collect bae31011, issue-stronghold-corridor-tunnel 291a8e59. Note-only, waiting for CI: issue-cast-stall-says-where d5588e24.

@@ -1,1 +1,1 @@
-3:02 AM Dec 21: probe 1985 broke on my compile error; fixed (issue-place-stand-cell 58fa9338), probe 1987 asked. Out: races 1963, 1976, 1980, 1981.
+3:13 AM Dec 21: soul-sand table place green (probe 1987), on in the rods copy 90140070; probe 1991 and lone-bot race 1992 asked. Out: races 1963, 1976, 1980, 1981, 1992.
