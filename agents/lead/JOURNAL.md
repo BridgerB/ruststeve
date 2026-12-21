@@ -1567,3 +1567,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Rods copy issue-cast-first-food-on f2585086 -> 17842740: merged, `cast_step_off = true` (conflicts in make.rs and goals.toml at the cast_dry_wall anchor, both kept, the duplicate key removed). 2036 runs on f2585086, begun before the merge.
 - The next rods race from spawn on the copy counts "cast: step off the floor to be dug" and "cast stalled" (4 lone bots, cap 72000), after 2051 is read.
 - 12 jobs held (2024 3, 2036 3, 2043 3, 2045 2, 2051 1).
+
+## Dec 21, 7:40 AM: probe 2051 read (rods copy 17842740, step off on): only the 2 cast_first failures; race 2053 asked
+- Clippy clean; every test binary before tests/cast_first.rs passes, and that one fails only the copy's own two. The copy compiles with cast_step_off on.
+- Asked 2053: the copy from spawn, 2 lanes of 1, cap 72000 (2 lanes is what fits under 13 jobs). Count: "cast: step off the floor to be dug", "cast stalled", lit ticks, nether, the blaze notes if a fortress is reached.
+- 13 jobs held (2024 3, 2036 3, 2043 3, 2045 2, 2053 2).

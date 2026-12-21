@@ -1,1 +1,1 @@
-7:27 AM Dec 21: the cast step-off fix passed its probe and is on the rods race copy (probe 2051). Out: races 2024, 2036, 2043, 2045.
+7:40 AM Dec 21: the rods copy with the step-off fix passed its probe; race 2053 asked from spawn. Out: races 2024, 2036, 2043, 2045, 2053 (13 jobs, the cap).

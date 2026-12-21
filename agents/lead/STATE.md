@@ -1266,3 +1266,7 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - Rods copy head 17842740 (+cast_step_off true). Probe 2051 out (expected: only the 2 cast_first failures). Then, jobs allowing (9 or fewer): `run-request race.yml issue-cast-first-food-on --priority proof goal=race cap=72000 minutes=85 bots=1 lanes=4 start=spawn seed=fresh-133717247670192304`.
 - Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c, running), 2045 (jungle c42cdb9c 2 lanes); probe 2051. 12 jobs held.
 - CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Off branches waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6, issue-cast-step-off-level 1030b9d8.
+
+## HANDOFF Dec 21, 7:40 AM
+- Out: races 2024 (jungle 6b3c8b58), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue), 2043 (mountain-portal c42cdb9c), 2045 (jungle c42cdb9c 2 lanes), 2053 (rods copy 17842740 from spawn 2 lanes, step off). 13 jobs held: nothing more until a race ends.
+- CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011. Off branches waiting on race counts: issue-fortress-blaze-cue b0378eeb, issue-reserve-climb-not-wait bda7cabf, issue-stronghold-tools-tries 77fc88d6, issue-cast-step-off-level 1030b9d8.
