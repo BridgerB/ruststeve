@@ -901,7 +901,7 @@ fn the_search_makes_pickaxes_again_on_the_surface_with_none_left() {
 /// its uses held.
 #[test]
 fn the_search_digs_past_the_climb_reserve_only_when_asked() {
-    use plan::reserve::{ReserveRules, search_digs_on};
+    use plan::reserve::{ReserveRules, climb_goes_on, search_digs_on};
     assert_eq!(ReserveRules::default().search_digs, 0, "ships off");
     assert!(!search_digs_on(true, 180, 0), "off");
     assert!(search_digs_on(true, 180, 131));
@@ -912,7 +912,6 @@ fn the_search_digs_past_the_climb_reserve_only_when_asked() {
     );
     assert!(!search_digs_on(false, 180, 131), "no search in hand");
     // climb-not-wait: a held staircase up goes on only when asked and only in place of a wait.
-    use plan::reserve::climb_goes_on;
     assert!(!ReserveRules::default().climb_not_wait, "ships off");
     assert!(!climb_goes_on(false, true, true), "off");
     assert!(climb_goes_on(true, true, true));
