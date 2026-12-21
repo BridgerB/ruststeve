@@ -1524,3 +1524,8 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - Built for lane 0, off by default (issue-stronghold-tools-tries 77fc88d6): `[stronghold] tools_tries` (1 as before; asks again in the same choice, each failed ask refuses its log), `tools_uses_a_block` (2 as before; `search_uses_at`), and a note where there was none: "stronghold search: pickaxes short (N uses, M wanted)" with the nearest log, the reach and the wood walks. Tests in tests/overland_stronghold.rs. Probe 2037.
 - For lanes 1 and 2 no code yet: the next copy race sets search_digs = 1 (the search never climbs out), with tools_tries 8 and tools_uses_a_block 3 so the descent starts with about 444 uses from y 88. Count: uses at the level, "pickaxes first" / "pickaxes short", ticks from level to the cap or the room, hand-dig ticks at 0 uses.
 - 12 jobs held (2020 4, 2024 3, 2036 4, 2037 1). 2024 (running) is on 6b3c8b58, before any of this.
+
+## Dec 21, 6:39 AM: probe 2037 green (issue-stronghold-tools-tries 77fc88d6, the head checked); stronghold copy c42cdb9c carries it; probe 2039
+- Stronghold copy 6b3c8b58 -> c42cdb9c: merged (conflicts in goals.toml at tools_wood_reach and in stronghold.rs beside `wall_brick`, both kept). The copy's values: tools_tries 8, tools_uses_a_block 3, search_digs 1 (was 131), with wall_breaks 96, wall_floors false, climb_not_wait true, tools_wood_reach 64 as before.
+- Probe 2039 on the copy; the jungle and mountain-portal races follow it. 2024 (running) stays on 6b3c8b58.
+- 12 jobs held (2020 4, 2024 3, 2036 4, 2039 1).

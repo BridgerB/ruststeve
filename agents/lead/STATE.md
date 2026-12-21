@@ -1232,3 +1232,8 @@ Dec 20 12:49 AM addendum: issue-overland-filler dd7c5854 (pit fix; probe 1620); 
 - When 2037 is green: merge it into the stronghold copy (issue-stronghold-practice-on 6b3c8b58); in the copy's goals.toml set tools_tries = 8, tools_uses_a_block = 3, search_digs = 1; probe; then jungle 3x1 cap 96000 AND the mountain-portal snapshot (race-50520696051/snapshot-overworld-50520696051-race-50520696051-lane-0.tar.zst seed mountain-portal), jobs allowing.
 - Out: races 2020 (rods copy 36dc2836 from spawn), 2024 (jungle 6b3c8b58, climb_not_wait), 2036 (rods copy f2585086 iron_kit snapshot, blaze cue); probe 2037. 12 jobs held.
 - CI owed (5 or fewer held): issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.
+
+## HANDOFF Dec 21, 6:39 AM
+- Stronghold copy head c42cdb9c (+tools tries 8, uses a block 3, search_digs 1). Probe 2039 out (expected: only the 2 keep failures in the lib tests).
+- After 2039 and with jobs free: jungle 3x1 cap 96000 and mountain-portal 3x1 cap 96000 on c42cdb9c. Count: "pickaxes first" / "pickaxes short", uses at the level, "no climb out for wood", "climb out for wood" (should be 0 during the search), walls of 96, passes.
+- Out: races 2020, 2024 (6b3c8b58), 2036; probe 2039. 12 jobs held. CI owed at 5 or fewer: issue-cast-stall-says-where 70a705a1, issue-stronghold-wall-no-collect bae31011.

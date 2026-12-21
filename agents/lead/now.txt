@@ -1,1 +1,1 @@
-6:26 AM Dec 21: jungle race 2004 read: 0 of 3, all three ran short of pickaxe uses; a fix for the surface wood step is on probe 2037. Out: races 2020, 2024, 2036.
+6:39 AM Dec 21: the surface wood fix passed its probe and is on the stronghold race copy (probe 2039). Out: races 2020, 2024, 2036.
