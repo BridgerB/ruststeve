@@ -2048,3 +2048,37 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 11:26 AM lead: ARM E COMPLETE (issue-armour-stone-digs 53ee332f = main + clock 24,000 + stone_digs + #536 to #539; runs 51096476077, 51106082174, 51106112871; 12 bots). Lane 5 world (run 51106112871): armour begun 4, met 1 (8,617 ticks), over 2 (3 and 3 pieces at 24,031 and 25,224), lost in the row 1 (l1: 'escape-water (trapped in water; cut smelt)' at 10,240, 16 'escape stalled', NoProgress at 33,700: the open furnace window again, the second bot of the arm); Nether 3 (50,780, 102,800, 73,520), fortress 1, spawner 1, 5 rods (l0, killed by a blaze at 105,700); l3 killed by a piglin at 109,540; l2 at the cap in the Nether. E ROW: begun 12, met 4, over the clock 5 (3,3,1,3,3), lost in the row 3 (2 the open window, 1 a fall); iron pickaxe broke inside the row 0 of 12 (A 4 of 11, C 5 of 12, B 0 of 11); 'armour stone by other pickaxes' in 10 of 12; Nether 5, fortress 2, spawner 1, rods_7 0 (most 5). TABLE (12 bots an arm; Nether, fortress, spawner): A 2, 0, 0 (met 0); B 3, 2, 0 (met 3); C 2, 2, 2 (met 8); D 5, 3, 2 (met 1); E 5, 2, 1 (met 4, 5 more with 3 pieces at the clock). No arm has a bot at 7 rods (most: C 5, E 5, D 3).
 
 - 11:30 AM lead: director 11:30 AM read: new item the portal step (kit to Nether); armour and food tuning parked, no more arms; step 1 a time budget of the 40 bots in agents/manager/portal-bots.tsv, no runner. The escape-window PR is finished first (ci run 51135015439 running).
+
+## Dec 22, 11:35 AM: STEP 1, the time budget of the portal step (kit to Nether)
+
+40 kit holders of sprints 50727130086, 50796535952, 50887023969 (`agents/manager/portal-bots.tsv`), 20 that entered the Nether and 20 that did not. Each bot's ledger from its kit tick to its Nether tick (or its end), every task counted once by its name and its start reason. Tool: `/workspace/tools/budget.ts <tsv> <lanes root> [heads | find=<regex>]`.
+
+| what the bot was doing | entered, ticks | share | not entered, ticks | share |
+|---|---|---|---|---|
+| descent and lava search | 404,000 | 43.0% | 284,840 | 37.4% |
+| of that, the lava search's level tunnels (`stairs: tunnel`) | 207,840 | 22.1% | 160,760 | 21.1% |
+| the cast | 127,000 | 13.5% | 22,060 | 2.9% |
+| idle and waiting | 126,560 | 13.5% | 105,500 | 13.8% |
+| other trips up and walks (food, table, stash, the surface, the bank) | 69,720 | 7.4% | 89,960 | 11.8% |
+| wood (logs, the climb out for one) | 45,620 | 4.9% | 65,480 | 8.6% |
+| digs and mining | 51,500 | 5.5% | 39,200 | 5.1% |
+| fighting and retreating | 18,460 | 2.0% | 58,340 | 7.7% |
+| craft, place, stash | 42,740 | 4.5% | 24,060 | 3.2% |
+| smelting | 24,060 | 2.6% | 33,360 | 4.4% |
+| water escapes | 15,340 | 1.6% | 32,460 | 4.3% |
+| food (hunt, eat) | 9,160 | 1.0% | 3,840 | 0.5% |
+| lava and other escapes | 1,900 | 0.2% | 1,800 | 0.2% |
+| other | 3,500 | 0.4% | 1,620 | 0.2% |
+| all | 939,660 | | 762,520 | |
+
+Endings of the 20 that did not enter: 12 deaths (zombie 3, skeleton arrow 2, on fire 2, lava 1, drowned 1, creeper 1, spider 1, in a wall 1), 7 no-progress (defend 2, walk to a log 2, idle 1, smelt 1, escape 1), 1 at the cap (craft). 6 of the 20 ended inside 12,000 ticks of the kit, all six deaths, before any tunnel.
+
+The lava search's tunnels, a bot: entered, 18 of 20 dug them, median 7,440 ticks, the five longest 31,780, 31,460, 24,220, 17,780, 17,360; not entered, 8 of 20 dug them, 49,980 (died on fire), 35,600 (died in lava), 28,980 (zombie), 23,940 (died on fire), 10,940, 10,880. A tunnel task is about 330 ticks, so the long ones are 80 to 150 tunnels with no lava found.
+
+My reading:
+- The biggest slice is the descent and the lava search, 40% of all kit-to-Nether ticks, and inside it the level tunnels at the lava level, 22% in both groups (368,600 ticks of 1,702,180). It is the one slice that is both the largest for the entrants and the place where 4 of the non-entrants died after 24,000 to 50,000 ticks of it.
+- Idle and waiting is the second (13.6%) but 55,260 of the non-entrants' 105,500 is one bot; I have not yet split the rest by what it waited for.
+- Wood and the other trips up together are 16%: larger for the non-entrants (20.4%) than for the entrants (12.3%). Wood alone is 6.5%, so "takes its wood down first" would at most buy that.
+- Water escapes are 2.8% of the ticks: a cause of endings (the export's 41), not of the time.
+
+STEP 2 from this: the lava search. Next: read why a search runs 80 to 150 tunnels (where it tunnels, what it knows of lava it has seen, what the 18 short ones did differently) before choosing the one fix.
