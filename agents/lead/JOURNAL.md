@@ -1754,3 +1754,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 6:20 PM Dec 21: probe 2225 green on the armour row (d7eaa956). issue-armour-row c7cbba07: the food row waits a night only under the open sky. Race copy issue-armour-row-on d71cc4f8; firing run 2230 requested (lane 5 world, 4 lone bots, until=nether).
 
 - 6:26 PM Dec 21: armour row brain note (food-and-hunting, pin c7cbba07) committed as issue-armour-row 0eaf333b; ci.yml requested as 2232. Firing run 2230 still first in the queue; lit-portal firing run 50942079013 still running.
+
+- 6:34 PM Dec 21: armour firing run 2230 started as run 50944623920, head d71cc4f8 verified; ci 2232 running as 50945569140; lit-portal firing run 50942079013 still running. Waiting on their messages.
