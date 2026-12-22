@@ -1719,3 +1719,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 4:41 PM Dec 21: pair ON race 1 final (run 50904511014): Nether 2/4 with 32 and 33 food, fortress 2/2, spawner 0/2 (deaths: blaze lava, wither skeleton), 2 lost before the portal (zombie; escape-water loop).
 - 4:44 PM Dec 21: ci.yml 2196 (run 50925705404) success on issue-food-gate 4e10ad25. Request 2199: 4 more ON bots on 521f763c, lane 5 world (outside the pair).
 - 4:55 PM Dec 21: extra ON race 2199 = run 50928099230 started, verified on 521f763c.
+- 5:01 PM Dec 21: pair ON race 2 final (run 50908278621, lane 4 world): gate met 3 of 3, Nether 1/4 with 33 food, spawner 1/1, rods 0 (blaze fireball during a meal); 3 lost before the portal (cap in cast, witch, climb loop).
