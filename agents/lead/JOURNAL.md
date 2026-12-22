@@ -1777,3 +1777,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 7:45 PM Dec 21: THE ONE PAIR requested: food + armour ON (issue-armour-row-on d71cc4f8) against OFF (issue-armour-row 0eaf333b), stone_pickaxe snapshots of race-50796535952, 4 lone bots a world an arm, until=rods_7, cap 140000, minutes 140. Requests: lane 3 world ON 2245 / OFF 2246; lane 4 world ON 2247 / OFF 2248; lane 5 world ON 2249 / OFF 2250. No push to either branch until all six have started.
 
 - 7:55 PM Dec 21: pair ON lane 3 world (request 2245) started at 7:54 PM as run 50958237018, head d71cc4f8 verified. 2246 to 2250 queued first to fifth.
+
+- 8:05 PM Dec 21: pair OFF lane 3 world (request 2246) running as run 50959436446, head 0eaf333b verified. ON lane 3 (run 50958237018): lane 0's job ended 7 minutes in (last evidence tick 4,780, hp 20, stone_pickaxe stage, before any gate row); its case comes with the batches. 2247 to 2250 queued first to fourth.
