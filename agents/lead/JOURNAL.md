@@ -2140,3 +2140,37 @@ My reading for your decision on the gate: the fix takes the food row's 109,000 i
 - Dec 22, 2:48 PM: the wood proof's branch arm, interim (run 51165712131, evidence at a mean 49,000 ticks, the longest 60,380; not a result): kit holders 40 so far, 0 in the Nether yet. 'cast first: wood for the digs held, no log trip' fired in 13 of them; 'cast first: logs before the descent' in 26. Log stairs after the kit: 15 bots / 79 starts. 'lava hunt: dry' in 2 bots, neither on the new path (rs-l02-b12 took the log trip and its dry note is at tick 1,400; rs-l04-b03 not read further). The verdict waits for the run's end.
 
 - Dec 22, 3:28 PM: PR #550 open: issue-gate-night 356b1bba (the food row waits no night; behind the gate's switch, off since #545), CI 51183789855 green. READY and verified lines written.
+
+## Dec 22, 3:45 PM: the wood proof's result: NOT PROVEN. issue-cast-wood is not opened as a PR.
+
+From spawn, six worlds (badlands, cold, jungle, three fresh), 14 bots a world, until=nether, cap 100,000, the gate on in both arms (main 8993fc3a). Tool: `/workspace/tools/portal-pair.ts <lanes root> [rows]` on each release's batches.
+
+| | main, run 51146229552 | issue-cast-wood 62736ac9, run 51165712131 |
+|---|---|---|
+| in the Nether | 16 of 84 | 12 of 84 |
+| kit holders | 51 | 49 |
+| kit tick, median | 52,300 | 47,860 |
+| kit to Nether, entrants: quartile, median, third quartile | 30,300, 40,500, 52,460 | 14,060, 19,360, 36,540 |
+| "cast first: wood for the digs held, no log trip" (bots) | 0 | 15 (4 entered) |
+| "cast first: logs before the descent" (bots) | 51 (16 entered) | 33 (8 entered) |
+| "stairs up toward the log" after the kit (bots / starts) | 31 / 195 | 27 / 170 |
+| "tool reserve: climb out for wood" (bots) | 4 | 12 |
+| "lava hunt: dry" (bots / notes) | 0 | 1 / 484 |
+| "nether kit given up" | 0 | 1 |
+| portals lit and not entered | 1 | 2 |
+| by lane, in the Nether | 0, 2, 5, 4, 2, 3 | 0, 6, 2, 0, 1, 3 |
+
+The bar was 6 or more of 84 more in the Nether and the median kit-to-Nether down. Entries are 4 fewer, so the bar is not met. The median is down by half, but it is the median of those that got in before a cap of 100,000 with the kit at about 50,000, so it favours the quick ones in both arms and I do not count it as a win.
+
+What the new path did, its 15 bots one by one:
+- 4 entered, 10,960 to 20,560 ticks after the kit (rs-l01-b05, b08, b12, rs-l04-b02): no log stairs, no climb, one or two casts. That is the saving the count promised.
+- 5 later wrote "tool reserve: climb out for wood" (rs-l01-b09, rs-l02-b11, rs-l03-b09, rs-l04-b03, rs-l05-b06): the wood ran out on the descent after all. rs-l04-b03 went dry (484 "lava hunt: dry" notes), rs-l01-b09 gave the nether kit up. This is lean-gate.md wall 2's failure for a third of them: ten pickaxes' worth at the kit was not the descent's need for these.
+- 6 others did not enter: 2 ended within 3,000 ticks of the kit, 1 took the kit at 97,920, 3 were at the cap or stopped without a climb.
+
+The log-trip bots of the branch arm did worse than main's too (8 of 33 in, 7 of them climbed out for wood, against 16 of 51 and 4), which the rule cannot have caused, so part of the 4 is the spread of two arms. Either way it is flat at best on entries, and it raises the climbs for wood. By the track's rule a flat change is deleted: I leave the branch unmerged, no PR. (The branch issue-cast-wood stays on the remote as the record until you say delete; its local merge of main is not pushed.)
+
+What I take from it: the wood shortage is real (every kit holder of the main arm wrote the log note, 51 of 51), but "skip the trip when the sticks look enough" only moves the trip to a worse place for a third of the bots. Your first wording is the other way round: the bot takes the wood down before it starts, so the trip is never needed. The ledgers say where the logs go: the first stocking's 12 logs are made into sticks and planks within 1,000 ticks of the first table (rs-l01-b00 of sprint 50887023969: 12 logs at 3,480, 2 logs and 25 sticks at 4,440), and the kit then asks for 4 logs as logs. Two candidates for the next fix, both "before it starts":
+1. Keep the reserve as logs: the opening's crafts leave `READY_LOGS` logs untouched (a kept reserve, no new trip), so the kit's log check is met where the bot stands.
+2. The lava search itself (22% of kit-to-Nether ticks; JOURNAL 12:40 and 12:50 PM).
+
+I go on with 1 unless you say otherwise: it is the same slice, with the cause one step earlier, and it needs no new threshold. Since main now has the gate off, its pair runs on the gate-off main.
