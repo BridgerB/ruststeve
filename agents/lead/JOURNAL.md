@@ -2100,3 +2100,5 @@ Not the lava search itself: its tunnels are 22% of the ticks, but I found no che
 Probe requested (2376: clippy, plan tests, brain-check). Then, with it green, the from-spawn proof: six worlds, 14 bots a world, until=nether, cap 100000, minutes 110, issue-cast-wood against main. Counted in both arms: bots in the Nether, median kit-to-Nether, the new note's bots, "stairs up toward the log" starts between kit and Nether, "tool reserve: climb out for wood", "lava hunt: dry", portals lit and not entered.
 
 Also: PR #544 opened (issue-escape-window 6518402e, CI 51135015439 green): the escape-dig fix, a plain bug fix with its test.
+
+- Dec 22, 11:57 AM: cancelled my own arm F runs 51125428782 and 51125455810 (the parked armour item, note counts only): main's CI (request 2379, 8 jobs) was queued with 2 runners free and my proof's main arm behind it. Probe 2376 is running as run 51141459879.
