@@ -1918,3 +1918,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 3:35 AM Dec 22: ci 2308 (8 jobs) sat first in the queue 20 minutes with 5 runners free and held B5 and A3 behind it: cancelled the REQUEST (queued, mine) so B5 starts; ci.yml for issue-stairs-up-pocket 7a91f4e6 is to be requested again once B5 runs and 8 runners can free (the manager's pair ends about 5 AM).
 
 - 3:36 AM Dec 22: correction to the 3:35 line: with the ci request gone B5 still did not start: my running jobs are 13 (4+4+2+1+2) and my limit is 14, so a 4-job race does not fit until a lane ends; the ci request was not the only thing holding it. Nothing to cancel; the queue is B5 then A3.
+
+- 3:45 AM Dec 22: ALL NINE RUNS OF THE THREE ARMS REQUESTED. Started: B5 = 2307 = run 51035807584 (head 8c9711fa verified), A3 = 2309 = run 51037357147 (head a371bff8 verified). Queued: A4 = 2311, A5 = 2312, and ci.yml on issue-stairs-up-pocket 7a91f4e6 = 2313 (first in the queue).
