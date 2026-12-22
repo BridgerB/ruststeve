@@ -1722,3 +1722,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 5:01 PM Dec 21: pair ON race 2 final (run 50908278621, lane 4 world): gate met 3 of 3, Nether 1/4 with 33 food, spawner 1/1, rods 0 (blaze fireball during a meal); 3 lost before the portal (cap in cast, witch, climb loop).
 - 5:07 PM Dec 21: pair OFF race 1 (run 50915732089, lane 3 world): Nether 2/4 with 3 and 2 food, fortress 2, spawner 1, rods 0. Its 'cancelled' is the insight publish job only; lanes and publish succeeded.
 - 5:09 PM Dec 21: pair ON race 3 final (run 50910130417, lane 5 world): Nether 1/4 with 32 food, lava death before the fortress. ON arm total: rows met 7 of 7, Nether 4/12 (32-33 food each), fortress 3, spawner 1, rods 0.
+- 5:21 PM Dec 21: pair OFF race 3 (run 50921073434, lane 5 world): Nether 4/4 with 11, 18, 10, 11 food, fortress 2, spawner 0 (piglin x2, hoglin, blaze). Against ON's 1/4 there. 'cancelled' = insight publish job only.
