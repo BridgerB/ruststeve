@@ -44,4 +44,4 @@ travel_target_by_dimension = false
 # the four portal cells were refused and the bot idled 21,900 ticks to its no-progress end with
 # 32 cooked pieces held. The walk's deadline still bounds it. false: the straight line only, as
 # before.
-enter_by_route = false
+enter_by_route = true
