@@ -398,3 +398,4 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 {"id":2344,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 08:06 main: CI requested from the scheduler
 2026-12-22 08:45 issue-armour-stone-digs: MERGED PR #541 (green on 53ee332f)
 {"id":2350,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 08:46 main: CI requested from the scheduler
+2026-12-22 08:46 fleet push went through on try 2 (rebased on others' commits)
