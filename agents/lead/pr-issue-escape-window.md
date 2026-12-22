@@ -18,5 +18,5 @@ Every tool hold waits while a window is open, so a dig the escape begins sits in
 ## Not verified
 
 - No race has fired "escape: a window left open closed"; its count beside the "NoProgress escape" endings in the next race that has it is the evidence.
-- Three other bots ended "NoProgress escape" in my races today (two in arms A to C, one in arm D's run 51085590677); whether a window was open in those is unread.
+- Three other bots ended "NoProgress escape" in my races today. Arm D's (run 51085590677 rs-l03-b00) is a different shape, not answered here: no dig, far banks refused in turn "no nearer in 40" with the feet at one place (46.39 under the lift's height 46.40). The two in arms A to C are unread.
 - The unit tests cover the rule; the planner's lines at the escape's step have none of their own.
