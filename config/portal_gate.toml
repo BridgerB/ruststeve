@@ -79,3 +79,12 @@ want = 4
 # "portal gate: armour met" notes' ticks and sets it from them.
 clock_ticks = 12000
 read = true
+# The row's stairs cut stone with another pickaxe while one is held that gets the block's drops
+# (plan::portal_gate::dig_spare): the iron pickaxe is kept for what needs it, and each one made
+# again takes 3 of the row's ingots. Three-arm race (director Dec 22 2:00 AM; stone_pickaxe
+# snapshots of race-50796535952 lanes 3, 4, 5; 12 lone bots an arm): the iron pickaxe broke
+# inside the row in 4 bots of 11 without this (main a371bff8; runs 51037357147, 51057100390,
+# 51057494373), in 5 of 12 with the clock at 24,000 (runs 51017267567, 51020823148, 51029833364)
+# and in 0 of 11 with it (runs 51020807883, 51029420713, 51035807584; that arm had the row's
+# other cheaper rules on as well, which are not kept). false: the dig's own choice of tool.
+stone_digs = true

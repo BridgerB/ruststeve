@@ -3211,8 +3211,29 @@ impl Plan {
                     .table
                     .as_ref()
                     .is_some_and(|t| t.survival.stairs_feet_dig);
+                // The gate's armour row keeps the iron pickaxe out of its stairs' cuts
+                // (config/portal_gate.toml `stone_digs`).
+                let row_runs =
+                    self.portal_gate && self.gate.armour_since.is_some() && !self.gate.armour_ended;
+                st.spare = if row_runs {
+                    portal_gate::dig_spare(&portal_gate::GateRules::compiled(), row_runs)
+                } else {
+                    None
+                };
                 let (c, act, status) = st.step(w, tick);
+                let spared = st.spared;
                 self.acts.extend(act);
+                if spared > 0 && !self.gate.spare_noted {
+                    self.gate.spare_noted = true;
+                    self.note(
+                        tick,
+                        "portal gate: armour stone by other pickaxes".to_owned(),
+                        format!(
+                            "a stair's cut took another pickaxe held; the iron one ({} held) is kept for what needs it",
+                            craft::count(w, data::ItemKind::IronPickaxe)
+                        ),
+                    );
+                }
                 return self.after_stairs(c, status, tick);
             }
             Task::Smelt(sm) => {

@@ -62,6 +62,10 @@ pub struct Row {
     /// The row's stock and reach ask for no hunt at night or near dusk (`hunt_hold`).
     #[serde(default)]
     pub dark_no_stock: bool,
+    /// The row's stairs cut with another pickaxe while one held gets the block's drops: the iron
+    /// pickaxe is kept for what needs it (`dig_spare`). false for a row that digs nothing.
+    #[serde(default)]
+    pub stone_digs: bool,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -149,6 +153,9 @@ pub struct GateState {
     /// "portal gate: no stocking hunt hurt" was noted (once).
     #[serde(default)]
     pub hurt_noted: bool,
+    /// "portal gate: armour stone by other pickaxes" was noted (once).
+    #[serde(default)]
+    pub spare_noted: bool,
 }
 
 impl GateState {
@@ -361,6 +368,21 @@ pub fn step(v: &GateView, tick: u64, rules: &GateRules) -> GateStep {
     }
 }
 
+/// The tool the stairs keep out of their cuts while the armour row runs: the iron pickaxe, with
+/// the row's `stone_digs` on. The row's search for ore is 35 to 44 stairs tasks a bot (5,980 to
+/// 7,440 ticks in side run 50987050237), cut with the iron pickaxe (the fastest held); each one
+/// made again takes 3 of the row's ingots. Three-arm race, Dec 22, 12 bots an arm: the iron
+/// pickaxe broke inside the row in 4 bots of 11 without the rule, 5 of 12 with the clock at
+/// 24,000, and 0 of 11 with it.
+pub fn dig_spare(rules: &GateRules, row_runs: bool) -> Option<data::ItemKind> {
+    (row_runs
+        && rules
+            .rows
+            .iter()
+            .any(|r| r.read && r.id == RowId::Armour && r.stone_digs))
+    .then_some(data::ItemKind::IronPickaxe)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -379,6 +401,7 @@ mod tests {
                     hurt_no_stock: true,
                     opening_no_stock: true,
                     dark_no_stock: true,
+                    stone_digs: false,
                 },
                 Row {
                     id: RowId::Armour,
@@ -391,6 +414,7 @@ mod tests {
                     hurt_no_stock: false,
                     opening_no_stock: false,
                     dark_no_stock: false,
+                    stone_digs: true,
                 },
             ],
         }
@@ -451,6 +475,47 @@ mod tests {
         assert!(hunt_cuts_cook(true, Some(IronIngot)));
         assert!(hunt_cuts_cook(true, None));
         assert!(hunt_cuts_cook(false, Some(CookedPorkchop)));
+    }
+
+    /// The row's stairs keep the iron pickaxe out of their cuts while another pickaxe held
+    /// gets the block's drops; with only the iron one held the dig's own choice stands.
+    #[test]
+    fn the_armour_rows_stone_is_cut_with_another_pickaxe() {
+        use data::{BlockKind, ItemKind};
+        let r = rules();
+        assert_eq!(dig_spare(&r, true), Some(ItemKind::IronPickaxe));
+        assert_eq!(dig_spare(&r, false), None, "the row not running");
+        let mut off = rules();
+        off.rows[1].stone_digs = false;
+        assert_eq!(dig_spare(&off, true), None);
+        let mut unread = rules();
+        unread.rows[1].read = false;
+        assert_eq!(dig_spare(&unread, true), None);
+        let both = [ItemKind::IronPickaxe, ItemKind::StonePickaxe];
+        let spare = ItemKind::IronPickaxe;
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::Stone, both, spare),
+            Some(ItemKind::StonePickaxe)
+        );
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::IronOre, both, spare),
+            Some(ItemKind::StonePickaxe),
+            "iron ore needs only stone"
+        );
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::Stone, [ItemKind::IronPickaxe], spare),
+            None
+        );
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::Obsidian, both, spare),
+            None,
+            "a stone pickaxe gets no drop from obsidian"
+        );
+        assert_eq!(
+            dig_spare(&GateRules::compiled(), true),
+            Some(ItemKind::IronPickaxe),
+            "the file's armour row has it on"
+        );
     }
 
     /// The food row's stocking hunt is held before the stone pickaxe and in the dark, and runs
