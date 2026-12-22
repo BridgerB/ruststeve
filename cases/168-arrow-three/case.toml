@@ -558,4 +558,7 @@ idle_limit = 24000
 pass_ticks = 6000
 # The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761): now gets past.
 # Passed at 19,200, alive and moving 6,000 ticks past the stop.
-status = "passes"
+# The portal gate off again (Dec 22 1:10 PM; CI 51163223268): the recorded death is back, as
+# before the gate: stopped at 13,240, died, task idle. The gate's rows moved the bot elsewhere;
+# they did not answer the arrows.
+status = "fails"
