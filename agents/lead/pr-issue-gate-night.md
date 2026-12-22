@@ -4,7 +4,7 @@ Part of #535
 
 ## What changed
 
-The gate's food row no longer waits a night out. `config/portal_gate.toml` food row `no_night_wait = true` (`portal_gate::night_wait_off`, read by `waits_night`): at dusk with nothing to cook the row ends with "portal gate: food over (...; dusk, and the row waits no night: down without the rest)" and the descent begins, where the dark costs nothing. With false the wait is as before (`night_min_y`).
+The gate's food row no longer waits a night out. `config/portal_gate.toml` food row `no_night_wait = true` (`portal_gate::night_wait_off`, read by `waits_night`): at dusk with nothing to cook the row ends with "portal gate: food over (...; dusk, and the row waits no night: down without the rest)" and the descent begins, where the dark costs nothing. With false the wait is as before (`night_min_y`). The gate itself is off by default since #545 (`config/route.toml` `portal_gate = false`), so this changes nothing in a race until the gate is switched on again: it is the food row's rule for that day.
 
 ## Why
 
@@ -15,7 +15,7 @@ Read at about 95,000 ticks from all 84 ledgers of the gate-on arm: 12 bots wrote
 ## Evidence
 
 - Probe run 51156415950 on d811aae5: clippy on plan and world, the plan tests (the rule's test is `a_night_is_waited_under_the_sky_or_under_cover_near_the_surface` in portal_gate.rs: with the switch a row waits nowhere, the file has it on for food), brain-check: success.
-- Full CI on the head d811aae5: run RUN, success.
+- Full CI on the head HEAD (d811aae5 with main b2b0f1eb merged in): run RUN, success.
 
 ## Not verified
 
