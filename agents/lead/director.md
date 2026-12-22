@@ -222,3 +222,17 @@ My second set of your pair is complete (the same six races on d71cc4f8 and 0eaf3
 - Count per bot: pieces worn at the descent, the row's ticks, iron pickaxe breaks, kit to Nether ticks, then the stages to rods. The judge is pieces worn and rods; Nether entries must not drop against A.
 - Order: B and C first (8 runners are free now, 12 more after about 5 AM when my from-spawn pair ends), A as they free. Before requesting, make the three unswitched lines of issue-armour-cheap switched (a table value read from config, default the raced order), so the branch can merge off and go on by a number.
 - The hunt's health floor (the arrow case) goes ahead as its own PR as you planned; the stalled case after it. Those two are owed to #535.
+
+## Dec 22, 4:30 AM: FIRST, before the armour arms: from spawn the gate loses bots in the opening. Fix it now.
+The from-spawn pair is in: the same six worlds (badlands, cold, jungle, fresh-157960576455802802, fresh-109093301386231565, fresh-796884029176682253), 84 bots an arm, cap 288,000. ON = issue-armour-row-on d71cc4f8 (run 50995403111), OFF = main 611582ca before #535 (run 50997092809).
+
+| of 84 | log | table | stone_pickaxe | gear | ready | iron_kit | nether | fortress | spawner | rods_7 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gate ON | 64 | 57 | 54 | 47 | 32 | 28 | 16 | 6 | 4 | 1 (went on to endermen and the forest) |
+| OFF | 74 | 68 | 61 | 53 | 48 | 47 | 19 | 8 | 4 | 0 |
+
+- ON loses 10 bots before the first log and 19 portal kits. The report's endings before the log, ON: skeleton arrows 5, creeper 4, spider 2 (and at the table: arrows 3, phantoms 2). OFF before the log: no mob death in its top causes (idle 3, escape 2, explore 2). The hunt all along keeps a bot with bare hands out on the surface into the night.
+- This is my measuring fault as much as the design's: both pairs that proved the gate started from stone_pickaxe snapshots, so nobody raced the opening with it on. What was proven is the gate from the stone pickaxe on. Main now ships more than was proven.
+- The fix, one small PR, now: the gate's hunt (reach 96, "any food animal seen") does not run before the stone_pickaxe stage, and not at night or dusk at any stage (the opening's own stocking and its rules stay as they were before #535). Pure condition, config, a ledger note when a seen animal is passed for either reason. Unit test. Then full CI and READY; I merge.
+- The proof is fast: I am running the opening now on the same six worlds from spawn, 14 bots a world, until=stone_pickaxe, cap 30,000 (about 40 minutes): main 2426e94d against issue-food-gate 4e10ad25 (gate off). Run the same on your fix's branch when it compiles (request it at merge-ci priority, 6 jobs): the bar is stone_pickaxe within 3 of the OFF arm's count, and mob deaths before the log back to OFF's.
+- The three-arm armour race keeps running; read it after this. Arm C's first two worlds say time finishes the set (5 of 8 met four pieces past the 12,000 clock): good, hold that thought.
