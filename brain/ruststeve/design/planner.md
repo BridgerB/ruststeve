@@ -5,8 +5,8 @@ type: reference
 tags: [plan, planner, tasks, decisions, churn]
 aliases: [Aim::Table, take_acts, met, Plan, Aim, Task, ToLog, Explore, PlanEvent, churn invariant, refused, area refused, stuck, max unwalkable, --goal, plan notes]
 status: verified
-lastUpdated: 2026-12-13
-verifiedAgainst: ruststeve@0f6d352f clojurecraft@be85a92
+lastUpdated: 2026-12-22
+verifiedAgainst: ruststeve@7c152ee8 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/lib.rs#pub fn step(&mut self, w: &World) -> Controls {"
   - "ruststeve:crates/plan/src/dragon.rs#pub fn decide(w: &World, ask: &Ask) -> Want {"
@@ -119,3 +119,5 @@ The iron-kit race's walls (docs/problems/iron-kit.md) are answered here; each is
 ## fx-stall (Dec 7): a crown's routes and a window left open
 
 The log choice refuses a dig walk whose route ran out of ground short of reach (`Walk::enclosed_short`), as the mine and iron choices already did: "log walk refused: enclosed short of". `Walk::route_now` admits any route with waypoints for an `Arrive::Goal` walk, so three jungle bots on a crown over bamboo (race 47695350599, #192) began 240 log walks each that failed NoPath within 20 ticks, and the canopy choice after the loop was never reached. A place closes a window left open before it steps ("place: a window left open closed"): every hand-swap waits while a window is open (`hold::toward`), and a furnace left open by a cut smelt collect stalled a table's place 1,200 ticks at a time (#195). Both in `docs/problems/stall-band.md`.
+
+A craft in the hands closes a window left open too (Dec 22; `config/goals.toml` `craft_closes_window`, on; note "craft: a window left open closed"; `crates/plan/tests/craft_window.rs`): the watchdog cuts a stalled smelt and closes nothing, and a hand craft clicks window 0's slot ids. In the three-arm armour race two of arm C's twelve bots (runs 51017267567 rs-l03-b00, 51020823148 rs-l00-b00) ended "stuck" on 12 crafts of planks in a row, "TooManyClicks", begun the tick a "smelt stalled". Their ledgers do not print the window: that it was open is read from the place's and the stairs' cases, and the note's count in a race is what confirms it. A craft at a table is left alone (it opens and closes its own).

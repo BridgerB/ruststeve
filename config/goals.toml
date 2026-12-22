@@ -536,6 +536,14 @@ cast_dry_wall = false
 # stairs from there ended "the walk ... failed NoPath" with "feet Some(Gravel)", no way up in any
 # heading, to the no-progress stop. false: as before.
 stairs_feet_dig = true
+# A craft in the hands (window 0) closes a window left open before it clicks. The three-arm armour
+# race, arm C: run 51017267567's rs-l03-b00 ("smelt stalled" at 55,760, then "craft oak_planks
+# failed: TooManyClicks" 12 times, "stuck" at 56,400) and run 51020823148's rs-l00-b00 ("smelt
+# stalled" at 30,480, "craft jungle_planks failed: TooManyClicks" 12 times, "stuck" at 31,560):
+# 2 of 12 bots. The window open is read from the place's and the stairs' cases (#195, #342: a cut
+# smelt leaves its furnace open), not from these two ledgers, which do not print it: the note
+# "craft: a window left open closed" counts whether it is so. false: as before.
+craft_closes_window = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
