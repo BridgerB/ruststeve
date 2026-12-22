@@ -60,5 +60,5 @@ want = 4
 # Ticks from the row's first choice before the race goes on without the rest. A first bound, not
 # a measurement: armour_after_kit's row (config/armour.toml) has the same; the pair counts the
 # "portal gate: armour met" notes' ticks and sets it from them.
-clock_ticks = 12000
+clock_ticks = 24000
 read = true
