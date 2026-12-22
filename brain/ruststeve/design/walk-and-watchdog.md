@@ -6,10 +6,11 @@ tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
 lastUpdated: 2026-12-21
-verifiedAgainst: ruststeve@12e30824 clojurecraft@be85a92
+verifiedAgainst: ruststeve@04310488 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
   - "ruststeve:crates/plan/src/walk.rs#pub const PATIENCE_TICKS: u64 = 200;"
+  - "ruststeve:crates/plan/src/walk.rs#pub fn waypoint_is_progress(far: bool, by_route: bool, route: Option<Status>) -> bool {"
   - "ruststeve:crates/plan/src/walk.rs#fn follow(body: physics::Body, (wx, wy, wz): Cell, on_soul_sand: bool) -> Controls {"
   - "clojurecraft:src/clojurecraft/intent.clj#(def stuck-ticks 40)                  ; no waypoint reached for 2 s → plan again"
 related:
