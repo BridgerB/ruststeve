@@ -47,4 +47,4 @@ travel_target_by_dimension = false
 # stone_pickaxe snapshots of race 50796535952, lone bots, until rods_7, two sets of six races: in
 # the Nether 15 of 22 against 11 of 24, fortress 12 against 5, spawner 5 against 2, a bot with 7
 # rods (run 50982490385) against none.
-portal_gate = true
+portal_gate = false
