@@ -309,6 +309,9 @@ pub struct Survival {
     /// dry-wall: a cast digs a water pour's wall that takes water (leaves) before the lava.
     #[serde(default)]
     pub cast_dry_wall: bool,
+    /// Stairs dig a fallen block out of the feet's own cell before a stair's cells.
+    #[serde(default)]
+    pub stairs_feet_dig: bool,
     /// Pieces of meat (raw that cooks, or safe to eat) the race holds before it goes down, hunted
     /// on the stocking clock and then cooked (overworld-leg wall 4). 0: the reserve in points.
     #[serde(default)]
@@ -590,6 +593,7 @@ impl Default for Survival {
             provision_ticks: 0,
             portal_food: 0,
             cast_dry_wall: false,
+            stairs_feet_dig: false,
             meat_stock: 0,
             kit_ingots: 0,
             kit_shields: 0,
@@ -702,6 +706,7 @@ pub struct SurvivalRules {
     pub provision_ticks: u64,
     pub portal_food: i32,
     pub cast_dry_wall: bool,
+    pub stairs_feet_dig: bool,
     pub meat_stock: i32,
     pub kit_ingots: i32,
     pub kit_shields: i32,
@@ -1025,6 +1030,7 @@ impl Table {
                 provision_ticks: g.survival.provision_ticks,
                 portal_food: g.survival.portal_food,
                 cast_dry_wall: g.survival.cast_dry_wall,
+                stairs_feet_dig: g.survival.stairs_feet_dig,
                 meat_stock: g.survival.meat_stock,
                 kit_ingots: g.survival.kit_ingots,
                 kit_shields: g.survival.kit_shields,

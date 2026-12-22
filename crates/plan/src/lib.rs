@@ -3180,6 +3180,10 @@ impl Plan {
                 return Controls::default();
             }
             Task::Stairs(st) => {
+                st.feet_dig = self
+                    .table
+                    .as_ref()
+                    .is_some_and(|t| t.survival.stairs_feet_dig);
                 let (c, act, status) = st.step(w, tick);
                 self.acts.extend(act);
                 return self.after_stairs(c, status, tick);
@@ -10926,6 +10930,11 @@ fn water_turns(st: &Stairs) -> String {
     let turned = match st.floor_turns {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
+    };
+    // Case 173-surface-explore: fallen blocks dug out of the feet's own cell.
+    let turned = match st.feet_dug {
+        0 => turned,
+        n => format!("{turned} ({n} fallen blocks dug at the feet)"),
     };
     // fx-ready (#167, ready-wood.md wall 9): floor blocks swapped from the pack to the hotbar.
     match st.hotbar_swaps {

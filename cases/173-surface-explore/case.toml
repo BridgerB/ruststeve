@@ -258,10 +258,11 @@ signature = "gear|no-progress|idle"
 stop_tick = 5940
 idle_limit = 4800
 pass_ticks = 6000
-# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761): STOPS AGAIN, a
-# regression on the gate's road that this PR does not fix. No progress for 4,800 ticks at 13,340,
-# idle: under rock at (135, 38, 312), "no water to scoop (no surface source with a way and no
-# explore walk)" every 20 ticks, the relocate's stairs up failing NoPath on each heading. The
-# gate's rows took the bot another way from the case's start (tick 4,401) into that pocket; the
-# pocket itself (the scoop under rock with every way up refused) is not the gate's.
-status = "fails"
+# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761) stopped it again: the
+# gate's armour row took the bot under ground, and stairs up for water were cut under gravel that
+# fell into the feet's own cell at (135, 38, 312); the escape dug the eyes' cell only, and every
+# stair from there failed "the walk ... failed NoPath (... feet Some(Gravel) ...)" (probe run
+# 51023954834) to the no-progress stop at 13,340. Passes again with config/goals.toml
+# stairs_feet_dig (probe run 51028623720: "1 fallen blocks dug at the feet", alive and moving at
+# 11,940).
+status = "passes"
