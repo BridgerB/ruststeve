@@ -3953,6 +3953,7 @@ impl Plan {
             && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
         let mut heal_blocked = false;
+        let mut cook_kept = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
         let mut chosen: Option<(String, make::Always)> = None;
         for (id, row) in &table.always {
@@ -3989,12 +3990,26 @@ impl Plan {
                 // Never into a cast, a scoop or a portal's entry (a lava bucket in hand, a frame
                 // half built): the review of 2026-11-24 found a hunt could cut them.
                 make::Always::Hunt => {
-                    hunt_may_cut(&self.task)
+                    let hungry_hunt = hunt_may_cut(&self.task)
                         && tick >= self.always_retry_at
                         && ((eat::hungry(w, rules) && eat::best_food(w, rules).is_none())
                             || self.provisioning(w, rules))
                         && !hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey)
-                            .is_empty()
+                            .is_empty();
+                    // The gate's cook is the food: a hunt does not cut it
+                    // (`portal_gate::hunt_cuts_cook`).
+                    let smelting = if let Task::Smelt(sm) = &self.task {
+                        Some(sm.result)
+                    } else {
+                        None
+                    };
+                    let kept = hungry_hunt
+                        && !portal_gate::hunt_cuts_cook(
+                            self.portal_gate && !self.gate.ended,
+                            smelting,
+                        );
+                    cook_kept |= kept;
+                    (hungry_hunt && !kept)
                         // >>> string (76, 4d): a seen spider in the dark, during any task.
                         || (hunt_may_cut(&self.task)
                             && tick >= self.always_retry_at
@@ -4007,6 +4022,17 @@ impl Plan {
                 chosen = Some((id.clone(), *row));
                 break;
             }
+        }
+        if cook_kept && !self.gate.cook_kept_noted {
+            self.gate.cook_kept_noted = true;
+            self.note(
+                tick,
+                "portal gate: the cook kept from a hunt".to_owned(),
+                format!(
+                    "food {:?} with a cook of food running: the hunt waits for it",
+                    w.player.food
+                ),
+            );
         }
         // Wall 28: each hold counted, noted at most once in `FAILURE_MEMORY_TICKS`.
         if heal_blocked {
