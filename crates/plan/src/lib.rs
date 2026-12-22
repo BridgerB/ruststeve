@@ -3532,6 +3532,7 @@ impl Plan {
         }
         // <<< potions
         self.game_sighted(w, &table.survival, tick);
+        self.gate_passed(w, &table.survival, tick);
         // Armour held and not worn goes on here in the Nether, ahead of the rows: `equip` runs
         // only when a task is chosen, and a defend cuts in before that (blaze-fight wall 1: three
         // bots fought their first blazes bare and put the armour on 220 ticks later).
@@ -4685,15 +4686,79 @@ impl Plan {
         } else {
             rules.hunt_radius
         };
-        // Not at or under danger health (`portal_gate::stock_hunts`): the hunt is then the
-        // survival table's own, near the feet.
-        if self.portal_gate && !self.gate.ended {
+        // Not while the gate's hunt is held (`portal_gate::hunt_hold`: hurt, the opening, the
+        // dark): the hunt is then the survival table's own, near the feet.
+        if self.portal_gate && !self.gate.ended && self.gate_hunt_hold(w, rules).is_none() {
             let gate = portal_gate::GateRules::compiled();
-            if portal_gate::stock_hunts(&gate, w.player.health, rules.danger_health) {
-                return base.max(f64::from(gate.reach(portal_gate::RowId::Food)));
-            }
+            return base.max(f64::from(gate.reach(portal_gate::RowId::Food)));
         }
         base
+    }
+
+    /// The hold on the gate's stocking hunt now (`portal_gate::hunt_hold`): the health, the
+    /// stage reached, and night or dusk within `DUSK_MARGIN` by the server's day clock.
+    fn gate_hunt_hold(
+        &self,
+        w: &World,
+        rules: &make::SurvivalRules,
+    ) -> Option<portal_gate::HuntHold> {
+        let dark = w
+            .day_time()
+            .is_some_and(|t| world::time::ticks_to_dusk(t) < DUSK_MARGIN);
+        portal_gate::hunt_hold(
+            &portal_gate::GateRules::compiled(),
+            w.player.health,
+            rules.danger_health,
+            w.stage_reached,
+            dark,
+        )
+    }
+
+    /// Food animals the gate's hunt would take and its hold passes (the opening, the dark),
+    /// each noted once: seen within the food row's reach, beyond the radius the hunt has now,
+    /// while the bot is short of the row's count.
+    fn gate_passed(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) {
+        if !tick.is_multiple_of(GAME_SIGHT_TICKS) || !self.portal_gate || self.gate.ended {
+            return;
+        }
+        let Some(hold) = self.gate_hunt_hold(w, rules) else {
+            return;
+        };
+        if hold == portal_gate::HuntHold::Hurt
+            || !matches!(self.aim, Aim::Nether | Aim::Race)
+            || !w
+                .dimension
+                .as_ref()
+                .is_some_and(|d| d.name == "minecraft:overworld")
+        {
+            return;
+        }
+        let gate = portal_gate::GateRules::compiled();
+        let want = i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(0);
+        let held = eat::meat_pieces(&held(w), rules);
+        if held >= want {
+            return;
+        }
+        let reach = f64::from(gate.reach(portal_gate::RowId::Food));
+        let radius = self.hunt_radius(w, rules);
+        for (id, kind, d) in hunt::game_beyond(w, rules, radius, &self.gate.passed)
+            .into_iter()
+            .filter(|(_, _, d)| *d <= reach)
+            .take(hunt::CANDIDATES)
+        {
+            if self.gate.passed.len() >= GAME_SEEN_KEPT {
+                self.gate.passed.remove(0);
+            }
+            self.gate.passed.push(id);
+            self.note(
+                tick,
+                format!("portal gate: food animal passed: {kind:?} {id} at {d:.0}"),
+                format!(
+                    "{}: the food row's hunt (reach {reach:.0}) waits; {held} of {want} pieces of meat held",
+                    hold.name()
+                ),
+            );
+        }
     }
 
     /// Food animals seen and not hunted, counted (director Dec 21 2:10 PM): once a second in
@@ -4861,14 +4926,14 @@ impl Plan {
             && if rules.meat_stock > 0 {
                 // With the portal gate on and not ended, its food row's count is the stock when
                 // it is the larger (config/portal_gate.toml).
-                // Not at or under danger health (`portal_gate::stock_hunts`).
-                let gate = if self.portal_gate && !self.gate.ended {
+                // Not while the gate's hunt is held (`portal_gate::hunt_hold`: hurt, the
+                // opening, the dark): the stock is then the survival table's own.
+                let gate = if self.portal_gate
+                    && !self.gate.ended
+                    && self.gate_hunt_hold(w, rules).is_none()
+                {
                     let gate = portal_gate::GateRules::compiled();
-                    if portal_gate::stock_hunts(&gate, w.player.health, rules.danger_health) {
-                        i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(0)
-                    } else {
-                        0
-                    }
+                    i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(0)
                 } else {
                     0
                 };
