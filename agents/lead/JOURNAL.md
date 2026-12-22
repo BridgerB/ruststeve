@@ -1931,4 +1931,4 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 
 - 4:27 AM Dec 22: STAIRS FIX READY: ci 2313 = run 51042021343 on issue-stairs-up-pocket 7a91f4e6: SUCCESS. PR #537 opened, READY line and verified.txt written. Both regressions owed to #535 are now answered (#536 merged, #537 ready).
 
-- 4:3x AM Dec 22: A4 = 2311 = run 51045155543 and A5 = 2312 = run 51045170280 started, heads a371bff8 verified. All nine arm runs have started; B3 (run 51020807883) has left the board: read it on its notice.
+- 4:28 AM Dec 22: A4 = 2311 = run 51045155543 and A5 = 2312 = run 51045170280 started, heads a371bff8 verified. All nine arm runs have started; B3 (run 51020807883) has left the board: read it on its notice.
