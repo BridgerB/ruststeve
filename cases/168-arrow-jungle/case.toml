@@ -843,11 +843,7 @@ pass_ticks = 6000
 # 33,011 the kit is whole with 4 logs: "cast first: no second stocking", straight to the descent
 # (not under the open sky), so the surface stocking where the recorded bot was shot dead at
 # 33,520 is not walked. Passed at 39,520, alive and moving.
-# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761): STOPS AGAIN, a
-# regression the gate brings and this PR does not fix. Died at 34,400. With the gate on the
-# stocking hunt runs to the food row's 32 pieces at any food level: at 34,338 and 34,380, in cover
-# at health 2.0 with a skeleton 7.1 blocks off, "hunt Chicken 2800 (food Some(15) and nothing
-# edible held; cut idle)" took the bot out of cover twice, each cut by "under fire" 2 ticks later.
-# With the gate off the bot is not hungry at food 15 and stays in cover. The fix to come: no
-# stocking hunt at or under danger_health.
-status = "fails"
+# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761) stopped it again:
+# died at 34,400, the stocking hunt taking the bot out of cover twice at health 2.0 under a
+# skeleton. Passes again with the food row's hurt_no_stock (config/portal_gate.toml).
+status = "passes"
