@@ -16,7 +16,7 @@ The gate comes back when a from-spawn pair of 84 bots an arm shows it level on N
 
 ## Evidence
 
-- Full CI on the head e03c1ea6: run RUN, success. (CI 51163223268 on the first commit c678ea5d failed on exactly those three expectations and nothing else.)
+- Full CI on the head e03c1ea6: run 51169034791, success. (CI 51163223268 on the first commit c678ea5d failed on exactly those three expectations and nothing else.)
 - The same one-line change raced as the off arm above (issue-gate-off 89a9aec6, run 51138046838).
 
 ## Not verified
