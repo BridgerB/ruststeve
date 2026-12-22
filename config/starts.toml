@@ -535,3 +535,20 @@ setup = [
   "item replace entity {bot} armor.legs with minecraft:iron_leggings",
   "item replace entity {bot} armor.feet with minecraft:iron_boots",
 ]
+
+# A DEVELOPMENT start (the manager, 2026-12-22; never an issue's evidence, never the frontier): the
+# food and iron armour of `dev-fed-armour` with golden boots in place of the iron ones. A piglin
+# leaves alone a player who wears one gold piece; from spawn, Dec 18 to 21, piglins killed 81 of
+# the 294 bots that died in the Nether before a fortress. This measures what the gold piece is
+# worth on the Nether's first leg before any behaviour is built to make it.
+[[start]]
+name = "dev-fed-armour-gold"
+stage = "spawner"
+place = "spawn"
+kit = [["cooked_beef", 32]]
+setup = [
+  "item replace entity {bot} armor.head with minecraft:iron_helmet",
+  "item replace entity {bot} armor.chest with minecraft:iron_chestplate",
+  "item replace entity {bot} armor.legs with minecraft:iron_leggings",
+  "item replace entity {bot} armor.feet with minecraft:golden_boots",
+]
