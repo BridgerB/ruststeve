@@ -4730,10 +4730,9 @@ impl Plan {
         };
         if hold == portal_gate::HuntHold::Hurt
             || !matches!(self.aim, Aim::Nether | Aim::Race)
-            || !w
-                .dimension
+            || w.dimension
                 .as_ref()
-                .is_some_and(|d| d.name == "minecraft:overworld")
+                .is_none_or(|d| d.name != "minecraft:overworld")
         {
             return;
         }
