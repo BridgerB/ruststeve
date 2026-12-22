@@ -1990,3 +1990,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 7:59 AM lead: PR #540 open and READY: armour clock 24,000 (issue-armour-clock e0944bf0, ci 51085558475 green).
 
 - 8:07 AM lead: stone_digs probe green (run 51088250331 on 52485021); full ci = request 2345. Arm D lane 4 world read (run 51063042900, head 9e9c0520): 4 bots, armour begun 4, met 0, over 4 (2, 1, 2, 2 pieces; 12,002 to 13,594 ticks); food met 2 (32 in 7,386 and 5,178 ticks); Nether 2 (76,680, 90,540), fortress 2, spawner 1, most rods 3 (l03, died to a blaze at 118,500); l01 died to a piglin at 85,700; l02 ended NoProgress 24,000 ticks in a defend at 69,080 (a wall to read); l00 Cap. D so far, 8 bots: begun 6, met 0, over 6, Nether 4, fortress 3, spawner 2, rods_7 0 (A, 12 bots: Nether 2, fortress 0). D5 = run 51085590677 running.
+
+- 8:15 AM lead: #540 merged (main 6421d97d). Merged main into issue-armour-stone-digs (clean): head 53ee332f, ci request 2345 runs on it. Arm E requested on that head (main + clock 24,000 + stone_digs, lane 3 world, request 2346).

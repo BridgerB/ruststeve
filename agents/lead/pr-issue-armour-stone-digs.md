@@ -12,8 +12,8 @@ The row's search for ore is tens of stairs tasks cut in stone with the fastest t
 
 ## Evidence
 
-- Probe run PROBE on 52485021: clippy on plan and world and the plan tests, with `the_armour_rows_stone_is_cut_with_another_pickaxe` (the rule on, off, the row unread or not running; stone and iron ore take the stone pickaxe, obsidian and a lone iron pickaxe do not): success.
-- Full CI on the head HEAD: run RUN, success.
+- Probe run 51088250331 on 52485021 (before main with #540 was merged in; that merge touched only the config and a brain note): clippy on plan and world and the plan tests, with `the_armour_rows_stone_is_cut_with_another_pickaxe` (the rule on, off, the row unread or not running; stone and iron ore take the stone pickaxe, obsidian and a lone iron pickaxe do not): success.
+- Full CI on the head 53ee332f: run RUN, success.
 
 ## Not verified
 
