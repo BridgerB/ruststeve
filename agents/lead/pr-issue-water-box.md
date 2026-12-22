@@ -27,4 +27,4 @@ A dry stair that is refused on every heading takes its level steps through its o
 
 - No race has fired "boxed under water: a level tunnel first"; its count beside the "stairs failed: Boxed" endings in the next race that has it is the evidence. The planner's part (the tunnels owed after the dig down) has no unit test of its own: the tests cover the stairs' geometry and the shaft rule.
 - 3 tunnels (18 blocks) is a first bound, not a measurement: a wider lake takes another dig down and three more, a cell deeper each time.
-- A third bot (run 51017267567 rs-l00-b00, at the cap in a stair "cut into water") looks like kin and is unread.
+- A third bot at the cap in a dry stair (run 51017267567 rs-l00-b00) is not this: its last pickaxe broke at 95,480 at depth and it cut 6 stairs in 2,800 ticks by hand toward a log to the cap.

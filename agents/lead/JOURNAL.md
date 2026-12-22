@@ -2010,3 +2010,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 9:10 AM lead: issue-water-box 52f5b16c: brain note (stairs-down.md) added; probe request 2353 waits.
 
 - 9:16 AM lead: water box probe green (run 51104221238 on d205e3ff); main green after #541 (run 51102847111); ci for issue-water-box 52f5b16c = request 2355; PR text drafted (placeholder RUN). Arm E: E3 = run 51096476077, E4 = run 51106082174, E5 = run 51106112871.
+
+- 9:19 AM lead: the 'kin' bot is not the water box: run 51017267567 rs-l00-b00 (ready): stone pickaxes broke at 82,960, 86,240, 93,260 and the wooden one at 95,480 during 'stairs kept dry' from a cast at y -54; from then it climbed by hand toward a log, 6 stairs in 2,800 to 2,940 ticks a task, 'idle: nothing chosen ... 0 pickaxe uses' 4,801 times, to the cap at y 40. A bot with no pickaxe deep under ground: 45,000 ticks lost (a known shape; not answered by the water box). Water box ci (request 2355) waits behind my own races (11 jobs of my 14).
