@@ -66,3 +66,21 @@ My reading:
 - Water escapes are 2.8% of the ticks: a cause of endings (the export's 41), not of the time.
 
 STEP 2 from this: the lava search. Next: read why a search runs 80 to 150 tunnels (where it tunnels, what it knows of lava it has seen, what the 18 short ones did differently) before choosing the one fix.
+
+## Dec 22, 11:40 AM: STEP 2, the slice chosen: the trip for 4 logs after the kit (branch issue-cast-wood 6128e98e)
+
+The budget's "idle and waiting", "wood" and much of "other trips up" are one thing in the ledgers: cast first's own log step. The kit is made whole under ground, the bot holds under 4 logs, so it waits out the night under rock, cuts stairs up to a tree and begins the descent again from the surface. Counted on all 252 bots of the three sprints (tool: `/workspace/tools/wood-wait.ts <lanes root>`):
+
+- 163 made flint and steel; 154 of them wrote "cast first: logs before the descent" (0 of 4 logs: 104, 1: 27, 2: 17, 3: 6).
+- The feet at the note: median y 21 (quartiles 13, 37); 133 of 154 under y 50.
+- From the note to the lava hunt's first line: median 7,560 ticks (quartiles 3,520 and 13,520, most 51,260); 1.25M ticks over the 133 that got there. 21 never got there (19 held 0 logs).
+- What they held instead: a median 20 sticks (quartiles 12, 25): ten stone pickaxes' worth. In sticks' worth of all wood (a log 8, a plank 2): 46 held 32 or more, 59 held 16 to 31, 29 held 8 to 15, 20 under 8.
+- What the descent uses: the 20 entrants crafted a median 4 pickaxes between the kit and the Nether (third quartile 7): 8 to 14 sticks. Bot 50887023969 rs-l01-b00 spent 7,720 ticks on the trip with 24 sticks held, and its 4 logs were not touched until 80,980, in the Nether.
+
+The fix (one rule, `[survival] cast_wood_digs = 1310`, pure `hunt_wood::wood_covers` over the hunt's own `hunt_dig_budget`): on cast first with under 4 logs, when the uses held and makeable are ten stone pickaxes' (the hunt's mark of six and the nether kit's four), no log step: note "cast first: wood for the digs held, no log trip", then the descent from where the bot stands. Under the mark, the logs as before. docs/problems/lean-gate.md wall 7 (wall 6 named this as the next wall on Dec 13).
+
+Not the lava search itself: its tunnels are 22% of the ticks, but I found no cheap rule for them yet (rs-l01-b00 cut 390 blocks of solid deepslate in one line at y -54, 30 ticks a block with stone pickaxes; an iron pickaxe would halve it). Second candidate after this one.
+
+Probe requested (2376: clippy, plan tests, brain-check). Then, with it green, the from-spawn proof: six worlds, 14 bots a world, until=nether, cap 100000, minutes 110, issue-cast-wood against main. Counted in both arms: bots in the Nether, median kit-to-Nether, the new note's bots, "stairs up toward the log" starts between kit and Nether, "tool reserve: climb out for wood", "lava hunt: dry", portals lit and not entered.
+
+Also: PR #544 opened (issue-escape-window 6518402e, CI 51135015439 green): the escape-dig fix, a plain bug fix with its test.

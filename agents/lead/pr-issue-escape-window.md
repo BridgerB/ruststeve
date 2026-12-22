@@ -15,7 +15,7 @@ A second bot of the same arm did the same: run 51106112871 rs-l01-b00 (gear, in 
 ## Evidence
 
 - Probe run 51132400540 on 6518402e: clippy on plan and world and the plan tests, with `crates/plan/tests/escape_window.rs` (a window left open is named on a quiet tick; not with the switch off, while the escape acts, or with no window; the file has it on): success.
-- Full CI on the head 6518402e: run RUN, success.
+- Full CI on the head 6518402e: run 51135015439, success.
 
 ## Not verified
 
