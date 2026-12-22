@@ -43,5 +43,7 @@ travel_target_by_dimension = false
 # blocks in the first 200 ticks, through a cave that leads away first) and failed `NoProgress`;
 # the four portal cells were refused and the bot idled 21,900 ticks to its no-progress end with
 # 32 cooked pieces held. The walk's deadline still bounds it. false: the straight line only, as
-# before.
-enter_by_route = false
+# before. On since the firing run 50942079013 (442f5d9e, 4 lone bots from that bot's own stuck
+# snapshot): the note fired in 4 of 4, 3 of 4 walked the route (65 to 290 waypoints) and went
+# through the portal by tick 6,040; the fourth never began the walk (stairs toward a log).
+enter_by_route = true
