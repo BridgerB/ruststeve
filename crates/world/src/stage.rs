@@ -41,6 +41,11 @@ pub const ROUTE_TRAVEL_BY_DIMENSION: bool = contains(
 /// portal counts a waypoint reached on its found route as progress (plan::walk).
 pub const ROUTE_ENTER_BY_ROUTE: bool = contains(ROUTE_TOML.as_bytes(), b"\nenter_by_route = true");
 
+/// The portal-gate switch (config/route.toml [switch] `portal_gate`): the portal step holds the
+/// bot until the rows of config/portal_gate.toml are met or their clocks run out
+/// (plan::portal_gate).
+pub const ROUTE_PORTAL_GATE: bool = contains(ROUTE_TOML.as_bytes(), b"\nportal_gate = true");
+
 /// `needle` in `hay`, at compile time.
 const fn contains(hay: &[u8], needle: &[u8]) -> bool {
     let mut i = 0;

@@ -1,0 +1,445 @@
+//! The portal step's gate (config/route.toml [switch] `portal_gate`, off by default; director
+//! Dec 21). The bot walks into the Nether with 0 to 3 pieces of food and every leg after is a
+//! survival test it is not equipped for. The gate is a table of rows (config/portal_gate.toml),
+//! read in order: each names what the bot holds before it steps in, how many, and a clock past
+//! which it goes on without the rest. The first row is food; an armour row sits in the table,
+//! not yet read. A pure step decides; the planner notes each start, each row met and each clock
+//! running out.
+
+use serde::Deserialize;
+
+/// The rules, compiled in (an edit needs a rebuild).
+pub const PORTAL_GATE_TOML: &str = include_str!("../../../config/portal_gate.toml");
+
+/// The rows the gate knows (a closed set; config/portal_gate.toml `id`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RowId {
+    /// Cooked food pieces held.
+    Food,
+    /// Iron armour pieces worn.
+    Armour,
+}
+
+impl RowId {
+    /// The row's name in the table and in ledger notes.
+    pub fn name(self) -> &'static str {
+        match self {
+            RowId::Food => "food",
+            RowId::Armour => "armour",
+        }
+    }
+}
+
+/// One row of config/portal_gate.toml: each number with its source there.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Row {
+    /// Which row.
+    pub id: RowId,
+    /// How many the bot holds before the row is met.
+    pub want: u32,
+    /// Ticks the row may run from the first tick it is chosen.
+    pub clock_ticks: u64,
+    /// false: a table entry the step skips.
+    pub read: bool,
+    /// Blocks from the feet within which the row's things are gone after on every overworld
+    /// step before the gate (for food: the hunt's radius); 0 when the row has none.
+    #[serde(default)]
+    pub reach: u32,
+    /// Ticks past the clock the row may still cook what it holds raw; 0 when it cooks nothing.
+    #[serde(default)]
+    pub cook_ticks: u64,
+}
+
+/// config/portal_gate.toml: the rows in the order they are read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct GateRules {
+    /// The rows, first first.
+    #[serde(rename = "row")]
+    pub rows: Vec<Row>,
+}
+
+impl GateRules {
+    /// Parses config/portal_gate.toml's text.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        toml::from_str::<Self>(text).map_err(|e| e.to_string())
+    }
+
+    /// The compiled-in rules; a file that does not parse is no rows (the gate never holds the
+    /// bot), and the unit test below holds that it parses.
+    pub fn compiled() -> Self {
+        Self::parse(PORTAL_GATE_TOML).unwrap_or_default()
+    }
+
+    /// How many a read row wants; 0 for a row not in the table or not read.
+    pub fn want(&self, id: RowId) -> u32 {
+        self.rows
+            .iter()
+            .find(|r| r.read && r.id == id)
+            .map_or(0, |r| r.want)
+    }
+
+    /// Whether a row whose clock ran out still cooks: raw pieces held and its cook allowance
+    /// (`cook_ticks` past the clock) not spent. `spent` is the ticks since the row began.
+    pub fn cooks_past_clock(&self, id: RowId, raw: u32, spent: u64) -> bool {
+        self.rows
+            .iter()
+            .find(|r| r.read && r.id == id)
+            .is_some_and(|r| raw > 0 && spent < r.clock_ticks + r.cook_ticks)
+    }
+
+    /// A read row's reach in blocks; 0 for a row not in the table or not read.
+    pub fn reach(&self, id: RowId) -> u32 {
+        self.rows
+            .iter()
+            .find(|r| r.read && r.id == id)
+            .map_or(0, |r| r.reach)
+    }
+}
+
+/// What the step reads of one row.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RowState {
+    /// How many of the row's things the bot holds (worn, for armour).
+    pub held: u32,
+    /// The first tick the row was chosen, kept once set: a row whose clock ran out stays over.
+    pub since: Option<u64>,
+}
+
+/// What the plan keeps of the gate between ticks (recorded with the plan).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, Deserialize)]
+pub struct GateState {
+    /// The first tick the food row was chosen.
+    #[serde(default)]
+    pub food_since: Option<u64>,
+    /// The first tick the armour row was chosen.
+    #[serde(default)]
+    pub armour_since: Option<u64>,
+    /// The gate's end (met, or a clock out) was noted: it holds the bot no more.
+    #[serde(default)]
+    pub ended: bool,
+    /// The tick the food row began waiting a night out; its clock does not run while it waits.
+    #[serde(default)]
+    pub paused_at: Option<u64>,
+    /// The food row has waited a night: it waits one, and a second dusk ends it.
+    #[serde(default)]
+    pub night_waited: bool,
+    /// "cooks past the clock" was noted (once).
+    #[serde(default)]
+    pub cook_noted: bool,
+}
+
+impl GateState {
+    /// The food row's first tick as the step reads it at `tick`: later by the night waited so
+    /// far, so the clock stands still through the wait.
+    pub fn food_since_at(&self, tick: u64) -> Option<u64> {
+        match (self.food_since, self.paused_at) {
+            (Some(s), Some(p)) => Some(s + tick.saturating_sub(p)),
+            (s, _) => s,
+        }
+    }
+
+    /// The night's wait begins (once: a wait running is left as it is).
+    pub fn pause(&mut self, tick: u64) {
+        if self.paused_at.is_none() {
+            self.paused_at = Some(tick);
+            self.night_waited = true;
+        }
+    }
+
+    /// Day came: the wait's ticks are taken off the clock for good.
+    pub fn resume(&mut self, tick: u64) {
+        self.food_since = self.food_since_at(tick);
+        self.paused_at = None;
+    }
+}
+
+/// What the step reads of the plan and the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GateView {
+    /// The switch (config/route.toml `portal_gate`).
+    pub on: bool,
+    /// In the overworld.
+    pub overworld: bool,
+    /// The portal step begins: the cast's kit is whole and the descent to the cast has not
+    /// begun. 35 of the 38 Nether entrants of sprint 50796535952 stood at y 60 or higher then
+    /// (lead JOURNAL Dec 21 12:50 PM); at the lit portal they are under rock, where no animal
+    /// lives.
+    pub at_portal: bool,
+    /// The food row.
+    pub food: RowState,
+    /// The armour row.
+    pub armour: RowState,
+}
+
+impl GateView {
+    /// The state of a row.
+    pub fn row(&self, id: RowId) -> RowState {
+        match id {
+            RowId::Food => self.food,
+            RowId::Armour => self.armour,
+        }
+    }
+}
+
+/// The step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GateStep {
+    /// The gate does not hold the bot: the switch off, not the portal step, or every read row
+    /// met.
+    Off,
+    /// This row runs: the first read row not met whose clock has not run out.
+    Make(RowId),
+    /// No row runs and this row's clock ran out (the first such): the bot goes in without the
+    /// rest.
+    Over(RowId),
+}
+
+/// The pure step: the rows in order, time as the tick.
+pub fn step(v: &GateView, tick: u64, rules: &GateRules) -> GateStep {
+    if !v.on || !v.overworld || !v.at_portal {
+        return GateStep::Off;
+    }
+    let mut over = None;
+    for row in rules.rows.iter().filter(|r| r.read) {
+        let s = v.row(row.id);
+        if s.held >= row.want {
+            continue;
+        }
+        match s.since {
+            Some(t) if tick.saturating_sub(t) >= row.clock_ticks => {
+                over = over.or(Some(row.id));
+            }
+            Some(_) | None => return GateStep::Make(row.id),
+        }
+    }
+    match over {
+        Some(id) => GateStep::Over(id),
+        None => GateStep::Off,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules() -> GateRules {
+        GateRules {
+            rows: vec![
+                Row {
+                    id: RowId::Food,
+                    want: 32,
+                    clock_ticks: 100,
+                    read: true,
+                    reach: 48,
+                    cook_ticks: 30,
+                },
+                Row {
+                    id: RowId::Armour,
+                    want: 4,
+                    clock_ticks: 50,
+                    read: true,
+                    reach: 0,
+                    cook_ticks: 0,
+                },
+            ],
+        }
+    }
+
+    fn view() -> GateView {
+        GateView {
+            on: true,
+            overworld: true,
+            at_portal: true,
+            food: RowState::default(),
+            armour: RowState::default(),
+        }
+    }
+
+    #[test]
+    fn the_compiled_rules_parse_food_first_and_armour_not_yet_read() {
+        let r = GateRules::parse(PORTAL_GATE_TOML).unwrap();
+        assert_eq!(r, GateRules::compiled());
+        let ids: Vec<(RowId, bool)> = r.rows.iter().map(|x| (x.id, x.read)).collect();
+        assert_eq!(ids, [(RowId::Food, true), (RowId::Armour, false)]);
+        assert_eq!(r.rows[0].want, 32);
+        assert_eq!(r.want(RowId::Food), 32);
+        assert_eq!(r.want(RowId::Armour), 0, "not read yet");
+        assert!(
+            r.reach(RowId::Food) > 24,
+            "farther than goals.toml hunt_radius"
+        );
+        assert_eq!(r.reach(RowId::Armour), 0);
+        assert!(r.rows.iter().all(|x| x.clock_ticks > 0 && x.want > 0));
+        // With the file's rows a fed bot is through, whatever it wears.
+        let fed = GateView {
+            food: RowState {
+                held: 32,
+                since: Some(0),
+            },
+            ..view()
+        };
+        assert_eq!(step(&fed, 10, &r), GateStep::Off);
+        assert_eq!(step(&view(), 10, &r), GateStep::Make(RowId::Food));
+    }
+
+    #[test]
+    fn the_switch_is_off_by_default_and_the_files_agree() {
+        let t: toml::Value = toml::from_str(world::stage::ROUTE_TOML).unwrap();
+        let on = t["switch"]["portal_gate"].as_bool().unwrap();
+        assert_eq!(on, world::stage::ROUTE_PORTAL_GATE);
+        assert!(!on, "portal_gate ships off; a paired race turns it on");
+    }
+
+    #[test]
+    fn a_row_runs_until_met_or_its_clock() {
+        let r = rules();
+        assert_eq!(step(&view(), 5, &r), GateStep::Make(RowId::Food));
+        let at = |held, tick| {
+            let v = GateView {
+                food: RowState {
+                    held,
+                    since: Some(5),
+                },
+                armour: RowState {
+                    held: 4,
+                    since: None,
+                },
+                ..view()
+            };
+            step(&v, tick, &r)
+        };
+        assert_eq!(at(31, 104), GateStep::Make(RowId::Food));
+        assert_eq!(at(31, 105), GateStep::Over(RowId::Food));
+        assert_eq!(at(32, 50), GateStep::Off);
+        // Met after its clock is met, not over.
+        assert_eq!(at(40, 500), GateStep::Off);
+    }
+
+    #[test]
+    fn rows_run_in_order_and_a_row_over_does_not_hold_the_next() {
+        let r = rules();
+        // Food met: armour's turn.
+        let fed = GateView {
+            food: RowState {
+                held: 32,
+                since: Some(5),
+            },
+            ..view()
+        };
+        assert_eq!(step(&fed, 60, &r), GateStep::Make(RowId::Armour));
+        // Food's clock ran out: armour still runs, and when it ends the step names food.
+        let short = GateView {
+            food: RowState {
+                held: 3,
+                since: Some(5),
+            },
+            armour: RowState {
+                held: 1,
+                since: Some(200),
+            },
+            ..view()
+        };
+        assert_eq!(step(&short, 249, &r), GateStep::Make(RowId::Armour));
+        assert_eq!(step(&short, 250, &r), GateStep::Over(RowId::Food));
+        let worn = GateView {
+            armour: RowState {
+                held: 4,
+                since: Some(200),
+            },
+            ..short
+        };
+        assert_eq!(step(&worn, 220, &r), GateStep::Over(RowId::Food));
+    }
+
+    #[test]
+    fn a_night_waited_does_not_run_the_food_rows_clock() {
+        let r = rules();
+        let mut s = GateState {
+            food_since: Some(10),
+            ..GateState::default()
+        };
+        let at = |s: &GateState, tick| {
+            let v = GateView {
+                food: RowState {
+                    held: 3,
+                    since: s.food_since_at(tick),
+                },
+                armour: RowState {
+                    held: 4,
+                    since: None,
+                },
+                ..view()
+            };
+            step(&v, tick, &r)
+        };
+        // 60 ticks of the clock's 100 spent, then a night of 1,000.
+        s.pause(70);
+        s.pause(500);
+        assert_eq!(s.paused_at, Some(70));
+        assert!(s.night_waited);
+        assert_eq!(at(&s, 1070), GateStep::Make(RowId::Food));
+        s.resume(1070);
+        assert_eq!(s.food_since, Some(1010));
+        assert_eq!(s.paused_at, None);
+        assert_eq!(at(&s, 1109), GateStep::Make(RowId::Food));
+        assert_eq!(at(&s, 1110), GateStep::Over(RowId::Food));
+        // No wait: nothing moves.
+        s.resume(2000);
+        assert_eq!(s.food_since, Some(1010));
+    }
+
+    #[test]
+    fn a_row_over_its_clock_cooks_what_it_holds_for_its_allowance() {
+        let r = rules();
+        // The food row: clock 100, cook allowance 30.
+        assert!(r.cooks_past_clock(RowId::Food, 8, 100));
+        assert!(r.cooks_past_clock(RowId::Food, 1, 129));
+        assert!(
+            !r.cooks_past_clock(RowId::Food, 8, 130),
+            "the allowance spent"
+        );
+        assert!(!r.cooks_past_clock(RowId::Food, 0, 100), "nothing raw");
+        assert!(!r.cooks_past_clock(RowId::Armour, 8, 50), "no allowance");
+        let file = GateRules::compiled();
+        assert!(file.cooks_past_clock(RowId::Food, 1, file.rows[0].clock_ticks));
+    }
+
+    #[test]
+    fn a_row_not_read_is_skipped() {
+        let mut r = rules();
+        r.rows[1].read = false;
+        let fed = GateView {
+            food: RowState {
+                held: 32,
+                since: None,
+            },
+            ..view()
+        };
+        assert_eq!(step(&fed, 5, &r), GateStep::Off);
+        r.rows[0].read = false;
+        assert_eq!(step(&view(), 5, &r), GateStep::Off);
+    }
+
+    #[test]
+    fn the_gate_is_off_with_the_switch_off_away_from_the_portal_step_or_with_no_rows() {
+        let r = rules();
+        for v in [
+            GateView {
+                on: false,
+                ..view()
+            },
+            GateView {
+                overworld: false,
+                ..view()
+            },
+            GateView {
+                at_portal: false,
+                ..view()
+            },
+        ] {
+            assert_eq!(step(&v, 5, &r), GateStep::Off, "{v:?}");
+        }
+        assert_eq!(step(&view(), 5, &GateRules::default()), GateStep::Off);
+    }
+}
