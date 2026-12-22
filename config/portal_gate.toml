@@ -1,0 +1,51 @@
+# The portal step's gate (config/route.toml [switch] portal_gate; plan::portal_gate): what the
+# bot holds before it steps into the Nether, as rows read in order. Read at compile time
+# (plan::portal_gate::PORTAL_GATE_TOML).
+#
+# Why (director Dec 21 10:30 and 11:30 AM): the bot walks into the Nether with 0 to 3 pieces of
+# food. Real stage snapshots of the 5 AM sprint of Dec 21 (race 50796535952, 2 fresh worlds, 4
+# lone bots a race) with a practice kit on top: nether > fortress 2 of 8 bare, 5 of 8 with 32
+# cooked beef; fortress > spawner 2 of 8 and 4 of 8; spawner > rods_7 0 of 8, 2 of 8, and 5 of 8
+# with worn iron armour as well. Practice kits are sizes of the prize, not evidence: the evidence
+# is the paired race from real iron_kit snapshots onward to rods_7.
+#
+# A row: `id` (a closed set, plan::portal_gate::RowId), `want` (how many the bot holds before the
+# row is met), `clock_ticks` (ticks the row may run from the first tick it is chosen; past it the
+# bot goes on without the rest: a progress invariant, brain/ruststeve/design/progress-invariants.md)
+# and `read` (false: the row is a table entry the step skips).
+
+[[row]]
+id = "food"
+# Cooked pieces held. 32 is the fed start's number (config/starts.toml, "the blaze fight with the
+# food ceiling taken away"; director Dec 21: "at least 32 cooked food").
+want = 32
+# 12,000 ticks (10 game minutes) is a first bound, not a measurement, the same as
+# config/armour.toml's: the paired race counts the row's "over" notes and how long the met ones
+# took, and sets it from that.
+clock_ticks = 12000
+read = true
+# A food animal seen is hunted on every overworld step, from the first log on, nearest first and
+# only with a route, while the gate is on and not ended and the bot is under `want` (director
+# Dec 21 2:10 PM: "the cheap food is the animal the bot passes at tick 2,000 and walks by").
+# `reach` is not the rule, only the bound against walking off for a far one (director 2:30 PM:
+# "the reach should come from what is seen, not a number tuned to one world"). 96 is two legs of
+# the look for animals (ANIMAL_HOP's 48-block walks). What it was read against: config/goals.toml
+# hunt_radius 24 found 0 animals near six bots at the kit (probe run 50890782682); at 48 the
+# start of probe run 50898735777 saw 3 pigs and 3 sheep at 59 to 68 blocks and took none, with
+# chickens out to 128. The "food animal seen, not hunted: <kind> <id> at <d>" notes count what
+# the bound still leaves.
+reach = 96
+# Ticks past the clock the row may still cook the raw meat it holds before it lets go: `want`
+# pieces at a furnace's 200 ticks a piece (the generated smelting recipes' time for raw food).
+# Probe run 50898735777's rs-l00-b05 ended the row on the clock with 24 cooked and 8 raw.
+cook_ticks = 6400
+
+[[row]]
+id = "armour"
+# Worn iron pieces: helmet, chestplate, leggings, boots (director Dec 21 11:30 AM: "the second
+# gate is the armour"). Not read until the food pair is out; the row is here so the table and the
+# step already have its place.
+want = 4
+# The same first bound as the food row's; set when the row is turned on.
+clock_ticks = 12000
+read = false

@@ -222,6 +222,32 @@ pub fn prey(
     v.into_iter().map(|(_, id, k)| (id, k)).collect()
 }
 
+/// The animals in view farther than `radius` from the feet, nearest first, with the distance:
+/// game the hunt row does not take (alive, seen, never one that fights back), less the `known`
+/// ids. What "seen and not hunted" is counted from (director Dec 21 2:10 PM).
+pub fn game_beyond(
+    w: &World,
+    rules: &SurvivalRules,
+    radius: f64,
+    known: &[i32],
+) -> Vec<(i32, EntityKind, f64)> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let back = crate::food::fights_back_kinds();
+    let mut v: Vec<(f64, i32, EntityKind)> = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && !known.contains(id) && game(e.kind, rules))
+        .filter(|(_, e)| !back.contains(&e.kind))
+        .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
+        .filter(|(d, _, _)| *d > radius)
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v.into_iter().map(|(d, id, k)| (id, k, d)).collect()
+}
+
 /// The held item that hits hardest, if any hits harder than the hand.
 pub fn weapon(w: &World) -> Option<ItemKind> {
     crate::held(w)

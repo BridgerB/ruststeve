@@ -36,3 +36,11 @@ armour_after_kit = false
 # 37 and 0. With this true the target keeps the dimension it was set in, and the fortress search
 # drops one set in another. false: held whatever it was set for, as before.
 travel_target_by_dimension = false
+# The portal step's gate (director Dec 21 10:30 AM; plan::portal_gate, rows in
+# config/portal_gate.toml). With cast_first the second stocking is skipped and the portal's own
+# food look is turned off with it, so the bot enters the Nether with 0 to 3 pieces of food; from
+# real snapshots of the 5 AM sprint of Dec 21 (race 50796535952) a practice kit of 32 cooked beef
+# took nether > fortress from 2 of 8 to 5 of 8. With this true the portal step holds the bot
+# until each read row is met (the first: 32 cooked food) or its clock runs out. false: the portal
+# step as before.
+portal_gate = false

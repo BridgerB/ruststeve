@@ -559,6 +559,29 @@ impl crate::Plan {
         }
     }
 
+    /// The portal gate's food look (plan::portal_gate): the best cover seen at any distance, as
+    /// the opening stocking's look takes it: a ripe crop dug in reach or walked to, an animal
+    /// beyond the hunt row's radius walked toward and held (one in it is the hunt row's).
+    /// `None` with no cover seen or no route to one: the caller's blind walk.
+    pub(crate) fn gate_food_cover(
+        &mut self,
+        w: &World,
+        rules: &SurvivalRules,
+        gap: f64,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let food = FoodRules::compiled().ok()?;
+        let seen = covers(w, rules, &food, gap, &self.refused_prey);
+        if let Some(t) = self.crop_in_reach(w, &seen, tick) {
+            return Some(t);
+        }
+        let radius = self.hunt_radius(w, rules);
+        let mut look = std::mem::take(&mut self.food_look);
+        let t = self.cover_walk(w, &seen, radius, &mut look, "portal gate: food", tick);
+        self.food_look = look;
+        t
+    }
+
     /// A ripe crop of any crops cover within reach of the eye: dug for its drop.
     fn crop_in_reach(&mut self, w: &World, covers: &[Cover], tick: u64) -> Option<crate::Task> {
         let body = w.body?;
