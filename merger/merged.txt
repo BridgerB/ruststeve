@@ -225,3 +225,4 @@ issue-craft-stray-window e49f533d
 issue-armour-clock e0944bf0
 issue-armour-stone-digs 53ee332f
 issue-water-box 52f5b16c
+issue-hunt-water 9dd84bf1
