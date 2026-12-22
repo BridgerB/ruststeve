@@ -5,8 +5,8 @@ type: reference
 tags: [plan, escape, survival, water, lava, fire, always-rows]
 aliases: [always-rows, escape-water, escape-lava, escape-fire, Escape, Traps, TrapKind, swim-out, flee, bank, notch, lid, Aim::Hold, plan:hold, dry land]
 status: verified
-lastUpdated: 2026-12-13
-verifiedAgainst: ruststeve@1a1b77f0 clojurecraft@be85a92
+lastUpdated: 2026-12-22
+verifiedAgainst: ruststeve@a41e6c44 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/escape.rs#pub fn tick(&mut self, w: &World, body: &physics::Body, door: bool) -> Option<TrapKind> {"
   - "ruststeve:crates/plan/src/escape.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>) {"
@@ -71,6 +71,7 @@ Issue 12b. clojurecraft's first three always-rows, as data and a small state mac
 - Soul sand is dry land for a trap to clear on.
 - **No X-ray at the door** (`lava_door_at`): only lava with an open face counts (`escape::exposed`); lava shut in round a one-wide tunnel is never seen (test `lava_shut_in_over_a_tunnel_is_not_at_the_door`).
 - **A notch before another bank**: once a bank is refused, a notch beside the body is tried before the next bank ("notch before another bank at …"), and a notch never opens a cell with water over or beside it (race 45343519424 lane 2 floated 21,000 ticks in an aquifer; test `water_far_from_any_bank_is_notched_beside_the_body`).
+- **A window left open is closed** (`escape::stray_window`; `config/goals.toml` `[survival]` `escape_closes_window`, on; note "escape: a window left open closed"): an escape that cuts a smelt, a stash or a craft at a table begins with that window open, and every tool hold waits while one is (`hold::toward`), so a notch's or a lid's dig sits in its first stage and nothing in the escape runs past it. On a tick the escape sends nothing else, with no click in flight, the planner closes the window (`Plan::always`, the escape's step). Arm E's run 51096476077 rs-l00-b00: cut from a smelt in a pool one block deep, the furnace's window open (probe run 51127608607), 15 escapes each 1,200 ticks on "dig (-209, 21, -147)" to "escape stalled", the no-progress stop at 38,980. The same close as the defend's (#171), the place's (#195), the stairs' (#342), the eat's and the craft's.
 - **A still lava door** (issue 82's races, docs/problems/nether-walk.md): a lava escape that ends with no seal and no health lost counts a flee of its door (`Traps::fled_unsealed`, "lava door … fled unsealed"); at `DOOR_STILL_AFTER` (3) that door is still lava ("… held still") and `Traps::door_at` no longer answers it. Race 47537426132 had the escape and the explorer take turns at a soul sand valley's pool edge for 11,000 ticks, soul sand leaving the seal no face (tests `a_door_fled_unsealed_three_times_is_still_lava`, `a_flee_counts_unsealed_and_unhurt_only`).
 
 

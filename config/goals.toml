@@ -555,6 +555,14 @@ hunt_water_cuts = 3
 # a median 4 pickaxes between the kit and the Nether, a third quartile of 7) and the nether
 # kit's four at the lit portal. 0: logs always, as before.
 cast_wood_digs = 1310
+# An escape closes a window the task it cut left open, on a tick it sends nothing else: every tool
+# hold waits while a window is open, so a dig the escape begins never starts. Arm E's run
+# 51096476077 rs-l00-b00 was cut from a smelt in a pool one block deep with the furnace's window
+# open (probe run 51127608607, why at 36,000: "window Some(Window { id: 17, menu: 14"): 15 water
+# escapes from 22,020, each "dig (-209, 21, -147)" for a notch and then 1,200 ticks to "escape
+# stalled", to the no-progress stop at 38,980. The defend's close (#171), the place's (#195), the
+# stairs' (#342), the eat's and the craft's, for an escape. false: as before.
+escape_closes_window = true
 # The water box. Dry level tunnels (6 level steps each, stairs::STAIR_DEPTH) cut after a boxed dig
 # down within WATER_CUT_NEAR of a water cut, before the stair toward the target is tried again;
 # with it the dig down also takes a floor of cobblestone or cobbled deepslate. Three-arm armour
