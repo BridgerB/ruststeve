@@ -81,11 +81,11 @@ smelt_reserve_ticks = 2400
 # The row's stairs cut stone with another pickaxe while one is held (plan::portal_gate::dig_spare):
 # the iron pickaxe broke 1, 2, 1 and 2 times in the four rows, and each one made again took 3 of
 # the row's few ingots.
-stone_digs = false
+stone_digs = true
 # The pieces the iron held buys are made first, and at the clock the row goes on while the ingots
 # held buy a piece (afford_order, past_clock): 4 ingots held at the clock bought no boots, and 11
 # held 80 ticks past it bought no chestplate.
-afford_first = false
+afford_first = true
 # Ticks past the clock for those crafts: a table laid and a piece crafted is under 100 ticks in
 # the run's ledgers (crafts of 20 to 40); 600 leaves room for four and a walk to the table.
 craft_grace_ticks = 600
@@ -103,4 +103,4 @@ craft_grace_ticks = 600
 #   6 or 11 points, where helmet first holds 2 or 8;
 # - the iron pickaxe last: held it costs nothing, broken in the row it is made again only after
 #   the pieces (first, each remake took 3 of the row's 5 to 14 ingots: side run 50987050237).
-provides = []
+provides = [["item:furnace", 2], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1], ["item:iron_helmet", 1], ["item:iron_pickaxe", 1]]
