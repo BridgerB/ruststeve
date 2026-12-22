@@ -215,3 +215,4 @@ issue-water-box 52f5b16c
 issue-hunt-water 9dd84bf1
 issue-escape-window 6518402e
 issue-gate-default-off e03c1ea6
+issue-gate-night 356b1bba

@@ -2138,3 +2138,5 @@ My reading for your decision on the gate: the fix takes the food row's 109,000 i
 - Dec 22, 2:17 PM: PR #545 open: issue-gate-default-off e03c1ea6, CI 51169034791 green. READY and verified lines written.
 
 - Dec 22, 2:48 PM: the wood proof's branch arm, interim (run 51165712131, evidence at a mean 49,000 ticks, the longest 60,380; not a result): kit holders 40 so far, 0 in the Nether yet. 'cast first: wood for the digs held, no log trip' fired in 13 of them; 'cast first: logs before the descent' in 26. Log stairs after the kit: 15 bots / 79 starts. 'lava hunt: dry' in 2 bots, neither on the new path (rs-l02-b12 took the log trip and its dry note is at tick 1,400; rs-l04-b03 not read further). The verdict waits for the run's end.
+
+- Dec 22, 3:28 PM: PR #550 open: issue-gate-night 356b1bba (the food row waits no night; behind the gate's switch, off since #545), CI 51183789855 green. READY and verified lines written.
