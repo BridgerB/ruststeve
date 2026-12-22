@@ -2141,7 +2141,7 @@ My reading for your decision on the gate: the fix takes the food row's 109,000 i
 
 - Dec 22, 3:28 PM: PR #550 open: issue-gate-night 356b1bba (the food row waits no night; behind the gate's switch, off since #545), CI 51183789855 green. READY and verified lines written.
 
-## Dec 22, 3:45 PM: the wood proof's result: NOT PROVEN. issue-cast-wood is not opened as a PR.
+## Dec 22, 3:41 PM: the wood proof's result: NOT PROVEN. issue-cast-wood is not opened as a PR.
 
 From spawn, six worlds (badlands, cold, jungle, three fresh), 14 bots a world, until=nether, cap 100,000, the gate on in both arms (main 8993fc3a). Tool: `/workspace/tools/portal-pair.ts <lanes root> [rows]` on each release's batches.
 

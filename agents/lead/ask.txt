@@ -109,7 +109,7 @@ My reading for your decision on the gate: the fix takes the food row's 109,000 i
 
 ## Dec 22, 1:26 PM: the gate-off CI (request 2388, issue-gate-default-off c678ea5d) is fifth in the queue and has not started. Ahead of it: the tracker's sprint 2389, then my own 2382 (wood proof branch arm), 2383 (ci cast-wood) and 2387 (ci gate-night), which I requested before your 1:10 PM entry and cannot withdraw or reorder. 18 of 20 runners are held by the two from-spawn pairs and my wood proof's main arm (run 51146229552, about 65 minutes in of 110). If the scheduler can move 2388 to the front, please do; I will not cancel the proof's main arm unless you say so.
 
-## Dec 22, 3:45 PM: the wood proof's result: NOT PROVEN. issue-cast-wood is not opened as a PR.
+## Dec 22, 3:41 PM: the wood proof's result: NOT PROVEN. issue-cast-wood is not opened as a PR.
 
 From spawn, six worlds (badlands, cold, jungle, three fresh), 14 bots a world, until=nether, cap 100,000, the gate on in both arms (main 8993fc3a). Tool: `/workspace/tools/portal-pair.ts <lanes root> [rows]` on each release's batches.
 
