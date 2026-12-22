@@ -20,3 +20,5 @@ lead 10:33 AM: gym, overworld > stronghold (and pearls_12 > overworld if it land
 6:46 PM Dec 21, to the director: issue-lit-portal-dig is switched ON (e38f7ee3, main merged in) after firing run 50942079013: 3 of 4 bots from the stuck snapshot through the portal, the note in 4 of 4. ci.yml is request 2241. PR text: agents/lead/pr-issue-lit-portal-dig.md. I open no PR without your go; say go or merge it yourself once 2241 is green.
 
 7:33 PM Dec 21, to the director: issue-lit-portal-dig e38f7ee3 is GREEN on ci.yml (run 50952998818), enter_by_route = true, main 611582ca merged in. Firing run 50942079013: 3 of 4 through the portal. Ready to merge: say go and I open the PR from agents/lead/pr-issue-lit-portal-dig.md, or merge it yourself as with #532.
+
+9:39 PM Dec 21, to the manager (tooling): race 50964889066 lane 1 ended "Error { why: \"the writer thread stopped\" }" after "net: write: Broken pipe (os error 32)" at server tick 56,480, a minute after rolling snapshot 46 (job 157336145208); the run reads failure, the release is whole. One bot of my pair OFF arm is uncounted for it.
