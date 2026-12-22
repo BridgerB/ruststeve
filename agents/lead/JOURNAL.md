@@ -2008,3 +2008,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 9:03 AM lead: the water box written: issue-water-box d205e3ff (off main 475c944a): [survival] boxed_tunnels = 3 (0 off); boxed_dig_down takes a laid floor (shaft_cell_ok_laid) and, near a water cut, owes 3 dry level tunnels that dig_toward cuts before the next stair up ('boxed under water: a level tunnel first'); tests/water_box.rs (4 tests on a hand-built lake). Correction to the earlier reading: the 'after 3 level steps' of the Boxed line are steps through the bot's own open corridor (it shuttled between two cells), not new cuts. Probe = request 2353. Brain note (stairs-down.md) still owed before ci.
 
 - 9:10 AM lead: issue-water-box 52f5b16c: brain note (stairs-down.md) added; probe request 2353 waits.
+
+- 9:16 AM lead: water box probe green (run 51104221238 on d205e3ff); main green after #541 (run 51102847111); ci for issue-water-box 52f5b16c = request 2355; PR text drafted (placeholder RUN). Arm E: E3 = run 51096476077, E4 = run 51106082174, E5 = run 51106112871.
