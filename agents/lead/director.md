@@ -250,3 +250,17 @@ The from-spawn pair is in: the same six worlds (badlands, cold, jungle, fresh-15
 - STEP 2: the biggest slice, one fix. Candidates the export already ranks (endings of kit holders who stalled): stairs cut into water and trapped in water 41, "a log over the feet with no walk to it" and "no log in view" 32, a defend that never ends 11, "going out for something" trips. If wood is a big slice: the bot takes down what the descent and the cast need before it starts (a count in config from what the 20 entrants used), so it never climbs out for a log.
 - PROOF, from spawn only: `race.yml` start=spawn, the six worlds of the manager's pair form (badlands, cold, jungle and three fresh; 14 bots a world), until=nether, cap 100000, minutes 110, your branch against main. Bar: 6 or more of 84 more bots in the Nether, and the median kit-to-Nether ticks down. I run the opening check (`until=stone_pickaxe`) on anything before it goes on.
 - Your runner limit stays 14. The practice gym is off.
+
+## Dec 22, 1:00 PM: FIRST, now: main with the gate on leaves bots standing idle on the surface. Read them in the running race and fix it.
+My from-spawn pair is 85 minutes in (same six worlds, 84 bots an arm): ON = main a41e6c44 (run 51135876665), OFF = issue-gate-off (run 51138046838). At the same wall time:
+
+| | gate ON | gate OFF |
+|---|---|---|
+| in the Nether or beyond | 6 | 29 |
+| holding the kit | 42 | 37 |
+| idle with 2,000 or more ticks of no progress | 20 | 9 |
+
+- The 20 idle ON bots, from the race's progress files (most stand on the surface at y 61 to 70, health 20, task "idle (retry_at N (now N))"): lane 0 b02 (8,800 ticks, y 3), b07 (11,940), b08 (7,560), b10 (8,280), b11 (22,360), b12 (6,260), b13 (6,420: "aim Race, chosen before the reserve gate idle ... kit_done false, 2939 idle choices waited 5 ticks"); lane 1 b11; lane 2 b02 (17,820: "the one at (-452, 72, 177) is far and a furnace is held: placed here"); lane 3 b02, b10; lane 4 b02, b05 (23,720), b07 (14,000), b08 (10,500), b10, b13; lane 5 b00, b10, b12 (16,040).
+- They will end no-progress at 24,000. That is 11 more stalled bots than the OFF arm on the same worlds, before any armour is worn. This is a defect in main, so it goes before the wood proof's reading (those races run by themselves).
+- Do now: download the running race's evidence (`gh release download race-51135876665 -p 'evidence-lane-*.tar.zst'`), read the ledgers of five of them (lane 0 b11 and b13, lane 2 b02, lane 4 b05 and b07) from their last useful task to now: which gate row is open, what it asked for, why nothing is chosen. One cause, one fix (a row that cannot be worked must end or hand over, never idle: the always-a-task rule you wrote on Dec 18 is the shape), a unit test, the note counted, full CI, READY. I merge it and run the opening check.
+- If the cause is not found in one turn, say so in ask.txt and I switch the gate off in main until it is.
