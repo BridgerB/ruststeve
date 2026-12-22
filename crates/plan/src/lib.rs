@@ -4023,6 +4023,26 @@ impl Plan {
                 break;
             }
         }
+        // The gate's stock asked for no hunt, hurt (`portal_gate::stock_hunts`): noted once.
+        if self.portal_gate
+            && !self.gate.ended
+            && !self.gate.hurt_noted
+            && !portal_gate::stock_hunts(
+                &portal_gate::GateRules::compiled(),
+                w.player.health,
+                rules.danger_health,
+            )
+        {
+            self.gate.hurt_noted = true;
+            self.note(
+                tick,
+                "portal gate: no stocking hunt hurt".to_owned(),
+                format!(
+                    "health {:?} at or under danger health {}: the food row's stock waits; the hungry hunt as before",
+                    w.player.health, rules.danger_health
+                ),
+            );
+        }
         if cook_kept && !self.gate.cook_kept_noted {
             self.gate.cook_kept_noted = true;
             self.note(
@@ -4839,9 +4859,14 @@ impl Plan {
             && if rules.meat_stock > 0 {
                 // With the portal gate on and not ended, its food row's count is the stock when
                 // it is the larger (config/portal_gate.toml).
+                // Not at or under danger health (`portal_gate::stock_hunts`).
                 let gate = if self.portal_gate && !self.gate.ended {
-                    i32::try_from(portal_gate::GateRules::compiled().want(portal_gate::RowId::Food))
-                        .unwrap_or(0)
+                    let gate = portal_gate::GateRules::compiled();
+                    if portal_gate::stock_hunts(&gate, w.player.health, rules.danger_health) {
+                        i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(0)
+                    } else {
+                        0
+                    }
                 } else {
                     0
                 };

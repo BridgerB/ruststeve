@@ -53,6 +53,9 @@ pub struct Row {
     /// sky it waits at any height); none: only under the open sky.
     #[serde(default)]
     pub night_min_y: Option<i32>,
+    /// The row's stock asks for no hunt at or under danger health (`stock_hunts`).
+    #[serde(default)]
+    pub hurt_no_stock: bool,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -137,6 +140,9 @@ pub struct GateState {
     /// "portal gate: the cook kept from a hunt" was noted (once).
     #[serde(default)]
     pub cook_kept_noted: bool,
+    /// "portal gate: no stocking hunt hurt" was noted (once).
+    #[serde(default)]
+    pub hurt_noted: bool,
 }
 
 impl GateState {
@@ -234,6 +240,21 @@ pub fn hunt_cuts_cook(gate_runs: bool, smelting: Option<data::ItemKind>) -> bool
     !(gate_runs && smelting.is_some_and(|k| crate::shield::COOKED.contains(&k)))
 }
 
+/// Whether the food row's stock (its `want`, larger than the survival table's) may ask for a
+/// hunt at this health: not at or under danger health with the row's `hurt_no_stock` on. The
+/// row's own walk and wait already stop there; the stocking hunt did not. Case 168-arrow-jungle
+/// (CI run 51002498761, the gate on): in cover at health 2.0 with a skeleton 7.1 blocks off, at
+/// food 15, "hunt Chicken (nothing edible held; cut idle)" took the bot out of cover twice in 42
+/// ticks, each cut by "under fire", and it died at 34,400; with the gate off it is not hungry
+/// at food 15 and stays in cover.
+pub fn stock_hunts(rules: &GateRules, health: Option<f32>, danger: f32) -> bool {
+    let rule = rules
+        .rows
+        .iter()
+        .any(|r| r.read && r.id == RowId::Food && r.hurt_no_stock);
+    !(rule && health.is_some_and(|h| h <= danger))
+}
+
 /// Whether a row waits a night out where the bot stands: under the open sky, or under cover no
 /// lower than the row's `night_min_y` (a tree, an overhang, a shallow cut at the surface). Deep
 /// under rock no night is waited: the day brings no animal there.
@@ -302,6 +323,7 @@ mod tests {
                     reach: 48,
                     cook_ticks: 30,
                     night_min_y: Some(55),
+                    hurt_no_stock: true,
                 },
                 Row {
                     id: RowId::Armour,
@@ -311,6 +333,7 @@ mod tests {
                     reach: 0,
                     cook_ticks: 0,
                     night_min_y: None,
+                    hurt_no_stock: false,
                 },
             ],
         }
@@ -371,6 +394,27 @@ mod tests {
         assert!(hunt_cuts_cook(true, Some(IronIngot)));
         assert!(hunt_cuts_cook(true, None));
         assert!(hunt_cuts_cook(false, Some(CookedPorkchop)));
+    }
+
+    /// The food row's stock asks for no hunt at or under danger health; over it, with no health
+    /// heard, or with the rule off, it does.
+    #[test]
+    fn the_gates_stock_asks_for_no_hunt_at_danger_health() {
+        let r = rules(); // food: hurt_no_stock
+        assert!(!stock_hunts(&r, Some(2.0), 6.0));
+        assert!(!stock_hunts(&r, Some(6.0), 6.0));
+        assert!(stock_hunts(&r, Some(6.5), 6.0));
+        assert!(stock_hunts(&r, None, 6.0));
+        let mut off = rules();
+        off.rows[0].hurt_no_stock = false;
+        assert!(stock_hunts(&off, Some(2.0), 6.0));
+        let mut unread = rules();
+        unread.rows[0].read = false;
+        assert!(stock_hunts(&unread, Some(2.0), 6.0));
+        assert!(
+            !stock_hunts(&GateRules::compiled(), Some(2.0), 6.0),
+            "ships on"
+        );
     }
 
     /// A night is waited under the open sky at any height, and under cover from the row's
