@@ -134,6 +134,9 @@ pub struct GateState {
     /// The armour row's end (met, its clock out, or the portal step begun) was noted.
     #[serde(default)]
     pub armour_ended: bool,
+    /// "portal gate: the cook kept from a hunt" was noted (once).
+    #[serde(default)]
+    pub cook_kept_noted: bool,
 }
 
 impl GateState {
@@ -220,6 +223,15 @@ pub fn armour_held(w: &world::World) -> u32 {
         .filter(|k| crate::craft::count(w, **k) > 0)
         .count();
     u32::try_from(n).unwrap_or(0)
+}
+
+/// Whether a hunt may cut the task running, as the gate reads it: never a cook of food while the
+/// gate's food row runs. `smelting` is the result of the smelt running, if one is. Pair race
+/// 50962490503's rs-l03-b00 held 32 raw porkchops at food 14: each cook was cut within 20 ticks
+/// by a hunt ("nothing edible held"), 14 hunts in the row, and the row ended on its clock and
+/// its cook allowance with 0 cooked and 32 raw.
+pub fn hunt_cuts_cook(gate_runs: bool, smelting: Option<data::ItemKind>) -> bool {
+    !(gate_runs && smelting.is_some_and(|k| crate::shield::COOKED.contains(&k)))
 }
 
 /// Whether a row waits a night out where the bot stands: under the open sky, or under cover no
@@ -348,6 +360,17 @@ mod tests {
             row_step(true, RowId::Armour, none, 5, &unread),
             GateStep::Off
         );
+    }
+
+    /// A hunt does not cut a cook of food while the gate runs; any other smelt, and any cook
+    /// with the gate off or ended, it may.
+    #[test]
+    fn a_hunt_does_not_cut_the_gates_cook() {
+        use data::ItemKind::{CookedPorkchop, IronIngot};
+        assert!(!hunt_cuts_cook(true, Some(CookedPorkchop)));
+        assert!(hunt_cuts_cook(true, Some(IronIngot)));
+        assert!(hunt_cuts_cook(true, None));
+        assert!(hunt_cuts_cook(false, Some(CookedPorkchop)));
     }
 
     /// A night is waited under the open sky at any height, and under cover from the row's
