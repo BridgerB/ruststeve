@@ -2106,3 +2106,25 @@ Also: PR #544 opened (issue-escape-window 6518402e, CI 51135015439 green): the e
 - Dec 22, 12:40 PM: groundwork for the second candidate (the lava search), sprint 50887023969 only (tool: /workspace/tools/lava-find.ts <lanes root> [rows]). Of 44 bots on cast first's descent, 34 began a cast. The first site's height: y 40 and over 5 (these cast 0 to 8,400 ticks after the note, four of them inside 1,000), between y 39 and y -41: 0, y -52 or -53: 2, y -54 and under: 27. So nearly every site is found at the lava sea's level by a level tunnel, none on the way down (the own stairs spiral in rock in a 6 by 6 column). 27 of 34 tunnelled first: median 19 tunnels (about 114 blocks), most 81 (486 blocks), 784 tunnels in all at about 350 ticks each; the note to the first cast took a median 15,920 ticks (third quartile 22,660). 10 never cast (4 of them tunnelled, 91 tunnels). Not yet read: what ends a tunnel search (what the cut that finds lava looks like), and whether caves crossed at depth are looked into.
 
 - Dec 22, 12:50 PM: the lava search, one find read (50887023969 rs-l02-b00, 19 tunnels east along z -74 at y -54, from 35,400 to 42,040): the search ends when a tunnel's own cut opens a cave: 'cast at (179, -54, -76) facing south (lava (185, -55, -73))', the lava 6 blocks ahead at the floor's level. Nothing steers the tunnel before that: the heading is the hunt's last one and the tunnel is one line. In the 1,500 ticks before the find the ledger has skeletons and a creeper 'appeared at 30 to 32' blocks: mobs stand in cave air, and at this depth a cave's floor is lava. A possible steer for a blind tunnel (head for where mobs appear, the only sign of open air the bot gets through rock), not built: the ledger gives a distance and no bearing, so I cannot count from the files how often it points at the lava, and it is a question for the director whether a mob's place counts as seen (no block is acted on unseen).
+
+## Dec 22, 1:25 PM: the idle bots of the gate-on arm (director 1:00 PM): one cause is the gate's, fixed on issue-gate-night d811aae5; the larger part is not the food row
+
+Read from both arms' evidence (ON run 51135876665 at about 95,000 ticks; OFF run 51138046838), all 84 ledgers an arm. Tool: `/workspace/tools/idle-gaps.ts 2000 <dir> [rows]`: every stretch of 2,000 ticks or more with no task running, keyed by the notes at its first tick.
+
+| | gate ON | gate OFF |
+|---|---|---|
+| idle ticks in such stretches | 1,019,900 (148 stretches) | 637,460 |
+| of them at stage iron_kit | 422,560 | 314,260 |
+| at stage gear | 223,620 (28 stretches) | 53,620 (5) |
+| at stage stone_pickaxe | 124,260 | 54,120 |
+| "portal gate: food waits the night" | 12 bots, about 109,000 ticks | 0 |
+
+Nearly every stretch in both arms is a night waited. The bots you counted at 85 minutes stood at the fourth dusk (tick 83,200 is day time 11,500).
+
+1. The gate's own cause: the food row waits a night out on the surface. 12 bots, 2,880 to 12,020 ticks each, at y 62 to 73, kit whole, health fine; 6 of the 12 waited with 0 of 32 pieces. Of the 5 rows ended by the reading: three ended on the clock with the 0 of 32 they waited with (rs-l01-b01, b03, b09), one with the 31 it had at dusk (rs-l03-b05), one met 32 from 8 (rs-l05-b09). FIX: food row `no_night_wait = true`: at dusk with nothing to cook the row ends and the descent begins ("portal gate: food over (...; dusk, and the row waits no night: down without the rest)"). Probe 2386 and full CI 2387 requested on d811aae5; PR text at agents/lead/pr-issue-gate-night.md; I open the PR when CI is green (a named fix).
+
+2. NOT fixed, and larger (170,000 ticks more than OFF at the gear stage): the armour row's mining wears the pickaxes down to the travel reserve (131 digs) with no wood held, then "night: mining held back (mine-coal or mine-iron) (119 to 130 digs held, under the travel reserve 131: sheltered)" under ground, or a climb for a log that meets "wood: no log walk after dusk". Same wood shortage as my wood item (lean-gate.md wall 7), a stage earlier. The wood gather's nights are in the OFF arm too (its top lines are the same notes).
+
+3. Your five: l0 b13 is cause 1 (and before it a night at the log stage, 12,060 to 22,980: the first stocking over on its 12,000 clock with 2 logs). l0 b11 never had the kit: 0 pickaxe uses and one stick's worth of wood from 28,800, three nights waited for a log. l2 b02: 255 explore legs for a log from a mountain top at y 115, each NoPath, "idle: nothing chosen" between. l4 b05: armour over on the clock at 47,220 with 1 of 4 pieces, then stairs "kept dry" toward a water bank boxed every 40 ticks. l4 b07: armour over at 62,440 with 1 of 4, then health 5 and food 7 in a hut.
+
+My reading for your decision on the gate: the fix takes the food row's 109,000 idle ticks away, but 6 against 29 in the Nether is not 12 bots' nights. The armour row's 24,000-tick clock ends "over" with 1 of 4 pieces in the bots I read (two of your five), and its mining brings on the wood nights of cause 2. I have not counted the armour row's outcomes across the arm; say if you want that count next, before the wood proof's reading.
