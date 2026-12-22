@@ -68,7 +68,7 @@ read = false
 # batch of 10 in the four bots). With this true the raw iron held is kept from the planner until
 # it and the ingots cover the pieces still short, then smelted as one batch (24 over the fan's 3
 # furnaces: 8 a furnace, 1,600 ticks). false: a smelt a piece, as raced in the pair.
-ore_first = false
+ore_first = true
 # Ticks of the clock kept for that one smelt and the crafts: with no more left the ore held is
 # smelted as it is. 24 ore over 2 furnaces (the fan one coal short) is 12 at 200 ticks = 2,400.
 smelt_reserve_ticks = 2400
