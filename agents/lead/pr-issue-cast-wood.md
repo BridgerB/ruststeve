@@ -22,7 +22,7 @@ The mark, 1310, is ten stone pickaxes' uses: the hunt's own six (`HUNT_DIGS`) an
 ## Evidence
 
 - Probe run 51141459879 on 6128e98e: clippy on plan and world, the plan tests with `crates/plan/tests/cast_first.rs` (`with_sticks_for_the_pickaxes_there_is_no_log_trip`, `the_wood_rule_is_a_mark_and_zero_is_off`), brain-check: success.
-- Full CI on the head HEAD: run RUN, success.
+- Full CI on the head 62736ac9 (6128e98e with main merged in): run 51166131724, success.
 - From spawn, six worlds (badlands, cold, jungle, three fresh), 14 bots a world, `until=nether`, cap 100,000:
 
 PROOF
