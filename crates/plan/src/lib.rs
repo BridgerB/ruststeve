@@ -3134,6 +3134,29 @@ impl Plan {
                 self.acts.extend(act);
                 return self.after_dig(c, status, tick);
             }
+            // A craft in the hands (window 0) clicks window 0's slots: with another window open
+            // the clicks land in that one. The watchdog cuts a stalled smelt and leaves its
+            // furnace open; races 51017267567 (rs-l03-b00) and 51020823148 (rs-l00-b00) each
+            // ended "stuck" on 12 crafts of planks in a row, "TooManyClicks", begun the tick a
+            // "smelt stalled". The place's close (#195) and the stairs' (#342), for a hand craft.
+            Task::Craft(cr)
+                if cr.table.is_none()
+                    && w.window.is_some()
+                    && w.click.is_none()
+                    && self
+                        .table
+                        .as_ref()
+                        .is_some_and(|t| t.survival.craft_closes_window) =>
+            {
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    "craft: a window left open closed".to_owned(),
+                    format!("window {id}, menu {menu}: a craft in the hands clicks window 0"),
+                );
+                return Controls::default();
+            }
             Task::Craft(cr) => {
                 let (c, act, status) = cr.step(w, tick);
                 self.acts.extend(act);
