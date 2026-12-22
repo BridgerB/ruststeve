@@ -312,6 +312,10 @@ pub struct Survival {
     /// Stairs dig a fallen block out of the feet's own cell before a stair's cells.
     #[serde(default)]
     pub stairs_feet_dig: bool,
+    /// Hunts of one animal the water escape may cut in a row before the animal is refused. 0:
+    /// never refused for it.
+    #[serde(default)]
+    pub hunt_water_cuts: u32,
     /// Dry level tunnels cut after a boxed dig down near a water cut, before the stair is tried
     /// again; with it the dig down also takes a floor of cobblestone. 0: off.
     #[serde(default)]
@@ -601,6 +605,7 @@ impl Default for Survival {
             portal_food: 0,
             cast_dry_wall: false,
             stairs_feet_dig: false,
+            hunt_water_cuts: 0,
             boxed_tunnels: 0,
             craft_closes_window: false,
             meat_stock: 0,
@@ -716,6 +721,7 @@ pub struct SurvivalRules {
     pub portal_food: i32,
     pub cast_dry_wall: bool,
     pub stairs_feet_dig: bool,
+    pub hunt_water_cuts: u32,
     pub boxed_tunnels: u32,
     pub craft_closes_window: bool,
     pub meat_stock: i32,
@@ -1042,6 +1048,7 @@ impl Table {
                 portal_food: g.survival.portal_food,
                 cast_dry_wall: g.survival.cast_dry_wall,
                 stairs_feet_dig: g.survival.stairs_feet_dig,
+                hunt_water_cuts: g.survival.hunt_water_cuts,
                 boxed_tunnels: g.survival.boxed_tunnels,
                 craft_closes_window: g.survival.craft_closes_window,
                 meat_stock: g.survival.meat_stock,

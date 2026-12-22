@@ -536,6 +536,12 @@ cast_dry_wall = false
 # stairs from there ended "the walk ... failed NoPath" with "feet Some(Gravel)", no way up in any
 # heading, to the no-progress stop. false: as before.
 stairs_feet_dig = true
+# Hunts of one animal the water escape may cut in a row before the animal is refused, as a failed
+# hunt's is. Arm D's run 51085590677 rs-l02-b00 (ready, food 20, nothing edible held): "hunt Pig
+# 1616" was begun 119 times and cut by "escape-water (trapped in water; cut hunt)" 118 times,
+# 20 to 60 ticks a hunt, from 30,440 to the no-progress stop at 54,560. 3: one cut can be a splash
+# on the way, three in a row is the animal's place. 0: never refused for it, as before.
+hunt_water_cuts = 3
 # The water box. Dry level tunnels (6 level steps each, stairs::STAIR_DEPTH) cut after a boxed dig
 # down within WATER_CUT_NEAR of a water cut, before the stair toward the target is tried again;
 # with it the dig down also takes a floor of cobblestone or cobbled deepslate. Three-arm armour
