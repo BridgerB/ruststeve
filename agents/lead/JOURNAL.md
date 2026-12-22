@@ -2178,3 +2178,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 4:02 PM: kept log reserve built on issue-log-reserve 32a71d53 (spare_log_reserve = 4; spares never craft the last 4 logs before readied; first stocking 16). Probe #2402 and the pair's main arm #2403 requested.
 
 - 4:16 PM: probe 51193374904 green on issue-log-reserve 32a71d53. Branch arm #2404 and CI #2405 requested; main arm #2403 queued.
+
+- 4:36 PM: director 4:35 PM entry read: pair is main run 51187710987 against branch request #2406 (manager queued); my 2403/2404 cancelled; no push to issue-log-reserve until 2406 starts; CI 2405 queued.
