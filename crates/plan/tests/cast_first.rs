@@ -181,6 +181,52 @@ fn with_no_logs_the_wood_comes_first() {
     assert_eq!(has(&all, "look for animals"), 0, "{all:#?}");
 }
 
+/// No logs, but the wood of the descent's pickaxes held as sticks with stone and a table
+/// (config/goals.toml `cast_wood_digs`): no trip for logs, the note once, on to the descent.
+#[test]
+fn with_sticks_for_the_pickaxes_there_is_no_log_trip() {
+    let mut w = kit_world(1_000);
+    for (slot, item, n) in [
+        (15, ItemKind::Stick, 24),
+        (16, ItemKind::Cobblestone, 64),
+        (17, ItemKind::CraftingTable, 1),
+    ] {
+        w.inventory.slots.insert(slot, (item, n));
+    }
+    let mut p = race_plan();
+    p.cast_first = true;
+    let all = run(&w, &mut p);
+    assert_eq!(
+        has(&all, ": cast first: wood for the digs held, no log trip ("),
+        1,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: logs before the descent ("),
+        0,
+        "{all:#?}"
+    );
+    assert_eq!(
+        has(&all, ": cast first: no second stocking ("),
+        1,
+        "{all:#?}"
+    );
+    assert!(p.readied);
+}
+
+/// The rule off (0) or the digs under the mark: the logs as before.
+#[test]
+fn the_wood_rule_is_a_mark_and_zero_is_off() {
+    use plan::hunt_wood::wood_covers;
+    assert!(wood_covers(1310, 1310));
+    assert!(!wood_covers(1309, 1310));
+    assert!(!wood_covers(100_000, 0));
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/goals.toml");
+    let goals: plan::make::Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let table = plan::make::Table::new(&goals).unwrap();
+    assert!(table.survival.cast_wood_digs > 0);
+}
+
 /// The kit whole, by day, under the open sky, the logs held and no meat: the second stocking is
 /// not begun (no look for animals, no cook, no stock row); the note is written once and the hunt
 /// begins where the bot stands.

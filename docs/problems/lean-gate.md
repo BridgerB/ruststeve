@@ -190,3 +190,22 @@ The same snapshot and inputs as wall 5 (lean `iron_kit` of race 48720736143 lane
 Firings: "cast first: no wood trip from below" in 6 of 7 cast-first bots (1 to 4 notes each, once a retry), "cast first: no climb out for wood" in 2 (l02, l04; 1 to 3 holds each). l03 died to a creeper at 18,580, before cast first. Of the 7 that lit, 2 did not enter: l04 lit at 48,160 and turned to the nether kit's wood 220 ticks later (the lit-portal case: the descent rule ends once a portal is lit; fx-gear's castwood item), l06 lit at 76,400 and was at the cap in its stash before the Nether. The median is later than the before's because three more bots enter, two of them late (l01 74,260 after a 28,000-tick log step, below).
 
 Left for the next wall: every "stairs up toward the log" before a lit portal in this arm (l01 26, l02 11, l04 20 starts) is cast first's own "logs before the descent": the kit was made whole under ground (y 0, 15, 14) with 0 logs, and the stock row climbed for its 4 (rs-l05-b10 of the sprint did the same). The run (race 49154108809) ended "cancelled" only by its insight job; every lane and the release published.
+
+## Wall 7: the trip for 4 logs with the pickaxes' wood already held (branch issue-cast-wood)
+
+Wall 6 left it: the kit is made whole under ground with under 4 logs, and cast first's own log step ("cast first: logs before the descent") climbs for them. Counted on the from-spawn sprints 50727130086, 50796535952 and 50887023969 (252 bots, 163 with flint and steel made; /workspace/tools/wood-wait.ts on the fleet's lead box):
+
+- 154 of the 163 wrote "cast first: logs before the descent": 104 with 0 of 4 logs, 27 with 1, 17 with 2, 6 with 3.
+- Where: the feet at a median y 21 (quartiles 13 and 37); 133 of 154 under y 50.
+- What it costs: from the note to the lava hunt's first line (own stairs down, a cast-site note, a hunt or a cast) a median 7,560 ticks (quartiles 3,520 and 13,520, the most 51,260; 1.25M ticks over the 133 that got there). 21 never got there (19 of them held 0 logs).
+- What they held instead: a median 20 sticks (quartiles 12 and 25), ten stone pickaxes' worth. In sticks' worth of all wood (a log 8, a plank 2): 46 of 154 held 32 or more (the 4 logs' own worth), 59 held 16 to 31, 29 held 8 to 15, 20 under 8.
+
+One bot's lines (50887023969 rs-l01-b00): flint and steel at 18,600 at (-11, 28, -342) with 1 log and 24 sticks; "wood: no log walk after dusk", a hut, 4,800 ticks idle under rock to dawn; "stairs up toward the log at (-38, 64, -345)" from 23,420, two water escapes; the fourth log at 26,320 at y 63, and the descent begun again from the surface. 7,720 ticks. Its 4 logs were then not touched until 80,980, in the Nether: every pickaxe of its descent and its 390-block search was made of the sticks it already held (24 down to 2).
+
+Done in world terms: a bot whose kit is whole and whose pack makes the pickaxes of the descent and the nether kit goes down from where it stands.
+
+Fix (crates/plan/src/lib.rs `clean_flow`, hunt_wood.rs `wood_covers`; config/goals.toml `[survival] cast_wood_digs = 1310`): on cast first with under `READY_LOGS` logs, when the digs held and makeable (`hunt_dig_budget`, the lava hunt's own count: uses left, and 131 for each stone pickaxe the sticks, planks, logs and stone make, a table's wood kept back when none is held) are at the mark, the log step is not taken: note "cast first: wood for the digs held, no log trip", once, then the food gate and "cast first: no second stocking" as with the logs held. The mark is ten stone pickaxes' uses: the hunt's six (`HUNT_DIGS`; the 20 entrants of the manager's portal-bots.tsv crafted a median 4 pickaxes between the kit and the Nether, third quartile 7) and the nether kit's four at the lit portal (wall 4's cause). Under the mark the logs as before. 0: off.
+
+Tests: crates/plan/tests/cast_first.rs (`with_sticks_for_the_pickaxes_there_is_no_log_trip`, `the_wood_rule_is_a_mark_and_zero_is_off`).
+
+Judged by: from spawn, the six worlds of the manager's pair form, 14 bots a world, until=nether, cap 100,000, this branch against main. Counted in both: bots in the Nether, the median kit-to-Nether ticks, the new note's bots, "stairs up toward the log" starts between the kit and the Nether, "tool reserve: climb out for wood" and "lava hunt: dry" (wall 2's failure: must not rise), portals lit and not entered (wall 4's).

@@ -62,6 +62,12 @@ pub fn hunt_dig_budget(w: &World) -> i32 {
     held_uses + makeable * STONE_PICKAXE_USES
 }
 
+/// Cast first's trip for logs is not needed (`Plan::clean_flow`): the rule is on (`mark` over
+/// 0) and the digs held and makeable (`hunt_dig_budget`) are at the mark.
+pub fn wood_covers(digs: i32, mark: i32) -> bool {
+    mark > 0 && digs >= mark
+}
+
 /// The eye's distance to a cell's centre.
 fn eye_to(body: &physics::Body, c: Cell) -> f64 {
     let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];

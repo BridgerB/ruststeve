@@ -316,6 +316,9 @@ pub struct Survival {
     /// never refused for it.
     #[serde(default)]
     pub hunt_water_cuts: u32,
+    /// Digs held and makeable at which cast first makes no trip for logs. 0: logs always.
+    #[serde(default)]
+    pub cast_wood_digs: i32,
     /// Dry level tunnels cut after a boxed dig down near a water cut, before the stair is tried
     /// again; with it the dig down also takes a floor of cobblestone. 0: off.
     #[serde(default)]
@@ -606,6 +609,7 @@ impl Default for Survival {
             cast_dry_wall: false,
             stairs_feet_dig: false,
             hunt_water_cuts: 0,
+            cast_wood_digs: 0,
             boxed_tunnels: 0,
             craft_closes_window: false,
             meat_stock: 0,
@@ -722,6 +726,7 @@ pub struct SurvivalRules {
     pub cast_dry_wall: bool,
     pub stairs_feet_dig: bool,
     pub hunt_water_cuts: u32,
+    pub cast_wood_digs: i32,
     pub boxed_tunnels: u32,
     pub craft_closes_window: bool,
     pub meat_stock: i32,
@@ -1049,6 +1054,7 @@ impl Table {
                 cast_dry_wall: g.survival.cast_dry_wall,
                 stairs_feet_dig: g.survival.stairs_feet_dig,
                 hunt_water_cuts: g.survival.hunt_water_cuts,
+                cast_wood_digs: g.survival.cast_wood_digs,
                 boxed_tunnels: g.survival.boxed_tunnels,
                 craft_closes_window: g.survival.craft_closes_window,
                 meat_stock: g.survival.meat_stock,

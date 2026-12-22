@@ -6787,7 +6787,25 @@ impl Plan {
             // 49079393471 did, in its 5 of 8).
             if self.cast_first && w.lean_route() {
                 let want = world::stage::READY_LOGS as i32;
-                if logs < want {
+                // The wood the descent needs is its pickaxes' sticks, and sticks and planks
+                // held are that wood as much as logs are (config/goals.toml `cast_wood_digs`):
+                // with the digs held and makeable at the mark there is no trip for logs.
+                let digs = hunt_wood::hunt_dig_budget(w);
+                let covered = hunt_wood::wood_covers(digs, rules.cast_wood_digs);
+                if logs < want && covered && !self.cast_logs_noted {
+                    self.cast_logs_noted = true;
+                    self.note(
+                        tick,
+                        "cast first: wood for the digs held, no log trip".to_owned(),
+                        format!(
+                            "{logs} of {want} logs held at {:?}, {digs} digs held and makeable ({} sticks' worth of wood), {} wanted",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            fortress_search::wood_sticks(w),
+                            rules.cast_wood_digs
+                        ),
+                    );
+                }
+                if logs < want && !covered {
                     if !self.cast_logs_noted {
                         self.cast_logs_noted = true;
                         self.note(

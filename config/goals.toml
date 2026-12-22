@@ -542,6 +542,19 @@ stairs_feet_dig = true
 # 20 to 60 ticks a hunt, from 30,440 to the no-progress stop at 54,560. 3: one cut can be a splash
 # on the way, three in a row is the animal's place. 0: never refused for it, as before.
 hunt_water_cuts = 3
+# Cast first's trip for logs (the kit whole, under 4 logs held: the stock row's wood before the
+# descent). The digs held and makeable (plan::hunt_wood::hunt_dig_budget: every pickaxe's uses
+# left, and a stone pickaxe's 131 for each one the held sticks, planks, logs and stone make at a
+# held table) at which the trip is not made. Sprints 50727130086, 50796535952, 50887023969: 154
+# of 163 kit holders were under 4 logs at the kit (104 held none), at a median feet height of
+# y 21, and held a median 20 sticks (ten pickaxes' worth); the trip (a night waited under rock,
+# stairs up to a log, the descent begun again from the surface) took a median 7,560 ticks to
+# the hunt's first line, and 21 never reached it. The 4 logs then lay unused through the
+# descent: its pickaxes are made of sticks. 1310 is ten stone pickaxes' uses: the hunt's own
+# mark of six (hunt_wood::HUNT_DIGS; the 20 entrants of agents/manager/portal-bots.tsv crafted
+# a median 4 pickaxes between the kit and the Nether, a third quartile of 7) and the nether
+# kit's four at the lit portal. 0: logs always, as before.
+cast_wood_digs = 1310
 # The water box. Dry level tunnels (6 level steps each, stairs::STAIR_DEPTH) cut after a boxed dig
 # down within WATER_CUT_NEAR of a water cut, before the stair toward the target is tried again;
 # with it the dig down also takes a floor of cobblestone or cobbled deepslate. Three-arm armour
