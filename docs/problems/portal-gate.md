@@ -5,9 +5,9 @@ The bot goes into the Nether holding almost no food. Of the 38 bots of race 5079
 ## Needs
 
 - The bot enters the Nether holding at least `want` cooked pieces (`config/portal_gate.toml`, food row: 32).
-- The gate is a table of rows read in order, so a second row (armour, in the table and not read) fits without new control flow.
+- The gate is a table of rows read in order, so a second row (armour, read since Dec 22) fits without new control flow.
 - Food is taken all along the overworld road, so the gate only tops up: with the switch on, any food animal seen within the row's `reach` is hunted while under the stock, and raw meat is cooked after every smelt (the cook chain).
-- Everything is behind `config/route.toml` `portal_gate` (off by default).
+- Everything is behind `config/route.toml` `portal_gate` (on since Dec 22: the pair of food + armour on against off took the Nether from 11 of 24 to 15 of 22, the fortress from 5 to 12, and one bot held 7 rods).
 
 ## Risks
 
@@ -30,3 +30,28 @@ One real bot from a real snapshot enters the Nether with 32 or more cooked piece
 ## Last recorded failure
 
 Probe 50898735777's rs-l00-b03: "portal gate: food begun" at (17, -10, 110), not under the open sky, health 6.6, then "explore: no leg ahead under rock at the danger line"; killed by a cave spider. The row begins wherever the kit comes whole, the surface or not.
+
+# The armour row
+
+The second row of the gate. The blaze leg kills bare bots: the one bot of the 1 PM sprint (race 50887023969, main 0b1159cc) that took seven rods, rs-l05-b02, went in with 9 cooked pieces, two shields, a stone sword and no armour, and was killed by a blaze 240 ticks after its seventh rod, at the spawner. The food pair's entrants held 32 to 33 pieces and none took a rod: three died in the fortress (lava under a blaze, a wither skeleton, a blaze's fireball during a meal).
+
+## Needs
+
+- The bot goes into the Nether wearing an iron helmet, chestplate, leggings and boots (`config/portal_gate.toml` `armour`, want 4).
+- The iron is what the bot already mines for the kit, taken further at the same place and time: the row begins when the lean gate is passed (the iron pickaxe made), by the `gate-armour` goal row (24 raw iron, 4 coal), with the kit's furnace at hand. Never a second trip down after the kit is whole.
+- A pure step of its own (`portal_gate::row_step`): the food row's place is the surface at the whole kit, the armour's is the mine.
+- Off by default: the row's `read`.
+
+## Risks
+
+- Time under ground: 24 more ore is more iron search, and the food pair's ON arm lost three bots to mobs under ground. The row's clock (12,000 ticks, a first bound) ends it; the pair counts the ticks from "portal gate: armour begun" to "armour met" and the bots that end inside the row.
+- The pack: 24 raw iron and four pieces against the junk drops (fewer than 6 main slots free).
+- armour-after-kit (`config/route.toml` `armour_after_kit`, three pieces and a shield after the kit) is the older row for the same want; with the gate's row read, the gate's owns the armour and the older switch is not asked.
+
+## Done, in world terms
+
+One real bot from a real stone_pickaxe snapshot enters the Nether wearing four iron pieces and holding the food row's 32, and takes seven rods. The pair: food + armour on against off, three worlds, 12 or more lone bots an arm, `until=rods_7`.
+
+## Recorded so far
+
+Nothing raced yet.

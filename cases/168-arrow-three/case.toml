@@ -556,4 +556,6 @@ signature = "nether|death|death.attack.arrow skeleton"
 stop_tick = 13200
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761): now gets past.
+# Passed at 19,200, alive and moving 6,000 ticks past the stop.
+status = "passes"

@@ -258,4 +258,10 @@ signature = "gear|no-progress|idle"
 stop_tick = 5940
 idle_limit = 4800
 pass_ticks = 6000
-status = "passes"
+# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761): STOPS AGAIN, a
+# regression on the gate's road that this PR does not fix. No progress for 4,800 ticks at 13,340,
+# idle: under rock at (135, 38, 312), "no water to scoop (no surface source with a way and no
+# explore walk)" every 20 ticks, the relocate's stairs up failing NoPath on each heading. The
+# gate's rows took the bot another way from the case's start (tick 4,401) into that pocket; the
+# pocket itself (the scoop under rock with every way up refused) is not the gate's.
+status = "fails"

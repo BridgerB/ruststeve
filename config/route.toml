@@ -43,4 +43,8 @@ travel_target_by_dimension = false
 # took nether > fortress from 2 of 8 to 5 of 8. With this true the portal step holds the bot
 # until each read row is met (the first: 32 cooked food) or its clock runs out. false: the portal
 # step as before.
-portal_gate = false
+# ON (director Dec 22 12:30 AM) from the pair of food + armour on (d71cc4f8) against off (0eaf333b),
+# stone_pickaxe snapshots of race 50796535952, lone bots, until rods_7, two sets of six races: in
+# the Nether 15 of 22 against 11 of 24, fortress 12 against 5, spawner 5 against 2, a bot with 7
+# rods (run 50982490385) against none.
+portal_gate = true
