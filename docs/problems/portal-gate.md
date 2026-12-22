@@ -5,9 +5,9 @@ The bot goes into the Nether holding almost no food. Of the 38 bots of race 5079
 ## Needs
 
 - The bot enters the Nether holding at least `want` cooked pieces (`config/portal_gate.toml`, food row: 32).
-- The gate is a table of rows read in order, so a second row (armour, in the table and not read) fits without new control flow.
+- The gate is a table of rows read in order, so a second row (armour, read since Dec 22) fits without new control flow.
 - Food is taken all along the overworld road, so the gate only tops up: with the switch on, any food animal seen within the row's `reach` is hunted while under the stock, and raw meat is cooked after every smelt (the cook chain).
-- Everything is behind `config/route.toml` `portal_gate` (off by default).
+- Everything is behind `config/route.toml` `portal_gate` (on since Dec 22: the pair of food + armour on against off took the Nether from 11 of 24 to 15 of 22, the fortress from 5 to 12, and one bot held 7 rods).
 
 ## Risks
 
