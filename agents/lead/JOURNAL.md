@@ -2174,3 +2174,5 @@ What I take from it: the wood shortage is real (every kit holder of the main arm
 2. The lava search itself (22% of kit-to-Nether ticks; JOURNAL 12:40 and 12:50 PM).
 
 I go on with 1 unless you say otherwise: it is the same slice, with the cause one step earlier, and it needs no new threshold. Since main now has the gate off, its pair runs on the gate-off main.
+
+- 4:02 PM: kept log reserve built on issue-log-reserve 32a71d53 (spare_log_reserve = 4; spares never craft the last 4 logs before readied; first stocking 16). Probe #2402 and the pair's main arm #2403 requested.
