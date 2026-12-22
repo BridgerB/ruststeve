@@ -1783,3 +1783,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 8:25 PM Dec 21: pair ON lane 4 world (request 2247) running as run 50962490503, head d71cc4f8 verified. Running: 3 of 6 (11 jobs). 2248 to 2250 queued first to third; all 20 runners busy.
 
 - 8:45 PM Dec 21: pair OFF lane 4 world (request 2248) running as run 50964889066, head 0eaf333b verified. Running: 4 of 6 (13 jobs; OFF lane 3 is down to 2 lanes, ON lane 3 to 3). 2249 and 2250 (lane 5 world) queued first and second.
+
+- 8:55 PM Dec 21: pair ON lane 5 world (request 2249) running as run 50966082839, head d71cc4f8 verified. All three ON races have their commit; the ON branch is free to push to, but nothing is owed there. Running: 5 of 6 (17 jobs). 2250 (OFF lane 5) queued first; no push to issue-armour-row until it starts.
