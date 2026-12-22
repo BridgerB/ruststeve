@@ -207,3 +207,4 @@ issue-cast-dry-wall 2c28911a
 issue-portal-gate-on 433da1eb
 issue-gate-hunt-floor 7aa71536
 issue-stairs-up-pocket 7a91f4e6
+issue-gate-hunt-opening 9e9c0520

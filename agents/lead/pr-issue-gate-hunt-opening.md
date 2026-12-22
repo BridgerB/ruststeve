@@ -17,9 +17,20 @@ From spawn on six worlds, 84 bots an arm, cap 288,000 (the director's pair): gat
 ## Evidence
 
 - Probe run 51048982772 on 303e985f: clippy on plan and world, and the plan tests: success.
-- The opening race on this branch (six worlds from spawn, 14 bots a world, until=stone_pickaxe, cap 30,000) against the director's ON (main 2426e94d, run 51047088585) and OFF (issue-food-gate 4e10ad25, run 51047476805): PENDING, the counts go here.
-- Full CI on the head: see the READY line.
+- The opening race: six worlds from spawn (badlands, cold, jungle, fresh-157960576455802802, fresh-109093301386231565, fresh-796884029176682253), 14 bots a world, until=stone_pickaxe, cap 30,000, 84 bots an arm:
+
+| of 84 | log | table | stone_pickaxe | median ticks to the log | mob deaths in the report's causes |
+|---|---|---|---|---|---|
+| gate ON, main 2426e94d (run 51047088585) | 71 | 68 | 47 | 2,780 | before the log: parched arrows 2, husk 1; before the stone pickaxe: skeleton arrows 3, creeper 2 |
+| this branch 9e9c0520 (run 51052787920) | 76 | 67 | 63 | 660 | before the log: skeleton arrow 1; before the stone pickaxe: creeper 1, spider 1 |
+| gate OFF, issue-food-gate 4e10ad25 (run 51047476805) | 79 | 69 | 61 | 460 | before the log: creeper 1, drowned 1; at the table: drowned 1 |
+
+- The bar was stone_pickaxe within 3 of OFF's count: 63 against 61. All deaths in this branch's 84 cases: 5 (skeleton arrow, zombie, spider, drowned trident, creeper).
+- The fix's own line: "portal gate: food animal passed (before the stone pickaxe ...)" 2,425 times, in 84 of 84 bots.
+- Full CI on the head 9e9c0520: run 51055132828, success.
 
 ## Not verified
 
+- The dark hold fired 0 times in the opening race: every bot stops at the stone pickaxe there, and before it the opening hold is the one named. "night or dusk" is covered by the unit test only.
+- The three arms are three commits: this branch holds #537 (merged while it was written) and the ON arm does not, and the OFF arm is issue-food-gate 4e10ad25 with the gate off.
 - The stages after the stone pickaxe with the dark hold on: a bot under the food row's count at dusk now waits for the day to hunt at the gate's reach, so the row may take longer; the gate's own row (after the kit) already hunted by day only. The three-arm armour race was begun before this change and does not carry it.
