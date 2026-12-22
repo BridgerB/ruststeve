@@ -40,6 +40,20 @@ pub const STAND_OVER: i32 = 1;
 /// Animals asked for a route each choice (clojurecraft's `candidates`).
 pub const CANDIDATES: usize = 3;
 
+/// The count of hunts of one animal the water escape cut in a row, after one more of `prey`,
+/// and whether the animal is now refused (`max` cuts reached; 0 never refuses). A cut hunt is
+/// not a failed one, so nothing else refuses it: arm D's run 51085590677 rs-l02-b00 began
+/// "hunt Pig 1616" 119 times, each cut by "escape-water", from 30,440 to the no-progress stop
+/// at 54,560.
+#[must_use]
+pub fn water_cut(before: Option<(i32, u32)>, prey: i32, max: u32) -> ((i32, u32), bool) {
+    let n = match before {
+        Some((id, n)) if id == prey => n + 1,
+        Some(_) | None => 1,
+    };
+    ((prey, n), max > 0 && n >= max)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HuntFailure {
     /// No route to the animal.

@@ -536,6 +536,12 @@ cast_dry_wall = false
 # stairs from there ended "the walk ... failed NoPath" with "feet Some(Gravel)", no way up in any
 # heading, to the no-progress stop. false: as before.
 stairs_feet_dig = true
+# Hunts of one animal the water escape may cut in a row before the animal is refused, as a failed
+# hunt's is. Arm D's run 51085590677 rs-l02-b00 (ready, food 20, nothing edible held): "hunt Pig
+# 1616" was begun 119 times and cut by "escape-water (trapped in water; cut hunt)" 118 times,
+# 20 to 60 ticks a hunt, from 30,440 to the no-progress stop at 54,560. 3: one cut can be a splash
+# on the way, three in a row is the animal's place. 0: never refused for it, as before.
+hunt_water_cuts = 3
 # A craft in the hands (window 0) closes a window left open before it clicks. The three-arm armour
 # race, arm C: run 51017267567's rs-l03-b00 ("smelt stalled" at 55,760, then "craft oak_planks
 # failed: TooManyClicks" 12 times, "stuck" at 56,400) and run 51020823148's rs-l00-b00 ("smelt

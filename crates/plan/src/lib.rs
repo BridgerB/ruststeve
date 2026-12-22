@@ -1409,6 +1409,10 @@ pub struct Plan {
     pub swim_nowhere: u32,
     #[serde(default)]
     pub refused_prey: Vec<i32>,
+    /// The animal whose hunt the water escape last cut, and how many times in a row
+    /// (`hunt::water_cut`).
+    #[serde(default)]
+    pub hunt_water_cut: Option<(i32, u32)>,
     /// The shield's raise and lower, and what it met (docs/problems/shield.md).
     #[serde(default)]
     pub shield: shield::Shield,
@@ -1776,6 +1780,7 @@ impl Plan {
             swim_from: None,
             swim_nowhere: 0,
             refused_prey: Vec::new(),
+            hunt_water_cut: None,
             shield: shield::Shield::default(),
             shield_done: false,
             shield_tasks: 0,
@@ -4245,6 +4250,32 @@ impl Plan {
                             format!("explore leg into water: {target:?}"),
                             format!("cut by the water escape; heading {was} turned"),
                         );
+                    }
+                    // A hunt the water escape cuts is begun again on the same animal the tick the
+                    // bot is out (config/goals.toml `hunt_water_cuts`): after that many in a row
+                    // the animal is refused, as a failed hunt's is.
+                    if k == escape::TrapKind::Water
+                        && let Task::Hunt(h) = &self.task
+                    {
+                        let prey = h.prey;
+                        let max = self
+                            .table
+                            .as_ref()
+                            .map_or(0, |t| t.survival.hunt_water_cuts);
+                        let (count, refuse) = hunt::water_cut(self.hunt_water_cut, prey, max);
+                        self.hunt_water_cut = Some(count);
+                        if refuse {
+                            self.hunt_water_cut = None;
+                            self.refused_prey.push(prey);
+                            self.note(
+                                tick,
+                                format!("hunt refused: cut by the water escape, animal {prey}"),
+                                format!(
+                                    "{} hunts of it in a row ended in the water; another animal or none",
+                                    count.1
+                                ),
+                            );
+                        }
                     }
                     // fx-stall (#231, docs/problems/water-dig.md): a dig whose only stand is in
                     // the water never finishes (25 times slower afloat) before the water escape
