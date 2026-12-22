@@ -17,7 +17,7 @@ Branch `issue-portal-gate-on`, head 433da1eb, into `main` (611582ca is its ances
 
 ## Evidence
 
-CI: ci.yml run 51002498761 on a43dcee7 was RED (ten planner tests that assumed the gate off, four cases moved); request 2285 on 433da1eb (the run id is in `ready.txt` once it is green).
+CI: ci.yml run 51002498761 on a43dcee7 was RED (ten planner tests that assumed the gate off, four cases moved); run 51005501928 on 433da1eb is GREEN.
 
 The pair: food + armour ON (`issue-armour-row-on` d71cc4f8) against OFF (`issue-armour-row` 0eaf333b), stone_pickaxe snapshots of race-50796535952 lanes 3, 4, 5, 4 lone bots a world an arm, `until=rods_7`, cap 140000. Two sets of six races: mine (ON 50958237018, 50962490503, 50966082839; OFF 50959436446, 50964889066, 50969020375) and the director's (ON 50972300501, 50974960075, 50982490385; OFF 50972311543, 50979440128, 50985201661). The totals are the director's count of both sets:
 

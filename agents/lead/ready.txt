@@ -19,3 +19,4 @@
 2026-12-20 issue-overland-restock-mark b16b1eff 50704788833 agents/lead/pr-issue-overland-restock-mark.md (plain fix inside the off filler restock; CI requested via the scheduler; #525 merged, main 8b90ff2b)
 2026-12-20 issue-reserve-search-descent 5745eb59 50742926219 agents/lead/pr-issue-reserve-search-descent.md #527 (switch off: search_digs 0; CI requested via the scheduler; merged, main 8cf52407)
 2026-12-21 issue-cast-dry-wall 2c28911a 50760035837 agents/lead/pr-issue-cast-dry-wall.md #528 (switch off: cast_dry_wall false; CI requested via the scheduler; merged, main 0b1159cc)
+2026-12-22 issue-portal-gate-on 433da1eb 51005501928 agents/lead/pr-issue-portal-gate-on.md #535 (switch ON: portal_gate, armour read; CI requested via the scheduler; cases 168-arrow-jungle and 173-surface-explore regress with the gate on and are marked fails, see ask.txt)
