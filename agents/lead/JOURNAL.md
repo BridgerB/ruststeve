@@ -1896,3 +1896,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 2:19 AM Dec 22: probe 2295 (run 51017650152) on issue-armour-cheap c5ee591b (the provides list switched in the gate's table): SUCCESS, clippy and the plan tests. Arm B's copy 8c9711fa holds the same code, so its queued races stand.
 
 - 2:20 AM Dec 22: HUNT FLOOR READY: ci.yml 2300 = run 51018040950 on issue-gate-hunt-floor 7aa71536: SUCCESS. PR #536 opened (director 2:00 AM: 'goes ahead as its own PR'), READY line and verified.txt written. Next owed to #535: case 173-surface-explore.
+
+- 2:22 AM Dec 22: three-arm race started: B3 = 2297 = run 51020807883 (head 8c9711fa verified), C4 = 2298 = run 51020823148 (head 0c909db3 verified), C3 = run 51017267567 running; B4 = 2299 queued. Arm A pinned as branch issue-armour-arm-a = a371bff8 (so a merge of #536 does not move it).
