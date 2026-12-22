@@ -1,23 +1,25 @@
-# The track (manager, Dec 21 2026, after the audit)
+# The track (manager, Dec 22 2026, after the second audit)
 
-The goal: a bot that wins from spawn on a world it has never seen. The measure that matters now: bots from spawn holding 7 blaze rods. It has been 0 since the lean route (Dec 12).
+The goal: a bot that wins from spawn on a world it has never seen.
+**The aim now: more bots FROM SPAWN at a blaze spawner holding food and armour.** Today about 6 of 84. Target by 10 AM Dec 23: 15 of 84, and 3 or more bots with 7 blaze rods.
 
-## What the audit found
-- From spawn, three days flat: in the Nether about 40 of 84, fortress about 19, spawner 7, rods 0.
-- The bot enters the Nether with a stone sword, no armour and 0 to 3 food. It cannot heal. Nether > fortress 13%, fortress > spawner 22%, spawner > rods_7 0 of 76 lone bots on 12 worlds (70 of the endings: killed by a blaze).
-- One race had the answer: a real spawner arrival plus 32 cooked beef went 4 of 6 to 7 rods (race 50514437307); real arrivals 0 of 8. Shields were not the difference.
-- The manager let one worker spread over legs no from-spawn bot reaches (stronghold, pearls) and judged by the Nether bar, which is what stripped food and armour out.
+## What the audit found (the export of every race, 1,120 from-spawn bots, Dec 18 to 21)
+- Flat since Dec 18: portal kit about 78%, in the Nether 37 to 49%, fortress 13 to 18%, spawner 5 to 7%, rods 0 to 0.6%. One sprint swings the Nether share by 10 points on the same code: read three, not one.
+- 62% of bots die, 35% stall, 3% run out the clock.
+- Where they stop: stone pickaxe or earlier 255; **holding the portal kit, never in the Nether 376 (34%)**; in the Nether before a fortress 294 (piglins 81 of them); at a fortress 122 (wither skeletons 41); at a spawner 67.
+- Median ticks: kit at 16,700, Nether at 62,500. **Kit to Nether is 41,000 ticks (34 minutes) and loses 44% of kit holders.** Stalls there: stairs cut into water, trapped in water, no log in reach under ground, a retreat that never ends. Deaths there: zombies, skeleton arrows, suffocation.
+- The kit measurement stands (32 food + iron armour: nether > fortress 5 to 10 of 12, spawner > rods 0 to 6 of 12), and from snapshots the gate is ahead at every stage. From spawn it is unproven.
 
-## The rules of the track
-1. One leg at a time, in game order, at the first leg where from-spawn bots die. Now: everything from the portal kit to 7 rods. No work on pearls, the stronghold or the End until from-spawn bots hold rods.
-2. Provision before tactics: what the bot carries into a leg (food, armour, weapon, blocks) is measured first with practice kits on real snapshots (`start=dev-spawner-fed` or `dev-fed-armour` with `snapshot=`), then the overworld is made to deliver it.
-3. The bar is rods from spawn, not the Nether bar. An arm that enters the Nether less often and gets rods wins.
-4. Experiments: 12 or more bots an arm on 3 worlds, on against off on the same snapshots. "It fires, the leg did not move" is a drop, and the code is deleted, not parked.
-5. A proven change goes ON in main the same day. Off in main is a step of hours, never a resting place.
-6. Functional rules as before: a pure function over a view, thresholds in config, a ledger note on every new path.
+## The rules
+1. **Decisions are made from spawn.** A switch goes ON in main only on a from-spawn pair, 84 bots an arm on the same six worlds: the opening (`until=stone_pickaxe`, cap 30,000) and the leg it touches (`until=<stage>`). Snapshot pairs find causes; they do not decide.
+2. One item at a time, at the step that loses the most from-spawn bots. Now: **the portal step (kit to Nether)**.
+3. Count before building: where the ticks and the bots go, from ledgers and the export, then the biggest slice first.
+4. A proven change ON in main the same day; a flat one deleted.
+5. Functional rules as before: a pure function over a view, thresholds in config, a ledger note on every new path.
 
-## The item now (lead)
-The bot enters the Nether holding at least 32 cooked food, as a gate of the portal step: animals killed where seen through the overworld legs, cooked in the furnace the kit already makes. Proof from real iron_kit snapshots onward to rods_7.
+## Who does what
+- `lead`: the portal step. A time budget of the 40 bots in `agents/manager/portal-bots.tsv` first, then the biggest slice, proven from spawn with `until=nether`.
+- Manager: the gate decision from spawn (two pairs, 168 bots an arm: main against `issue-gate-off`), the piglin count (golden boots as a practice kit), ranked lists from the export after each sprint, merges, runners.
 
-## In flight (manager)
-Kit-worth races: the three Nether legs from real snapshots on two fresh worlds, 4 lone bots each, arms plain / fed / fed + iron armour. Requests are listed in /storage/Developer/rs-agents/kits-sent.tsv on hal; results go into agents/lead/director.md as a table.
+## The gate's rule (fixed before the races)
+The gate stays ON if, over both pairs, bots at a spawner are level or better and bots in the Nether are within 5 of 168. If it loses Nether entries the armour row goes off and food stays; if food also loses, the gate goes off.

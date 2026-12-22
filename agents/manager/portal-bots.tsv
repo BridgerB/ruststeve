@@ -1,0 +1,41 @@
+group	race	bot	seed	stage_reached	ending	killer_or_task	kit_tick	nether_tick	end_tick
+entered	50727130086	rs-l00-b02	badlands	nether	death	lava	41680	79920	108540
+entered	50727130086	rs-l01-b05	cold	nether	death	mob piglin	12300	57480	69520
+entered	50727130086	rs-l02-b04	jungle	nether	death	arrow skeleton	13460	63080	73000
+entered	50727130086	rs-l02-b12	jungle	fortress	death	onFire.player blaze	11800	28960	58160
+entered	50727130086	rs-l04-b04	fresh-265831703691605839	nether	no-progress	stairs	17900	71380	95820
+entered	50727130086	rs-l04-b10	fresh-265831703691605839	nether	death	mob piglin	11000	55780	60580
+entered	50727130086	rs-l05-b05	fresh-806171611240880536	fortress	death	mob wither_skeleton	15920	64360	67180
+entered	50727130086	rs-l05-b13	fresh-806171611240880536	spawner	death	fireball blaze	10420	45100	55360
+entered	50796535952	rs-l01-b03	cold	nether	death	arrow piglin	21120	76420	84100
+entered	50796535952	rs-l02-b00	jungle	nether	death	mob magma_cube	102020	102020	104960
+entered	50796535952	rs-l02-b12	jungle	fortress	no-progress	defend	13080	93240	155420
+entered	50796535952	rs-l03-b07	fresh-231857702983618108	fortress	death	onFire.player blaze	19660	87120	88820
+entered	50796535952	rs-l04-b07	fresh-107934366490280132	fortress	no-progress	explore	20020	62320	91420
+entered	50796535952	rs-l05-b00	fresh-600186174023674798	nether	death	arrow piglin	13600	70340	71780
+entered	50887023969	rs-l01-b00	cold	spawner	death	fireball blaze	12380	81500	128000
+entered	50887023969	rs-l02-b00	jungle	fortress	death	mob wither_skeleton	10680	47480	79760
+entered	50887023969	rs-l02-b07	jungle	nether	death	mob magma_cube	25520	66020	83620
+entered	50887023969	rs-l03-b05	fresh-491934462479981466	nether	death	mob piglin	17760	64020	64640
+entered	50887023969	rs-l04-b04	fresh-747416112920541403	nether	death	mob piglin	21600	58700	62840
+entered	50887023969	rs-l05-b00	fresh-386805722465547494	fortress	cap	stairs	20200	96540	288000
+not	50727130086	rs-l00-b01	badlands	iron_kit	no-progress	defend	74220		126500
+not	50727130086	rs-l01-b02	cold	iron_kit	death	mob zombie	17460		29400
+not	50727130086	rs-l01-b11	cold	iron_kit	death	arrow skeleton	8940		13280
+not	50727130086	rs-l02-b11	jungle	iron_kit	death	onFire	12880		96640
+not	50727130086	rs-l03-b06	fresh-137458625616272612	iron_kit	cap	craft	61040		84560
+not	50727130086	rs-l04-b08	fresh-265831703691605839	iron_kit	death	onFire	11360		83100
+not	50727130086	rs-l05-b09	fresh-806171611240880536	iron_kit	death	mob zombie	13380		73380
+not	50796535952	rs-l01-b04	cold	iron_kit	death	lava	13200		86100
+not	50796535952	rs-l01-b11	cold	iron_kit	death	mob zombie	7540		12020
+not	50796535952	rs-l02-b08	jungle	iron_kit	death	drown	11380		12340
+not	50796535952	rs-l03-b06	fresh-231857702983618108	iron_kit	no-progress	idle	14260		155500
+not	50796535952	rs-l04-b04	fresh-107934366490280132	iron_kit	death	explosion.player creeper	14560		24220
+not	50887023969	rs-l00-b01	badlands	iron_kit	no-progress	defend	102720		139780
+not	50887023969	rs-l00-b06	badlands	iron_kit	no-progress	walk-to-log	42520		80860
+not	50887023969	rs-l01-b01	cold	iron_kit	no-progress	smelt	13980		42340
+not	50887023969	rs-l01-b09	cold	iron_kit	death	mob spider	12240		33320
+not	50887023969	rs-l02-b03	jungle	iron_kit	death	inWall	12060		19740
+not	50887023969	rs-l03-b03	fresh-491934462479981466	iron_kit	death	arrow skeleton	14840		35620
+not	50887023969	rs-l04-b00	fresh-747416112920541403	iron_kit	no-progress	walk-to-log	19860		56340
+not	50887023969	rs-l05-b03	fresh-386805722465547494	iron_kit	no-progress	escape	15580		51500
