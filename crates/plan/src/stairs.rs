@@ -162,6 +162,13 @@ pub struct Stairs {
     /// `MAX_DROP`): the feet there. The planner climbs out of such a pocket (`Plan::mine`).
     #[serde(default)]
     pub over_drop: Option<Cell>,
+    /// A fallen block in the feet's own cell is dug before the stair's cells (config/goals.toml
+    /// `stairs_feet_dig`, set by the planner each step): case 173-surface-explore stood in gravel.
+    #[serde(default)]
+    pub feet_dig: bool,
+    /// Such blocks dug, for the end's line.
+    #[serde(default)]
+    pub feet_dug: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -560,6 +567,13 @@ pub fn up_step((x, y, z): Cell, (dx, dz): (i32, i32)) -> (Cell, Vec<Cell>) {
     (to, vec![(x, y + 2, z), (x + dx, y + 2, z + dz), to])
 }
 
+/// A falling kind, full, in the cell the body's feet are in (the body's own height, not a cell
+/// stood on).
+pub fn fallen_at_feet(w: &World, feet: Cell, pos: [f64; 3]) -> bool {
+    let k = kind(w, feet);
+    falls(k) && full(k) && path::feet_cell(pos) == feet
+}
+
 fn turn((dx, dz): (i32, i32)) -> (i32, i32) {
     (-dz, dx)
 }
@@ -592,6 +606,8 @@ impl Stairs {
             floor_turns: 0,
             hotbar_swaps: 0,
             over_drop: None,
+            feet_dig: false,
+            feet_dug: 0,
         }
     }
 
@@ -1045,7 +1061,13 @@ impl Stairs {
                         }
                     };
                 }
-                match cells.iter().find(|c| !open(kind(w, **c))).copied() {
+                // A block that fell into the feet's cell (gravel over a stair just cut) is dug
+                // first: no walk begins inside a block, and the escape digs the eyes' cell only.
+                let fallen = (self.feet_dig && fallen_at_feet(w, feet, body.pos)).then_some(feet);
+                if fallen.is_some() {
+                    self.feet_dug += 1;
+                }
+                match fallen.or_else(|| cells.iter().find(|c| !open(kind(w, **c))).copied()) {
                     Some(c) if self.cut_tries >= MAX_CUT_TRIES => {
                         self.refusals.push(format!(
                             "{:?} at {c:?} is still there after {MAX_CUT_TRIES} digs for one stair",

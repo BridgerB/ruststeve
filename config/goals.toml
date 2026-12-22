@@ -530,6 +530,12 @@ portal_food = 36
 # view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
 # that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
 cast_dry_wall = false
+# Stairs dig a falling block (gravel, sand) out of the cell the feet are in before they cut a
+# stair. Case 173-surface-explore with the portal gate on (probe run 51023954834): stairs up cut
+# under gravel at (135, 38..39, 312); the escape dug the eyes' cell and left the feet's, and 25
+# stairs from there ended "the walk ... failed NoPath" with "feet Some(Gravel)", no way up in any
+# heading, to the no-progress stop. false: as before.
+stairs_feet_dig = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932
