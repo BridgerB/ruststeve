@@ -3180,8 +3180,29 @@ impl Plan {
                 return Controls::default();
             }
             Task::Stairs(st) => {
+                // The gate's armour row keeps the iron pickaxe out of its stairs' cuts
+                // (config/portal_gate.toml `stone_digs`).
+                let row_runs =
+                    self.portal_gate && self.gate.armour_since.is_some() && !self.gate.armour_ended;
+                st.spare = if row_runs {
+                    portal_gate::dig_spare(&portal_gate::GateRules::compiled(), row_runs)
+                } else {
+                    None
+                };
                 let (c, act, status) = st.step(w, tick);
+                let spared = st.spared;
                 self.acts.extend(act);
+                if spared > 0 && !self.gate.spare_noted {
+                    self.gate.spare_noted = true;
+                    self.note(
+                        tick,
+                        "portal gate: armour stone by other pickaxes".to_owned(),
+                        format!(
+                            "a stair's cut took another pickaxe held; the iron one ({} held) is kept for what needs it",
+                            craft::count(w, data::ItemKind::IronPickaxe)
+                        ),
+                    );
+                }
                 return self.after_stairs(c, status, tick);
             }
             Task::Smelt(sm) => {
@@ -7064,7 +7085,9 @@ impl Plan {
         }
         // <<< beds (79)
         // gen-g4 (fortress-search.md wall 10): the cook on the way, once no window is open.
-        if self.travel.cook_due && w.window.is_none() {
+        // Not before a piece of the gate's armour the ingots held buy (`armour_piece_due`):
+        // the cook stays due and comes after the craft.
+        if self.travel.cook_due && w.window.is_none() && !self.armour_piece_due(w) {
             self.travel.cook_due = false;
             if let Some(t) = self.cook_held(w, tick) {
                 return t;
@@ -7314,6 +7337,11 @@ impl Plan {
         if goal.id == portal_gate::ARMOUR_ROW && self.armour_ore_held_back(w, tick) {
             counts.remove(&data::ItemKind::RawIron);
         }
+        // And makes first what the iron it may use buys (`afford_first`).
+        let afforded = (goal.id == portal_gate::ARMOUR_ROW)
+            .then(|| self.armour_afforded(goal, &counts, tick))
+            .flatten();
+        let goal = afforded.as_ref().unwrap_or(goal);
         let wear = self.wear(w, &table.survival, table_near);
         if wear.low_on_digs && !self.low_digs_noted {
             self.low_digs_noted = true;
@@ -8970,6 +8998,52 @@ impl Plan {
         false
     }
 
+    /// The armour row with the provides its iron buys first (`portal_gate::afford_order`), when
+    /// that changes the table's order; the first change is noted.
+    fn armour_afforded(
+        &mut self,
+        goal: &make::Row,
+        counts: &make::Counts,
+        tick: u64,
+    ) -> Option<make::Row> {
+        let n = |k: data::ItemKind| counts.get(&k).copied().unwrap_or(0);
+        let iron = n(data::ItemKind::IronIngot) + n(data::ItemKind::RawIron);
+        let rules = portal_gate::GateRules::compiled();
+        let provides = portal_gate::afford_order(&rules, &goal.provides, counts, iron)?;
+        if !self.gate.afford_noted {
+            self.gate.afford_noted = true;
+            self.note(
+                tick,
+                "portal gate: armour by what the iron buys".to_owned(),
+                format!(
+                    "{} ingots and {} raw iron the planner may use: {} first",
+                    n(data::ItemKind::IronIngot),
+                    n(data::ItemKind::RawIron),
+                    provides
+                        .first()
+                        .map_or("nothing", |(need, _)| need.key.as_str())
+                ),
+            );
+        }
+        Some(make::Row {
+            provides,
+            ..goal.clone()
+        })
+    }
+
+    /// Whether the gate's armour row, running with `afford_first`, holds the ingots for a piece
+    /// it has not: that craft comes before a cook on the way.
+    fn armour_piece_due(&self, w: &World) -> bool {
+        self.portal_gate
+            && self.gate.armour_since.is_some()
+            && !self.gate.armour_ended
+            && portal_gate::past_clock(
+                &portal_gate::GateRules::compiled(),
+                portal_gate::buys_piece(&held(w), craft::count(w, data::ItemKind::IronIngot)),
+                0,
+            )
+    }
+
     /// The goal row the armour is made by: the gate's own (four pieces) when the gate is on and
     /// its table reads the armour row, else armour-after-kit's.
     fn armour_row_id(&self) -> &'static str {
@@ -9025,6 +9099,22 @@ impl Plan {
                 Some(true)
             }
             portal_gate::GateStep::Over(_) => {
+                // The ingots held still buy a piece: the row goes on for its craft grace.
+                let ingots = craft::count(w, data::ItemKind::IronIngot);
+                let buys = portal_gate::buys_piece(&crate::held(w), ingots);
+                if portal_gate::past_clock(&rules, buys, spent) {
+                    if !self.gate.grace_noted {
+                        self.gate.grace_noted = true;
+                        self.note(
+                            tick,
+                            "portal gate: armour past the clock".to_owned(),
+                            format!(
+                                "{held} of {want} iron pieces after {spent} ticks and {ingots} ingots held buy another: crafted before the row ends"
+                            ),
+                        );
+                    }
+                    return Some(true);
+                }
                 self.gate.armour_ended = true;
                 self.note(
                     tick,

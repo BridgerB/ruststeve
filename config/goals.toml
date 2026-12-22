@@ -328,7 +328,10 @@ doc = "an iron helmet, chestplate, leggings and boots, made where the kit's iron
 # on its clock with 1 or 2 pieces in 8 of the 11 bots of races 50944623920, 50958237018 and
 # 50962490503, and helmet first made those the helmet (2 points) or helmet and chestplate (8);
 # chestplate first makes them 6, or 11 with the leggings.
-provides = [["item:iron_pickaxe", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1], ["item:iron_helmet", 1]]
+# The iron pickaxe last (side firing run 50987050237): first, each one made again took 3 ingots
+# before any piece (rs-l01-b00 crafted three in its row and no piece). Held, it costs nothing
+# wherever it stands; broken, the pieces come before it.
+provides = [["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1], ["item:iron_helmet", 1], ["item:iron_pickaxe", 1]]
 holds = [["tag:pickaxes", 1]]
 # Helmet 5, chestplate 8, leggings 7, boots 4 = 24 ingots (the recipes'), three for a pickaxe made
 # again, and coal to smelt them (8 a piece of coal: 4), taken whenever exposed near.

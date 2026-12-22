@@ -151,6 +151,16 @@ fn held_of(w: &World, item: ItemKind) -> i32 {
     crate::craft::count(w, item)
 }
 
+/// The tool a cut takes with `spare` kept out of it: the fastest other one held that gets the
+/// block's drops; `None` when only the spared one does (the dig's own choice then).
+pub fn sparing_tool(
+    block: BlockKind,
+    items: impl IntoIterator<Item = ItemKind>,
+    spare: ItemKind,
+) -> Option<ItemKind> {
+    data::dig::best_tool(block, items.into_iter().filter(|i| *i != spare))
+}
+
 impl Dig {
     pub fn new(w: &World, target: Cell, tick: u64) -> Self {
         let tries = w

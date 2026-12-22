@@ -61,6 +61,17 @@ pub struct Row {
     /// sky it waits at any height); none: only under the open sky.
     #[serde(default)]
     pub night_min_y: Option<i32>,
+    /// The row's stairs cut with another pickaxe while one held gets the block's drops: the iron
+    /// pickaxe is kept for what needs it (`dig_spare`). false for a row that digs nothing.
+    #[serde(default)]
+    pub stone_digs: bool,
+    /// The row makes first the pieces the iron held buys (`afford_order`), and at its clock
+    /// goes on while a piece is bought by the ingots held (`past_clock`).
+    #[serde(default)]
+    pub afford_first: bool,
+    /// Ticks past the clock the row may still craft from the ingots held.
+    #[serde(default)]
+    pub craft_grace_ticks: u64,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -151,6 +162,15 @@ pub struct GateState {
     /// "portal gate: the cook kept from a hunt" was noted (once).
     #[serde(default)]
     pub cook_kept_noted: bool,
+    /// "portal gate: armour stone by other pickaxes" was noted (once).
+    #[serde(default)]
+    pub spare_noted: bool,
+    /// "portal gate: armour by what the iron buys" was noted (once).
+    #[serde(default)]
+    pub afford_noted: bool,
+    /// "portal gate: armour past the clock" was noted (once).
+    #[serde(default)]
+    pub grace_noted: bool,
 }
 
 impl GateState {
@@ -282,6 +302,87 @@ pub fn ingots_short(w: &world::World) -> i32 {
     pieces + pickaxe
 }
 
+fn armour_rule(rules: &GateRules) -> Option<&Row> {
+    rules.rows.iter().find(|r| r.read && r.id == RowId::Armour)
+}
+
+/// The tool the stairs keep out of their cuts while the armour row runs: the iron pickaxe, with
+/// the row's `stone_digs` on. Side firing run 50987050237: the row's search for ore is 35 to 44
+/// stairs tasks a bot (5,980 to 7,440 ticks), cut with the iron pickaxe (the fastest held), which
+/// broke 1, 2, 1 and 2 times in the four rows; each one made again took 3 of the 5 to 14 ingots
+/// the row had.
+pub fn dig_spare(rules: &GateRules, row_runs: bool) -> Option<data::ItemKind> {
+    (row_runs && armour_rule(rules).is_some_and(|r| r.stone_digs))
+        .then_some(data::ItemKind::IronPickaxe)
+}
+
+/// The ingots a thing the armour row provides takes: a piece's recipe, the iron pickaxe's
+/// three, 0 for anything else.
+pub fn piece_ingots(k: data::ItemKind) -> i32 {
+    if k == data::ItemKind::IronPickaxe {
+        return crate::IRON_PICKAXE_INGOTS;
+    }
+    ARMOUR_PIECES
+        .iter()
+        .zip(ARMOUR_INGOTS)
+        .find(|(p, _)| **p == k)
+        .map_or(0, |(_, n)| n)
+}
+
+/// Whether `ingots` buy a piece of armour neither worn nor held in `counts`.
+pub fn buys_piece(counts: &crate::make::Counts, ingots: i32) -> bool {
+    ARMOUR_PIECES
+        .iter()
+        .zip(ARMOUR_INGOTS)
+        .any(|(k, n)| counts.get(k).copied().unwrap_or(0) == 0 && n <= ingots)
+}
+
+/// The armour row's provides with those the iron held buys first, each in the table's order;
+/// `None` with the rule off or the order unchanged. `iron` is the ingots held and the raw iron
+/// the planner may smelt. A provide already held goes with the rest (the planner skips it). Side
+/// firing run 50987050237: rs-l00-b00 held 4 ingots at its clock, a pair of boots, and made
+/// nothing, the chestplate (8) being first.
+pub fn afford_order(
+    rules: &GateRules,
+    provides: &[(crate::make::Need, i32)],
+    counts: &crate::make::Counts,
+    iron: i32,
+) -> Option<Vec<(crate::make::Need, i32)>> {
+    if !armour_rule(rules).is_some_and(|r| r.afford_first) {
+        return None;
+    }
+    let mut left = iron;
+    let mut first = Vec::new();
+    let mut rest = Vec::new();
+    for (need, n) in provides {
+        let held: i32 = need
+            .items
+            .iter()
+            .map(|k| counts.get(k).copied().unwrap_or(0))
+            .sum();
+        let cost = need.items.first().map_or(0, |k| piece_ingots(*k));
+        if held >= *n {
+            rest.push((need.clone(), *n));
+        } else if cost <= left {
+            left -= cost;
+            first.push((need.clone(), *n));
+        } else {
+            rest.push((need.clone(), *n));
+        }
+    }
+    first.extend(rest);
+    (first.as_slice() != provides).then_some(first)
+}
+
+/// Whether the armour row goes on past its clock: the rule on, a piece bought by the ingots
+/// held, and the grace not spent. Side firing run 50987050237: rs-l03-b00's one smelt ended 80
+/// ticks past the clock with 11 ingots, and the row ended with no piece made.
+pub fn past_clock(rules: &GateRules, buys: bool, spent: u64) -> bool {
+    armour_rule(rules).is_some_and(|r| {
+        r.afford_first && buys && spent < r.clock_ticks.saturating_add(r.craft_grace_ticks)
+    })
+}
+
 /// What the armour row does with the raw iron it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ore {
@@ -378,6 +479,9 @@ mod tests {
                     ore_first: false,
                     smelt_reserve_ticks: 0,
                     night_min_y: Some(55),
+                    stone_digs: false,
+                    afford_first: false,
+                    craft_grace_ticks: 0,
                 },
                 Row {
                     id: RowId::Armour,
@@ -389,6 +493,9 @@ mod tests {
                     ore_first: true,
                     smelt_reserve_ticks: 20,
                     night_min_y: None,
+                    stone_digs: true,
+                    afford_first: true,
+                    craft_grace_ticks: 10,
                 },
             ],
         }
@@ -504,8 +611,117 @@ mod tests {
         assert!(armour.smelt_reserve_ticks > 0 && armour.smelt_reserve_ticks < armour.clock_ticks);
     }
 
-    /// Worn or held pieces count, each kind once; the goal row provides the same four, after
-    /// the iron pickaxe (made again when it breaks inside the row), most armour an ingot first.
+    /// The row's stairs keep the iron pickaxe out of their cuts while another pickaxe held
+    /// gets the block's drops; with only the iron one held the dig's own choice stands.
+    #[test]
+    fn the_armour_rows_stone_is_cut_with_another_pickaxe() {
+        use data::{BlockKind, ItemKind};
+        let r = rules();
+        assert_eq!(dig_spare(&r, true), Some(ItemKind::IronPickaxe));
+        assert_eq!(dig_spare(&r, false), None, "the row not running");
+        let mut off = rules();
+        off.rows[1].stone_digs = false;
+        assert_eq!(dig_spare(&off, true), None);
+        let mut unread = rules();
+        unread.rows[1].read = false;
+        assert_eq!(dig_spare(&unread, true), None);
+        let both = [ItemKind::IronPickaxe, ItemKind::StonePickaxe];
+        let spare = ItemKind::IronPickaxe;
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::Stone, both, spare),
+            Some(ItemKind::StonePickaxe)
+        );
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::IronOre, both, spare),
+            Some(ItemKind::StonePickaxe),
+            "iron ore needs only stone"
+        );
+        assert_eq!(
+            crate::dig::sparing_tool(BlockKind::Stone, [ItemKind::IronPickaxe], spare),
+            None
+        );
+        assert_eq!(
+            crate::dig::sparing_tool(
+                BlockKind::Obsidian,
+                [ItemKind::IronPickaxe, ItemKind::StonePickaxe],
+                spare
+            ),
+            None,
+            "a stone pickaxe gets no drop from obsidian"
+        );
+        assert!(!GateRules::compiled().rows.iter().any(|x| x.stone_digs));
+    }
+
+    /// The pieces the iron held buys come first, in the table's order; at the clock the row
+    /// goes on only while the ingots held buy a piece, and only for its grace.
+    #[test]
+    fn the_armour_row_makes_what_its_iron_buys() {
+        use data::ItemKind;
+        let r = rules(); // armour: clock 50, grace 10
+        let provides: Vec<(crate::make::Need, i32)> = [
+            "item:iron_chestplate",
+            "item:iron_leggings",
+            "item:iron_boots",
+            "item:iron_helmet",
+            "item:iron_pickaxe",
+        ]
+        .iter()
+        .map(|s| (crate::make::Need::parse(s).unwrap(), 1))
+        .collect();
+        let keys = |v: Option<Vec<(crate::make::Need, i32)>>| {
+            v.map(|v| v.iter().map(|(n, _)| n.key.clone()).collect::<Vec<_>>())
+        };
+        let mut counts = crate::make::Counts::new();
+        counts.insert(ItemKind::IronPickaxe, 1);
+        // 4 ingots: the boots, before the chestplate they do not buy.
+        assert_eq!(
+            keys(afford_order(&r, &provides, &counts, 4)),
+            Some(
+                [
+                    "item:iron_boots",
+                    "item:iron_chestplate",
+                    "item:iron_leggings",
+                    "item:iron_helmet",
+                    "item:iron_pickaxe"
+                ]
+                .map(str::to_owned)
+                .to_vec()
+            )
+        );
+        // 14 ingots: the chestplate, then the boots (leggings take 7 of the 6 left).
+        assert_eq!(
+            keys(afford_order(&r, &provides, &counts, 14))
+                .map(|k| k.into_iter().take(2).collect::<Vec<_>>()),
+            Some(
+                ["item:iron_chestplate", "item:iron_boots"]
+                    .map(str::to_owned)
+                    .to_vec()
+            )
+        );
+        // Nothing bought, or all of it: the table's order.
+        assert_eq!(afford_order(&r, &provides, &counts, 3), None);
+        assert_eq!(afford_order(&r, &provides, &counts, 24), None);
+        let mut off = rules();
+        off.rows[1].afford_first = false;
+        assert_eq!(afford_order(&off, &provides, &counts, 4), None);
+        assert_eq!(piece_ingots(ItemKind::IronChestplate), 8);
+        assert_eq!(piece_ingots(ItemKind::IronPickaxe), 3);
+        assert_eq!(piece_ingots(ItemKind::Cobblestone), 0);
+        assert!(!buys_piece(&counts, 3));
+        assert!(buys_piece(&counts, 4));
+        counts.insert(ItemKind::IronBoots, 1);
+        assert!(!buys_piece(&counts, 4), "the boots are held");
+        assert!(buys_piece(&counts, 5));
+        assert!(past_clock(&r, true, 50));
+        assert!(past_clock(&r, true, 59));
+        assert!(!past_clock(&r, true, 60), "the grace is spent");
+        assert!(!past_clock(&r, false, 50), "no piece bought");
+        assert!(!past_clock(&off, true, 50));
+        assert!(!GateRules::compiled().rows.iter().any(|x| x.afford_first));
+    }
+
+    /// Worn or held pieces count, each kind once; the goal row provides the same four, most
+    /// armour an ingot first, and the iron pickaxe after them (made again last).
     #[test]
     fn armour_pieces_worn_or_held_count_and_the_goal_row_provides_them() {
         let mut w = world::World::new();
@@ -531,11 +747,11 @@ mod tests {
         assert_eq!(
             provides,
             [
-                "item:iron_pickaxe",
                 "item:iron_chestplate",
                 "item:iron_leggings",
                 "item:iron_boots",
-                "item:iron_helmet"
+                "item:iron_helmet",
+                "item:iron_pickaxe"
             ]
         );
     }

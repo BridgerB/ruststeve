@@ -162,6 +162,13 @@ pub struct Stairs {
     /// `MAX_DROP`): the feet there. The planner climbs out of such a pocket (`Plan::mine`).
     #[serde(default)]
     pub over_drop: Option<Cell>,
+    /// A tool kept out of the cuts while another held gets the block's drops (the portal
+    /// gate's armour row keeps the iron pickaxe: `portal_gate::dig_spare`), and the cuts another
+    /// tool took for it.
+    #[serde(default)]
+    pub spare: Option<data::ItemKind>,
+    #[serde(default)]
+    pub spared: u32,
 }
 
 /// fx-gear: stages one tick may run through after the first (`Stairs::step`): a step onto a
@@ -592,6 +599,8 @@ impl Stairs {
             floor_turns: 0,
             hotbar_swaps: 0,
             over_drop: None,
+            spare: None,
+            spared: 0,
         }
     }
 
@@ -1061,6 +1070,17 @@ impl Stairs {
                         let mut d = Dig::new(w, c, tick);
                         d.drop = None;
                         d.others.clear();
+                        if let Some(spare) = self.spare
+                            && let Some(k) = kind(w, c)
+                            && let Some(tool) = crate::dig::sparing_tool(
+                                k,
+                                w.inventory.slots.values().map(|(i, _)| *i),
+                                spare,
+                            )
+                        {
+                            d.prefer = Some(tool);
+                            self.spared += 1;
+                        }
                         self.dig = Some(d);
                         self.dug += 1;
                         (still, None, StairsStatus::Running)
