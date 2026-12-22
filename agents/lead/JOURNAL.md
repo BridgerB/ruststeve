@@ -2107,7 +2107,7 @@ Also: PR #544 opened (issue-escape-window 6518402e, CI 51135015439 green): the e
 
 - Dec 22, 12:50 PM: the lava search, one find read (50887023969 rs-l02-b00, 19 tunnels east along z -74 at y -54, from 35,400 to 42,040): the search ends when a tunnel's own cut opens a cave: 'cast at (179, -54, -76) facing south (lava (185, -55, -73))', the lava 6 blocks ahead at the floor's level. Nothing steers the tunnel before that: the heading is the hunt's last one and the tunnel is one line. In the 1,500 ticks before the find the ledger has skeletons and a creeper 'appeared at 30 to 32' blocks: mobs stand in cave air, and at this depth a cave's floor is lava. A possible steer for a blind tunnel (head for where mobs appear, the only sign of open air the bot gets through rock), not built: the ledger gives a distance and no bearing, so I cannot count from the files how often it points at the lava, and it is a question for the director whether a mob's place counts as seen (no block is acted on unseen).
 
-## Dec 22, 1:25 PM: the idle bots of the gate-on arm (director 1:00 PM): one cause is the gate's, fixed on issue-gate-night d811aae5; the larger part is not the food row
+## Dec 22, 1:00 PM: the idle bots of the gate-on arm (director 1:00 PM): one cause is the gate's, fixed on issue-gate-night d811aae5; the larger part is not the food row
 
 Read from both arms' evidence (ON run 51135876665 at about 95,000 ticks; OFF run 51138046838), all 84 ledgers an arm. Tool: `/workspace/tools/idle-gaps.ts 2000 <dir> [rows]`: every stretch of 2,000 ticks or more with no task running, keyed by the notes at its first tick.
 

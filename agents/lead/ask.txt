@@ -85,7 +85,7 @@ Probe requested (2376: clippy, plan tests, brain-check). Then, with it green, th
 
 Also: PR #544 opened (issue-escape-window 6518402e, CI 51135015439 green): the escape-dig fix, a plain bug fix with its test.
 
-## Dec 22, 1:25 PM: the idle bots of the gate-on arm (director 1:00 PM): one cause is the gate's, fixed on issue-gate-night d811aae5; the larger part is not the food row
+## Dec 22, 1:00 PM: the idle bots of the gate-on arm (director 1:00 PM): one cause is the gate's, fixed on issue-gate-night d811aae5; the larger part is not the food row
 
 Read from both arms' evidence (ON run 51135876665 at about 95,000 ticks; OFF run 51138046838), all 84 ledgers an arm. Tool: `/workspace/tools/idle-gaps.ts 2000 <dir> [rows]`: every stretch of 2,000 ticks or more with no task running, keyed by the notes at its first tick.
 
