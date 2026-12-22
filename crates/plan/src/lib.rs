@@ -8998,8 +8998,9 @@ impl Plan {
         false
     }
 
-    /// The armour row with the provides its iron buys first (`portal_gate::afford_order`), when
-    /// that changes the table's order; the first change is noted.
+    /// The armour row with the gate's own list of provides (`portal_gate::row_provides`) and
+    /// with those its iron buys first (`portal_gate::afford_order`), when either changes the
+    /// goal row's; the first of each is noted.
     fn armour_afforded(
         &mut self,
         goal: &make::Row,
@@ -9009,7 +9010,33 @@ impl Plan {
         let n = |k: data::ItemKind| counts.get(&k).copied().unwrap_or(0);
         let iron = n(data::ItemKind::IronIngot) + n(data::ItemKind::RawIron);
         let rules = portal_gate::GateRules::compiled();
-        let provides = portal_gate::afford_order(&rules, &goal.provides, counts, iron)?;
+        // The gate's own list first (config/portal_gate.toml armour `provides`), when it has one.
+        let listed = portal_gate::row_provides(&rules);
+        if let Some(list) = &listed
+            && !self.gate.list_noted
+        {
+            self.gate.list_noted = true;
+            self.note(
+                tick,
+                "portal gate: armour by the gate's list".to_owned(),
+                format!(
+                    "{} provides in place of the goal row's {}: {}",
+                    list.len(),
+                    goal.provides.len(),
+                    list.iter()
+                        .map(|(need, n)| format!("{} {n}", need.key))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            );
+        }
+        let base = listed.as_deref().unwrap_or(&goal.provides);
+        let Some(provides) = portal_gate::afford_order(&rules, base, counts, iron) else {
+            return listed.map(|provides| make::Row {
+                provides,
+                ..goal.clone()
+            });
+        };
         if !self.gate.afford_noted {
             self.gate.afford_noted = true;
             self.note(

@@ -72,6 +72,10 @@ pub struct Row {
     /// Ticks past the clock the row may still craft from the ingots held.
     #[serde(default)]
     pub craft_grace_ticks: u64,
+    /// What the row provides, in order, in place of its goal row's own list (`row_provides`);
+    /// empty: the goal row's.
+    #[serde(default)]
+    pub provides: Vec<(String, i32)>,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -171,6 +175,9 @@ pub struct GateState {
     /// "portal gate: armour past the clock" was noted (once).
     #[serde(default)]
     pub grace_noted: bool,
+    /// "portal gate: armour by the gate's list" was noted (once).
+    #[serde(default)]
+    pub list_noted: bool,
 }
 
 impl GateState {
@@ -314,6 +321,19 @@ fn armour_rule(rules: &GateRules) -> Option<&Row> {
 pub fn dig_spare(rules: &GateRules, row_runs: bool) -> Option<data::ItemKind> {
     (row_runs && armour_rule(rules).is_some_and(|r| r.stone_digs))
         .then_some(data::ItemKind::IronPickaxe)
+}
+
+/// The armour row's provides as the gate's table lists them (config/portal_gate.toml armour
+/// `provides`), in place of the goal row's own; `None` with the list empty, the row not read, or
+/// a name in it that is no item.
+pub fn row_provides(rules: &GateRules) -> Option<Vec<(crate::make::Need, i32)>> {
+    let list = &armour_rule(rules)?.provides;
+    if list.is_empty() {
+        return None;
+    }
+    list.iter()
+        .map(|(key, n)| crate::make::Need::parse(key).map(|need| (need, *n)))
+        .collect()
 }
 
 /// The ingots a thing the armour row provides takes: a piece's recipe, the iron pickaxe's
@@ -482,6 +502,7 @@ mod tests {
                     stone_digs: false,
                     afford_first: false,
                     craft_grace_ticks: 0,
+                    provides: Vec::new(),
                 },
                 Row {
                     id: RowId::Armour,
@@ -496,6 +517,11 @@ mod tests {
                     stone_digs: true,
                     afford_first: true,
                     craft_grace_ticks: 10,
+                    provides: vec![
+                        ("item:furnace".to_owned(), 2),
+                        ("item:iron_chestplate".to_owned(), 1),
+                        ("item:iron_pickaxe".to_owned(), 1),
+                    ],
                 },
             ],
         }
@@ -720,9 +746,45 @@ mod tests {
         assert!(!GateRules::compiled().rows.iter().any(|x| x.afford_first));
     }
 
-    /// Worn or held pieces count, each kind once; the goal row provides two furnaces for its
-    /// smelts, then the same four, most armour an ingot first, and the iron pickaxe after them
-    /// (made again last).
+    /// The gate's own list of provides replaces the goal row's, in its order; empty, unread or
+    /// with a name that is no item, the goal row's stands. The file ships it empty.
+    #[test]
+    fn the_armour_rows_provides_come_from_the_gates_list() {
+        let r = rules();
+        let keys: Vec<(String, i32)> = row_provides(&r)
+            .unwrap()
+            .into_iter()
+            .map(|(need, n)| (need.key, n))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                ("item:furnace".to_owned(), 2),
+                ("item:iron_chestplate".to_owned(), 1),
+                ("item:iron_pickaxe".to_owned(), 1)
+            ]
+        );
+        let mut empty = rules();
+        empty.rows[1].provides.clear();
+        assert_eq!(row_provides(&empty), None);
+        let mut unread = rules();
+        unread.rows[1].read = false;
+        assert_eq!(row_provides(&unread), None);
+        let mut bad = rules();
+        bad.rows[1]
+            .provides
+            .push(("item:no_such_thing".to_owned(), 1));
+        assert_eq!(row_provides(&bad), None);
+        assert_eq!(row_provides(&GateRules::compiled()), None, "ships empty");
+        assert_eq!(
+            piece_ingots(data::ItemKind::Furnace),
+            0,
+            "no iron: never held back"
+        );
+    }
+
+    /// Worn or held pieces count, each kind once; the goal row provides the same four (the
+    /// order raced and merged).
     #[test]
     fn armour_pieces_worn_or_held_count_and_the_goal_row_provides_them() {
         let mut w = world::World::new();
@@ -748,20 +810,11 @@ mod tests {
         assert_eq!(
             provides,
             [
-                "item:furnace",
+                "item:iron_helmet",
                 "item:iron_chestplate",
                 "item:iron_leggings",
-                "item:iron_boots",
-                "item:iron_helmet",
-                "item:iron_pickaxe"
+                "item:iron_boots"
             ]
-        );
-        // Two furnaces held: one laid where the bot stands and the fan's second.
-        assert_eq!(row["provides"][0][1].as_integer(), Some(2));
-        assert_eq!(
-            piece_ingots(data::ItemKind::Furnace),
-            0,
-            "no iron: never held back"
         );
     }
 
