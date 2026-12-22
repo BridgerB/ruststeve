@@ -1,9 +1,9 @@
-//! The portal step's gate (config/route.toml [switch] `portal_gate`, off by default; director
+//! The portal step's gate (config/route.toml [switch] `portal_gate`, on since Dec 22; director
 //! Dec 21). The bot walks into the Nether with 0 to 3 pieces of food and every leg after is a
 //! survival test it is not equipped for. The gate is a table of rows (config/portal_gate.toml),
 //! read in order: each names what the bot holds before it steps in, how many, and a clock past
-//! which it goes on without the rest. The first row is food; an armour row sits in the table,
-//! not yet read. A pure step decides; the planner notes each start, each row met and each clock
+//! which it goes on without the rest. The first row is food; the second is armour, made on its
+//! own step where the kit's iron is. A pure step decides; the planner notes each start, each row met and each clock
 //! running out.
 
 use serde::Deserialize;
@@ -766,25 +766,30 @@ mod tests {
     }
 
     #[test]
-    fn the_compiled_rules_parse_food_first_and_armour_not_yet_read() {
+    fn the_compiled_rules_parse_food_first_and_armour_read() {
         let r = GateRules::parse(PORTAL_GATE_TOML).unwrap();
         assert_eq!(r, GateRules::compiled());
         let ids: Vec<(RowId, bool)> = r.rows.iter().map(|x| (x.id, x.read)).collect();
-        assert_eq!(ids, [(RowId::Food, true), (RowId::Armour, false)]);
+        assert_eq!(ids, [(RowId::Food, true), (RowId::Armour, true)]);
         assert_eq!(r.rows[0].want, 32);
         assert_eq!(r.want(RowId::Food), 32);
-        assert_eq!(r.want(RowId::Armour), 0, "not read yet");
+        assert_eq!(r.want(RowId::Armour), 4, "the four iron pieces");
         assert!(
             r.reach(RowId::Food) > 24,
             "farther than goals.toml hunt_radius"
         );
         assert_eq!(r.reach(RowId::Armour), 0);
         assert!(r.rows.iter().all(|x| x.clock_ticks > 0 && x.want > 0));
-        // With the file's rows a fed bot is through, whatever it wears.
+        // With the file's rows a fed bot is through the portal step, whatever it wears: the
+        // armour is made on its own step (`row_step`), and here its row is fed as met.
         let fed = GateView {
             food: RowState {
                 held: 32,
                 since: Some(0),
+            },
+            armour: RowState {
+                held: u32::MAX,
+                since: None,
             },
             ..view()
         };
@@ -793,11 +798,11 @@ mod tests {
     }
 
     #[test]
-    fn the_switch_is_off_by_default_and_the_files_agree() {
+    fn the_switch_is_on_by_default_and_the_files_agree() {
         let t: toml::Value = toml::from_str(world::stage::ROUTE_TOML).unwrap();
         let on = t["switch"]["portal_gate"].as_bool().unwrap();
         assert_eq!(on, world::stage::ROUTE_PORTAL_GATE);
-        assert!(!on, "portal_gate ships off; a paired race turns it on");
+        assert!(on, "portal_gate ships on since the pair of Dec 21 and 22");
     }
 
     #[test]

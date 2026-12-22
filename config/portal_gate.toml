@@ -53,14 +53,15 @@ id = "armour"
 # Worn iron pieces: helmet, chestplate, leggings, boots (director Dec 21 11:30 AM: "the second
 # gate is the armour"). Made on its own step (plan::portal_gate::row_step) from the lean gate on,
 # where the kit's iron is mined and its furnace burns, by the `gate-armour` goal row
-# (config/goals.toml): 24 more ingots (director Dec 21 6:10 PM). Off (read = false) until its
-# pair: food + armour on against off.
+# (config/goals.toml): 24 more ingots (director Dec 21 6:10 PM). Read since its pair, food +
+# armour on against off (config/route.toml portal_gate has the counts); in the first set the row
+# began in 11 bots and ended on its clock in all 11, with 1 piece in 6 and 2 in 5.
 want = 4
 # Ticks from the row's first choice before the race goes on without the rest. A first bound, not
 # a measurement: armour_after_kit's row (config/armour.toml) has the same; the pair counts the
 # "portal gate: armour met" notes' ticks and sets it from them.
 clock_ticks = 12000
-read = false
+read = true
 # The row mines all its ore before it smelts any (plan::portal_gate::ore_step). The needs planner
 # makes one piece at a time: firing run 50944623920's four bots walked to a furnace 3 to 13 times
 # in the row and stood 2,840, 5,400, 5,420 and 3,200 ticks in smelt tasks of its 12,000, in

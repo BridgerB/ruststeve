@@ -241,7 +241,11 @@ fn the_look_ends_when_its_walks_gain_nothing() {
 }
 
 fn race_plan() -> plan::Plan {
-    plan::Plan::with_table(plan::Aim::Race, Arc::new(table()))
+    let mut p = plan::Plan::with_table(plan::Aim::Race, Arc::new(table()));
+    // The portal gate off (config/route.toml portal_gate is on since Dec 22): its rows come
+    // before what these tests are of, and have their own tests (plan::portal_gate).
+    p.portal_gate = false;
+    p
 }
 
 fn notes(p: &plan::Plan) -> Vec<String> {
