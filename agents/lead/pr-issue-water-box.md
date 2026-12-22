@@ -21,7 +21,7 @@ A dry stair that is refused on every heading takes its level steps through its o
 ## Evidence
 
 - Probe run 51104221238 on d205e3ff (the same code; the head adds the brain note): clippy on plan and world and the plan tests, with `crates/plan/tests/water_box.rs` on a hand-built lake (water two cells over the feet: a dry stair up and a dry level step are Boxed on every heading; one cell lower the dry level tunnel is cut; the shaft takes cobblestone only with the switch): success.
-- Full CI on the head 52f5b16c: run RUN, success.
+- Full CI on the head 52f5b16c: run 51112925633, success.
 
 ## Not verified
 
