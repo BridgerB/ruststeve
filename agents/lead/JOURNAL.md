@@ -1793,3 +1793,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 9:22 PM Dec 21: probe 2255 (run 50969624586) GREEN on issue-armour-cheap 22bdb3a3 (ore first + the pickaxe made again: clippy plan+world, plan tests). Brain note for all three side commits pushed as 7952f8ef. Probe 2257 queued; it takes the head at dispatch (80c3d738's code, plus docs).
 
 - 9:25 PM Dec 21: race copy of the side branch cut and pushed, not raced: issue-armour-cheap-on d479f369 (portal_gate = true, armour read = true, ore_first = true; never merge). Probe 2257 = run 50971131787 running on the side branch (the night-wait fix's first compile). All six pair races still running.
+
+- 9:33 PM Dec 21: probe 2257 (run 50971131787) GREEN on issue-armour-cheap 80c3d738 (the night wait under cover; clippy plan+world, plan tests). All three side commits compile and pass. The manager has started a second set of the armour pair on my raced branches (runs 50972300501 ON, 50972311543 OFF; 2260 to 2263 queued): no push to issue-armour-row or issue-armour-row-on while they queue.
