@@ -17,6 +17,6 @@ Arm D's run 51085590677 rs-l02-b00 (ready, food 20, nothing edible held) began "
 
 ## Not verified
 
-- No race has fired "hunt refused: cut by the water escape"; its count in the next race that has it is the evidence. One bot of the 56 in arms A to D and the three-arm race showed the loop.
+- No race has fired "hunt refused: cut by the water escape"; its count in the next race that has it is the evidence. One bot of the 48 in arms A to D showed the loop.
 - The unit tests cover the counter; the planner's few lines at the escape's start have none of their own.
 - A refused animal stays refused for the bot's life, as every `refused_prey` entry does.
