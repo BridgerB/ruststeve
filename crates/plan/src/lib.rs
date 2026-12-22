@@ -1059,6 +1059,9 @@ pub struct Plan {
     /// Ids of food animals already noted as seen and not hunted (the last `GAME_SEEN_KEPT`).
     #[serde(default)]
     pub game_seen: Vec<i32>,
+    /// Ids of food animals noted "portal gate: food animal passed" (the last `GAME_SEEN_KEPT`).
+    #[serde(default)]
+    pub gate_passed_seen: Vec<i32>,
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
@@ -1655,6 +1658,7 @@ impl Plan {
             portal_gate: portal_gate_default(),
             gate: portal_gate::GateState::default(),
             game_seen: Vec::new(),
+            gate_passed_seen: Vec::new(),
             cast_logs_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
@@ -4741,15 +4745,15 @@ impl Plan {
         }
         let reach = f64::from(gate.reach(portal_gate::RowId::Food));
         let radius = self.hunt_radius(w, rules);
-        for (id, kind, d) in hunt::game_beyond(w, rules, radius, &self.gate.passed)
+        for (id, kind, d) in hunt::game_beyond(w, rules, radius, &self.gate_passed_seen)
             .into_iter()
             .filter(|(_, _, d)| *d <= reach)
             .take(hunt::CANDIDATES)
         {
-            if self.gate.passed.len() >= GAME_SEEN_KEPT {
-                self.gate.passed.remove(0);
+            if self.gate_passed_seen.len() >= GAME_SEEN_KEPT {
+                self.gate_passed_seen.remove(0);
             }
-            self.gate.passed.push(id);
+            self.gate_passed_seen.push(id);
             self.note(
                 tick,
                 format!("portal gate: food animal passed: {kind:?} {id} at {d:.0}"),

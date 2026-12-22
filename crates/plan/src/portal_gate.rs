@@ -149,9 +149,6 @@ pub struct GateState {
     /// "portal gate: no stocking hunt hurt" was noted (once).
     #[serde(default)]
     pub hurt_noted: bool,
-    /// Animals noted "portal gate: food animal passed" (each once; the newest kept).
-    #[serde(default)]
-    pub passed: Vec<i32>,
 }
 
 impl GateState {
