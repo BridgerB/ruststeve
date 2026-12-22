@@ -56,6 +56,12 @@ pub struct Row {
     /// The row's stock asks for no hunt at or under danger health (`stock_hunts`).
     #[serde(default)]
     pub hurt_no_stock: bool,
+    /// The row's stock and reach ask for no hunt before the stone pickaxe stage (`hunt_hold`).
+    #[serde(default)]
+    pub opening_no_stock: bool,
+    /// The row's stock and reach ask for no hunt at night or near dusk (`hunt_hold`).
+    #[serde(default)]
+    pub dark_no_stock: bool,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -256,6 +262,52 @@ pub fn stock_hunts(rules: &GateRules, health: Option<f32>, danger: f32) -> bool 
     !(rule && health.is_some_and(|h| h <= danger))
 }
 
+/// Why the food row's stock and reach ask for no hunt now, the survival table's own hunt (its
+/// stock, its radius) left as it was before the gate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HuntHold {
+    /// At or under danger health (`stock_hunts`).
+    Hurt,
+    /// Before the stone pickaxe stage.
+    Opening,
+    /// Night, or dusk near.
+    Dark,
+}
+
+impl HuntHold {
+    pub fn name(self) -> &'static str {
+        match self {
+            HuntHold::Hurt => "at or under danger health",
+            HuntHold::Opening => "before the stone pickaxe",
+            HuntHold::Dark => "night or dusk",
+        }
+    }
+}
+
+/// The hold on the food row's stocking hunt, if any. From spawn with the gate on (race
+/// 50995403111, 84 bots, against 50997092809 with it off) 64 bots reached a log where 74 did
+/// and 54 a stone pickaxe where 61 did; the report's endings before the log were skeleton
+/// arrows 5, creeper 4, spider 2 (off: no mob death in its top causes): the hunt at reach 96
+/// for 32 pieces kept a bot with bare hands out on the surface into the night. Both pairs that
+/// proved the gate began at stone_pickaxe snapshots, so the hunt is held to what they proved:
+/// from the stone pickaxe on, by day.
+pub fn hunt_hold(
+    rules: &GateRules,
+    health: Option<f32>,
+    danger: f32,
+    stage: Option<world::stage::Stage>,
+    dark: bool,
+) -> Option<HuntHold> {
+    let food = rules.rows.iter().find(|r| r.read && r.id == RowId::Food)?;
+    if !stock_hunts(rules, health, danger) {
+        return Some(HuntHold::Hurt);
+    }
+    if food.opening_no_stock && stage.is_none_or(|s| s < world::stage::Stage::StonePickaxe) {
+        return Some(HuntHold::Opening);
+    }
+    (food.dark_no_stock && dark).then_some(HuntHold::Dark)
+}
+
 /// Whether a row waits a night out where the bot stands: under the open sky, or under cover no
 /// lower than the row's `night_min_y` (a tree, an overhang, a shallow cut at the surface). Deep
 /// under rock no night is waited: the day brings no animal there.
@@ -325,6 +377,8 @@ mod tests {
                     cook_ticks: 30,
                     night_min_y: Some(55),
                     hurt_no_stock: true,
+                    opening_no_stock: true,
+                    dark_no_stock: true,
                 },
                 Row {
                     id: RowId::Armour,
@@ -335,6 +389,8 @@ mod tests {
                     cook_ticks: 0,
                     night_min_y: None,
                     hurt_no_stock: false,
+                    opening_no_stock: false,
+                    dark_no_stock: false,
                 },
             ],
         }
@@ -395,6 +451,66 @@ mod tests {
         assert!(hunt_cuts_cook(true, Some(IronIngot)));
         assert!(hunt_cuts_cook(true, None));
         assert!(hunt_cuts_cook(false, Some(CookedPorkchop)));
+    }
+
+    /// The food row's stocking hunt is held before the stone pickaxe and in the dark, and runs
+    /// from the stone pickaxe on by day; each rule has its switch.
+    #[test]
+    fn the_gates_hunt_waits_for_the_stone_pickaxe_and_the_day() {
+        use world::stage::Stage;
+        let r = rules();
+        let ok = Some(20.0);
+        assert_eq!(hunt_hold(&r, ok, 6.0, None, false), Some(HuntHold::Opening));
+        assert_eq!(
+            hunt_hold(&r, ok, 6.0, Some(Stage::Log), false),
+            Some(HuntHold::Opening)
+        );
+        assert_eq!(
+            hunt_hold(&r, ok, 6.0, Some(Stage::Table), false),
+            Some(HuntHold::Opening)
+        );
+        assert_eq!(
+            hunt_hold(&r, ok, 6.0, Some(Stage::StonePickaxe), false),
+            None
+        );
+        assert_eq!(hunt_hold(&r, ok, 6.0, Some(Stage::Gear), false), None);
+        assert_eq!(
+            hunt_hold(&r, ok, 6.0, Some(Stage::StonePickaxe), true),
+            Some(HuntHold::Dark)
+        );
+        assert_eq!(
+            hunt_hold(&r, ok, 6.0, Some(Stage::Gear), true),
+            Some(HuntHold::Dark)
+        );
+        // Hurt is said first.
+        assert_eq!(
+            hunt_hold(&r, Some(2.0), 6.0, Some(Stage::Log), true),
+            Some(HuntHold::Hurt)
+        );
+        // Each rule off: as #535 raced it.
+        let mut off = rules();
+        off.rows[0].opening_no_stock = false;
+        assert_eq!(hunt_hold(&off, ok, 6.0, Some(Stage::Log), false), None);
+        assert_eq!(
+            hunt_hold(&off, ok, 6.0, Some(Stage::Log), true),
+            Some(HuntHold::Dark)
+        );
+        off.rows[0].dark_no_stock = false;
+        assert_eq!(hunt_hold(&off, ok, 6.0, Some(Stage::Log), true), None);
+        // The food row not read: no hold of the gate's.
+        let mut unread = rules();
+        unread.rows[0].read = false;
+        assert_eq!(hunt_hold(&unread, ok, 6.0, None, true), None);
+        // Ships on.
+        let c = GateRules::compiled();
+        assert_eq!(
+            hunt_hold(&c, ok, 6.0, Some(Stage::Table), false),
+            Some(HuntHold::Opening)
+        );
+        assert_eq!(
+            hunt_hold(&c, ok, 6.0, Some(Stage::IronKit), true),
+            Some(HuntHold::Dark)
+        );
     }
 
     /// The food row's stock asks for no hunt at or under danger health; over it, with no health

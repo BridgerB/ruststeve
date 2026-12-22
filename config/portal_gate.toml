@@ -54,6 +54,16 @@ hurt_no_stock = true
 # a shallow cut under sea level 63; 35 of the 38 Nether entrants of sprint 50796535952 stood at
 # y 60 or higher when the kit came whole.
 night_min_y = 55
+# The row's stock (32) and its reach (96) ask for no hunt before the stone pickaxe stage, and at
+# night or near dusk at any stage (plan::portal_gate::hunt_hold); the survival table's own
+# stocking, at its own stock and radius, is as before the gate. From spawn on six worlds, 84 bots
+# an arm, cap 288,000 (director Dec 22 4:30 AM): gate on (run 50995403111) log 64, table 57,
+# stone_pickaxe 54, iron_kit 28, nether 16; off (run 50997092809) 74, 68, 61, 47, 19. On, the
+# report's endings before the log: skeleton arrows 5, creeper 4, spider 2 (at the table: arrows 3,
+# phantoms 2); off: no mob death in its top causes. Both pairs that proved the gate began at
+# stone_pickaxe snapshots: the hunt is held to what they raced. false: as #535 shipped it.
+opening_no_stock = true
+dark_no_stock = true
 
 [[row]]
 id = "armour"
