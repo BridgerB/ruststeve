@@ -223,3 +223,4 @@ issue-stairs-up-pocket 7a91f4e6
 issue-gate-hunt-opening 9e9c0520
 issue-craft-stray-window e49f533d
 issue-armour-clock e0944bf0
+issue-armour-stone-digs 53ee332f
