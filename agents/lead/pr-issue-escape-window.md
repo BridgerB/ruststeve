@@ -10,6 +10,8 @@ On a tick an escape sends nothing else, with no click in flight, the planner clo
 
 Every tool hold waits while a window is open, so a dig the escape begins sits in its first stage, and while its dig is running nothing else in the escape runs. Arm E's run 51096476077 rs-l00-b00 (gear, in the armour row) was cut from a smelt while standing in a pool one block deep in a lush cave: 15 water escapes from 22,020, each "target (-208, 22, -147) ... no nearer in 40; refused", "notch before another bank at (-209, 21, -147)", "dig (-209, 21, -147)", then nothing for 1,200 ticks until "escape stalled (no progress for 1200 ticks; choose again)", to the no-progress stop at 38,980. Probe run 51127608607 (why at 36,000 on the recording) prints "window Some(Window { id: 17, menu: 14" with the furnace's slots: the window was open the whole time.
 
+A second bot of the same arm did the same: run 51106112871 rs-l01-b00 (gear, in the armour row): "place Furnace (gate-armour needs one near)" and a smelt at 9,720, "escape-water (trapped in water; cut smelt)" at 10,240, then 16 "escape stalled" with a dig last in each trail, to the no-progress stop at 33,700. Two of arm E's 12 bots were lost inside the armour row this way.
+
 ## Evidence
 
 - Probe run 51132400540 on 6518402e: clippy on plan and world and the plan tests, with `crates/plan/tests/escape_window.rs` (a window left open is named on a quiet tick; not with the switch off, while the escape acts, or with no window; the file has it on): success.
