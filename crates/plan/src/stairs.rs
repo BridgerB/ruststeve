@@ -1130,8 +1130,22 @@ impl Stairs {
                     }
                     (_, TaskStatus::Failed(f)) => {
                         let under = kind(w, (to.0, to.1 - 1, to.2));
+                        // The cells the walk needs, named (case 173-surface-explore: 40 refusals
+                        // with a floor there and nothing said of the room).
+                        let (x, y, z) = feet;
+                        let room = [
+                            ("under the feet", (x, y - 1, z)),
+                            ("feet", feet),
+                            ("head", (x, y + 1, z)),
+                            ("over the head", (x, y + 2, z)),
+                            ("step feet", to),
+                            ("step head", (to.0, to.1 + 1, to.2)),
+                        ]
+                        .map(|(name, c)| format!("{name} {:?}", kind(w, c)))
+                        .join(", ");
                         self.refusals.push(format!(
-                            "the walk from {feet:?} onto {to:?} failed {f:?} (its floor {under:?})"
+                            "the walk from {feet:?} onto {to:?} failed {f:?} (its floor {under:?}; body at {:?}; {room})",
+                            body.pos
                         ));
                         (still, None, StairsStatus::Failed(StairsFailure::StepFailed))
                     }
