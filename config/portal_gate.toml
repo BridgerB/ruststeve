@@ -39,6 +39,14 @@ reach = 96
 # pieces at a furnace's 200 ticks a piece (the generated smelting recipes' time for raw food).
 # Probe run 50898735777's rs-l00-b05 ended the row on the clock with 24 cooked and 8 raw.
 cook_ticks = 6400
+# The lowest feet height at which a night is waited out under cover; under the open sky it is
+# waited at any height (plan::portal_gate::waits_night). Two bots set it: race 50928099230's
+# rs-l00-b00 waited a night under rock at y 34 and ended with the 14 pieces it began with (no
+# wait there since); pair race 50958237018's rs-l02-b00 stood at (14, 58, 172), under cover at
+# the surface, at dusk, and its row ended at 0 ticks with 5 of 32 pieces. 55 is between the two,
+# a shallow cut under sea level 63; 35 of the 38 Nether entrants of sprint 50796535952 stood at
+# y 60 or higher when the kit came whole.
+night_min_y = 55
 
 [[row]]
 id = "armour"

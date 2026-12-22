@@ -57,6 +57,10 @@ pub struct Row {
     /// smelted as it is.
     #[serde(default)]
     pub smelt_reserve_ticks: u64,
+    /// The lowest feet height at which the row waits a night out under cover (under the open
+    /// sky it waits at any height); none: only under the open sky.
+    #[serde(default)]
+    pub night_min_y: Option<i32>,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -233,6 +237,18 @@ pub fn armour_held(w: &world::World) -> u32 {
     u32::try_from(n).unwrap_or(0)
 }
 
+/// Whether a row waits a night out where the bot stands: under the open sky, or under cover no
+/// lower than the row's `night_min_y` (a tree, an overhang, a shallow cut at the surface). Deep
+/// under rock no night is waited: the day brings no animal there.
+pub fn waits_night(rules: &GateRules, id: RowId, sky: bool, feet_y: i32) -> bool {
+    sky || rules
+        .rows
+        .iter()
+        .find(|r| r.read && r.id == id)
+        .and_then(|r| r.night_min_y)
+        .is_some_and(|y| feet_y >= y)
+}
+
 /// Ingots each of `ARMOUR_PIECES` takes, in its order (the crafting recipes: helmet 5,
 /// chestplate 8, leggings 7, boots 4).
 pub const ARMOUR_INGOTS: [i32; 4] = [5, 8, 7, 4];
@@ -349,6 +365,7 @@ mod tests {
                     cook_ticks: 30,
                     ore_first: false,
                     smelt_reserve_ticks: 0,
+                    night_min_y: Some(55),
                 },
                 Row {
                     id: RowId::Armour,
@@ -359,6 +376,7 @@ mod tests {
                     cook_ticks: 0,
                     ore_first: true,
                     smelt_reserve_ticks: 20,
+                    night_min_y: None,
                 },
             ],
         }
@@ -408,6 +426,23 @@ mod tests {
             row_step(true, RowId::Armour, none, 5, &unread),
             GateStep::Off
         );
+    }
+
+    /// A night is waited under the open sky at any height, and under cover from the row's
+    /// height up; a row with no height waits only under the sky.
+    #[test]
+    fn a_night_is_waited_under_the_sky_or_under_cover_near_the_surface() {
+        let r = rules(); // food: night_min_y 55; armour: none
+        assert!(waits_night(&r, RowId::Food, true, 10));
+        assert!(waits_night(&r, RowId::Food, false, 58));
+        assert!(waits_night(&r, RowId::Food, false, 55));
+        assert!(!waits_night(&r, RowId::Food, false, 54));
+        assert!(!waits_night(&r, RowId::Food, false, 34));
+        assert!(!waits_night(&r, RowId::Armour, false, 70));
+        assert!(waits_night(&r, RowId::Armour, true, 70));
+        let file = GateRules::compiled();
+        assert!(waits_night(&file, RowId::Food, false, 58));
+        assert!(!waits_night(&file, RowId::Food, false, 34));
     }
 
     /// Ore first: the raw iron is held back until it and the ingots cover the missing pieces or

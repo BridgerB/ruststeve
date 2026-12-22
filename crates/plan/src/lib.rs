@@ -8804,7 +8804,16 @@ impl Plan {
                 // A night is waited out only under the open sky: race 50928099230's rs-l00-b00 began
                 // its row under rock at y 34, waited the night there and ended on the clock with
                 // the 14 pieces it began the wait with, 23,300 ticks after the row began.
-                let sky = world::stage::open_sky(w);
+                // Cover at the surface counts as the sky (config/portal_gate.toml night_min_y):
+                // pair race 50958237018's rs-l02-b00 stood at y 58 under cover at dusk and its row
+                // ended at 0 ticks with 5 of 32 pieces.
+                let feet_y = w.body.map_or(i32::MIN, |b| path::feet_cell(b.pos).1);
+                let sky = portal_gate::waits_night(
+                    &gate,
+                    portal_gate::RowId::Food,
+                    world::stage::open_sky(w),
+                    feet_y,
+                );
                 if !hurt
                     && dusk
                     && (self.gate.paused_at.is_some() || (!self.gate.night_waited && sky))
@@ -8815,8 +8824,9 @@ impl Plan {
                             tick,
                             "portal gate: food waits the night".to_owned(),
                             format!(
-                                "{cooked} of {want} cooked pieces after {spent} ticks at day time {:?}; the look again by day, the clock stopped",
-                                w.day_time()
+                                "{cooked} of {want} cooked pieces after {spent} ticks at day time {:?}, feet at y {feet_y}, under the open sky {}; the look again by day, the clock stopped",
+                                w.day_time(),
+                                world::stage::open_sky(w)
                             ),
                         );
                     }
