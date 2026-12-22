@@ -1,6 +1,6 @@
 # feat(config): the portal gate ON, food and armour rows read
 
-Branch `issue-portal-gate-on`, head a43dcee7, into `main` (611582ca is its ancestor). The director's call of Dec 22, 12:30 AM: the gate ships ON with both rows read.
+Branch `issue-portal-gate-on`, head 433da1eb, into `main` (611582ca is its ancestor). The director's call of Dec 22, 12:30 AM: the gate ships ON with both rows read.
 
 ## What changed
 
@@ -11,11 +11,13 @@ Branch `issue-portal-gate-on`, head a43dcee7, into `main` (611582ca is its ances
   - 8839952c: while the gate runs, a hunt does not cut a smelt of food (`portal_gate::hunt_cuts_cook`; note "portal gate: the cook kept from a hunt"). Pair race 50962490503's rs-l03-b00 held 32 raw porkchops at food 14 and each cook was cut within 20 ticks, the row over with 0 cooked.
 - The tests that pinned the defaults now say on and read (`the_switch_is_on_by_default_and_the_files_agree`, `the_compiled_rules_parse_food_first_and_armour_read`).
 - `docs/problems/portal-gate.md`; brain `food-and-hunting`.
+- Ten planner tests of other branches (`cast_first`, `food`, `remake`, `scoop_climb`) pin `portal_gate` off: they asserted what comes after the gate's rows.
+- Four recorded cases move with the gate on (see "Cases" below): two now pass, two stop again and are marked `fails`.
 - NOT in this PR: the cheaper armour row (`issue-armour-cheap`: stone pickaxes for the row's stone, the pieces the iron buys first, the pickaxe last, two furnaces). It goes on top after its own firing runs.
 
 ## Evidence
 
-CI: ci.yml request 2282 on a43dcee7 (the run id is in `ready.txt` once it is green).
+CI: ci.yml run 51002498761 on a43dcee7 was RED (ten planner tests that assumed the gate off, four cases moved); request 2285 on 433da1eb (the run id is in `ready.txt` once it is green).
 
 The pair: food + armour ON (`issue-armour-row-on` d71cc4f8) against OFF (`issue-armour-row` 0eaf333b), stone_pickaxe snapshots of race-50796535952 lanes 3, 4, 5, 4 lone bots a world an arm, `until=rods_7`, cap 140000. Two sets of six races: mine (ON 50958237018, 50962490503, 50966082839; OFF 50959436446, 50964889066, 50969020375) and the director's (ON 50972300501, 50974960075, 50982490385; OFF 50972311543, 50979440128, 50985201661). The totals are the director's count of both sets:
 
@@ -37,9 +39,18 @@ What the pair says about each row:
 
 A from-spawn pair is running (84 bots an arm, six worlds; ON 50995403111 on d71cc4f8, OFF 50997092809 on main 611582ca) and lands about 5 AM Denver time: not in this body.
 
+## Cases: two regressions this PR ships with
+
+With the gate on, CI's recorded cases moved (run 51002498761):
+
+- Now pass, flipped to `passes`: `186-escape-noprogress`, `168-arrow-three`.
+- STOP AGAIN, marked `fails` with the ledger's lines in each case.toml, not fixed here:
+  - `168-arrow-jungle`: died at 34,400. In cover at health 2.0 with a skeleton 7.1 blocks off, the stocking hunt ("hunt Chicken (food 15 and nothing edible held)") took the bot out of cover twice. With the gate on the stocking hunt runs to 32 pieces at any food level and has no health floor. The fix is small (no stocking hunt at or under `danger_health`) and is not in this PR because the director asked for the raced behaviour plus two fixes only.
+  - `173-surface-explore`: no progress for 4,800 ticks under rock at (135, 38, 312), "no water to scoop" with every way up refused. The gate's rows took the bot another way from the case's start into that pocket; I have not read why the climb fails there.
+
 ## Unverified
 
 - The two food-row fixes in a race: their notes ("food waits the night" with the feet height under cover, "the cook kept from a hunt") are counted only on the side branch's firing runs, which stop at the Nether, not in a pair.
-- The head a43dcee7 itself has not raced: the raced ON head is d71cc4f8, which lacks the two fixes.
+- The head 433da1eb itself has not raced: the raced ON head is d71cc4f8, which lacks the two fixes.
 - From spawn: the pair above starts at stone_pickaxe snapshots of three worlds.
 - No planner-level test of the gate's branches; the pure steps and the rules are unit-tested.
