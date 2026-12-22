@@ -215,7 +215,8 @@ pub enum GateStep {
 /// The armour row's goal row in config/goals.toml.
 pub const ARMOUR_ROW: &str = "gate-armour";
 
-/// The pieces the armour row counts, worn or held (config/goals.toml `gate-armour` provides).
+/// The pieces the armour row counts, worn or held (config/goals.toml `gate-armour` provides,
+/// after its iron pickaxe, which the row's want does not count).
 pub const ARMOUR_PIECES: [data::ItemKind; 4] = [
     data::ItemKind::IronHelmet,
     data::ItemKind::IronChestplate,
@@ -236,14 +237,21 @@ pub fn armour_held(w: &world::World) -> u32 {
 /// chestplate 8, leggings 7, boots 4).
 pub const ARMOUR_INGOTS: [i32; 4] = [5, 8, 7, 4];
 
-/// Ingots the pieces neither worn nor held take.
+/// Ingots the pieces neither worn nor held take, and three more with no iron pickaxe held (the
+/// goal row makes one again first).
 pub fn ingots_short(w: &world::World) -> i32 {
-    ARMOUR_PIECES
+    let pieces: i32 = ARMOUR_PIECES
         .iter()
         .zip(ARMOUR_INGOTS)
         .filter(|(k, _)| crate::craft::count(w, **k) == 0)
         .map(|(_, n)| n)
-        .sum()
+        .sum();
+    let pickaxe = if crate::craft::count(w, data::ItemKind::IronPickaxe) == 0 {
+        crate::IRON_PICKAXE_INGOTS
+    } else {
+        0
+    };
+    pieces + pickaxe
 }
 
 /// What the armour row does with the raw iron it holds.
@@ -423,6 +431,10 @@ mod tests {
         // The pieces' ingots are the recipes' and sum to the goal row's want.
         assert_eq!(ARMOUR_INGOTS.iter().sum::<i32>(), 24);
         let mut w = world::World::new();
+        assert_eq!(ingots_short(&w), 27, "the pieces and a pickaxe made again");
+        w.inventory
+            .slots
+            .insert(36, (data::ItemKind::IronPickaxe, 1));
         assert_eq!(ingots_short(&w), 24);
         w.inventory.slots.insert(5, (data::ItemKind::IronHelmet, 1));
         w.inventory.slots.insert(20, (data::ItemKind::IronBoots, 1));
@@ -434,7 +446,8 @@ mod tests {
         assert!(armour.smelt_reserve_ticks > 0 && armour.smelt_reserve_ticks < armour.clock_ticks);
     }
 
-    /// Worn or held pieces count, each kind once; the goal row provides the same four.
+    /// Worn or held pieces count, each kind once; the goal row provides the same four, after
+    /// the iron pickaxe (made again when it breaks inside the row).
     #[test]
     fn armour_pieces_worn_or_held_count_and_the_goal_row_provides_them() {
         let mut w = world::World::new();
@@ -460,6 +473,7 @@ mod tests {
         assert_eq!(
             provides,
             [
+                "item:iron_pickaxe",
                 "item:iron_helmet",
                 "item:iron_chestplate",
                 "item:iron_leggings",

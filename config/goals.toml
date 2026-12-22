@@ -318,11 +318,16 @@ id = "gate-armour"
 priority = 13
 until = "gate-armour"
 doc = "an iron helmet, chestplate, leggings and boots, made where the kit's iron is mined"
-provides = [["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1]]
+# The iron pickaxe first: held, it costs nothing; broken inside the row it is made again from
+# three ingots before the next piece, where the iron is (the lean gate does not mine for a second
+# one: world::stage::gear_passed). Firing run 50944623920: the kit's one iron pickaxe broke at
+# ticks 12,120, 20,900 and 21,080 in 3 of 4 bots, the row's search cut with it (the ore itself is
+# 24 of its 250 uses), and each bot went on with stone pickaxes.
+provides = [["item:iron_pickaxe", 1], ["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1]]
 holds = [["tag:pickaxes", 1]]
-# Helmet 5, chestplate 8, leggings 7, boots 4 = 24 ingots (the recipes'), and coal to smelt them
-# (8 a piece of coal: 3, and one over), taken whenever exposed near.
-wants = [["item:raw_iron", 24], ["item:coal", 4]]
+# Helmet 5, chestplate 8, leggings 7, boots 4 = 24 ingots (the recipes'), three for a pickaxe made
+# again, and coal to smelt them (8 a piece of coal: 4), taken whenever exposed near.
+wants = [["item:raw_iron", 27], ["item:coal", 4]]
 
 [[goal]]
 id = "portal"
