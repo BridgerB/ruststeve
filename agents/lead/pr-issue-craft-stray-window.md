@@ -13,7 +13,7 @@ In the three-arm armour race two of arm C's twelve bots ended "stuck" (reported 
 ## Evidence
 
 - Probe run 51069548309 on 7c152ee8: clippy on plan and the plan tests, with `crates/plan/tests/craft_window.rs` (a hand craft with a furnace window open closes it and says so; a craft at a table does not): success.
-- Full CI on the head: see the READY line.
+- Full CI on the head e49f533d: run 51072901608, success.
 
 ## Not verified
 

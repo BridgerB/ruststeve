@@ -23,3 +23,4 @@
 2026-12-22 issue-gate-hunt-floor 7aa71536 51018040950 agents/lead/pr-issue-gate-hunt-floor.md #536 (switch ON: food row hurt_no_stock; CI requested via the scheduler; case 168-arrow-jungle passes again; Part of #535)
 2026-12-22 issue-stairs-up-pocket 7a91f4e6 51042021343 agents/lead/pr-issue-stairs-up-pocket.md #537 (switch ON: stairs_feet_dig; CI requested via the scheduler; case 173-surface-explore passes again; Part of #535)
 2026-12-22 issue-gate-hunt-opening 9e9c0520 51055132828 agents/lead/pr-issue-gate-hunt-opening.md #538 (switches ON: food row opening_no_stock, dark_no_stock; CI requested via the scheduler; opening race 51052787920: stone_pickaxe 63 of 84 against OFF 61 and ON 47; Part of #535)
+2026-12-22 issue-craft-stray-window e49f533d 51072901608 agents/lead/pr-issue-craft-stray-window.md #539 (switch ON: craft_closes_window; CI requested via the scheduler; a plain bug fix with its test; Part of #535)
