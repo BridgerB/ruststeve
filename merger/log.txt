@@ -1,5 +1,3 @@
-2026-12-11 21:05 issue-258-reserve: head moved (cc26657b -> e293cd01), waiting for a new READY line
-2026-12-11 21:05 issue-258-reserve: head moved (7553b63d -> e293cd01), waiting for a new READY line
 2026-12-11 21:05 issue-342-weak-pick: head moved (6b350525 -> a7085963), waiting for a new READY line
 2026-12-11 21:05 issue-ops-exact-case-schema: head moved (9c73db8b -> f894c53d), waiting for a new READY line
 2026-12-11 21:05 issue-ops-cache: head moved (7f1eec38 -> 60a9270e), waiting for a new READY line
@@ -398,3 +396,5 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 {"id":2358,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 10:06 main: CI requested from the scheduler
 2026-12-22 10:46 issue-hunt-water: MERGED PR #543 (green on 9dd84bf1)
 {"id":2364,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 10:46 main: CI requested from the scheduler
+2026-12-22 11:45 issue-escape-window: MERGED PR #544 (green on 6518402e)
+{"id":2379,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 11:46 main: CI requested from the scheduler
