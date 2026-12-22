@@ -1,6 +1,6 @@
 # fix(plan): a found route walked into a lit portal is not failed on straight distance
 
-Branch `issue-lit-portal-dig` (e38f7ee3, main 611582ca merged in). Draft: not opened; waits for the director's go and for ci.yml request 2241.
+Branch `issue-lit-portal-dig` (e38f7ee3, main 611582ca merged in). Draft: not opened; waits for the director's go.
 
 ## What changed
 
@@ -15,6 +15,8 @@ Branch `issue-lit-portal-dig` (e38f7ee3, main 611582ca merged in). Draft: not op
 - Probe 2214 (run 50938595690, d27f496e): clippy plan + world, plan tests, brain-check green.
 - Firing run 50942079013 (442f5d9e = the branch with the switch on; 4 lone bots from that bot's own stuck snapshot, cap 24,000): the note in 4 of 4 bots, 9 times; 3 of 4 through the portal (ticks 3,020, 3,100, 6,040) on routes of 286, 290 and 65 waypoints.
 
+- ci.yml run 50952998818 on e38f7ee3: green.
+
 ## What still failed in the firing run
 
 - Lanes 2 and 3: two `NoProgress` each in the first 800 ticks, no waypoint reached in 200 ticks from the pit at (15, 5, -651); through on the third walk.
@@ -24,4 +26,3 @@ Branch `issue-lit-portal-dig` (e38f7ee3, main 611582ca merged in). Draft: not op
 ## Unverified
 
 - One world, one snapshot. No pair; both arms of any pair have this wall.
-- ci.yml on e38f7ee3: request 2241.
