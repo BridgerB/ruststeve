@@ -39,8 +39,9 @@ reach = 96
 # pieces at a furnace's 200 ticks a piece (the generated smelting recipes' time for raw food).
 # Probe run 50898735777's rs-l00-b05 ended the row on the clock with 24 cooked and 8 raw.
 cook_ticks = 6400
-# At or under danger health (config/goals.toml [survival] danger_health) the row's stock asks for
-# no hunt (plan::portal_gate::stock_hunts); the hungry hunt is as before. Case 168-arrow-jungle
+# At or under danger health (config/goals.toml [survival] danger_health) the row's stock and its
+# reach ask for no hunt (plan::portal_gate::stock_hunts); the survival table's own hunts, at its
+# own radius, are as before. Case 168-arrow-jungle
 # with the gate on (CI run 51002498761): in cover at health 2.0 under a skeleton, at food 15, the
 # stocking hunt took the bot out of cover twice in 42 ticks and it died. false: the stock hunts
 # at any health, as the pair raced it.

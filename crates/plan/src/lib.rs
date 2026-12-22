@@ -4685,13 +4685,15 @@ impl Plan {
         } else {
             rules.hunt_radius
         };
+        // Not at or under danger health (`portal_gate::stock_hunts`): the hunt is then the
+        // survival table's own, near the feet.
         if self.portal_gate && !self.gate.ended {
-            base.max(f64::from(
-                portal_gate::GateRules::compiled().reach(portal_gate::RowId::Food),
-            ))
-        } else {
-            base
+            let gate = portal_gate::GateRules::compiled();
+            if portal_gate::stock_hunts(&gate, w.player.health, rules.danger_health) {
+                return base.max(f64::from(gate.reach(portal_gate::RowId::Food)));
+            }
         }
+        base
     }
 
     /// Food animals seen and not hunted, counted (director Dec 21 2:10 PM): once a second in

@@ -240,13 +240,14 @@ pub fn hunt_cuts_cook(gate_runs: bool, smelting: Option<data::ItemKind>) -> bool
     !(gate_runs && smelting.is_some_and(|k| crate::shield::COOKED.contains(&k)))
 }
 
-/// Whether the food row's stock (its `want`, larger than the survival table's) may ask for a
-/// hunt at this health: not at or under danger health with the row's `hurt_no_stock` on. The
+/// Whether the food row's stock (its `want`, larger than the survival table's) and its reach
+/// (farther than the survival table's hunt radius) may ask for a hunt at this health: not at or under danger health with the row's `hurt_no_stock` on. The
 /// row's own walk and wait already stop there; the stocking hunt did not. Case 168-arrow-jungle
 /// (CI run 51002498761, the gate on): in cover at health 2.0 with a skeleton 7.1 blocks off, at
 /// food 15, "hunt Chicken (nothing edible held; cut idle)" took the bot out of cover twice in 42
-/// ticks, each cut by "under fire", and it died at 34,400; with the gate off it is not hungry
-/// at food 15 and stays in cover.
+/// ticks, each cut by "under fire", and it died at 34,400; with the gate off the chicken is
+/// beyond the hunt radius (24) and the bot stays in cover. Probe run 51008693440: with the want
+/// alone held back the bot still died, the survival table's own stock asking at the gate's reach.
 pub fn stock_hunts(rules: &GateRules, health: Option<f32>, danger: f32) -> bool {
     let rule = rules
         .rows
