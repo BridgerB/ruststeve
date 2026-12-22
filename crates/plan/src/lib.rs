@@ -118,6 +118,7 @@ pub mod pearls;
 // <<< pearls
 pub mod place;
 // >>> Q6 (issue 19): the last leg to the portal's front.
+pub mod portal_gate; // the portal step's gate (config/route.toml portal_gate)
 pub mod portal_way;
 // <<< Q6
 pub mod portal_shape;
@@ -294,6 +295,13 @@ pub const LEAVE_TRIES: u32 = 12;
 pub const COVER_SEARCH_TICKS: u64 = 20;
 /// Ticks between putting on one piece of armour and the next.
 const EQUIP_TICKS: u64 = 20;
+
+/// Ticks between looks for food animals seen and not hunted (`Plan::game_sighted`): a second,
+/// the count's grain, not a threshold of the bot's choice.
+const GAME_SIGHT_TICKS: u64 = 20;
+
+/// Ids kept of animals already noted as seen and not hunted, so each is counted once.
+const GAME_SEEN_KEPT: usize = 256;
 /// An escape this long writes its trail to the ledger, and again each time as long (16e).
 const ESCAPE_REPORT_TICKS: u64 = 2400;
 /// Blocks from the feet a lying blaze rod is walked to (issue 16d).
@@ -466,11 +474,24 @@ pub fn shaft_cell_ok(
     below: Option<data::BlockKind>,
     shaft: u32,
 ) -> bool {
+    shaft_cell_ok_laid(under, below, shaft, false)
+}
+
+/// `shaft_cell_ok`, with `laid` taking a floor the bot laid itself as well (cobblestone,
+/// cobbled deepslate): arm C's run 51029833364 rs-l00-b00 stood on cobblestone under a lake,
+/// its stairs Boxed 235 times, and the shaft was never dug.
+#[must_use]
+pub fn shaft_cell_ok_laid(
+    under: Option<data::BlockKind>,
+    below: Option<data::BlockKind>,
+    shaft: u32,
+    laid: bool,
+) -> bool {
     use data::BlockKind as K;
     let rock = matches!(
         under,
         Some(K::Stone | K::Granite | K::Andesite | K::Diorite | K::Tuff | K::Deepslate)
-    );
+    ) || (laid && matches!(under, Some(K::Cobblestone | K::CobbledDeepslate)));
     let bad_below = stairs::falls(below) || matches!(below, Some(K::Water | K::Lava | K::Bedrock));
     shaft < BOXED_SHAFT_MAX && rock && !bad_below
 }
@@ -850,6 +871,10 @@ pub struct Plan {
     pub boxed_row: u32,
     #[serde(default)]
     pub boxed_shaft: u32,
+    /// Dry level tunnels still owed after a boxed dig down near a water cut
+    /// (config/goals.toml `boxed_tunnels`): `dig_toward` cuts them before the next stair.
+    #[serde(default)]
+    pub boxed_tunnels_left: u32,
     /// Failed crafts and places since the last one done: the barter's craft guard counts these,
     /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
     /// `craft_fails_max` and 83 nuggets were never made into ingots).
@@ -1041,6 +1066,19 @@ pub struct Plan {
     /// The armour-after-kit row is done: made, or its clock ran out (noted once).
     #[serde(default)]
     pub armour_over: bool,
+    /// The portal step's gate (config/route.toml `portal_gate`, plan::portal_gate): the switch,
+    /// on the plan so a test can set it.
+    #[serde(default = "portal_gate_default")]
+    pub portal_gate: bool,
+    /// What the gate keeps between ticks: each row's first tick and its end.
+    #[serde(default)]
+    pub gate: portal_gate::GateState,
+    /// Ids of food animals already noted as seen and not hunted (the last `GAME_SEEN_KEPT`).
+    #[serde(default)]
+    pub game_seen: Vec<i32>,
+    /// Ids of food animals noted "portal gate: food animal passed" (the last `GAME_SEEN_KEPT`).
+    #[serde(default)]
+    pub gate_passed_seen: Vec<i32>,
     /// fx-ready (#167): "cast first: logs before the descent" was noted.
     #[serde(default)]
     pub cast_logs_noted: bool,
@@ -1388,6 +1426,10 @@ pub struct Plan {
     pub swim_nowhere: u32,
     #[serde(default)]
     pub refused_prey: Vec<i32>,
+    /// The animal whose hunt the water escape last cut, and how many times in a row
+    /// (`hunt::water_cut`).
+    #[serde(default)]
+    pub hunt_water_cut: Option<(i32, u32)>,
     /// The shield's raise and lower, and what it met (docs/problems/shield.md).
     #[serde(default)]
     pub shield: shield::Shield,
@@ -1569,6 +1611,7 @@ impl Plan {
             failed_in_row: 0,
             boxed_row: 0,
             boxed_shaft: 0,
+            boxed_tunnels_left: 0,
             crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
@@ -1634,6 +1677,10 @@ impl Plan {
             armour_after_kit: armour_after_kit_default(),
             armour_since: None,
             armour_over: false,
+            portal_gate: portal_gate_default(),
+            gate: portal_gate::GateState::default(),
+            game_seen: Vec::new(),
+            gate_passed_seen: Vec::new(),
             cast_logs_noted: false,
             spare_remake_noted: false,
             lean_noted: false,
@@ -1751,6 +1798,7 @@ impl Plan {
             swim_from: None,
             swim_nowhere: 0,
             refused_prey: Vec::new(),
+            hunt_water_cut: None,
             shield: shield::Shield::default(),
             shield_done: false,
             shield_tasks: 0,
@@ -3109,6 +3157,29 @@ impl Plan {
                 self.acts.extend(act);
                 return self.after_dig(c, status, tick);
             }
+            // A craft in the hands (window 0) clicks window 0's slots: with another window open
+            // the clicks land in that one. The watchdog cuts a stalled smelt and leaves its
+            // furnace open; races 51017267567 (rs-l03-b00) and 51020823148 (rs-l00-b00) each
+            // ended "stuck" on 12 crafts of planks in a row, "TooManyClicks", begun the tick a
+            // "smelt stalled". The place's close (#195) and the stairs' (#342), for a hand craft.
+            Task::Craft(cr)
+                if cr.table.is_none()
+                    && w.window.is_some()
+                    && w.click.is_none()
+                    && self
+                        .table
+                        .as_ref()
+                        .is_some_and(|t| t.survival.craft_closes_window) =>
+            {
+                let (id, menu) = w.window.as_ref().map_or((0, 0), |win| (win.id, win.menu));
+                self.acts.push(world::Act::CloseWindow);
+                self.note(
+                    tick,
+                    "craft: a window left open closed".to_owned(),
+                    format!("window {id}, menu {menu}: a craft in the hands clicks window 0"),
+                );
+                return Controls::default();
+            }
             Task::Craft(cr) => {
                 let (c, act, status) = cr.step(w, tick);
                 self.acts.extend(act);
@@ -3159,8 +3230,33 @@ impl Plan {
                 return Controls::default();
             }
             Task::Stairs(st) => {
+                st.feet_dig = self
+                    .table
+                    .as_ref()
+                    .is_some_and(|t| t.survival.stairs_feet_dig);
+                // The gate's armour row keeps the iron pickaxe out of its stairs' cuts
+                // (config/portal_gate.toml `stone_digs`).
+                let row_runs =
+                    self.portal_gate && self.gate.armour_since.is_some() && !self.gate.armour_ended;
+                st.spare = if row_runs {
+                    portal_gate::dig_spare(&portal_gate::GateRules::compiled(), row_runs)
+                } else {
+                    None
+                };
                 let (c, act, status) = st.step(w, tick);
+                let spared = st.spared;
                 self.acts.extend(act);
+                if spared > 0 && !self.gate.spare_noted {
+                    self.gate.spare_noted = true;
+                    self.note(
+                        tick,
+                        "portal gate: armour stone by other pickaxes".to_owned(),
+                        format!(
+                            "a stair's cut took another pickaxe held; the iron one ({} held) is kept for what needs it",
+                            craft::count(w, data::ItemKind::IronPickaxe)
+                        ),
+                    );
+                }
                 return self.after_stairs(c, status, tick);
             }
             Task::Smelt(sm) => {
@@ -3510,6 +3606,8 @@ impl Plan {
             return Some(c);
         }
         // <<< potions
+        self.game_sighted(w, &table.survival, tick);
+        self.gate_passed(w, &table.survival, tick);
         // Armour held and not worn goes on here in the Nether, ahead of the rows: `equip` runs
         // only when a task is chosen, and a defend cuts in before that (blaze-fight wall 1: three
         // bots fought their first blazes bare and put the armour on 220 ticks later).
@@ -3931,6 +4029,7 @@ impl Plan {
             && !self.heal_pocket.sealed
             && cover::unsafe_to_work(w).is_some();
         let mut heal_blocked = false;
+        let mut cook_kept = false;
         // The first row in force, in order; a running eat or hunt stays in force until it ends.
         let mut chosen: Option<(String, make::Always)> = None;
         for (id, row) in &table.always {
@@ -3967,12 +4066,26 @@ impl Plan {
                 // Never into a cast, a scoop or a portal's entry (a lava bucket in hand, a frame
                 // half built): the review of 2026-11-24 found a hunt could cut them.
                 make::Always::Hunt => {
-                    hunt_may_cut(&self.task)
+                    let hungry_hunt = hunt_may_cut(&self.task)
                         && tick >= self.always_retry_at
                         && ((eat::hungry(w, rules) && eat::best_food(w, rules).is_none())
                             || self.provisioning(w, rules))
                         && !hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey)
-                            .is_empty()
+                            .is_empty();
+                    // The gate's cook is the food: a hunt does not cut it
+                    // (`portal_gate::hunt_cuts_cook`).
+                    let smelting = if let Task::Smelt(sm) = &self.task {
+                        Some(sm.result)
+                    } else {
+                        None
+                    };
+                    let kept = hungry_hunt
+                        && !portal_gate::hunt_cuts_cook(
+                            self.portal_gate && !self.gate.ended,
+                            smelting,
+                        );
+                    cook_kept |= kept;
+                    (hungry_hunt && !kept)
                         // >>> string (76, 4d): a seen spider in the dark, during any task.
                         || (hunt_may_cut(&self.task)
                             && tick >= self.always_retry_at
@@ -3985,6 +4098,37 @@ impl Plan {
                 chosen = Some((id.clone(), *row));
                 break;
             }
+        }
+        // The gate's stock asked for no hunt, hurt (`portal_gate::stock_hunts`): noted once.
+        if self.portal_gate
+            && !self.gate.ended
+            && !self.gate.hurt_noted
+            && !portal_gate::stock_hunts(
+                &portal_gate::GateRules::compiled(),
+                w.player.health,
+                rules.danger_health,
+            )
+        {
+            self.gate.hurt_noted = true;
+            self.note(
+                tick,
+                "portal gate: no stocking hunt hurt".to_owned(),
+                format!(
+                    "health {:?} at or under danger health {}: the food row's stock waits; the hungry hunt as before",
+                    w.player.health, rules.danger_health
+                ),
+            );
+        }
+        if cook_kept && !self.gate.cook_kept_noted {
+            self.gate.cook_kept_noted = true;
+            self.note(
+                tick,
+                "portal gate: the cook kept from a hunt".to_owned(),
+                format!(
+                    "food {:?} with a cook of food running: the hunt waits for it",
+                    w.player.food
+                ),
+            );
         }
         // Wall 28: each hold counted, noted at most once in `FAILURE_MEMORY_TICKS`.
         if heal_blocked {
@@ -4124,6 +4268,32 @@ impl Plan {
                             format!("explore leg into water: {target:?}"),
                             format!("cut by the water escape; heading {was} turned"),
                         );
+                    }
+                    // A hunt the water escape cuts is begun again on the same animal the tick the
+                    // bot is out (config/goals.toml `hunt_water_cuts`): after that many in a row
+                    // the animal is refused, as a failed hunt's is.
+                    if k == escape::TrapKind::Water
+                        && let Task::Hunt(h) = &self.task
+                    {
+                        let prey = h.prey;
+                        let max = self
+                            .table
+                            .as_ref()
+                            .map_or(0, |t| t.survival.hunt_water_cuts);
+                        let (count, refuse) = hunt::water_cut(self.hunt_water_cut, prey, max);
+                        self.hunt_water_cut = Some(count);
+                        if refuse {
+                            self.hunt_water_cut = None;
+                            self.refused_prey.push(prey);
+                            self.note(
+                                tick,
+                                format!("hunt refused: cut by the water escape, animal {prey}"),
+                                format!(
+                                    "{} hunts of it in a row ended in the water; another animal or none",
+                                    count.1
+                                ),
+                            );
+                        }
                     }
                     // fx-stall (#231, docs/problems/water-dig.md): a dig whose only stand is in
                     // the water never finishes (25 times slower afloat) before the water escape
@@ -4608,12 +4778,113 @@ impl Plan {
         Some(c)
     }
 
-    /// Starving hunts farther (clojurecraft's `starving-radius`).
+    /// Starving hunts farther (clojurecraft's `starving-radius`). With the portal gate on and
+    /// not ended, the food row's `reach` when it is the larger: animals passed on every
+    /// overworld step are taken, so the gate has little left to find (director Dec 21 2:10 PM).
     fn hunt_radius(&self, w: &World, rules: &make::SurvivalRules) -> f64 {
-        if w.player.food.is_some_and(|f| f <= rules.starving_below) {
+        let base = if w.player.food.is_some_and(|f| f <= rules.starving_below) {
             rules.starving_radius
         } else {
             rules.hunt_radius
+        };
+        // Not while the gate's hunt is held (`portal_gate::hunt_hold`: hurt, the opening, the
+        // dark): the hunt is then the survival table's own, near the feet.
+        if self.portal_gate && !self.gate.ended && self.gate_hunt_hold(w, rules).is_none() {
+            let gate = portal_gate::GateRules::compiled();
+            return base.max(f64::from(gate.reach(portal_gate::RowId::Food)));
+        }
+        base
+    }
+
+    /// The hold on the gate's stocking hunt now (`portal_gate::hunt_hold`): the health, the
+    /// stage reached, and night or dusk within `DUSK_MARGIN` by the server's day clock.
+    fn gate_hunt_hold(
+        &self,
+        w: &World,
+        rules: &make::SurvivalRules,
+    ) -> Option<portal_gate::HuntHold> {
+        let dark = w
+            .day_time()
+            .is_some_and(|t| world::time::ticks_to_dusk(t) < DUSK_MARGIN);
+        portal_gate::hunt_hold(
+            &portal_gate::GateRules::compiled(),
+            w.player.health,
+            rules.danger_health,
+            w.stage_reached,
+            dark,
+        )
+    }
+
+    /// Food animals the gate's hunt would take and its hold passes (the opening, the dark),
+    /// each noted once: seen within the food row's reach, beyond the radius the hunt has now,
+    /// while the bot is short of the row's count.
+    fn gate_passed(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) {
+        if !tick.is_multiple_of(GAME_SIGHT_TICKS) || !self.portal_gate || self.gate.ended {
+            return;
+        }
+        let Some(hold) = self.gate_hunt_hold(w, rules) else {
+            return;
+        };
+        if hold == portal_gate::HuntHold::Hurt
+            || !matches!(self.aim, Aim::Nether | Aim::Race)
+            || w.dimension
+                .as_ref()
+                .is_none_or(|d| d.name != "minecraft:overworld")
+        {
+            return;
+        }
+        let gate = portal_gate::GateRules::compiled();
+        let want = i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(0);
+        let held = eat::meat_pieces(&held(w), rules);
+        if held >= want {
+            return;
+        }
+        let reach = f64::from(gate.reach(portal_gate::RowId::Food));
+        let radius = self.hunt_radius(w, rules);
+        for (id, kind, d) in hunt::game_beyond(w, rules, radius, &self.gate_passed_seen)
+            .into_iter()
+            .filter(|(_, _, d)| *d <= reach)
+            .take(hunt::CANDIDATES)
+        {
+            if self.gate_passed_seen.len() >= GAME_SEEN_KEPT {
+                self.gate_passed_seen.remove(0);
+            }
+            self.gate_passed_seen.push(id);
+            self.note(
+                tick,
+                format!("portal gate: food animal passed: {kind:?} {id} at {d:.0}"),
+                format!(
+                    "{}: the food row's hunt (reach {reach:.0}) waits; {held} of {want} pieces of meat held",
+                    hold.name()
+                ),
+            );
+        }
+    }
+
+    /// Food animals seen and not hunted, counted (director Dec 21 2:10 PM): once a second in
+    /// the overworld while short of the meat stock, each animal in view beyond the hunt's
+    /// radius is noted once, with its kind and distance. A count only: nothing is chosen here.
+    fn game_sighted(&mut self, w: &World, rules: &make::SurvivalRules, tick: u64) {
+        if !tick.is_multiple_of(GAME_SIGHT_TICKS) || !self.provisioning(w, rules) {
+            return;
+        }
+        let radius = self.hunt_radius(w, rules);
+        for (id, kind, d) in hunt::game_beyond(w, rules, radius, &self.game_seen)
+            .into_iter()
+            .take(hunt::CANDIDATES)
+        {
+            if self.game_seen.len() >= GAME_SEEN_KEPT {
+                self.game_seen.remove(0);
+            }
+            self.game_seen.push(id);
+            self.note(
+                tick,
+                format!("food animal seen, not hunted: {kind:?} {id} at {d:.0}"),
+                format!(
+                    "beyond the hunt's {radius:.0} blocks; {} pieces of meat held",
+                    eat::meat_pieces(&held(w), rules)
+                ),
+            );
         }
     }
 
@@ -4753,7 +5024,20 @@ impl Plan {
                 .as_ref()
                 .is_some_and(|d| d.name == "minecraft:overworld")
             && if rules.meat_stock > 0 {
-                eat::meat_pieces(&held(w), rules) < rules.meat_stock
+                // With the portal gate on and not ended, its food row's count is the stock when
+                // it is the larger (config/portal_gate.toml).
+                // Not while the gate's hunt is held (`portal_gate::hunt_hold`: hurt, the
+                // opening, the dark): the stock is then the survival table's own.
+                let gate = if self.portal_gate
+                    && !self.gate.ended
+                    && self.gate_hunt_hold(w, rules).is_none()
+                {
+                    let gate = portal_gate::GateRules::compiled();
+                    i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(0)
+                } else {
+                    0
+                };
+                eat::meat_pieces(&held(w), rules) < rules.meat_stock.max(gate)
             } else {
                 eat::food_points(w, rules) < rules.food_reserve
             }
@@ -6517,6 +6801,10 @@ impl Plan {
                     }
                     return Flow::Stock;
                 }
+                // The portal step's gate (plan::portal_gate): food before the descent.
+                if let Some(f) = self.food_gate(w, rules, tick, food, raw) {
+                    return f;
+                }
                 self.readied = true;
                 self.note(
                     tick,
@@ -7038,7 +7326,7 @@ impl Plan {
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => if w.lean_route() { "gear-lean" } else { "gear" }.to_owned(),
-            Aim::Race if armour_row => armour::ROW.to_owned(),
+            Aim::Race if armour_row => self.armour_row_id().to_owned(),
             Aim::Race if spare_row => "nether-kit".to_owned(),
             // No pickaxe, but the makings of one held: craft it before casting or digging to a
             // site, never a trip for wood (clojurecraft's `pickaxe-at-hand?`; blaze wall 8).
@@ -8087,8 +8375,14 @@ impl Plan {
                 // the furnace just used, before it is eaten raw. Race 46226837408 lane 1 b11
                 // smelted iron four times at (-110, 13, 123) holding 2 raw mutton and ate both
                 // raw (2 food points each, cooked 6), then went into the Nether with none.
+                // With the portal gate on (config/route.toml portal_gate) and its food not yet
+                // held, a cook's own end goes on to the next raw meat too (a second kind, or
+                // what the fuel then held did not reach): a done cook leaves less raw meat held
+                // each time, so the chain ends.
+                let gate_chain = self.portal_gate && !self.gate.ended;
                 if let Task::Smelt(sm) = done
-                    && shield::cook_after(sm.result, &held(w)).is_some()
+                    && (shield::cook_after(sm.result, &held(w)).is_some()
+                        || (gate_chain && shield::cook_choice(&held(w)).is_some()))
                 {
                     self.travel.side_cooks += 1;
                     // Begun at the next choice, once the batch's window is shut: begun in the
@@ -8294,6 +8588,24 @@ impl Plan {
         // same cell. After a water cut within `WATER_CUT_NEAR` of the feet, a staircase keeps
         // dry: a cut cell beside water turns the heading (`Stairs::dry`).
         if self.water_cuts.iter().any(|c| near_cut(*c, (fx, fz))) {
+            // The water box (arms A and C, runs 51057100390 rs-l03-b00 and 51029833364
+            // rs-l00-b00): under a lake every stair up has water beside its cut, the dig down's
+            // shaft was climbed out of into the same box, and the bots idled to the no-progress
+            // stop. After a boxed dig down the next stairs are level tunnels, a cell lower, where
+            // rock is over the cut.
+            if self.boxed_tunnels_left > 0 && !down {
+                self.boxed_tunnels_left -= 1;
+                st = Stairs::level(dir, tick);
+                self.note(
+                    tick,
+                    "boxed under water: a level tunnel first".to_owned(),
+                    format!(
+                        "the stairs toward {bank:?} were boxed and the shaft dug from {:?}: a dry tunnel on the heading {dir:?}, {} more owed",
+                        (fx, fy, fz),
+                        self.boxed_tunnels_left
+                    ),
+                );
+            }
             st.dry = true;
             self.note(
                 tick,
@@ -8629,9 +8941,291 @@ impl Plan {
         true
     }
 
+    /// The portal step's gate (plan::portal_gate, config/portal_gate.toml) where the cast's kit
+    /// comes whole, before the descent: while the pure step says Make(Food) the bot looks for
+    /// animals (the hunt row takes those in reach) and cooks the raw meat held; the row's begin
+    /// and its end (met, the clock out, or nothing left to do) are noted once each. `None`: the
+    /// gate does not hold the bot.
+    fn food_gate(
+        &mut self,
+        w: &World,
+        rules: &make::SurvivalRules,
+        tick: u64,
+        food: i32,
+        raw: i32,
+    ) -> Option<Flow> {
+        if !self.portal_gate || self.gate.ended {
+            return None;
+        }
+        let gate = portal_gate::GateRules::compiled();
+        let want = i32::try_from(gate.want(portal_gate::RowId::Food)).unwrap_or(i32::MAX);
+        let cooked: i32 = shield::COOKED.iter().map(|k| craft::count(w, *k)).sum();
+        // A night waited is off the row's clock: by day the wait's ticks are taken off for good.
+        let dusk = self.dusk_near(w, tick);
+        if !dusk && self.gate.paused_at.is_some() {
+            self.gate.resume(tick);
+            self.note(
+                tick,
+                "portal gate: food by day again".to_owned(),
+                format!("{cooked} cooked and {raw} raw of {want} pieces after the night"),
+            );
+        }
+        let v = portal_gate::GateView {
+            on: self.portal_gate,
+            overworld: w
+                .dimension
+                .as_ref()
+                .is_some_and(|d| d.name == "minecraft:overworld"),
+            at_portal: true,
+            food: portal_gate::RowState {
+                held: u32::try_from(cooked).unwrap_or(0),
+                since: self.gate.food_since_at(tick),
+            },
+            // The armour row runs on its own step from the lean gate on (`Plan::gate_armour`,
+            // where the kit's iron is mined); here, at the food row's place, it reads as met.
+            armour: portal_gate::RowState {
+                held: u32::MAX,
+                since: self.gate.armour_since,
+            },
+        };
+        let spent = v.food.since.map_or(0, |since| tick.saturating_sub(since));
+        match portal_gate::step(&v, tick, &gate) {
+            portal_gate::GateStep::Make(portal_gate::RowId::Food) => {
+                if self.gate.food_since.is_none() {
+                    self.gate.food_since = Some(tick);
+                    let near =
+                        hunt::prey(w, rules, self.hunt_radius(w, rules), &self.refused_prey).len();
+                    self.note(
+                        tick,
+                        "portal gate: food begun".to_owned(),
+                        format!(
+                            "the cast's kit is whole at {:?} with {cooked} cooked and {raw} raw of {want} pieces, under the open sky {}, {near} animals in reach: food before the descent",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            world::stage::open_sky(w)
+                        ),
+                    );
+                }
+                // No walk out for food at or under the danger line (config/goals.toml
+                // danger_health, the line no fight is taken under): probe 50890782682's
+                // rs-l00-b00 began the row at health 6 and was shot 1,480 ticks into its walk.
+                let hurt = w.player.health.is_some_and(|h| h <= rules.danger_health);
+                if cooked + raw < want && !dusk && !hurt {
+                    // Toward what is seen first, at any distance (the opening stocking's look,
+                    // `food::gate_food_cover`): probe 50890782682's six bots walked blind legs
+                    // and hunted nothing. The gap sizes a crops cover only.
+                    let gap = f64::from(want - cooked - raw);
+                    if let Some(t) = self.gate_food_cover(w, rules, gap, tick) {
+                        return Some(Flow::Task(Box::new(t)));
+                    }
+                    let why = format!(
+                        "portal gate: food {} of {want}: look for animals",
+                        cooked + raw
+                    );
+                    if let Some(t) = self.animal_look(w, tick, &why, food) {
+                        return Some(Flow::Task(Box::new(t)));
+                    }
+                }
+                if raw > 0 {
+                    return Some(Flow::Cook);
+                }
+                // Dusk with nothing to cook: one night is waited out with the clock stopped (as
+                // the second stocking's `stock_waits_night`), and the look goes on by day.
+                // Probe 50890782682: five bots' rows ended at one dusk, one after 1,136 ticks.
+                // A night is waited out only under the open sky: race 50928099230's rs-l00-b00 began
+                // its row under rock at y 34, waited the night there and ended on the clock with
+                // the 14 pieces it began the wait with, 23,300 ticks after the row began.
+                // Cover at the surface counts as the sky (config/portal_gate.toml night_min_y):
+                // pair race 50958237018's rs-l02-b00 stood at y 58 under cover at dusk and its row
+                // ended at 0 ticks with 5 of 32 pieces.
+                let feet_y = w.body.map_or(i32::MIN, |b| path::feet_cell(b.pos).1);
+                let sky = portal_gate::waits_night(
+                    &gate,
+                    portal_gate::RowId::Food,
+                    world::stage::open_sky(w),
+                    feet_y,
+                );
+                if !hurt
+                    && dusk
+                    && (self.gate.paused_at.is_some() || (!self.gate.night_waited && sky))
+                {
+                    if self.gate.paused_at.is_none() {
+                        self.gate.pause(tick);
+                        self.note(
+                            tick,
+                            "portal gate: food waits the night".to_owned(),
+                            format!(
+                                "{cooked} of {want} cooked pieces after {spent} ticks at day time {:?}, feet at y {feet_y}, under the open sky {}; the look again by day, the clock stopped",
+                                w.day_time(),
+                                world::stage::open_sky(w)
+                            ),
+                        );
+                    }
+                    self.retry_at = tick + RETRY_TICKS;
+                    return Some(Flow::Task(Box::new(Task::Idle)));
+                }
+                self.gate.ended = true;
+                self.note(
+                    tick,
+                    "portal gate: food over".to_owned(),
+                    format!(
+                        "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
+                        if hurt {
+                            "health at or under the danger line, no walk out"
+                        } else if dusk && !self.gate.night_waited {
+                            "dusk under rock, no night waited there"
+                        } else if dusk {
+                            "a second dusk"
+                        } else {
+                            "no walk to look for animals from here"
+                        }
+                    ),
+                );
+                None
+            }
+            // The armour row is in the table and not read: nothing here makes it yet.
+            portal_gate::GateStep::Make(portal_gate::RowId::Armour) => None,
+            portal_gate::GateStep::Over(row) => {
+                // The clock out with raw meat held: it is cooked before the row lets go, for
+                // the row's cook allowance (probe 50898735777's rs-l00-b05 left with 24 cooked
+                // and 8 raw).
+                if gate.cooks_past_clock(row, u32::try_from(raw).unwrap_or(0), spent) {
+                    if !self.gate.cook_noted {
+                        self.gate.cook_noted = true;
+                        self.note(
+                            tick,
+                            format!("portal gate: {} cooks past the clock", row.name()),
+                            format!(
+                                "{cooked} of {want} cooked pieces and {raw} raw after {spent} ticks: the raw meat cooked before the descent"
+                            ),
+                        );
+                    }
+                    return Some(Flow::Cook);
+                }
+                self.gate.ended = true;
+                self.note(
+                    tick,
+                    format!("portal gate: {} over", row.name()),
+                    format!(
+                        "{cooked} of {want} cooked pieces and {raw} raw after {spent} ticks; the clock ran out: down without the rest"
+                    ),
+                );
+                None
+            }
+            portal_gate::GateStep::Off => {
+                self.gate.ended = true;
+                if self.gate.food_since.is_some() {
+                    self.note(
+                        tick,
+                        "portal gate: food met".to_owned(),
+                        format!("{cooked} cooked pieces held (of {want}) after {spent} ticks"),
+                    );
+                } else if v.overworld {
+                    self.note(
+                        tick,
+                        "portal gate: food held".to_owned(),
+                        format!("{cooked} cooked pieces (of {want}) as the kit came whole"),
+                    );
+                }
+                None
+            }
+        }
+    }
+
+    /// The goal row the armour is made by: the gate's own (four pieces) when the gate is on and
+    /// its table reads the armour row, else armour-after-kit's.
+    fn armour_row_id(&self) -> &'static str {
+        if self.portal_gate
+            && portal_gate::GateRules::compiled().want(portal_gate::RowId::Armour) > 0
+        {
+            portal_gate::ARMOUR_ROW
+        } else {
+            armour::ROW
+        }
+    }
+
+    /// The portal gate's armour row (config/portal_gate.toml `armour`, plan::portal_gate): from
+    /// the lean gate on (the iron pickaxe made, the bot where the kit's iron is and its furnace
+    /// burning) the `gate-armour` goal row runs until four iron pieces are worn or held, the
+    /// row's clock runs out, or the portal step begins. `None` with the gate off or the row not
+    /// read (armour-after-kit's switch then decides); else whether the row runs. Each begin and
+    /// each end is noted once, with the ticks it took.
+    fn gate_armour(&mut self, w: &World, tick: u64) -> Option<bool> {
+        let rules = portal_gate::GateRules::compiled();
+        let want = rules.want(portal_gate::RowId::Armour);
+        if !self.portal_gate || want == 0 {
+            return None;
+        }
+        if self.gate.armour_ended {
+            return Some(false);
+        }
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        let at_portal = self.portal.is_some() || self.kit_row || self.shield_only;
+        let on = self.aim == Aim::Race && w.lean_route() && overworld && geared(w) && !at_portal;
+        let held = portal_gate::armour_held(w);
+        let since = self.gate.armour_since;
+        let spent = since.map_or(0, |s| tick.saturating_sub(s));
+        let state = portal_gate::RowState { held, since };
+        match portal_gate::row_step(on, portal_gate::RowId::Armour, state, tick, &rules) {
+            portal_gate::GateStep::Make(_) => {
+                if since.is_none() {
+                    self.gate.armour_since = Some(tick);
+                    self.note(
+                        tick,
+                        "portal gate: armour begun".to_owned(),
+                        format!(
+                            "the iron pickaxe is made at {:?}, {held} of {want} iron pieces worn or held, {} raw iron and {} ingots held: the armour where the kit's iron is",
+                            w.body.map(|b| path::feet_cell(b.pos)),
+                            craft::count(w, data::ItemKind::RawIron),
+                            craft::count(w, data::ItemKind::IronIngot)
+                        ),
+                    );
+                }
+                Some(true)
+            }
+            portal_gate::GateStep::Over(_) => {
+                self.gate.armour_ended = true;
+                self.note(
+                    tick,
+                    "portal gate: armour over".to_owned(),
+                    format!(
+                        "{held} of {want} iron pieces after {spent} ticks; the clock ran out: on without the rest"
+                    ),
+                );
+                Some(false)
+            }
+            portal_gate::GateStep::Off => {
+                if since.is_some() && held >= want {
+                    self.gate.armour_ended = true;
+                    self.note(
+                        tick,
+                        "portal gate: armour met".to_owned(),
+                        format!("{held} iron pieces worn or held (of {want}) after {spent} ticks"),
+                    );
+                } else if since.is_some() && at_portal {
+                    self.gate.armour_ended = true;
+                    self.note(
+                        tick,
+                        "portal gate: armour over".to_owned(),
+                        format!(
+                            "{held} of {want} iron pieces after {spent} ticks; the portal step began: on without the rest"
+                        ),
+                    );
+                }
+                Some(false)
+            }
+        }
+    }
+
     /// Armour after the kit (plan::armour): the row runs while the pure step says Make; the
     /// first choice starts its clock, and the end (made, or the clock out) is noted once.
     fn armour_wanted(&mut self, w: &World, tick: u64) -> bool {
+        // The portal gate's armour row, when the table reads it, is the armour's one owner.
+        if let Some(run) = self.gate_armour(w, tick) {
+            return run;
+        }
         if self.armour_over {
             return false;
         }
@@ -9654,10 +10248,16 @@ impl Plan {
         let body = w.body?;
         let (x, y, z) = path::feet_cell(body.pos);
         let at = |dy: i32| w.block_at(world::BlockPos::new(x, y + dy, z));
-        if !shaft_cell_ok(at(-1), at(-2), self.boxed_shaft) {
+        let tunnels = self.table.as_ref().map_or(0, |t| t.survival.boxed_tunnels);
+        if !shaft_cell_ok_laid(at(-1), at(-2), self.boxed_shaft, tunnels > 0) {
             return None;
         }
         self.boxed_shaft += 1;
+        // Under water (a water cut near): the stair from the shaft's foot would climb back under
+        // it, so level tunnels come first (`dig_toward`).
+        if self.water_cuts.iter().any(|c| near_cut(*c, (x, z))) {
+            self.boxed_tunnels_left = tunnels;
+        }
         // One more Boxed stair re-arms it; a stair cut resets the stretch.
         self.boxed_row = BOXED_DIG_DOWN_AFTER - 1;
         let under = (x, y - 1, z);
@@ -10516,6 +11116,11 @@ fn water_turns(st: &Stairs) -> String {
         0 => floors,
         n => format!("{floors} ({n} turned from no floor)"),
     };
+    // Case 173-surface-explore: fallen blocks dug out of the feet's own cell.
+    let turned = match st.feet_dug {
+        0 => turned,
+        n => format!("{turned} ({n} fallen blocks dug at the feet)"),
+    };
     // fx-ready (#167, ready-wood.md wall 9): floor blocks swapped from the pack to the hotbar.
     match st.hotbar_swaps {
         0 => turned,
@@ -11288,6 +11893,11 @@ pub fn cast_first_default() -> bool {
 /// The plan's armour-after-kit default: the compiled switch (config/route.toml).
 pub fn armour_after_kit_default() -> bool {
     world::stage::ROUTE_ARMOUR_AFTER_KIT
+}
+
+/// The plan's portal-gate default: the compiled switch (config/route.toml).
+pub fn portal_gate_default() -> bool {
+    world::stage::ROUTE_PORTAL_GATE
 }
 
 /// The race's gear (issue 16): an iron helmet, chestplate and leggings and an iron sword, worn or

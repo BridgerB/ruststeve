@@ -308,6 +308,22 @@ holds = [["tag:pickaxes", 1]]
 # exposed near.
 wants = [["item:raw_iron", 21], ["item:coal", 5]]
 
+# The portal gate's armour row (config/portal_gate.toml `armour`, read = false by default;
+# director Dec 21 6:10 PM, the kit table: the blaze leg is 2 of 12 with food alone and 6 of 12
+# with food and armour). From the lean gate on (the iron pickaxe made), where the kit's iron is
+# mined and its furnace burns: the four iron pieces, worn or held. The shield stays the portal
+# row's. Bounded by the row's clock_ticks.
+[[goal]]
+id = "gate-armour"
+priority = 13
+until = "gate-armour"
+doc = "an iron helmet, chestplate, leggings and boots, made where the kit's iron is mined"
+provides = [["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1]]
+holds = [["tag:pickaxes", 1]]
+# Helmet 5, chestplate 8, leggings 7, boots 4 = 24 ingots (the recipes'), and coal to smelt them
+# (8 a piece of coal: 3, and one over), taken whenever exposed near.
+wants = [["item:raw_iron", 24], ["item:coal", 4]]
+
 [[goal]]
 id = "portal"
 priority = 15
@@ -514,6 +530,35 @@ portal_food = 36
 # view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
 # that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
 cast_dry_wall = false
+# Stairs dig a falling block (gravel, sand) out of the cell the feet are in before they cut a
+# stair. Case 173-surface-explore with the portal gate on (probe run 51023954834): stairs up cut
+# under gravel at (135, 38..39, 312); the escape dug the eyes' cell and left the feet's, and 25
+# stairs from there ended "the walk ... failed NoPath" with "feet Some(Gravel)", no way up in any
+# heading, to the no-progress stop. false: as before.
+stairs_feet_dig = true
+# Hunts of one animal the water escape may cut in a row before the animal is refused, as a failed
+# hunt's is. Arm D's run 51085590677 rs-l02-b00 (ready, food 20, nothing edible held): "hunt Pig
+# 1616" was begun 119 times and cut by "escape-water (trapped in water; cut hunt)" 118 times,
+# 20 to 60 ticks a hunt, from 30,440 to the no-progress stop at 54,560. 3: one cut can be a splash
+# on the way, three in a row is the animal's place. 0: never refused for it, as before.
+hunt_water_cuts = 3
+# The water box. Dry level tunnels (6 level steps each, stairs::STAIR_DEPTH) cut after a boxed dig
+# down within WATER_CUT_NEAR of a water cut, before the stair toward the target is tried again;
+# with it the dig down also takes a floor of cobblestone or cobbled deepslate. Three-arm armour
+# race, 44 bots with arm D: run 51057100390 rs-l03-b00 (under a lake at y 53, a log at y 63) had
+# "stairs kept dry" Boxed 428 times, its 8 shaft cells spent by 31,660 climbing back under the
+# same water, and idled to the no-progress stop at 56,440; run 51029833364 rs-l00-b00 (y 30,
+# water at y 32, on cobblestone it had laid) was Boxed 235 times with no dig down, to 68,540.
+# 3 tunnels are 18 blocks, about WATER_CUT_NEAR (24): a first bound, not a measurement. 0: off.
+boxed_tunnels = 3
+# A craft in the hands (window 0) closes a window left open before it clicks. The three-arm armour
+# race, arm C: run 51017267567's rs-l03-b00 ("smelt stalled" at 55,760, then "craft oak_planks
+# failed: TooManyClicks" 12 times, "stuck" at 56,400) and run 51020823148's rs-l00-b00 ("smelt
+# stalled" at 30,480, "craft jungle_planks failed: TooManyClicks" 12 times, "stuck" at 31,560):
+# 2 of 12 bots. The window open is read from the place's and the stairs' cases (#195, #342: a cut
+# smelt leaves its furnace open), not from these two ledgers, which do not print it: the note
+# "craft: a window left open closed" counts whether it is so. false: as before.
+craft_closes_window = true
 # Fewer stone pickaxes than this with spare_uses left and more are made from the pack before the
 # next task, up to the nether-kit row's four (overworld-leg wall 2). Two: one in the hand and one
 # for when it breaks inside a task (a cast digs up to 131 times; every bot of races 45194253932

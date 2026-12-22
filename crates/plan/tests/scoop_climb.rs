@@ -131,7 +131,7 @@ fn under_rock_with_no_water_on_record_the_scoop_climbs() {
     for y in 13..=14 {
         set(&mut w, (8, y, 8), BlockKind::Air);
     }
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = gate_off();
     run(&mut p, &mut w, 100, 3);
     assert!(climbed(&p) >= 1, "{:#?}", notes(&p));
     assert!(matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
@@ -142,11 +142,20 @@ fn under_rock_with_no_water_on_record_the_scoop_climbs() {
     );
 }
 
+/// A race plan with the portal gate off (config/route.toml portal_gate is on since Dec 22): its
+/// armour row comes before the scoop these tests are of, and has its own tests
+/// (plan::portal_gate).
+fn gate_off() -> Plan {
+    let mut p = Plan::with_table(Aim::Race, table());
+    p.portal_gate = false;
+    p
+}
+
 #[test]
 fn under_the_open_sky_the_scoop_does_not_climb() {
     // On the stone's top at y 96: the open sky, the climb never cut.
     let mut w = world([8.5, 96.0, 8.5]);
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = gate_off();
     run(&mut p, &mut w, 100, 3);
     assert_eq!(climbed(&p), 0, "{:#?}", notes(&p));
     assert!(!matches!(p.task, Task::Stairs(_)), "{:#?}", notes(&p));
@@ -158,7 +167,7 @@ fn spent(spent_at: (i32, i32, i32)) -> (Plan, World) {
     for y in 13..=14 {
         set(&mut w, (8, y, 8), BlockKind::Air);
     }
-    let mut p = Plan::with_table(Aim::Race, table());
+    let mut p = gate_off();
     p.surface_tries = 8;
     p.surface_spent_at = Some(spent_at);
     (p, w)

@@ -309,6 +309,20 @@ pub struct Survival {
     /// dry-wall: a cast digs a water pour's wall that takes water (leaves) before the lava.
     #[serde(default)]
     pub cast_dry_wall: bool,
+    /// Stairs dig a fallen block out of the feet's own cell before a stair's cells.
+    #[serde(default)]
+    pub stairs_feet_dig: bool,
+    /// Hunts of one animal the water escape may cut in a row before the animal is refused. 0:
+    /// never refused for it.
+    #[serde(default)]
+    pub hunt_water_cuts: u32,
+    /// Dry level tunnels cut after a boxed dig down near a water cut, before the stair is tried
+    /// again; with it the dig down also takes a floor of cobblestone. 0: off.
+    #[serde(default)]
+    pub boxed_tunnels: u32,
+    /// A craft in the hands closes a window left open before it clicks.
+    #[serde(default)]
+    pub craft_closes_window: bool,
     /// Pieces of meat (raw that cooks, or safe to eat) the race holds before it goes down, hunted
     /// on the stocking clock and then cooked (overworld-leg wall 4). 0: the reserve in points.
     #[serde(default)]
@@ -590,6 +604,10 @@ impl Default for Survival {
             provision_ticks: 0,
             portal_food: 0,
             cast_dry_wall: false,
+            stairs_feet_dig: false,
+            hunt_water_cuts: 0,
+            boxed_tunnels: 0,
+            craft_closes_window: false,
             meat_stock: 0,
             kit_ingots: 0,
             kit_shields: 0,
@@ -702,6 +720,10 @@ pub struct SurvivalRules {
     pub provision_ticks: u64,
     pub portal_food: i32,
     pub cast_dry_wall: bool,
+    pub stairs_feet_dig: bool,
+    pub hunt_water_cuts: u32,
+    pub boxed_tunnels: u32,
+    pub craft_closes_window: bool,
     pub meat_stock: i32,
     pub kit_ingots: i32,
     pub kit_shields: i32,
@@ -1025,6 +1047,10 @@ impl Table {
                 provision_ticks: g.survival.provision_ticks,
                 portal_food: g.survival.portal_food,
                 cast_dry_wall: g.survival.cast_dry_wall,
+                stairs_feet_dig: g.survival.stairs_feet_dig,
+                hunt_water_cuts: g.survival.hunt_water_cuts,
+                boxed_tunnels: g.survival.boxed_tunnels,
+                craft_closes_window: g.survival.craft_closes_window,
                 meat_stock: g.survival.meat_stock,
                 kit_ingots: g.survival.kit_ingots,
                 kit_shields: g.survival.kit_shields,

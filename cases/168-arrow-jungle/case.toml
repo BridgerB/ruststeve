@@ -843,4 +843,7 @@ pass_ticks = 6000
 # 33,011 the kit is whole with 4 logs: "cast first: no second stocking", straight to the descent
 # (not under the open sky), so the surface stocking where the recorded bot was shot dead at
 # 33,520 is not walked. Passed at 39,520, alive and moving.
+# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761) stopped it again:
+# died at 34,400, the stocking hunt taking the bot out of cover twice at health 2.0 under a
+# skeleton. Passes again with the food row's hurt_no_stock (config/portal_gate.toml).
 status = "passes"

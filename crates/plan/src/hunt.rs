@@ -40,6 +40,20 @@ pub const STAND_OVER: i32 = 1;
 /// Animals asked for a route each choice (clojurecraft's `candidates`).
 pub const CANDIDATES: usize = 3;
 
+/// The count of hunts of one animal the water escape cut in a row, after one more of `prey`,
+/// and whether the animal is now refused (`max` cuts reached; 0 never refuses). A cut hunt is
+/// not a failed one, so nothing else refuses it: arm D's run 51085590677 rs-l02-b00 began
+/// "hunt Pig 1616" 119 times, each cut by "escape-water", from 30,440 to the no-progress stop
+/// at 54,560.
+#[must_use]
+pub fn water_cut(before: Option<(i32, u32)>, prey: i32, max: u32) -> ((i32, u32), bool) {
+    let n = match before {
+        Some((id, n)) if id == prey => n + 1,
+        Some(_) | None => 1,
+    };
+    ((prey, n), max > 0 && n >= max)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HuntFailure {
     /// No route to the animal.
@@ -220,6 +234,32 @@ pub fn prey(
         .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|(_, id, k)| (id, k)).collect()
+}
+
+/// The animals in view farther than `radius` from the feet, nearest first, with the distance:
+/// game the hunt row does not take (alive, seen, never one that fights back), less the `known`
+/// ids. What "seen and not hunted" is counted from (director Dec 21 2:10 PM).
+pub fn game_beyond(
+    w: &World,
+    rules: &SurvivalRules,
+    radius: f64,
+    known: &[i32],
+) -> Vec<(i32, EntityKind, f64)> {
+    let Some(body) = w.body else {
+        return Vec::new();
+    };
+    let back = crate::food::fights_back_kinds();
+    let mut v: Vec<(f64, i32, EntityKind)> = w
+        .entities
+        .iter()
+        .filter(|(id, e)| !e.dead && !known.contains(id) && game(e.kind, rules))
+        .filter(|(_, e)| !back.contains(&e.kind))
+        .map(|(id, e)| (distance(body.pos, e.pos), *id, e.kind))
+        .filter(|(d, _, _)| *d > radius)
+        .filter(|(_, id, _)| crate::seen::entity_id_seen(w, *id))
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v.into_iter().map(|(d, id, k)| (id, k, d)).collect()
 }
 
 /// The held item that hits hardest, if any hits harder than the hand.
