@@ -4482,6 +4482,22 @@ impl Plan {
         let (c, act, ended) = match &mut self.task {
             Task::Escape(e) => {
                 let (c, act) = e.step(w, tick);
+                // A window the cut task left open is closed (config/goals.toml
+                // `escape_closes_window`): every tool hold waits while one is open, so a notch's
+                // dig never began. Arm E's run 51096476077 rs-l00-b00 was cut from a smelt in a
+                // pool one block deep with the furnace's window open (probe 51127608607: "window
+                // Some(Window { id: 17, menu: 14"), and 15 escapes each sat 1,200 ticks on
+                // "dig (-209, 21, -147)" to the no-progress stop.
+                let on = self
+                    .table
+                    .as_ref()
+                    .is_some_and(|t| t.survival.escape_closes_window);
+                let stray = escape::stray_window(w, on, act.is_some());
+                let act = if stray.is_some() {
+                    Some(world::Act::CloseWindow)
+                } else {
+                    act
+                };
                 // Issue 172: the escape's own notes (a lift lid dug, a rise to the lift).
                 let own = std::mem::take(&mut e.notes);
                 // A long escape says what it tries, though it never stalls (16e: two ran 23,000
@@ -4497,6 +4513,13 @@ impl Plan {
                 }
                 if let Some(why) = say {
                     self.note(tick, "escape still trapped".to_owned(), why);
+                }
+                if let Some(window) = stray {
+                    self.note(
+                        tick,
+                        "escape: a window left open closed".to_owned(),
+                        format!("{window}: no tool reaches the hand with it open"),
+                    );
                 }
                 (c, act, None)
             }

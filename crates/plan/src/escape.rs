@@ -278,6 +278,18 @@ pub fn ledge_ahead(w: &World, pos: [f64; 3], yaw: f64) -> bool {
     })
 }
 
+/// The window an escape closes this tick, as the ledger says it: one left open by the task the
+/// escape cut, with no click in flight, on a tick the escape sends nothing else, with the switch
+/// `on`. Every tool hold waits while a window is open (`hold::toward`), so a dig the escape
+/// began never starts.
+#[must_use]
+pub fn stray_window(w: &World, on: bool, acting: bool) -> Option<String> {
+    w.window
+        .as_ref()
+        .filter(|_| on && !acting && w.click.is_none())
+        .map(|win| format!("window {}, menu {}", win.id, win.menu))
+}
+
 fn full(k: Option<BlockKind>) -> bool {
     k.and_then(data::generated::shapes::collision) == Some(data::types::Collision::Full)
 }
