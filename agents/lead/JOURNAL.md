@@ -1870,3 +1870,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 12:37 AM Dec 22: cancelled my own firing run 51000488442 (request 2281, issue-armour-cheap-on3, about 8 minutes in) with gh run cancel: ci 2282 for the director's PR needs 8 runners and sat behind it with 1 free; the PR comes before armour tuning. To request again once ci 2282 has its runners: the same line on issue-armour-cheap-on3 1845551f. The on2 run's last 2 lanes go on to their cap.
 
 - 12:40 AM Dec 22: probe 2280 (run 51000475026) on issue-armour-cheap 6d956da8 (two furnaces): success. Brain note pushed on top (ed020370). ci 2282 for issue-portal-gate-on still queued: 6 runners free of the 8 it needs; the last 2 are my on2 run's lanes, which end at their cap soon (not cancelled: minutes left, and they carry the run's Nether count). The on3 firing run waits until ci 2282 has started.
+
+- 12:42 AM Dec 22: ci 2282 started as run 51002498761 on issue-portal-gate-on a43dcee7 (head verified). The on3 firing run requested again as 2283 (issue-armour-cheap-on3 1845551f, the same line); it starts when 4 runners are free.
