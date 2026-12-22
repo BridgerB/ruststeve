@@ -8795,7 +8795,14 @@ impl Plan {
                 // Dusk with nothing to cook: one night is waited out with the clock stopped (as
                 // the second stocking's `stock_waits_night`), and the look goes on by day.
                 // Probe 50890782682: five bots' rows ended at one dusk, one after 1,136 ticks.
-                if !hurt && dusk && (self.gate.paused_at.is_some() || !self.gate.night_waited) {
+                // A night is waited out only under the open sky: race 50928099230's rs-l00-b00 began
+                // its row under rock at y 34, waited the night there and ended on the clock with
+                // the 14 pieces it began the wait with, 23,300 ticks after the row began.
+                let sky = world::stage::open_sky(w);
+                if !hurt
+                    && dusk
+                    && (self.gate.paused_at.is_some() || (!self.gate.night_waited && sky))
+                {
                     if self.gate.paused_at.is_none() {
                         self.gate.pause(tick);
                         self.note(
@@ -8818,6 +8825,8 @@ impl Plan {
                         "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
                         if hurt {
                             "health at or under the danger line, no walk out"
+                        } else if dusk && !self.gate.night_waited {
+                            "dusk under rock, no night waited there"
                         } else if dusk {
                             "a second dusk"
                         } else {
