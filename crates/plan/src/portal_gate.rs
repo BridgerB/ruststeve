@@ -49,6 +49,10 @@ pub struct Row {
     /// Ticks past the clock the row may still cook what it holds raw; 0 when it cooks nothing.
     #[serde(default)]
     pub cook_ticks: u64,
+    /// The lowest feet height at which the row waits a night out under cover (under the open
+    /// sky it waits at any height); none: only under the open sky.
+    #[serde(default)]
+    pub night_min_y: Option<i32>,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -218,6 +222,18 @@ pub fn armour_held(w: &world::World) -> u32 {
     u32::try_from(n).unwrap_or(0)
 }
 
+/// Whether a row waits a night out where the bot stands: under the open sky, or under cover no
+/// lower than the row's `night_min_y` (a tree, an overhang, a shallow cut at the surface). Deep
+/// under rock no night is waited: the day brings no animal there.
+pub fn waits_night(rules: &GateRules, id: RowId, sky: bool, feet_y: i32) -> bool {
+    sky || rules
+        .rows
+        .iter()
+        .find(|r| r.read && r.id == id)
+        .and_then(|r| r.night_min_y)
+        .is_some_and(|y| feet_y >= y)
+}
+
 /// One row's own step, for a row made away from the portal step: the armour is made where the
 /// kit's iron is mined, with the furnace already burning (director Dec 21 6:10 PM), long before
 /// the food row's place under the open sky. `on` is the row's place and time as the planner
@@ -273,6 +289,7 @@ mod tests {
                     read: true,
                     reach: 48,
                     cook_ticks: 30,
+                    night_min_y: Some(55),
                 },
                 Row {
                     id: RowId::Armour,
@@ -281,6 +298,7 @@ mod tests {
                     read: true,
                     reach: 0,
                     cook_ticks: 0,
+                    night_min_y: None,
                 },
             ],
         }
@@ -330,6 +348,23 @@ mod tests {
             row_step(true, RowId::Armour, none, 5, &unread),
             GateStep::Off
         );
+    }
+
+    /// A night is waited under the open sky at any height, and under cover from the row's
+    /// height up; a row with no height waits only under the sky.
+    #[test]
+    fn a_night_is_waited_under_the_sky_or_under_cover_near_the_surface() {
+        let r = rules(); // food: night_min_y 55; armour: none
+        assert!(waits_night(&r, RowId::Food, true, 10));
+        assert!(waits_night(&r, RowId::Food, false, 58));
+        assert!(waits_night(&r, RowId::Food, false, 55));
+        assert!(!waits_night(&r, RowId::Food, false, 54));
+        assert!(!waits_night(&r, RowId::Food, false, 34));
+        assert!(!waits_night(&r, RowId::Armour, false, 70));
+        assert!(waits_night(&r, RowId::Armour, true, 70));
+        let file = GateRules::compiled();
+        assert!(waits_night(&file, RowId::Food, false, 58));
+        assert!(!waits_night(&file, RowId::Food, false, 34));
     }
 
     /// Worn or held pieces count, each kind once; the goal row provides the same four.
