@@ -74,8 +74,16 @@ id = "armour"
 # armour on against off (config/route.toml portal_gate has the counts); in the first set the row
 # began in 11 bots and ended on its clock in all 11, with 1 piece in 6 and 2 in 5.
 want = 4
-# Ticks from the row's first choice before the race goes on without the rest. A first bound, not
-# a measurement: armour_after_kit's row (config/armour.toml) has the same; the pair counts the
-# "portal gate: armour met" notes' ticks and sets it from them.
-clock_ticks = 12000
+# Ticks from the row's first choice before the race goes on without the rest. Set from the
+# three-arm race (director Dec 22 2:00 AM; stone_pickaxe snapshots of race-50796535952 lanes 3, 4
+# and 5, 4 lone bots a world, until rods_7, cap 140,000, 12 bots an arm):
+# - 12,000 (main a371bff8; runs 51037357147, 51057100390, 51057494373): the row begun in 11, met
+#   in 0, over the clock in 8 with 2, 3, 2, 1, 2, 2, 2 and 2 pieces, 3 died in it; Nether 2.
+# - 24,000 (runs 51017267567, 51020823148, 51029833364): begun in 12, met in 8 in 8,872 to 17,176
+#   ticks (6 of the 8 past 12,000), over in 2 with 3 and 1 pieces, 2 lost in it; Nether 2,
+#   fortress 2, spawner 2.
+# - 12,000 with cheaper rules (stone cut by another pickaxe, the pieces the iron buys first; runs
+#   51020807883, 51029420713, 51035807584): met in 3 of 11, over in 8; Nether 3.
+# Time finishes the set, not the cheaper order. 12,000 was a first bound, not a measurement.
+clock_ticks = 24000
 read = true
