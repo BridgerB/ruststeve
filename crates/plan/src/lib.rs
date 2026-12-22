@@ -9094,6 +9094,8 @@ impl Plan {
                         "{cooked} of {want} cooked pieces after {spent} ticks; {}: down without the rest",
                         if hurt {
                             "health at or under the danger line, no walk out"
+                        } else if dusk && portal_gate::night_wait_off(&gate, portal_gate::RowId::Food) {
+                            "dusk, and the row waits no night"
                         } else if dusk && !self.gate.night_waited {
                             "dusk under rock, no night waited there"
                         } else if dusk {
