@@ -1827,3 +1827,20 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 11:05 PM Dec 21: cancelled my ci.yml request 2270 while queued: its 8 jobs sat ahead of my own 4-job firing run 2271 with 4 runners free. CI on the side branch is asked again once the firing run has started.
 
 - 11:15 PM Dec 21: side firing run 2271 running as run 50987050237, head cbadbd99 verified. ci.yml on issue-armour-cheap requested again as 2272 (the queue was empty). OFF lane 5 world (50969020375) has one lane left.
+
+- 11:17 PM Dec 21: PAIR 6 of 6 read: OFF lane 5 world (request 2250, run 50969020375, 0eaf333b): Nether 3 of 4, fortress 0, rods 0. l00 kit whole 16,380, cap at 140,000 at y -54 cutting stairs toward a log. l01 Nether 36,460 with 11 food, killed by a ghast's fire at 41,940. l02 Nether 93,380 with 9, cap at 140,000 with no fortress found in 46,600 ticks. l03 Nether 50,940 with 10, killed by a piglin at 78,420. The iron pickaxe broke in 4 of 4 OFF bots here too (11,900 to 18,760): the break is the kit's own, not the armour row's; my 7:45 PM 'side cost' line was wrong to lay it on the row.
+  THE PAIR (food + armour ON d71cc4f8 against OFF 0eaf333b; stone_pickaxe snapshots of race-50796535952; 4 lone bots a world an arm; until=rods_7, cap 140,000):
+  | world | arm | Nether | fortress | spawner | rods_7 | most rods | food on entry |
+  | lane 3 | ON 50958237018 | 3 of 4 | 3 | 1 | 0 | 5 | 30, 5, 32 |
+  | lane 3 | OFF 50959436446 | 1 of 4 | 1 | 0 | 0 | 0 | 4 |
+  | lane 4 | ON 50962490503 | 2 of 4 | 2 | 0 | 0 | 0 | 31, 30 |
+  | lane 4 | OFF 50964889066 | 0 of 4 | 0 | 0 | 0 | 0 | - |
+  | lane 5 | ON 50966082839 | 2 of 4 | 1 | 0 | 0 | 0 | 33, 33 |
+  | lane 5 | OFF 50969020375 | 3 of 4 | 0 | 0 | 0 | 0 | 11, 9, 10 |
+  | total | ON | 7 of 12 | 6 | 1 | 0 | 5 | |
+  | total | OFF | 4 of 12 | 1 | 0 | 0 | 0 | |
+  One bot an arm was ended by the harness ('the writer thread stopped'), both on the lane 4 world, both after the kit: 11 counted bots an arm.
+  THE BAR IS RODS AND IT IS NOT MET: 0 bots at 7 in either arm. One ON bot (lane 3 world l03: 2 armour pieces, 32 food) took 5 rods in 5,300 ticks and was killed by a blaze 9,600 ticks after the fifth. What the pair does show: past the portal the ON arm goes further (fortress 6 of 7 entrants against 1 of 4; the only spawner and the only rods), on 12 bots an arm.
+  THE ARMOUR ROW AS RACED: begun 11, met 0, over at its clock 11, with 1 piece in 6 bots and 2 in 5, after 12,001 to 15,259 ticks. It never delivered the four pieces the kit table sized (6 of 12 with food and worn iron): this pair is food plus one or two pieces, helmet first. Bots lost inside the row: 0. After it: two never made the kit (lane 4 l01, lane 5 l03) and one reached the Nether at 132,800 and hit the cap in the fortress.
+  TWO FLAWS OF MINE IN THE ON HEAD's FOOD ROW, counted: the dusk ending (c7cbba07) fired 2 times (lane 3 world: one bot in with 30, one with 5 who died 420 ticks into the fortress); a hungry hunt cutting the cook lost 1 row (lane 4 world l03, in with 30 after cooking later). Both are fixed on issue-armour-cheap only.
+  WHAT I RECOMMEND: do not merge issue-armour-row as raced. issue-armour-cheap is the same row with the two food fixes, ore first, the pickaxe made again and chestplate first, all off; its firing run 50987050237 is running on the first firing run's world to read the row's ticks and pieces before and after.
