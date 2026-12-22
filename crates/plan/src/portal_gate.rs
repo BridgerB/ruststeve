@@ -127,6 +127,9 @@ pub struct GateState {
     /// "cooks past the clock" was noted (once).
     #[serde(default)]
     pub cook_noted: bool,
+    /// The armour row's end (met, its clock out, or the portal step begun) was noted.
+    #[serde(default)]
+    pub armour_ended: bool,
 }
 
 impl GateState {
@@ -195,6 +198,43 @@ pub enum GateStep {
     Over(RowId),
 }
 
+/// The armour row's goal row in config/goals.toml.
+pub const ARMOUR_ROW: &str = "gate-armour";
+
+/// The pieces the armour row counts, worn or held (config/goals.toml `gate-armour` provides).
+pub const ARMOUR_PIECES: [data::ItemKind; 4] = [
+    data::ItemKind::IronHelmet,
+    data::ItemKind::IronChestplate,
+    data::ItemKind::IronLeggings,
+    data::ItemKind::IronBoots,
+];
+
+/// Pieces of `ARMOUR_PIECES` worn or held (window 0's armour slots count as held).
+pub fn armour_held(w: &world::World) -> u32 {
+    let n = ARMOUR_PIECES
+        .iter()
+        .filter(|k| crate::craft::count(w, **k) > 0)
+        .count();
+    u32::try_from(n).unwrap_or(0)
+}
+
+/// One row's own step, for a row made away from the portal step: the armour is made where the
+/// kit's iron is mined, with the furnace already burning (director Dec 21 6:10 PM), long before
+/// the food row's place under the open sky. `on` is the row's place and time as the planner
+/// reads them. Off for a row not read, not on, or met; else as `step` reads one row.
+pub fn row_step(on: bool, id: RowId, s: RowState, tick: u64, rules: &GateRules) -> GateStep {
+    let Some(row) = rules.rows.iter().find(|r| r.read && r.id == id) else {
+        return GateStep::Off;
+    };
+    if !on || s.held >= row.want {
+        return GateStep::Off;
+    }
+    match s.since {
+        Some(t) if tick.saturating_sub(t) >= row.clock_ticks => GateStep::Over(id),
+        Some(_) | None => GateStep::Make(id),
+    }
+}
+
 /// The pure step: the rows in order, time as the tick.
 pub fn step(v: &GateView, tick: u64, rules: &GateRules) -> GateStep {
     if !v.on || !v.overworld || !v.at_portal {
@@ -254,6 +294,76 @@ mod tests {
             food: RowState::default(),
             armour: RowState::default(),
         }
+    }
+
+    /// The armour row's own step: off until its place and time, made until four pieces or its
+    /// clock, and off for good for a row the table does not read.
+    #[test]
+    fn the_armour_row_runs_on_its_own_from_its_place_until_met_or_its_clock() {
+        let r = rules();
+        let none = RowState::default();
+        assert_eq!(row_step(false, RowId::Armour, none, 5, &r), GateStep::Off);
+        assert_eq!(
+            row_step(true, RowId::Armour, none, 5, &r),
+            GateStep::Make(RowId::Armour)
+        );
+        let begun = RowState {
+            held: 3,
+            since: Some(5),
+        };
+        assert_eq!(
+            row_step(true, RowId::Armour, begun, 54, &r),
+            GateStep::Make(RowId::Armour)
+        );
+        assert_eq!(
+            row_step(true, RowId::Armour, begun, 55, &r),
+            GateStep::Over(RowId::Armour)
+        );
+        let met = RowState {
+            held: 4,
+            since: Some(5),
+        };
+        assert_eq!(row_step(true, RowId::Armour, met, 500, &r), GateStep::Off);
+        let mut unread = rules();
+        unread.rows[1].read = false;
+        assert_eq!(
+            row_step(true, RowId::Armour, none, 5, &unread),
+            GateStep::Off
+        );
+    }
+
+    /// Worn or held pieces count, each kind once; the goal row provides the same four.
+    #[test]
+    fn armour_pieces_worn_or_held_count_and_the_goal_row_provides_them() {
+        let mut w = world::World::new();
+        assert_eq!(armour_held(&w), 0);
+        w.inventory.slots.insert(5, (data::ItemKind::IronHelmet, 1));
+        w.inventory.slots.insert(20, (data::ItemKind::IronBoots, 1));
+        w.inventory.slots.insert(21, (data::ItemKind::IronBoots, 1));
+        assert_eq!(armour_held(&w), 2);
+        let t: toml::Value = toml::from_str(include_str!("../../../config/goals.toml")).unwrap();
+        let row = t["goal"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|g| g["id"].as_str() == Some(ARMOUR_ROW))
+            .unwrap();
+        assert_eq!(row["until"].as_str(), Some(ARMOUR_ROW));
+        let provides: Vec<&str> = row["provides"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p[0].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            provides,
+            [
+                "item:iron_helmet",
+                "item:iron_chestplate",
+                "item:iron_leggings",
+                "item:iron_boots"
+            ]
+        );
     }
 
     #[test]

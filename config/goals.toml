@@ -308,6 +308,22 @@ holds = [["tag:pickaxes", 1]]
 # exposed near.
 wants = [["item:raw_iron", 21], ["item:coal", 5]]
 
+# The portal gate's armour row (config/portal_gate.toml `armour`, read = false by default;
+# director Dec 21 6:10 PM, the kit table: the blaze leg is 2 of 12 with food alone and 6 of 12
+# with food and armour). From the lean gate on (the iron pickaxe made), where the kit's iron is
+# mined and its furnace burns: the four iron pieces, worn or held. The shield stays the portal
+# row's. Bounded by the row's clock_ticks.
+[[goal]]
+id = "gate-armour"
+priority = 13
+until = "gate-armour"
+doc = "an iron helmet, chestplate, leggings and boots, made where the kit's iron is mined"
+provides = [["item:iron_helmet", 1], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1]]
+holds = [["tag:pickaxes", 1]]
+# Helmet 5, chestplate 8, leggings 7, boots 4 = 24 ingots (the recipes'), and coal to smelt them
+# (8 a piece of coal: 3, and one over), taken whenever exposed near.
+wants = [["item:raw_iron", 24], ["item:coal", 4]]
+
 [[goal]]
 id = "portal"
 priority = 15
