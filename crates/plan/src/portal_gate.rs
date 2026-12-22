@@ -49,6 +49,14 @@ pub struct Row {
     /// Ticks past the clock the row may still cook what it holds raw; 0 when it cooks nothing.
     #[serde(default)]
     pub cook_ticks: u64,
+    /// The row mines all its ore before it smelts any: one batch over the furnaces at hand, not
+    /// one walk to a furnace a piece. false for a row with no ore.
+    #[serde(default)]
+    pub ore_first: bool,
+    /// Ticks of the clock kept for that smelt and the crafts: with no more left the ore held is
+    /// smelted as it is.
+    #[serde(default)]
+    pub smelt_reserve_ticks: u64,
 }
 
 /// config/portal_gate.toml: the rows in the order they are read.
@@ -130,6 +138,12 @@ pub struct GateState {
     /// The armour row's end (met, its clock out, or the portal step begun) was noted.
     #[serde(default)]
     pub armour_ended: bool,
+    /// "portal gate: armour ore first" was noted: the row held its raw iron back at least once.
+    #[serde(default)]
+    pub ore_noted: bool,
+    /// The end of that (the ore whole, or the clock's reserve reached) was noted.
+    #[serde(default)]
+    pub ore_end_noted: bool,
 }
 
 impl GateState {
@@ -218,6 +232,58 @@ pub fn armour_held(w: &world::World) -> u32 {
     u32::try_from(n).unwrap_or(0)
 }
 
+/// Ingots each of `ARMOUR_PIECES` takes, in its order (the crafting recipes: helmet 5,
+/// chestplate 8, leggings 7, boots 4).
+pub const ARMOUR_INGOTS: [i32; 4] = [5, 8, 7, 4];
+
+/// Ingots the pieces neither worn nor held take.
+pub fn ingots_short(w: &world::World) -> i32 {
+    ARMOUR_PIECES
+        .iter()
+        .zip(ARMOUR_INGOTS)
+        .filter(|(k, _)| crate::craft::count(w, **k) == 0)
+        .map(|(_, n)| n)
+        .sum()
+}
+
+/// What the armour row does with the raw iron it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ore {
+    /// The needs planner's own order: the rule off, or no raw iron held.
+    Planner,
+    /// Mine on: the raw iron held is kept from the planner, so its next step is more ore.
+    MineOn,
+    /// The ore and ingots held cover every piece still short: smelt it all in one batch.
+    Whole,
+    /// The clock has only its smelt reserve left: smelt what is held.
+    ClockShort,
+}
+
+/// The armour row's ore step (config/portal_gate.toml `ore_first`). The needs planner makes
+/// one piece at a time, so it walked to a furnace and stood there once a piece: 2,840 to 5,420
+/// ticks of smelt tasks in the row's 12,000 in race 50944623920, in batches of 4 to 10 that the
+/// fan (plan::fan) is too short of fuel or too small to split. `short` is the ingots the missing
+/// pieces take, `spent` the ticks since the row began.
+pub fn ore_step(rules: &GateRules, short: i32, ingots: i32, raw: i32, spent: u64) -> Ore {
+    let Some(row) = rules
+        .rows
+        .iter()
+        .find(|r| r.read && r.id == RowId::Armour && r.ore_first)
+    else {
+        return Ore::Planner;
+    };
+    if raw <= 0 {
+        return Ore::Planner;
+    }
+    if ingots.saturating_add(raw) >= short {
+        return Ore::Whole;
+    }
+    if spent.saturating_add(row.smelt_reserve_ticks) >= row.clock_ticks {
+        return Ore::ClockShort;
+    }
+    Ore::MineOn
+}
+
 /// One row's own step, for a row made away from the portal step: the armour is made where the
 /// kit's iron is mined, with the furnace already burning (director Dec 21 6:10 PM), long before
 /// the food row's place under the open sky. `on` is the row's place and time as the planner
@@ -273,6 +339,8 @@ mod tests {
                     read: true,
                     reach: 48,
                     cook_ticks: 30,
+                    ore_first: false,
+                    smelt_reserve_ticks: 0,
                 },
                 Row {
                     id: RowId::Armour,
@@ -281,6 +349,8 @@ mod tests {
                     read: true,
                     reach: 0,
                     cook_ticks: 0,
+                    ore_first: true,
+                    smelt_reserve_ticks: 20,
                 },
             ],
         }
@@ -330,6 +400,38 @@ mod tests {
             row_step(true, RowId::Armour, none, 5, &unread),
             GateStep::Off
         );
+    }
+
+    /// Ore first: the raw iron is held back until it and the ingots cover the missing pieces or
+    /// the clock has only its reserve left; a row without the rule is the planner's.
+    #[test]
+    fn the_armour_row_mines_all_its_ore_before_it_smelts() {
+        let r = rules(); // armour: clock 50, reserve 20
+        assert_eq!(ore_step(&r, 24, 0, 0, 5), Ore::Planner, "no raw iron held");
+        assert_eq!(ore_step(&r, 24, 3, 9, 5), Ore::MineOn);
+        assert_eq!(ore_step(&r, 24, 3, 20, 5), Ore::MineOn);
+        assert_eq!(ore_step(&r, 24, 3, 21, 5), Ore::Whole);
+        assert_eq!(ore_step(&r, 4, 0, 9, 5), Ore::Whole, "the boots alone");
+        assert_eq!(ore_step(&r, 24, 3, 9, 29), Ore::MineOn);
+        assert_eq!(ore_step(&r, 24, 3, 9, 30), Ore::ClockShort);
+        let mut off = rules();
+        off.rows[1].ore_first = false;
+        assert_eq!(ore_step(&off, 24, 3, 9, 5), Ore::Planner);
+        let mut unread = rules();
+        unread.rows[1].read = false;
+        assert_eq!(ore_step(&unread, 24, 3, 9, 5), Ore::Planner);
+        // The pieces' ingots are the recipes' and sum to the goal row's want.
+        assert_eq!(ARMOUR_INGOTS.iter().sum::<i32>(), 24);
+        let mut w = world::World::new();
+        assert_eq!(ingots_short(&w), 24);
+        w.inventory.slots.insert(5, (data::ItemKind::IronHelmet, 1));
+        w.inventory.slots.insert(20, (data::ItemKind::IronBoots, 1));
+        assert_eq!(ingots_short(&w), 15);
+        // The file: the rule ships off, with a reserve inside the clock.
+        let file = GateRules::compiled();
+        let armour = file.rows.iter().find(|x| x.id == RowId::Armour).unwrap();
+        assert!(!armour.ore_first, "ore_first ships off");
+        assert!(armour.smelt_reserve_ticks > 0 && armour.smelt_reserve_ticks < armour.clock_ticks);
     }
 
     /// Worn or held pieces count, each kind once; the goal row provides the same four.

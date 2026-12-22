@@ -7282,6 +7282,12 @@ impl Plan {
         {
             *counts.entry(data::ItemKind::Bucket).or_default() += n;
         }
+        // The gate's armour row mines all its ore before it smelts any (config/portal_gate.toml
+        // `ore_first`): the raw iron held is kept from the needs planner, whose next step for a
+        // piece short of ingots is then more ore.
+        if goal.id == portal_gate::ARMOUR_ROW && self.armour_ore_held_back(w, tick) {
+            counts.remove(&data::ItemKind::RawIron);
+        }
         let wear = self.wear(w, &table.survival, table_near);
         if wear.low_on_digs && !self.low_digs_noted {
             self.low_digs_noted = true;
@@ -8883,6 +8889,49 @@ impl Plan {
                 None
             }
         }
+    }
+
+    /// Whether the armour row keeps its raw iron from the needs planner this tick
+    /// (`portal_gate::ore_step`). The first hold and its end are each noted once, with the ore,
+    /// the ingots, what the missing pieces take and the row's ticks so far.
+    fn armour_ore_held_back(&mut self, w: &World, tick: u64) -> bool {
+        let Some(since) = self.gate.armour_since.filter(|_| !self.gate.armour_ended) else {
+            return false;
+        };
+        let rules = portal_gate::GateRules::compiled();
+        let short = portal_gate::ingots_short(w);
+        let ingots = craft::count(w, data::ItemKind::IronIngot);
+        let raw = craft::count(w, data::ItemKind::RawIron);
+        let spent = tick.saturating_sub(since);
+        let end = match portal_gate::ore_step(&rules, short, ingots, raw, spent) {
+            portal_gate::Ore::Planner => return false,
+            portal_gate::Ore::MineOn => {
+                if !self.gate.ore_noted {
+                    self.gate.ore_noted = true;
+                    self.note(
+                        tick,
+                        "portal gate: armour ore first".to_owned(),
+                        format!(
+                            "{raw} raw iron and {ingots} ingots held of the {short} the missing pieces take, {spent} ticks into the row: mined on, one smelt for all of it"
+                        ),
+                    );
+                }
+                return true;
+            }
+            portal_gate::Ore::Whole => "the ore is whole",
+            portal_gate::Ore::ClockShort => "the clock has its smelt reserve left",
+        };
+        if self.gate.ore_noted && !self.gate.ore_end_noted {
+            self.gate.ore_end_noted = true;
+            self.note(
+                tick,
+                "portal gate: armour ore to the furnace".to_owned(),
+                format!(
+                    "{raw} raw iron and {ingots} ingots held of the {short} the missing pieces take, {spent} ticks into the row: {end}"
+                ),
+            );
+        }
+        false
     }
 
     /// The goal row the armour is made by: the gate's own (four pieces) when the gate is on and
