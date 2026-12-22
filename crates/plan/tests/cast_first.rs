@@ -95,6 +95,9 @@ fn race_plan() -> plan::Plan {
         Arc::new(plan::make::Table::new(&goals).unwrap()),
     );
     p.stocked = true;
+    // The portal gate off (config/route.toml portal_gate is on since Dec 22): its rows come
+    // before what these tests are of, and have their own tests (plan::portal_gate).
+    p.portal_gate = false;
     p
 }
 

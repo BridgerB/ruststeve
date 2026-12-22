@@ -669,4 +669,6 @@ signature = "ready|no-progress|escape"
 stop_tick = 26580
 idle_limit = 24000
 pass_ticks = 6000
-status = "fails"
+# The portal gate on (config/route.toml portal_gate, Dec 22; CI 51002498761): now gets past.
+# Passed at 32,580, alive and moving 6,000 ticks past the stop.
+status = "passes"
