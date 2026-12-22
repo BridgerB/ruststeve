@@ -4,7 +4,7 @@ Part of #535
 
 ## What changed
 
-`config/route.toml` `[switch]` `portal_gate = false`, with the reason beside it. Nothing else: the gate's rows (`config/portal_gate.toml`), their code and their tests stay, and the tests that need the gate on set it themselves. The brain note `food-and-hunting` says when it was on and why it is off.
+`config/route.toml` `[switch]` `portal_gate = false`, with the reason beside it. The gate's rows (`config/portal_gate.toml`), their code and their tests stay, and the tests that need the gate on set it themselves. Three expectations follow the switch: the gate's own test of the default now says off, and cases `168-arrow-three` and `186-escape-noprogress` are `fails` again, as they were before the gate went on (it had moved the bot away from the recorded death and the recorded stall; it had not answered either). The brain note `food-and-hunting` says when it was on and why it is off.
 
 ## Why
 
@@ -16,9 +16,9 @@ The gate comes back when a from-spawn pair of 84 bots an arm shows it level on N
 
 ## Evidence
 
-- Full CI on the head c678ea5d: run RUN, success.
+- Full CI on the head e03c1ea6: run RUN, success. (CI 51163223268 on the first commit c678ea5d failed on exactly those three expectations and nothing else.)
 - The same one-line change raced as the off arm above (issue-gate-off 89a9aec6, run 51138046838).
 
 ## Not verified
 
-- NOTVERIFIED
+- The two cases are open again as recorded failures (a skeleton's arrows at 13,240 in 168-arrow-three; an escape with no progress in 186-escape-noprogress); neither is fixed here.
