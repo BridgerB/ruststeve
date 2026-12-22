@@ -53,6 +53,10 @@ pub struct Row {
     /// sky it waits at any height); none: only under the open sky.
     #[serde(default)]
     pub night_min_y: Option<i32>,
+    /// The row waits no night out anywhere: at dusk with nothing left to do it ends
+    /// (`waits_night`). false: a night is waited as `night_min_y` says.
+    #[serde(default)]
+    pub no_night_wait: bool,
     /// The row's stock asks for no hunt at or under danger health (`stock_hunts`).
     #[serde(default)]
     pub hurt_no_stock: bool,
@@ -319,12 +323,21 @@ pub fn hunt_hold(
 /// lower than the row's `night_min_y` (a tree, an overhang, a shallow cut at the surface). Deep
 /// under rock no night is waited: the day brings no animal there.
 pub fn waits_night(rules: &GateRules, id: RowId, sky: bool, feet_y: i32) -> bool {
-    sky || rules
+    let row = rules.rows.iter().find(|r| r.read && r.id == id);
+    if night_wait_off(rules, id) {
+        return false;
+    }
+    sky || row.and_then(|r| r.night_min_y).is_some_and(|y| feet_y >= y)
+}
+
+/// Whether the row waits no night at all (`no_night_wait`): a row that cannot be worked in the
+/// dark ends at dusk and the race goes on, it never stands idle to dawn.
+pub fn night_wait_off(rules: &GateRules, id: RowId) -> bool {
+    rules
         .rows
         .iter()
         .find(|r| r.read && r.id == id)
-        .and_then(|r| r.night_min_y)
-        .is_some_and(|y| feet_y >= y)
+        .is_some_and(|r| r.no_night_wait)
 }
 
 /// One row's own step, for a row made away from the portal step: the armour is made where the
@@ -398,6 +411,7 @@ mod tests {
                     reach: 48,
                     cook_ticks: 30,
                     night_min_y: Some(55),
+                    no_night_wait: false,
                     hurt_no_stock: true,
                     opening_no_stock: true,
                     dark_no_stock: true,
@@ -411,6 +425,7 @@ mod tests {
                     reach: 0,
                     cook_ticks: 0,
                     night_min_y: None,
+                    no_night_wait: false,
                     hurt_no_stock: false,
                     opening_no_stock: false,
                     dark_no_stock: false,
@@ -611,8 +626,18 @@ mod tests {
         assert!(!waits_night(&r, RowId::Food, false, 34));
         assert!(!waits_night(&r, RowId::Armour, false, 70));
         assert!(waits_night(&r, RowId::Armour, true, 70));
+        // With no night wait a row waits nowhere, the open sky too.
+        let mut off = rules();
+        off.rows[0].no_night_wait = true;
+        assert!(night_wait_off(&off, RowId::Food));
+        assert!(!night_wait_off(&off, RowId::Armour));
+        assert!(!waits_night(&off, RowId::Food, true, 70));
+        assert!(!waits_night(&off, RowId::Food, false, 58));
+        assert!(waits_night(&off, RowId::Armour, true, 70));
+        // The file: the food row waits no night (config/portal_gate.toml no_night_wait).
         let file = GateRules::compiled();
-        assert!(waits_night(&file, RowId::Food, false, 58));
+        assert!(night_wait_off(&file, RowId::Food));
+        assert!(!waits_night(&file, RowId::Food, true, 70));
         assert!(!waits_night(&file, RowId::Food, false, 34));
     }
 

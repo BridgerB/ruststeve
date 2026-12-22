@@ -55,3 +55,21 @@ One real bot from a real stone_pickaxe snapshot enters the Nether wearing four i
 ## Recorded so far
 
 Nothing raced yet.
+
+## Wall: the food row stands idle a night on the surface (branch issue-gate-night)
+
+Director, Dec 22 1:00 PM: from spawn, the same six worlds, 84 bots an arm, at the same wall time the gate-on arm (main a41e6c44, run 51135876665) had 6 bots in the Nether and 20 idle for 2,000 ticks or more; the gate-off arm (run 51138046838) 29 and 9.
+
+Read from both arms' evidence at about 95,000 ticks (ON) and 62,000 mean last tick (OFF), every stretch of 2,000 ticks or more with no task running, keyed by the notes at its first tick (the fleet's lead tool idle-gaps.ts):
+
+- ON 1,019,900 idle ticks in 148 stretches; OFF 637,460. Nearly all of both are nights waited: the wood gather's ("wood: no log walk after dusk", a hut, "night: mining held back" under the travel reserve of 131 digs) in both arms, and in the ON arm alone the gate's own.
+- The gate's own: 12 bots wrote "portal gate: food waits the night" and stood 2,880 to 12,020 ticks each, about 109,000 in all, at y 62 to 73 with the kit whole. 6 of the 12 waited with 0 of 32 pieces after 2,763 to 9,489 ticks of looking. Of the 5 rows ended by the reading: rs-l01-b01, rs-l01-b03 and rs-l01-b09 ended on the clock with 0 of 32, rs-l03-b05 with the 31 it had at dusk (a night for one piece), rs-l05-b09 met 32 from 8.
+- By stage, ON against OFF idle ticks: iron_kit 422,560 against 314,260 (the food row's nights), gear 223,620 against 53,620 (28 stretches against 5: the armour row's longer mining ends in the wood gather's nights: "night: mining held back (mine-coal or mine-iron) (119 to 130 digs held, under the travel reserve 131: sheltered)" and "wood: no log walk after dusk"), stone_pickaxe 124,260 against 54,120.
+
+The director's five: rs-l00-b13 is the food row's night (8 of 32 at 85,400; before that a no-note night at the log stage, 12,060 to 22,980, the stocking over on its clock with 2 logs). rs-l00-b11 never had the kit: 0 pickaxe uses and 1 stick's worth of wood from 28,800, three nights waited for a log. rs-l02-b02: 255 explore legs for a log from a mountain top at y 115, each NoPath. rs-l04-b05: the armour row over on its clock at 47,220 with 1 of 4 pieces, then stairs "kept dry" toward a water bank boxed every 40 ticks. rs-l04-b07: the armour row over at 62,440 with 1 of 4, then health 5 and food 7 in a hut. So one cause is the gate's and is fixed here; the others are the wood gather's nights and single stalls, in both arms.
+
+Done in world terms: a bot whose food row has nothing to do at dusk goes down; no bot stands a night on the surface for the row.
+
+Fix: `config/portal_gate.toml` food row `no_night_wait = true` (`portal_gate::night_wait_off`, read by `waits_night`): at dusk with nothing to cook the row ends, "portal gate: food over (...; dusk, and the row waits no night: down without the rest)". The hunts on the way (the row's reach, from the stone pickaxe on, by day) are as before. Test: `a_night_is_waited_under_the_sky_or_under_cover_near_the_surface` in portal_gate.rs.
+
+Not fixed here: the gear stage's nights (the armour row's mining wears the pickaxes to the travel reserve with no wood held, and the wood gather waits for dawn under ground). That is the larger part of the ON arm's extra idle ticks (170,000 against the food row's 109,000) and is the same wood shortage as lean-gate.md wall 7.
