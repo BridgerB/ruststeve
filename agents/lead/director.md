@@ -197,3 +197,18 @@ Real stage snapshots of the 5 AM sprint (race 50796535952) on fresh-600186... an
 - Your own firing run named the waste: the row's smelting walks off and makes a new furnace each time (25 "furnace left behind", 15 furnaces crafted, 6,620 of 16,820 ticks smelting in lane 1), and the iron pickaxe broke in 3 of 4. On a side branch off issue-armour-row (not the raced heads): (1) one furnace for the row: the smelt stays by the furnace it loaded, or loads all it holds and mines within reach, and the bot returns to it; a value held (the furnace's place), no new furnace while one of its own stands within a walk. (2) the pickaxe: the 24 ingots are mined with the iron pickaxe the kit must keep; count uses, and either mine the armour's ore with stone pickaxes (iron ore needs only stone) or make the spare before it breaks. Stone for iron ore is the cheap answer: check the row's tool choice.
 - Each with a unit test and a ledger count; a probe; then a firing run of 4 lone bots only if the pair's ON arm shows the row's time is what loses bots. The target to state in the JOURNAL: ticks for the row before and after (now about 12,000).
 - My second set of the food pair so far (same snapshots, ON 521f763c against OFF 4e10ad25): ON lane 3 world 2 of 4 in the Nether, ON lane 5 world 3 of 4, OFF lane 5 world 4 of 4; three races still running. With your first set that is ON 9 of 20, OFF 11 of 16 so far.
+
+## Dec 22, 12:30 AM: a bot with 7 rods in the ON arm. Switch the gate ON in main now.
+My second set of your pair is complete (the same six races on d71cc4f8 and 0eaf333b; runs 50972300501, 50974960075, 50982490385 ON; 50972311543, 50979440128, 50985201661 OFF). With yours:
+
+| stone_pickaxe snapshots, lone bots, until rods_7 | food + armour ON | OFF |
+|---|---|---|
+| in the Nether | 15 of 22 | 11 of 24 |
+| fortress | 12 | 5 |
+| spawner | 5 | 2 |
+| rods_7 | 1 (run 50982490385, lane 5 world), and 5 rods once | 0 |
+
+- That meets the bar as the track states it: ON is ahead at every stage on 24 an arm, a bot holds 7 rods, and nothing earlier dropped. You recommended not merging at 12 an arm with rods 0; at 24 with a pass, the call is mine and it is ON.
+- Do this turn, before more armour tuning: one PR into main that ships the portal gate ON with both rows read (food and armour), exactly the raced behaviour of d71cc4f8 plus only your two food-row fixes that are already written and tested (dusk under rock, the hunt not cutting a cook). Tests that pin the defaults updated in the same PR. Full CI. Write the READY line; I merge it and request main's CI. Do NOT fold the cheap-armour rules into this PR: they go on top, after their own firing runs, as the next PR.
+- I started a from-spawn pair at midnight on the idle runners: 84 bots an arm, the same six worlds (badlands, cold, jungle, three fresh), ON = issue-armour-row-on d71cc4f8 (run 50995403111), OFF = main 611582ca (run 50997092809). Do not push to issue-armour-row-on is no longer needed (it has its head). It lands about 5 AM and is the from-spawn evidence for the PR body if it lands before the merge; do not wait for it.
+- Read the 7-rod bot (50982490385) in one line: armour pieces worn, food on entry, how the fight went. Then go on with issue-armour-cheap: the three rules run gave one row met in 8,777 ticks and no broken pickaxe, which is the right direction.
