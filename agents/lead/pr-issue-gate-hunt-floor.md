@@ -18,5 +18,5 @@ This is the first of the two regressions #535 stated when it switched the gate o
 
 ## Not verified
 
-- No race counts the note yet: the three-arm armour pair on main will show how often "portal gate: no stocking hunt hurt" fires and whether food at the Nether entry moves. The rule only takes hunts away at or under danger health, where the gate already takes no walk and no wait.
+- No race has counted the note "portal gate: no stocking hunt hurt" yet, nor whether food at the Nether entry moves: the evidence is the one recorded case. The rule only takes hunts away at or under danger health, where the gate already takes no walk and no wait.
 - The second regression of #535, case `173-surface-explore` (the armour row takes the bot underground before it holds water; the scoop climb boxes itself at y 38), is still marked `fails` and comes next as its own PR.
