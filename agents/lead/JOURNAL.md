@@ -2022,3 +2022,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 9:46 AM lead: the hunt and the water escape written: issue-hunt-water 8851165c (off main 475c944a): hunt::water_cut, Plan.hunt_water_cut, [survival] hunt_water_cuts = 3, note 'hunt refused: cut by the water escape, animal <id>', tests/hunt_water.rs, brain food-and-hunting. Probe = request 2357.
 
 - 10:02 AM lead: PR #542 open and READY: the water box (issue-water-box 52f5b16c, ci 51112925633 green).
+
+- 10:16 AM lead: #542 MERGED (main 877f50f8; merger's ci run 51118317064 running). hunt-water probe green (run 51116532994 on 8851165c); main merged into issue-hunt-water (conflicts: the two switches side by side, both kept): head 9dd84bf1, ci = request 2360.

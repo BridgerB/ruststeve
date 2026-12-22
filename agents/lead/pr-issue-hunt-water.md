@@ -12,8 +12,8 @@ Arm D's run 51085590677 rs-l02-b00 (ready, food 20, nothing edible held) began "
 
 ## Evidence
 
-- Probe run PROBE on 8851165c: clippy on plan and world and the plan tests, with `crates/plan/tests/hunt_water.rs` (the third cut in a row refuses; another animal starts the count again; 0 never refuses; the file has it on): success.
-- Full CI on the head 8851165c: run RUN, success.
+- Probe run 51116532994 on 8851165c (before main with #542 was merged in; the merge's conflicts were the two switches side by side in config/goals.toml and make.rs, both kept): clippy on plan and world and the plan tests, with `crates/plan/tests/hunt_water.rs` (the third cut in a row refuses; another animal starts the count again; 0 never refuses; the file has it on): success.
+- Full CI on the head 9dd84bf1: run RUN, success.
 
 ## Not verified
 
