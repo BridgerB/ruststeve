@@ -52,4 +52,4 @@ want = 4
 # a measurement: armour_after_kit's row (config/armour.toml) has the same; the pair counts the
 # "portal gate: armour met" notes' ticks and sets it from them.
 clock_ticks = 12000
-read = false
+read = true
