@@ -2176,3 +2176,5 @@ What I take from it: the wood shortage is real (every kit holder of the main arm
 I go on with 1 unless you say otherwise: it is the same slice, with the cause one step earlier, and it needs no new threshold. Since main now has the gate off, its pair runs on the gate-off main.
 
 - 4:02 PM: kept log reserve built on issue-log-reserve 32a71d53 (spare_log_reserve = 4; spares never craft the last 4 logs before readied; first stocking 16). Probe #2402 and the pair's main arm #2403 requested.
+
+- 4:16 PM: probe 51193374904 green on issue-log-reserve 32a71d53. Branch arm #2404 and CI #2405 requested; main arm #2403 queued.
