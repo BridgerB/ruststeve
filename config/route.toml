@@ -47,4 +47,12 @@ travel_target_by_dimension = false
 # stone_pickaxe snapshots of race 50796535952, lone bots, until rods_7, two sets of six races: in
 # the Nether 15 of 22 against 11 of 24, fortress 12 against 5, spawner 5 against 2, a bot with 7
 # rods (run 50982490385) against none.
-portal_gate = true
+# OFF (director Dec 22 1:10 PM) from the from-spawn pair on six worlds, 84 bots an arm, cap
+# 288,000, at about tick 100,000: on (main a41e6c44, run 51135876665) 11 in the Nether or beyond,
+# 37 holding the kit, 15 still at gear; off (run 51138046838) 38 in the Nether or beyond, 3 at
+# gear. The armour row ends on its 24,000 clock with 1 piece in the bots read and its mining
+# brings on nights waited for wood; the food row waited nights on the surface (12 bots, about
+# 109,000 idle ticks). The rows, their code and their tests stay. It comes back when a
+# from-spawn pair of 84 bots an arm shows it level on Nether entries: both pairs that switched
+# it on began at stone_pickaxe snapshots.
+portal_gate = false

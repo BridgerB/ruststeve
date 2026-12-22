@@ -708,11 +708,14 @@ mod tests {
     }
 
     #[test]
-    fn the_switch_is_on_by_default_and_the_files_agree() {
+    fn the_switch_is_off_by_default_and_the_files_agree() {
         let t: toml::Value = toml::from_str(world::stage::ROUTE_TOML).unwrap();
         let on = t["switch"]["portal_gate"].as_bool().unwrap();
         assert_eq!(on, world::stage::ROUTE_PORTAL_GATE);
-        assert!(on, "portal_gate ships on since the pair of Dec 21 and 22");
+        assert!(
+            !on,
+            "portal_gate ships off since the from-spawn pair of Dec 22 (config/route.toml)"
+        );
     }
 
     #[test]
