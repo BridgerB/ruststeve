@@ -20,7 +20,7 @@ Pieces worn by the bots that entered the Nether: A 2 and 1; B 3, 2 and 3; C 4 an
 
 ## Evidence
 
-- Full CI on the head e0944bf0: run RUN, success.
+- Full CI on the head e0944bf0: run 51085558475, success.
 - Arm C is this change raced: branch issue-armour-clock-c 0c909db3 is main a371bff8 with this one number.
 
 ## Not verified
