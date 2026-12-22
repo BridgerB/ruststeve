@@ -1779,3 +1779,5 @@ Branch issue-armour-after-kit 0bda791e (off by default), switch-on copy issue-ar
 - 7:55 PM Dec 21: pair ON lane 3 world (request 2245) started at 7:54 PM as run 50958237018, head d71cc4f8 verified. 2246 to 2250 queued first to fifth.
 
 - 8:05 PM Dec 21: pair OFF lane 3 world (request 2246) running as run 50959436446, head 0eaf333b verified. ON lane 3 (run 50958237018): lane 0's job ended 7 minutes in (last evidence tick 4,780, hp 20, stone_pickaxe stage, before any gate row); its case comes with the batches. 2247 to 2250 queued first to fourth.
+
+- 8:25 PM Dec 21: pair ON lane 4 world (request 2247) running as run 50962490503, head d71cc4f8 verified. Running: 3 of 6 (11 jobs). 2248 to 2250 queued first to third; all 20 runners busy.
