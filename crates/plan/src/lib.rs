@@ -474,11 +474,24 @@ pub fn shaft_cell_ok(
     below: Option<data::BlockKind>,
     shaft: u32,
 ) -> bool {
+    shaft_cell_ok_laid(under, below, shaft, false)
+}
+
+/// `shaft_cell_ok`, with `laid` taking a floor the bot laid itself as well (cobblestone,
+/// cobbled deepslate): arm C's run 51029833364 rs-l00-b00 stood on cobblestone under a lake,
+/// its stairs Boxed 235 times, and the shaft was never dug.
+#[must_use]
+pub fn shaft_cell_ok_laid(
+    under: Option<data::BlockKind>,
+    below: Option<data::BlockKind>,
+    shaft: u32,
+    laid: bool,
+) -> bool {
     use data::BlockKind as K;
     let rock = matches!(
         under,
         Some(K::Stone | K::Granite | K::Andesite | K::Diorite | K::Tuff | K::Deepslate)
-    );
+    ) || (laid && matches!(under, Some(K::Cobblestone | K::CobbledDeepslate)));
     let bad_below = stairs::falls(below) || matches!(below, Some(K::Water | K::Lava | K::Bedrock));
     shaft < BOXED_SHAFT_MAX && rock && !bad_below
 }
@@ -858,6 +871,10 @@ pub struct Plan {
     pub boxed_row: u32,
     #[serde(default)]
     pub boxed_shaft: u32,
+    /// Dry level tunnels still owed after a boxed dig down near a water cut
+    /// (config/goals.toml `boxed_tunnels`): `dig_toward` cuts them before the next stair.
+    #[serde(default)]
+    pub boxed_tunnels_left: u32,
     /// Failed crafts and places since the last one done: the barter's craft guard counts these,
     /// not every task's (issue 82 wall 27: the bastion search's failed legs reached
     /// `craft_fails_max` and 83 nuggets were never made into ingots).
@@ -1594,6 +1611,7 @@ impl Plan {
             failed_in_row: 0,
             boxed_row: 0,
             boxed_shaft: 0,
+            boxed_tunnels_left: 0,
             crafts_failed_in_row: 0,
             stuck: false,
             refused_areas: Vec::new(),
@@ -8570,6 +8588,24 @@ impl Plan {
         // same cell. After a water cut within `WATER_CUT_NEAR` of the feet, a staircase keeps
         // dry: a cut cell beside water turns the heading (`Stairs::dry`).
         if self.water_cuts.iter().any(|c| near_cut(*c, (fx, fz))) {
+            // The water box (arms A and C, runs 51057100390 rs-l03-b00 and 51029833364
+            // rs-l00-b00): under a lake every stair up has water beside its cut, the dig down's
+            // shaft was climbed out of into the same box, and the bots idled to the no-progress
+            // stop. After a boxed dig down the next stairs are level tunnels, a cell lower, where
+            // rock is over the cut.
+            if self.boxed_tunnels_left > 0 && !down {
+                self.boxed_tunnels_left -= 1;
+                st = Stairs::level(dir, tick);
+                self.note(
+                    tick,
+                    "boxed under water: a level tunnel first".to_owned(),
+                    format!(
+                        "the stairs toward {bank:?} were boxed and the shaft dug from {:?}: a dry tunnel on the heading {dir:?}, {} more owed",
+                        (fx, fy, fz),
+                        self.boxed_tunnels_left
+                    ),
+                );
+            }
             st.dry = true;
             self.note(
                 tick,
@@ -10212,10 +10248,16 @@ impl Plan {
         let body = w.body?;
         let (x, y, z) = path::feet_cell(body.pos);
         let at = |dy: i32| w.block_at(world::BlockPos::new(x, y + dy, z));
-        if !shaft_cell_ok(at(-1), at(-2), self.boxed_shaft) {
+        let tunnels = self.table.as_ref().map_or(0, |t| t.survival.boxed_tunnels);
+        if !shaft_cell_ok_laid(at(-1), at(-2), self.boxed_shaft, tunnels > 0) {
             return None;
         }
         self.boxed_shaft += 1;
+        // Under water (a water cut near): the stair from the shaft's foot would climb back under
+        // it, so level tunnels come first (`dig_toward`).
+        if self.water_cuts.iter().any(|c| near_cut(*c, (x, z))) {
+            self.boxed_tunnels_left = tunnels;
+        }
         // One more Boxed stair re-arms it; a stair cut resets the stretch.
         self.boxed_row = BOXED_DIG_DOWN_AFTER - 1;
         let under = (x, y - 1, z);
