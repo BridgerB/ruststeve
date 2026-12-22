@@ -14,7 +14,7 @@ Read at about 95,000 ticks from all 84 ledgers of the gate-on arm: 12 bots wrote
 
 ## Evidence
 
-- Probe run PROBE on d811aae5: clippy on plan and world, the plan tests (the rule's test is `a_night_is_waited_under_the_sky_or_under_cover_near_the_surface` in portal_gate.rs: with the switch a row waits nowhere, the file has it on for food), brain-check: success.
+- Probe run 51156415950 on d811aae5: clippy on plan and world, the plan tests (the rule's test is `a_night_is_waited_under_the_sky_or_under_cover_near_the_surface` in portal_gate.rs: with the switch a row waits nowhere, the file has it on for food), brain-check: success.
 - Full CI on the head d811aae5: run RUN, success.
 
 ## Not verified
