@@ -36,3 +36,12 @@ armour_after_kit = false
 # 37 and 0. With this true the target keeps the dimension it was set in, and the fortress search
 # drops one set in another. false: held whatever it was set for, as before.
 travel_target_by_dimension = false
+# The walk into a lit portal counts a waypoint reached on its found route as progress (as a far
+# walk does), not only a shorter straight line to the portal. The food pair's ON race 50910130417
+# (lane 5 world): rs-l00-b00 lit its portal at (126, -53, -626), climbed out for a log to
+# (16, 5, -648), 110 blocks off, and its 12 walks back each had a found route, walked it (29
+# blocks in the first 200 ticks, through a cave that leads away first) and failed `NoProgress`;
+# the four portal cells were refused and the bot idled 21,900 ticks to its no-progress end with
+# 32 cooked pieces held. The walk's deadline still bounds it. false: the straight line only, as
+# before.
+enter_by_route = false

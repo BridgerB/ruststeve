@@ -37,6 +37,10 @@ pub const ROUTE_TRAVEL_BY_DIMENSION: bool = contains(
     b"\ntravel_target_by_dimension = true",
 );
 
+/// The enter-by-route switch (config/route.toml [switch] `enter_by_route`): the walk into a lit
+/// portal counts a waypoint reached on its found route as progress (plan::walk).
+pub const ROUTE_ENTER_BY_ROUTE: bool = contains(ROUTE_TOML.as_bytes(), b"\nenter_by_route = true");
+
 /// `needle` in `hay`, at compile time.
 const fn contains(hay: &[u8], needle: &[u8]) -> bool {
     let mut i = 0;

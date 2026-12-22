@@ -5183,12 +5183,21 @@ impl Plan {
         }
         for c in cells {
             let mut walk = Walk::new(c, Goal::Block { pos: c }, Arrive::Goal, tick);
+            // config/route.toml enter_by_route: the found route's waypoints are progress.
+            walk.more.by_route = world::stage::ROUTE_ENTER_BY_ROUTE;
             if walk.route_now(w, tick) && walk.route == Some(path::Status::Found) {
                 self.walks += 1;
                 self.note(
                     tick,
                     format!("enter the portal at {c:?}"),
-                    "a lit portal seen".to_owned(),
+                    if walk.more.by_route {
+                        format!(
+                            "a lit portal seen; a route of {} waypoints, each one reached is progress",
+                            walk.waypoints.as_ref().map_or(0, Vec::len)
+                        )
+                    } else {
+                        "a lit portal seen".to_owned()
+                    },
                 );
                 return Task::Enter(Box::new(Enter {
                     walk,

@@ -5,7 +5,7 @@ type: reference
 tags: [plan, walk, progress, watchdog, invariants]
 aliases: [Walk, walk task, follow, waypoint, replan, NoProgress, NoPath, Deadline, patience, longest stall, TaskStatus, Failure]
 status: verified
-lastUpdated: 2026-12-07
+lastUpdated: 2026-12-21
 verifiedAgainst: ruststeve@12e30824 clojurecraft@be85a92
 sourceRefs:
   - "ruststeve:crates/plan/src/walk.rs#pub fn step(&mut self, w: &World, tick: u64) -> (Controls, TaskStatus) {"
@@ -74,3 +74,7 @@ A dig walk (`Walk::to_dig`, `Arrive::Goal`) is started on a route that ends shor
 - [[strafe-moves]] - the keys and the look.
 - [[pathfinding]] - the routes.
 - [[expectations-and-watchdog]] - the general mechanism.
+
+## The way back to a lit portal (docs/problems/portal-return.md)
+
+The progress invariant measures the straight distance to the target, so a found route that leads away first fails `NoProgress` while the bot walks it. `walk::waypoint_is_progress` is the one rule for when a waypoint reached resets the invariant's clock: on a found route, for a far walk or a walk with `More::by_route`. The walk into a lit portal (`Plan::nether_task`'s `Task::Enter`) sets `by_route` with `config/route.toml` `enter_by_route` on (off by default), and its note then reads "enter the portal at …: a lit portal seen; a route of N waypoints, each one reached is progress". The walk's deadline still bounds it. Found in race 50910130417's rs-l00-b00: 12 walks back to its own lit portal, 110 blocks off through a cave, each with a found route, each failed after 200 ticks.

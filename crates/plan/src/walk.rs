@@ -165,6 +165,15 @@ pub struct Walk {
     pub more: Box<More>,
 }
 
+/// Whether a waypoint reached resets the progress invariant's clock: on a found route only, for
+/// a far walk or one that asked for it (`More::by_route`). The invariant measures the straight
+/// distance to the target, and a found route through a cave leads away from it before it comes
+/// back: race 50910130417's rs-l00-b00 walked 29 blocks of its route to its own lit portal, 110
+/// off, in 200 ticks, the straight distance grew, and the walk failed `NoProgress` 12 times.
+pub fn waypoint_is_progress(far: bool, by_route: bool, route: Option<Status>) -> bool {
+    (far || by_route) && route == Some(Status::Found)
+}
+
 /// What a walk keeps beyond clojurecraft's: its route's moves, and its bridging.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct More {
@@ -174,6 +183,11 @@ pub struct More {
     pub from: Option<Cell>,
     /// A far walk: its searches spend `FAR_NODES` at `FAR_WEIGHT`.
     pub far: bool,
+    /// A waypoint reached on a found route is progress, as on a far walk, with the walk's own
+    /// search and moves otherwise (`waypoint_is_progress`; the way back to a lit portal,
+    /// config/route.toml `enter_by_route`).
+    #[serde(default)]
+    pub by_route: bool,
     /// Bridge blocks laid, the last click and the clicks sent for the block in hand.
     pub placed: u32,
     pub place_tick: u64,
@@ -895,7 +909,7 @@ impl Walk {
             // On a far walk's found route a waypoint reached is progress, though the route leads
             // round (a way over a lava sea goes away from its goal before it comes back). A far
             // walk only: on every walk it broke the overworld's log walk (probe 45351964250).
-            if self.more.far && self.route == Some(Status::Found) {
+            if waypoint_is_progress(self.more.far, self.more.by_route, self.route) {
                 self.best_distance_at = tick;
             }
             if !body.sprinting {
@@ -1305,5 +1319,17 @@ mod body_tests {
         // The first corridor brick with 200 columns in its nine squares (x 100 to 143, five wide).
         assert_eq!(brick_in_the_body(&bricks), Some((112, 64, 150)));
         assert_eq!(brick_in_the_body(&pillar), None);
+    }
+
+    /// A waypoint is progress on a found route only, for a far walk or one that asked for it.
+    #[test]
+    fn a_waypoint_is_progress_on_a_found_route_for_a_far_or_by_route_walk() {
+        assert!(waypoint_is_progress(true, false, Some(Status::Found)));
+        assert!(waypoint_is_progress(false, true, Some(Status::Found)));
+        assert!(!waypoint_is_progress(false, false, Some(Status::Found)));
+        assert!(!waypoint_is_progress(false, true, Some(Status::None)));
+        assert!(!waypoint_is_progress(true, true, None));
+        // The walk's own default asks for nothing.
+        assert!(!More::default().by_route);
     }
 }
