@@ -60,7 +60,7 @@ want = 4
 # a measurement: armour_after_kit's row (config/armour.toml) has the same; the pair counts the
 # "portal gate: armour met" notes' ticks and sets it from them.
 clock_ticks = 12000
-read = false
+read = true
 # The row mines all its ore before it smelts any (plan::portal_gate::ore_step). The needs planner
 # makes one piece at a time: firing run 50944623920's four bots walked to a furnace 3 to 13 times
 # in the row and stood 2,840, 5,400, 5,420 and 3,200 ticks in smelt tasks of its 12,000, in
@@ -80,11 +80,11 @@ smelt_reserve_ticks = 2400
 # The row's stairs cut stone with another pickaxe while one is held (plan::portal_gate::dig_spare):
 # the iron pickaxe broke 1, 2, 1 and 2 times in the four rows, and each one made again took 3 of
 # the row's few ingots.
-stone_digs = false
+stone_digs = true
 # The pieces the iron held buys are made first, and at the clock the row goes on while the ingots
 # held buy a piece (afford_order, past_clock): 4 ingots held at the clock bought no boots, and 11
 # held 80 ticks past it bought no chestplate.
-afford_first = false
+afford_first = true
 # Ticks past the clock for those crafts: a table laid and a piece crafted is under 100 ticks in
 # the run's ledgers (crafts of 20 to 40); 600 leaves room for four and a walk to the table.
 craft_grace_ticks = 600
