@@ -720,8 +720,9 @@ mod tests {
         assert!(!GateRules::compiled().rows.iter().any(|x| x.afford_first));
     }
 
-    /// Worn or held pieces count, each kind once; the goal row provides the same four, most
-    /// armour an ingot first, and the iron pickaxe after them (made again last).
+    /// Worn or held pieces count, each kind once; the goal row provides two furnaces for its
+    /// smelts, then the same four, most armour an ingot first, and the iron pickaxe after them
+    /// (made again last).
     #[test]
     fn armour_pieces_worn_or_held_count_and_the_goal_row_provides_them() {
         let mut w = world::World::new();
@@ -747,12 +748,20 @@ mod tests {
         assert_eq!(
             provides,
             [
+                "item:furnace",
                 "item:iron_chestplate",
                 "item:iron_leggings",
                 "item:iron_boots",
                 "item:iron_helmet",
                 "item:iron_pickaxe"
             ]
+        );
+        // Two furnaces held: one laid where the bot stands and the fan's second.
+        assert_eq!(row["provides"][0][1].as_integer(), Some(2));
+        assert_eq!(
+            piece_ingots(data::ItemKind::Furnace),
+            0,
+            "no iron: never held back"
         );
     }
 

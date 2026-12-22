@@ -331,7 +331,13 @@ doc = "an iron helmet, chestplate, leggings and boots, made where the kit's iron
 # The iron pickaxe last (side firing run 50987050237): first, each one made again took 3 ingots
 # before any piece (rs-l01-b00 crafted three in its row and no piece). Held, it costs nothing
 # wherever it stands; broken, the pieces come before it.
-provides = [["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1], ["item:iron_helmet", 1], ["item:iron_pickaxe", 1]]
+# Two furnaces in the pack first (8 cobblestone each, crafted at the table carried): with one held
+# the smelt's furnace is laid where the bot stands (`furnace_left_behind`) and the fan
+# (config/smelt.toml) has its second. Side firing run 50994780517's rs-l00-b00 mined 22 ore and met
+# the row in 8,777 ticks, 5,120 of them in five smelts at one furnace, three begun with a walk back
+# up to it: it held no furnace (the junk press had made none yet), so there was no fan and no
+# furnace laid at the ore.
+provides = [["item:furnace", 2], ["item:iron_chestplate", 1], ["item:iron_leggings", 1], ["item:iron_boots", 1], ["item:iron_helmet", 1], ["item:iron_pickaxe", 1]]
 holds = [["tag:pickaxes", 1]]
 # Helmet 5, chestplate 8, leggings 7, boots 4 = 24 ingots (the recipes'), three for a pickaxe made
 # again, and coal to smelt them (8 a piece of coal: 4), taken whenever exposed near.
