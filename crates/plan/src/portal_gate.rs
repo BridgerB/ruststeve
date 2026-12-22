@@ -505,7 +505,7 @@ mod tests {
     }
 
     /// Worn or held pieces count, each kind once; the goal row provides the same four, after
-    /// the iron pickaxe (made again when it breaks inside the row).
+    /// the iron pickaxe (made again when it breaks inside the row), most armour an ingot first.
     #[test]
     fn armour_pieces_worn_or_held_count_and_the_goal_row_provides_them() {
         let mut w = world::World::new();
@@ -532,10 +532,10 @@ mod tests {
             provides,
             [
                 "item:iron_pickaxe",
-                "item:iron_helmet",
                 "item:iron_chestplate",
                 "item:iron_leggings",
-                "item:iron_boots"
+                "item:iron_boots",
+                "item:iron_helmet"
             ]
         );
     }
