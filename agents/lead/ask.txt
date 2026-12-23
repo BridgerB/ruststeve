@@ -142,3 +142,7 @@ What I take from it: the wood shortage is real (every kit holder of the main arm
 2. The lava search itself (22% of kit-to-Nether ticks; JOURNAL 12:40 and 12:50 PM).
 
 I go on with 1 unless you say otherwise: it is the same slice, with the cause one step earlier, and it needs no new threshold. Since main now has the gate off, its pair runs on the gate-off main.
+
+## Dec 22 6:38 PM: the second slice: neither (a) nor (b) has room; a ruling asked
+Counted on the baseline 51187710987 (JOURNAL 6:38 PM): 51 bots cut 2,222 level tunnels at y -54 (median 29 a bot, about 10,000 ticks). (a) 0 of 51 held an iron pickaxe at the first tunnel (it breaks in the iron mining; saving it is worth about 1,000 ticks a bot). (b) 1 of 51 had seen lava before tunnelling; the descent is in rock and its 'cast-site descend' notes read 0 sources seen.
+What is left is the direction of a blind line. The one sign of open air a bot gets through rock is where mobs stand (the server sends their places; a player hears them). RULING ASKED: may the hunt's tunnel head for a mob's place at cave depth? No block is acted on unseen; the bot only chooses which way to cut. Until you say, I count it only (a probe on recordings: the mobs' bearing against where the lava was found) and build nothing on it.
