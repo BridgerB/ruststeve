@@ -219,3 +219,47 @@ Nether by world: main 2, 8, 6, 8, 7, 8; reserve 2, 7, 11, 11, 7, 10. The bar was
 Firings: "log reserve: logs kept from the spares" in 14 bots (the note is written only when the reserve changes the planner's choice on a 20th tick; a bot whose sticks were whole with four logs left writes none). The 12 bots that still noted "logs before the descent" spent the reserve on a need (a table or a pickaxe's handle with no stick held); 8 of them entered. One bot's lava hunt ran dry.
 
 Left for the next wall: the lava search's level tunnels at y -54, 58 bots and 2,729 tunnels in this arm (median 32 a bot), main's arm 51 bots and 2,222.
+
+## Wall 9 (not proven, not merged): the lava hunt's tunnel walks past lava it never sees
+
+Counted on race 51187710987 (main b2b0f1eb, from spawn, six worlds, 84 bots; the portal gate off, before the log reserve). 51 bots cut level tunnels at the lava sea's feet height, y -54 ("tunnel (no exposed None in sight, at its depth)"): 2,222 tunnels in all, six steps and about 340 ticks each, a median 29 a bot and at most 165 (rs-l03-b09, which never cast).
+
+Three fixes with no room, each counted before it was built:
+
+- The iron pickaxe for the tunnels: 0 of the 51 held one at the first tunnel. It is the pickaxe in hand from its craft and breaks in the iron mining (rs-l03-b09: crafted 17,220, broke 21,880, first tunnel 40,340).
+- Lava seen on the way down: 1 of the 51 had a "cast-site seen" note before its first tunnel; every "cast-site descend" note on the own stairs reads 0 lava sources seen. The stairs go down in rock.
+- A steer toward mobs (the one sign of open air through rock): in five recordings no mob at y -40 or under ever stood within 16 blocks of the lava the tunnels found (nearest 16 to 71), and at the first tunnel the nearest deep mob was none or 68 to 77 blocks off (probe 51221263705, `replay --bin mobs`).
+
+What the tunnels pass (probes 51224779317 and 51242549526, `replay --bin lavanear`: a look through the recorded columns, for counting only). The tunnel's cells are y -54 and -53 and its floor y -55. Over 18 searches (the 28 recordings of lanes 2 and 3, a look every 120 ticks; 319,800 ticks of search, 4 with no find), the first look at which a probing cut would have met lava, and the search ticks left after it:
+
+| probe | searches it met lava in | more than 2,000 ticks early | search ticks left after it |
+|---|---|---|---|
+| the floor cut 1 deep under the feet | 3 | 2 | 45,560 (14%) |
+| 2 deep | 4 | 3 | 61,560 (19%) |
+| 3 deep | 4 | 3 | 61,680 (19%) |
+| lava at the floor's level or over it within 3 on the plane | 8 | 4 | 50,560 (16%) |
+| within 5 | 13 | 7 | 116,340 (36%) |
+| within 7 | 16 | 9 | 164,360 (51%) |
+
+The longest finding search, rs-l03-b00, stood two blocks over 175 lava cells 1,840 ticks into its 43,760.
+
+Tried: a sounding cut (branch issue-hunt-steer, 4dc8d92c, reverted there): once a stand, before the next level tunnel, the floor block behind the feet dug one deep, no collect. From spawn on the same six worlds against the baseline:
+
+| arm | kit holders | Nether | kit to Nether, entrants: quartile, median, third quartile | tunnels (bots / tunnels / median a bot) | climb out for wood (bots) | nether kit given up | lit and not entered |
+|---|---|---|---|---|---|---|---|
+| baseline, race 51187710987 | 67 | 39 of 84 | 22,280; 33,600; 42,720 | 51 / 2,222 / 29 | 7 | 1 | 3 |
+| sounding, race 51230949685 | 64 | **27 of 84** | 20,020; 28,580; 37,260 | 57 / 3,070 / 43 | 12 | 5 | 7 |
+
+The cut fired 2,983 times in 56 bots and 2,981 ended "dug"; the task after it was the next tunnel 2,898 times and a dig toward a cast's landing twice. Each cut spends a pickaxe use and 40 ticks on a 340-tick tunnel, for at most the 14% the count above gives it. Worse, not merged.
+
+Side bores, counted and not built (probe 51247849667, the same 18 searches): lava beside the line at its own level is common (within 5 blocks in 13 searches), but with air over it, where a bore at the feet's height would open it, the best case is 19,200 search ticks (6%) within 3 blocks, 79,800 (25%) within 5 and 94,780 (30%) within 7. Two bores of four blocks a stand are 8 digs on a tunnel's 12, about 200 ticks on its 340: more than they can win.
+
+A second iron pickaxe for the tunnels (15 ticks a deepslate block against a stone pickaxe's 23), counted and not built: 18 of the 51 tunnellers held three or more raw iron and ingots at the first tunnel (median 1); one pickaxe's 250 uses save about 2,000 ticks, on searches of a median 10,000.
+
+Left: nothing cheap in the search's geometry. A level tunnel finds lava only by cutting into it, a blind bore of any shape finds it at the same rate a block, and the hunt's cost is the distance to the nearest lava on its line. What is not counted yet is the choice before the descent: the 5 of 34 casts of sprint 50887023969 whose first site was at y 40 or over cast within 1,000 ticks of the kit, against a median 15,920 for those that went down.
+
+The choice before the descent, counted (baseline 51187710987, lanes 2, 3 and 4, 36 kit holders; `lavanear --below 320 --top 320 --floor 40`, probes 51253652781, 51261158499, 51266116524, 51272827990). Lava at y 40 or over lay in the loaded columns within 64 blocks of the kit's place for 16 and within 96 for 25. The bot had looked at none of it: over every look before the kit (27 to 88 looks a bot, one every 600 ticks) a ray from the eye reached a lava source with an air neighbour in 0 of 36 bots, and memory held 0 such sources in every look and at every kit, so the cast-site choice ("0 lava sources seen past 48") was right about what had been seen. The column works: a bot with no kit (rs-l03-b07) had a ray on a source 29 to 69 blocks off in three looks. An earlier reading of the same lanes, "lava in sight for 19 of 36", was wrong as sight: `plan::seen` admitted those cells by its flood (joined to the eye through open air at any range, 57 of 76 looks) or by the trail (19, one bot), never by a ray. The world gives the flood only within 24 blocks (`FLOOD_NEAR`), so the two tests differ; nothing shows memory missing a source a ray reaches.
+
+Found on the way: the world's waiting list of sources (`sight_pending_sources`) held a median 43,981 cells, of which 23,861 were ones memory could keep once seen; the rest are the insides of rivers and lava lakes, which wait for ever. The fix (a source waits only when memory could keep it) is on `issue-source-wait`, judged by its own from-spawn arm.
+
+Left: surface lava is near more than half the kits and never looked at. Using it needs a look the bot does not take now (a walk to it is a search, not a choice), and what that costs against the stairs is not counted.

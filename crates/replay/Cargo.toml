@@ -31,6 +31,14 @@ name = "seen"
 path = "src/bin/seen.rs"
 
 [[bin]]
+name = "mobs"
+path = "src/bin/mobs.rs"
+
+[[bin]]
+name = "lavanear"
+path = "src/bin/lavanear.rs"
+
+[[bin]]
 name = "whom"
 path = "src/bin/whom.rs"
 
