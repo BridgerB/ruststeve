@@ -5,10 +5,12 @@
 //! (`plan::cast::seen`: a see-through neighbour). A section whose palette cannot hold the kind is
 //! skipped unread. Prints each cell the first time it is seen (the tick, the bot's distance then,
 //! and its distance from `--at x,y,z`, else from the feet at the first look), then a summary.
+//! `--dim` looks in another dimension instead (the gold count of Dec 23, 2026: nether gold ore
+//! round a Nether arrival).
 //!
 //! ```text
 //! cargo run -p replay --bin seen -- <file.rsr> [--kinds pumpkin,carved_pumpkin] [--every 200]
-//!     [--chunks 6] [--at x,y,z] [--force]
+//!     [--chunks 6] [--at x,y,z] [--dim minecraft:the_nether] [--force]
 //! ```
 
 use std::collections::BTreeMap;
@@ -95,7 +97,7 @@ fn look(w: &World, feet: [f64; 3], chunks: i32, kinds: &[BlockKind]) -> Vec<(i32
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let force = args.iter().any(|a| a == "--force");
-    let takes = ["--kinds", "--every", "--chunks", "--at"];
+    let takes = ["--kinds", "--every", "--chunks", "--at", "--dim"];
     let file = args
         .iter()
         .enumerate()
@@ -118,6 +120,7 @@ fn run() -> Result<(), String> {
     let chunks: i32 = value(&args, "--chunks")
         .map_or(Ok(6), str::parse)
         .map_err(|e| format!("--chunks: {e}"))?;
+    let dim = value(&args, "--dim").unwrap_or(OVERWORLD).to_owned();
     let mut reference: Option<[f64; 3]> = match value(&args, "--at") {
         Some(v) => {
             let n: Vec<f64> = v
@@ -153,7 +156,7 @@ fn run() -> Result<(), String> {
                 folder.step(&e)?;
                 let w = &folder.world;
                 let at = w.session.server_ticks;
-                let over = w.dimension.as_ref().is_some_and(|d| d.name == OVERWORLD);
+                let over = w.dimension.as_ref().is_some_and(|d| d.name == dim);
                 if !tick || at < next || !over {
                     continue;
                 }
@@ -206,7 +209,7 @@ fn run() -> Result<(), String> {
             )
         });
     println!(
-        "SUMMARY {} cells seen exposed in {looks} looks (overworld ticks {:?} to {}); reference {:?}; earliest {}; nearest {}; within 32 {}, 64 {}, 96 {}",
+        "SUMMARY {} cells seen exposed in {looks} looks ({dim} ticks {:?} to {}); reference {:?}; earliest {}; nearest {}; within 32 {}, 64 {}, 96 {}",
         first.len(),
         overworld_ticks.0,
         overworld_ticks.1,
