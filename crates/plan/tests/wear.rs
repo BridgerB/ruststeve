@@ -43,6 +43,7 @@ fn low_on_digs_underground_the_spares_gather_is_chosen() {
     let wear = Wear {
         worn: Counts::new(),
         low_on_digs: true,
+        log_reserve: 0,
     };
     assert_eq!(next(&t, &wear), "gather");
 }
@@ -220,4 +221,38 @@ fn the_stone_sword_row_crafts_from_the_pack() {
         Choice::Stuck => "stuck".to_owned(),
     };
     assert_eq!(next, "craft:stone_sword");
+}
+
+/// Lean-gate wall 8 (race 51138046838): the 24-stick spare crafted every log of the first
+/// stocking away. With the reserve's logs or fewer held, a planks craft is not a spare's to run;
+/// with one more it is, a craft from planks always is, and a reserve of 0 keeps nothing.
+#[test]
+fn a_spare_does_not_craft_the_reserves_logs_away() {
+    use plan::make::{Act, spare_keeps_logs};
+    let t = real_table();
+    let makes = |item: ItemKind| {
+        t.producers
+            .iter()
+            .find(|r| {
+                matches!(r.act, Some(Act::Craft(_)))
+                    && r.provides.iter().any(|(k, _)| k.items == [item])
+            })
+            .unwrap()
+    };
+    let planks = makes(ItemKind::OakPlanks);
+    let sticks = makes(ItemKind::Stick);
+    let held = |n: i32| -> Counts {
+        [(ItemKind::OakLog, n), (ItemKind::OakPlanks, 8)]
+            .into_iter()
+            .collect()
+    };
+    assert!(spare_keeps_logs(planks, &held(4), 4), "the last four stay");
+    assert!(spare_keeps_logs(planks, &held(1), 4));
+    assert!(!spare_keeps_logs(planks, &held(5), 4), "a fifth is free");
+    assert!(!spare_keeps_logs(planks, &held(4), 0), "off: none kept");
+    assert!(
+        !spare_keeps_logs(sticks, &held(4), 4),
+        "planks are not logs"
+    );
+    assert_eq!(t.survival.spare_log_reserve, 4, "config/goals.toml");
 }

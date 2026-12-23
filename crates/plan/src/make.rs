@@ -315,6 +315,10 @@ pub struct Survival {
     /// An escape closes a window the cut task left open, on a tick it sends nothing else.
     #[serde(default)]
     pub escape_closes_window: bool,
+    /// Logs a spare never crafts away before the race is readied, and gathered on top of
+    /// `stock_logs` at the first stocking (docs/problems/lean-gate.md wall 8). 0: none kept.
+    #[serde(default)]
+    pub spare_log_reserve: i32,
     /// Hunts of one animal the water escape may cut in a row before the animal is refused. 0:
     /// never refused for it.
     #[serde(default)]
@@ -609,6 +613,7 @@ impl Default for Survival {
             cast_dry_wall: false,
             stairs_feet_dig: false,
             escape_closes_window: false,
+            spare_log_reserve: 0,
             hunt_water_cuts: 0,
             boxed_tunnels: 0,
             craft_closes_window: false,
@@ -726,6 +731,8 @@ pub struct SurvivalRules {
     pub cast_dry_wall: bool,
     pub stairs_feet_dig: bool,
     pub escape_closes_window: bool,
+    /// Logs kept from the spares until the race is readied (lean-gate wall 8). 0: none.
+    pub spare_log_reserve: i32,
     pub hunt_water_cuts: u32,
     pub boxed_tunnels: u32,
     pub craft_closes_window: bool,
@@ -1054,6 +1061,7 @@ impl Table {
                 cast_dry_wall: g.survival.cast_dry_wall,
                 stairs_feet_dig: g.survival.stairs_feet_dig,
                 escape_closes_window: g.survival.escape_closes_window,
+                spare_log_reserve: g.survival.spare_log_reserve,
                 hunt_water_cuts: g.survival.hunt_water_cuts,
                 boxed_tunnels: g.survival.boxed_tunnels,
                 craft_closes_window: g.survival.craft_closes_window,
@@ -1182,6 +1190,29 @@ struct Planner<'a> {
     /// Digs held are under the travel reserve: a spare's gather is worth it from anywhere, while
     /// the bot can still dig to the trees (clojurecraft's `tunnel-budget?`; blaze wall 7).
     low_on_digs: bool,
+    /// Logs no spare crafts away (`spare_keeps_logs`). 0: none kept.
+    log_reserve: i32,
+}
+
+/// The kept log reserve (docs/problems/lean-gate.md wall 8): is `row` a craft from logs that a
+/// spare may not run, the logs held being at or under `reserve`? A need still takes them. The
+/// 24-stick spare turned every log of the first stocking into sticks (race 51138046838: 64 kit
+/// holders held a median 0 logs and 21 sticks at the kit), so the cast's log check sent 60 of
+/// them back up for wood.
+pub fn spare_keeps_logs(row: &Row, counts: &Counts, reserve: i32) -> bool {
+    if reserve <= 0 || !matches!(row.act, Some(Act::Craft(_))) {
+        return false;
+    }
+    let logs = data::generated::tags::item_tag("logs").unwrap_or(&[]);
+    let from_logs = row
+        .needs
+        .iter()
+        .any(|(k, _)| !k.items.is_empty() && k.items.iter().all(|i| logs.contains(i)));
+    let held: i32 = logs
+        .iter()
+        .map(|k| counts.get(k).copied().unwrap_or(0))
+        .sum();
+    from_logs && held <= reserve
 }
 
 /// What fuel burns, in the order the smelt burns it: the `coals` tag then the `planks` tag,
@@ -1296,7 +1327,7 @@ impl<'a> Planner<'a> {
                         true
                     }
                 };
-                if worth {
+                if worth && !spare_keeps_logs(r, counts, self.log_reserve) {
                     return Some(Ok(r));
                 }
             }
@@ -1515,6 +1546,8 @@ pub struct Wear {
     pub worn: Counts,
     /// The digs held are under `travel_reserve_digs`.
     pub low_on_digs: bool,
+    /// Logs no spare crafts away (`spare_keeps_logs`). 0: none kept.
+    pub log_reserve: i32,
 }
 
 /// `counts` less the worn tools: what a spare is counted from.
@@ -1566,6 +1599,7 @@ pub fn make_traced<'a>(
         gather_now,
         worn: wear.worn.clone(),
         low_on_digs: wear.low_on_digs,
+        log_reserve: wear.log_reserve,
     };
     let mut short = Vec::new();
     let mut c = counts.clone();

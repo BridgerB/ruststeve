@@ -190,3 +190,32 @@ The same snapshot and inputs as wall 5 (lean `iron_kit` of race 48720736143 lane
 Firings: "cast first: no wood trip from below" in 6 of 7 cast-first bots (1 to 4 notes each, once a retry), "cast first: no climb out for wood" in 2 (l02, l04; 1 to 3 holds each). l03 died to a creeper at 18,580, before cast first. Of the 7 that lit, 2 did not enter: l04 lit at 48,160 and turned to the nether kit's wood 220 ticks later (the lit-portal case: the descent rule ends once a portal is lit; fx-gear's castwood item), l06 lit at 76,400 and was at the cap in its stash before the Nether. The median is later than the before's because three more bots enter, two of them late (l01 74,260 after a 28,000-tick log step, below).
 
 Left for the next wall: every "stairs up toward the log" before a lit portal in this arm (l01 26, l02 11, l04 20 starts) is cast first's own "logs before the descent": the kit was made whole under ground (y 0, 15, 14) with 0 logs, and the stock row climbed for its 4 (rs-l05-b10 of the sprint did the same). The run (race 49154108809) ended "cancelled" only by its insight job; every lane and the release published.
+
+## Wall 7 (not proven, not merged): no log trip while the wood held covers the digs
+
+Branch issue-cast-wood (62736ac9), not in main: cast first's log check skipped when the sticks and logs held cover `cast_wood_digs` (1,310). From spawn, six worlds, 84 bots an arm, the gate on in both: main 8993fc3a (race 51146229552) 16 in the Nether, 51 kit holders, kit to Nether median 40,500; the branch (race 51165712131) 12 in the Nether, 49 kit holders, median 19,360. The new note in 15 bots: 4 entered, 5 climbed out for wood later, one ran dry. Climbs out for wood 12 bots against 4. Skipping the trip leaves the bot with less wood than main's bot has after it; the wood has to be in the pack, not waived.
+
+## Wall 8: the first stocking's logs are all sticks by the time the kit is whole
+
+Counted on race 51138046838 (main with the portal gate off, from spawn, six worlds, 84 bots, cap 288,000; tools `wood-sinks.ts`, `portal-pair.ts` on its ledgers): 64 kit holders, 46 in the Nether, kit to Nether median 37,500 ticks. 60 of the 64 noted "cast first: logs before the descent"; 38 cut stairs up toward a log (351 starts). At "stocked" the bots held a median 12 logs; between it and the kit they spent a median 12 (688 in all) and gathered 33 in all; at the kit the medians are 0 logs, 0 planks, 21 sticks. Crafts between the stocking and the kit (bots, median a bot, sum): stick 63, 15, 914; planks 63, 10, 602; stone pickaxe 63, 4, 306; ladder 60, 2, 172; crafting table 38, 1, 60.
+
+Cause: the goal rows keep `spares = [["item:stick", 24]]` (config/goals.toml), and a spare whose producer is a craft is always worth it (`make::Planner::keep`), so each log is turned to planks and then to sticks as soon as fewer than 24 sticks are held (ledger: "want Stick 23 for goal gear-lean"). The cast's check counts logs (`READY_LOGS`, 4), finds none, and the bot, by then under rock (median feet y 21 over three sprints), climbs out for four logs it gathered and crafted away an hour earlier.
+
+Done in world terms: a bot whose kit is whole holds its four logs where it stands and goes down for lava without a trip up.
+
+Fix (a kept reserve; `[survival] spare_log_reserve = 4`, 0 is off): until the race is readied no spare runs a craft from logs while the logs held are at or under the reserve (`make::spare_keeps_logs`, a pure rule in `Planner::keep`; a need, a pickaxe's handle with no stick held, still takes them), and the first stocking gathers the reserve on top of `stock_logs` (16 in all; the `stock` row's bound is 16), so the wood for sticks is what it was. Note, once a bot, the first time the reserve changes the planner's choice: "log reserve: logs kept from the spares". Test: crates/plan/tests/wear.rs `a_spare_does_not_craft_the_reserves_logs_away`.
+
+### Judged (one from-spawn pair): kept
+
+From spawn, six worlds (badlands, cold, jungle, fresh-773443030044130896, fresh-102617652405553598, fresh-901558442519010849), 14 bots a world, until the Nether, cap 100,000. Main b2b0f1eb (race 51187710987, the gate off) against this branch 32a71d53 (race 51204588125).
+
+| arm | kit holders | Nether | kit tick, median | kit to Nether: quartile, median, third quartile | "logs before the descent" (bots) | stairs up toward a log after the kit (bots / starts) | climb out for wood (bots) |
+|---|---|---|---|---|---|---|---|
+| main, race 51187710987 | 67 | 39 of 84 | 30,300 | 22,280; 33,600; 42,720 | 63 | 40 / 303 | 7 |
+| reserve, race 51204588125 | 65 | **48 of 84** | 26,900 | 16,840; 22,720; 34,880 | 12 | 10 / 67 | 2 |
+
+Nether by world: main 2, 8, 6, 8, 7, 8; reserve 2, 7, 11, 11, 7, 10. The bar was 6 more of 84 in the Nether and the kit to Nether median down: 9 more, and 10,880 ticks down.
+
+Firings: "log reserve: logs kept from the spares" in 14 bots (the note is written only when the reserve changes the planner's choice on a 20th tick; a bot whose sticks were whole with four logs left writes none). The 12 bots that still noted "logs before the descent" spent the reserve on a need (a table or a pickaxe's handle with no stick held); 8 of them entered. One bot's lava hunt ran dry.
+
+Left for the next wall: the lava search's level tunnels at y -54, 58 bots and 2,729 tunnels in this arm (median 32 a bot), main's arm 51 bots and 2,222.
