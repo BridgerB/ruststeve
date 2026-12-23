@@ -24,6 +24,10 @@ A stair never opens a cell that lets a falling block down onto the body.
 
 The fix: `stairs::falling_over` (pure) looks over the top of every column opened. Unit tests: `crates/plan/tests/stairs_fall_over.rs`. Its ledger words are the refusal's, unchanged: "falling block over (x, y, z)" in a stairs task's refusals.
 
+## One read by its blocks
+
+Main arm 51278289723, rs-l00-b00 (badlands), tick 48,800, "stairs up toward the log" (probe 51358309115, `why` with the blocks round the head): the bot stands at (-173, 68, -45) at the top of its own stair, which rises south through sandstone from (-173, 67, -49). Sand lies over the sandstone from y 70 up on every side. Over the head there is a shaft of air, (-173, 69..73, -45), one column wide, with sand round it at y 71 to 73: the head room at (-173, 70, -45) was cut under a column of sand, and the column came down through it onto the bot, a block at a time, each dug out by the wall escape. Health 3.6 at that tick; dead of the next at 48,820.
+
 ## Not known yet
 
 - How much of the table this is. The blocks picked up in the 200 ticks before a wall escape are cobblestone in 51 and 72 of the escapes, sandstone, gravel or sand in 62 and 31: a falling block that buries the head is not picked up, so the items do not say. Probe request 2483 prints the blocks round rs-l00-b00 at tick 48,800.
