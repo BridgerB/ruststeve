@@ -2208,3 +2208,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 7:37 PM: director 7:35 PM read: #551 and #552 merged (main 4992f842). cast_dry_wall deleted on issue-dry-wall-drop 521da1b6, probe #2423 requested. Sounding probe #2421 still running.
 
 - 7:43 PM: sounding probe 51228700084 green (clippy, plan tests, brain-check) on issue-hunt-steer 4dc8d92c; its from-spawn arm requested (#2424) on the baseline's six worlds.
+
+- 8:16 PM: sounding arm 51230949685 interim (tick about 25,000): the cut fires ('start #227 dig: lava hunt: sounding at (-112, -55, -199)', 'dug' after 40 ticks, then the next tunnel); 2 bots at the tunnels so far with 18 and 15 cuts, no lava found by one yet.
