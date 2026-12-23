@@ -408,6 +408,11 @@ pub struct Cast {
     /// refilled (issue 83, docs/problems/lava-portal.md wall 6), and the op last waited on.
     #[serde(default)]
     pub answer_waits: u32,
+    /// Spreads of the cast's own unquenched lava let be (`breach`), and whether one shows now.
+    #[serde(default)]
+    own_spreads: u32,
+    #[serde(default)]
+    own_spread_now: bool,
     #[serde(default)]
     awaited: Option<usize>,
     /// A note for the planner's ledger, taken once (`take_note`).
@@ -525,6 +530,20 @@ pub fn footprint(plan: &[Op]) -> Vec<Cell> {
     out
 }
 
+/// Whether lava seen in a cast's footprint is a breach (`CastFailure::Exposed`). `lava`: each
+/// footprint or own cell seen holding lava, and whether it is a source; `own`: the cast's own
+/// cells (`cast_cells`). Lava in an own cell is never one. Lava outside them is, except lava
+/// that FLOWS while an own cell holds a source: that is the cast's own pour not yet quenched,
+/// spreading a block every 30 ticks (the 26.1.2 jar's LavaFluid tick delay in the overworld),
+/// and the water pour in hand is what clears it. A cast that ran out of water, fetched some and
+/// resumed read its own pour as a breach and failed at once (docs/problems/lean-gate.md wall
+/// 12: 11 of 52 failed casts). A source outside the own cells is a breach as before.
+pub fn breach(lava: &[(Cell, bool)], own: &[Cell]) -> bool {
+    let pouring = lava.iter().any(|(c, source)| *source && own.contains(c));
+    lava.iter()
+        .any(|(c, source)| !own.contains(c) && (*source || !pouring))
+}
+
 /// The holes and the cells over them: fluid there is the cast's own.
 fn cast_cells(plan: &[Op]) -> Vec<Cell> {
     plan.iter()
@@ -568,6 +587,8 @@ impl Cast {
             lava_first: LavaFirst::Off,
             last_fill: None,
             answer_waits: 0,
+            own_spreads: 0,
+            own_spread_now: false,
             awaited: None,
             note: None,
             later_note: None,
@@ -788,9 +809,10 @@ impl Cast {
         let [fe, fb, ee, eb] = self.scoop_uses;
         // The lava-first state rides on every ending note (the lit one carries only the uses).
         format!(
-            "uses filled {fe} exact-clear {fb} exact-blocked, empty {ee} exact-clear {eb} exact-blocked; {}; station sight digs {}",
+            "uses filled {fe} exact-clear {fb} exact-blocked, empty {ee} exact-clear {eb} exact-blocked; {}; station sight digs {}; own lava spreads {}",
             self.lava_first.text(),
-            self.level_digs
+            self.level_digs,
+            self.own_spreads
         )
     }
 
@@ -827,13 +849,25 @@ impl Cast {
         self.op.and_then(|i| self.plan.get(i))
     }
 
-    /// Lava seen in the room or the frame's walls that is not the cast's own.
-    fn exposed(&self, w: &World) -> bool {
+    /// Lava seen in the room or the frame's walls that is not the cast's own (`breach`). The
+    /// looks at which lava flowing from the cast's own unquenched pour was let be are counted
+    /// once a spread (`own_spreads`, the fix's firings).
+    fn exposed(&mut self, w: &World) -> bool {
         let own = cast_cells(&self.plan);
-        footprint(&self.plan)
+        let source = BlockKind::Lava.info().map(|i| i.default_state);
+        let lava: Vec<(Cell, bool)> = footprint(&self.plan)
             .into_iter()
-            .filter(|c| !own.contains(c))
-            .any(|c| seen(w, c) == Some(BlockKind::Lava))
+            .chain(own.iter().copied())
+            .filter(|c| seen(w, *c) == Some(BlockKind::Lava))
+            .map(|c| (c, w.state_at(BlockPos::new(c.0, c.1, c.2)) == source))
+            .collect();
+        let breached = breach(&lava, &own);
+        let spread = !breached && lava.iter().any(|(c, _)| !own.contains(c));
+        if spread && !self.own_spread_now {
+            self.own_spreads += 1;
+        }
+        self.own_spread_now = spread;
+        breached
     }
 
     pub fn step(&mut self, w: &World, tick: u64) -> (Controls, Option<Act>, CastStatus) {
