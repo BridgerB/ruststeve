@@ -11,7 +11,7 @@ The goal: a bot that wins from spawn on a world it has never seen.
 - The kit measurement stands (32 food + iron armour: nether > fortress 5 to 10 of 12, spawner > rods 0 to 6 of 12), and from snapshots the gate is ahead at every stage. From spawn it is unproven.
 
 ## The rules
-1. **Decisions are made from spawn.** A switch goes ON in main only on a from-spawn pair, 84 bots an arm on the same six worlds: the opening (`until=stone_pickaxe`, cap 30,000) and the leg it touches (`until=<stage>`). Snapshot pairs find causes; they do not decide.
+1. **Decisions are made from spawn**, and one arm of 84 swings by ten bots on the same code and worlds (Dec 23: 48 and 38). So: the change's own ledger counts first (did it fire, did what it is for happen); then the rate per holder of the stage before; two arms a side (168) before a switch goes ON; a gap under 10 of 84 between single arms is "cannot tell". Snapshot pairs find causes; they do not decide.
 2. One item at a time, at the step that loses the most from-spawn bots. Now: **the portal step (kit to Nether)**.
 3. Count before building: where the ticks and the bots go, from ledgers and the export, then the biggest slice first.
 4. A proven change ON in main the same day; a flat one deleted.
