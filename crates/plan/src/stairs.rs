@@ -439,13 +439,23 @@ pub fn refusal(w: &World, cells: &[Cell], floor: Cell) -> Option<String> {
     }
     // Nothing that falls over what is opened: gravel or sand over a dug cell drops into it and
     // buries the head (five bots suffocated tunnelling: docs/problems/iron-kit.md wall 10).
-    if let Some(top) = cells.iter().max_by_key(|c| c.1) {
-        let over = (top.0, top.1 + 1, top.2);
-        if falls(kind(w, over)) {
-            return Some(format!("falling block over {top:?}"));
-        }
+    if let Some(top) = falling_over(w, cells) {
+        return Some(format!("falling block over {top:?}"));
     }
     None
+}
+
+/// The first of `cells` with a falling block right over it and no other of `cells` between: the
+/// top of each column opened. A stair up opens two columns (the room over the head to jump, and
+/// the step ahead); only the last top was looked over, so sand or gravel over the head's own
+/// column came down on the bot as it cut (docs/problems/stairs-suffocation.md: "hit in_wall" on
+/// 19 to 30 bots of 84 an arm, 3 to 6 deaths, the wall escape cutting a stair up in most).
+pub fn falling_over(w: &World, cells: &[Cell]) -> Option<Cell> {
+    cells
+        .iter()
+        .filter(|c| !cells.contains(&(c.0, c.1 + 1, c.2)))
+        .find(|c| falls(kind(w, (c.0, c.1 + 1, c.2))))
+        .copied()
 }
 
 /// `refusal` but for a falling block over the cells: for a cell dug that the body never goes into
