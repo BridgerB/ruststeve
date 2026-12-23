@@ -104,10 +104,9 @@ pub const GROUP_RETRY_TICKS: u64 = 200;
 /// leave, not to wall or fight in (under-fire wall 9).
 pub fn group(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64, usize)> {
     let body = w.body?;
-    if !w
-        .dimension
+    if w.dimension
         .as_ref()
-        .is_some_and(|d| d.name == "minecraft:overworld")
+        .is_none_or(|d| d.name != "minecraft:overworld")
     {
         return None;
     }
