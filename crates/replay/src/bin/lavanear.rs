@@ -123,19 +123,35 @@ fn one(
                     .take(300)
                     .find(|c| plan::cast::seen(w, **c).is_some());
                 let within = cells.iter().filter(|c| dist(b.pos, **c) <= 8.0).count();
+                // What a probing cut would meet: the highest lava in the feet's own column, and
+                // the nearest lava on the plane at the floor's level or over it (an open lake
+                // beside the line).
+                let fc = BlockPos::containing(b.pos[0], b.pos[1], b.pos[2]);
+                let under = cells
+                    .iter()
+                    .filter(|c| c.0 == fc.x && c.2 == fc.z && c.1 < fc.y)
+                    .map(|c| c.1)
+                    .max();
+                let beside = cells
+                    .iter()
+                    .filter(|c| c.1 >= fc.y - 1 && c.1 <= fc.y + 1)
+                    .map(|c| (c.0 - fc.x).abs().max((c.2 - fc.z).abs()))
+                    .min();
                 let show = |c: Option<&Cell>| {
                     c.map_or("none".to_owned(), |c| {
                         format!("{},{},{} d {:.1}", c.0, c.1, c.2, dist(b.pos, *c))
                     })
                 };
                 println!(
-                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {}",
+                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {}",
                     b.pos[0],
                     b.pos[1],
                     b.pos[2],
                     show(nearest),
                     show(seen),
-                    cells.len()
+                    cells.len(),
+                    under.map_or("none".to_owned(), |y| y.to_string()),
+                    beside.map_or("none".to_owned(), |d| d.to_string())
                 );
             }
             Record::Checkpoint {
