@@ -136,8 +136,10 @@ fn one(
                 let known_near = known.iter().map(|c| dist(b.pos, *c)).min_by(f64::total_cmp);
                 let seen_source = cells.iter().take(300).find(|c| {
                     plan::cast::seen(w, **c).is_some()
-                        && w.state_at(BlockPos::new(c.0, c.1, c.2))
-                            .is_some_and(memory::fluid_source)
+                        && w.state_at(BlockPos::new(c.0, c.1, c.2)).is_some_and(|s| {
+                            // Level 0, the fluid's default state, is a source.
+                            BlockKind::Lava.info().map(|i| i.default_state) == Some(s)
+                        })
                 });
                 // What a probing cut would meet: the highest lava in the feet's own column, and
                 // the nearest lava on the plane at the floor's level or over it (an open lake
