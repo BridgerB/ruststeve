@@ -3301,7 +3301,8 @@ impl Plan {
                 let first = k.take_note();
                 let site = k.site;
                 let ops = k.done_ops;
-                let uses = k.uses_text();
+                // The step ups ride with the uses: on a lit cast's note and a failed one's alike.
+                let uses = format!("{}; step ups {}", k.uses_text(), k.step_ups());
                 // The buckets held when the cast ended: a cast that lost its water says so here.
                 let held = |i| craft::count(w, i);
                 let at = format!(

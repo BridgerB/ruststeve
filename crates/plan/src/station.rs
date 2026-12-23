@@ -398,6 +398,27 @@ pub fn stance_block(w: &World, feet: Cell, stand: Cell, kept: &[Cell]) -> Way {
         .map_or(Way::Open, Way::Dig)
 }
 
+/// Blocks a stand may lie over the feet for a step up to be cut to it: one, the height a jump
+/// climbs (`step_up_block`).
+pub const STEP_UP: i32 = 1;
+
+/// The first block to dig for a step up from `feet` to a `stand` one block higher: the first
+/// solid cell of the straight way at the STAND's height, from the feet's own column on (the cell
+/// over the head there is the jump's headroom), body then head (`stance_block`). `None` when the
+/// stand is not `STEP_UP` over the feet, the way is open, or it is barred. The cast's approach
+/// dug only at the feet's height (`Cast::way_block`), so a bot back from a lava refill, in the
+/// scoop's cut one under the room's floor, had no way to its pour's stand
+/// (docs/problems/lean-gate.md wall 11).
+pub fn step_up_block(w: &World, feet: Cell, stand: Cell, kept: &[Cell]) -> Option<Cell> {
+    if stand.1 - feet.1 != STEP_UP {
+        return None;
+    }
+    match stance_block(w, feet, stand, kept) {
+        Way::Dig(c) => Some(c),
+        Way::Open | Way::Barred => None,
+    }
+}
+
 /// Whether a sight dig may take `c`: solid, not obsidian, not kept, and no lava seen beside it at
 /// its height or over it: lava never flows up, so a lid over lava opens safely, while lava level
 /// with the block or higher would run in (clojurecraft's `safe-source?`; wall 24).
