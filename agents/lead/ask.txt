@@ -150,3 +150,6 @@ What is left is the direction of a blind line. The one sign of open air a bot ge
 ## Dec 22 6:57 PM: the log reserve is proven on the from-spawn pair
 LOG RESERVE PROVEN (6:57 PM): branch arm 51204588125 (32a71d53) against main arm 51187710987 (b2b0f1eb), from spawn, six worlds, 84 bots an arm: Nether 48 against 39 (+9; bar 6), kit holders 65 against 67, kit tick median 26,900 against 30,300, kit-to-Nether Q1/median/Q3 16,840/22,720/34,880 against 22,280/33,600/42,720, 'logs before the descent' 12 bots against 63, log stairs after the kit 10 bots/67 starts against 40/303, climb out for wood 2 against 7, reserve note in 14 bots, Nether by world 2,7,11,11,7,10 against 2,8,6,8,7,8.
 Head 988dded8 (the raced 32a71d53 plus the judged text in docs and the brain note); CI request #2417 running; I open the PR when it is green. The opening check (until=stone_pickaxe) is yours.
+
+## Dec 22 7:02 PM: the mob steer is not supported; the ruling asked at 6:38 PM is withdrawn
+Probe 51221263705 on six baseline recordings: in the five bots whose tunnels found lava, no mob at y -40 or under ever stood within 16 blocks of that lava (nearest 16 to 71), and at the first tunnel the nearest deep mob was none (3 bots) or 68 to 77 blocks off. Next I count the lava that lay near the line unseen (recorded columns, for counting only) before choosing what to build.
