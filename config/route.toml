@@ -55,4 +55,4 @@ travel_target_by_dimension = false
 # 109,000 idle ticks). The rows, their code and their tests stay. It comes back when a
 # from-spawn pair of 84 bots an arm shows it level on Nether entries: both pairs that switched
 # it on began at stone_pickaxe snapshots.
-portal_gate = false
+portal_gate = true
