@@ -351,3 +351,27 @@ fn the_seen_numbers_are_config_seen_toml() {
         .unwrap_or_default();
     assert_eq!(see_through, sight::SEE_THROUGH.to_vec());
 }
+
+/// The world's waiting list of sources holds only those memory would keep once seen
+/// (`memory::source_exposed`, docs/problems/lean-gate.md wall 10): water shut in rock with only
+/// water beside it and lava with only lava beside it never wait; a lava source with air beside
+/// it in a sealed pocket does, for a later look.
+#[test]
+fn a_source_memory_could_not_keep_does_not_wait_for_a_look() {
+    let mut w = world();
+    for x in 10..=12 {
+        set(&mut w, (x, 30, 0), BlockKind::Water);
+        set(&mut w, (x, 34, 0), BlockKind::Lava);
+    }
+    let waiting = |w: &World| -> Vec<(i32, i32, i32)> {
+        w.sight_pending_sources
+            .values()
+            .flatten()
+            .copied()
+            .collect()
+    };
+    assert!(waiting(&w).is_empty(), "{:?}", waiting(&w));
+    set(&mut w, (10, 40, 0), BlockKind::Lava);
+    set(&mut w, (11, 40, 0), BlockKind::Air);
+    assert_eq!(waiting(&w), vec![(10, 40, 0)]);
+}

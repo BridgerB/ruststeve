@@ -2247,7 +2247,11 @@ impl World {
         let neighbours =
             memory::neighbours(cell).map(|(x, y, z)| self.state_at(BlockPos::new(x, y, z)));
         // >>> seen (gen)
-        let face = neighbours.iter().any(|n| memory::sight::open(*n));
+        // Only a source memory would keep is judged and waits (`memory::source_exposed`). Water
+        // and lava are open cells, so before this every cell inside a river's or a lava lake's
+        // body waited for ever, and a look's share of the list (`Pending::per_look`) went to
+        // them instead of the surface lava in sight (docs/problems/lean-gate.md, wall 10).
+        let face = memory::source_exposed(state, neighbours);
         let by = if face {
             known.or_else(|| self.seen_by(cell, true))
         } else {

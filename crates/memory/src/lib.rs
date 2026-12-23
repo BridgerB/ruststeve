@@ -209,6 +209,18 @@ fn air(state: Option<u32>) -> bool {
         .is_some_and(|k| matches!(k, BlockKind::Air | BlockKind::CaveAir | BlockKind::VoidAir))
 }
 
+/// Whether the source `state` is one memory keeps once a source of sight saw it: water with air
+/// straight over it, lava with an air neighbour (`neighbours` in `neighbours`'s order). The
+/// world's waiting list asks the same question (`World::observe_source_with`): a source that
+/// could never be kept does not wait for a look.
+pub fn source_exposed(state: u32, neighbours: [Option<u32>; 6]) -> bool {
+    match source_of(state) {
+        Some(Fluid::Water) => air(neighbours[1]),
+        Some(Fluid::Lava) => neighbours.iter().any(|n| air(*n)),
+        None => false,
+    }
+}
+
 /// A fluid source seen exposed (issue 14b): water with air straight over it (a surface a bucket
 /// reaches; cave water under a ceiling is the aquifer trap), lava with an air neighbour. Only
 /// `SeenSource::check` makes one.
@@ -232,11 +244,7 @@ impl SeenSource {
     ) -> Option<Self> {
         let by = by?;
         let fluid = source_of(state)?;
-        let exposed = match fluid {
-            Fluid::Water => air(neighbours[1]),
-            Fluid::Lava => neighbours.iter().any(|n| air(*n)),
-        };
-        exposed.then(|| Self {
+        source_exposed(state, neighbours).then(|| Self {
             dimension: dimension.to_owned(),
             pos,
             fluid,
