@@ -78,11 +78,11 @@
 		return `Its run ended at ${clock(clip.run_end)} with ${lastFrame.h} health.`;
 	});
 	const nearest = $derived.by(() => {
-		let best: { kind: string; d: number } | null = null;
+		let best: { kind: string; d: number; x: number; y: number; z: number } | null = null;
 		for (const e of entities) {
 			if (sortOf(e[1]) !== 'hostile') continue;
 			const d = Math.hypot(e[2] - pos[0], e[3] - pos[1], e[4] - pos[2]);
-			if (!best || d < best.d) best = { kind: e[1], d };
+			if (!best || d < best.d) best = { kind: e[1], d, x: e[2], y: e[3], z: e[4] };
 		}
 		return best;
 	});
@@ -282,7 +282,14 @@
 				ctx.fillStyle = '#fff';
 				ctx.fillRect(ax - 2, ay - 14, 4, 4);
 			} else if (sort === 'thing') figure(ex, ey, ez, 0.3, COLOR.thing, '');
-			else figure(ex, ey, ez, sort === 'hostile' ? 1.7 : 1.0, COLOR[sort], kind.replaceAll('_', ' '));
+			else {
+				const dy = Math.round(ey - by);
+				const name = kind === 'player' ? 'another bot' : kind.replaceAll('_', ' ');
+				// Under the bot's floor or over its head: behind rock in this view, so drawn faint.
+				ctx.globalAlpha = Math.abs(dy) > 2 && !roof ? 0.55 : 1;
+				figure(ex, ey, ez, sort === 'hostile' ? 1.7 : 1.0, COLOR[sort], `${name}${Math.abs(dy) > 1 ? ` ${dy > 0 ? dy + ' up' : -dy + ' down'}` : ''}`);
+				ctx.globalAlpha = 1;
+			}
 		}
 		figure(bx, by, bz, 1.8, frame.fire ? '#ff8a3d' : '#2de0ff', 'bot');
 	});
@@ -365,7 +372,7 @@
 				ctx.font = '10px system-ui, sans-serif';
 				ctx.textAlign = 'left';
 				ctx.fillStyle = '#fff';
-				ctx.fillText(`${kind.replaceAll('_', ' ')}${dy ? ` ${dy > 0 ? '+' : ''}${dy}` : ''}`, px + 7, py + 3);
+				ctx.fillText(`${kind.replaceAll('_', ' ')}${dy ? ` ${dy > 0 ? dy + ' up' : -dy + ' down'}` : ''}`, px + 7, py + 3);
 			}
 		}
 		// The bot, and the way it looks: yaw 0 is south (+z), 90 west (−x).
@@ -385,6 +392,66 @@
 		ctx.arc(px, py, 6, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.stroke();
+	});
+
+	// A slice straight down through the bot, along the line to the nearest hostile mob (west to
+	// east when there is none): who is above whom, and whether rock is between them.
+	let cutc: HTMLCanvasElement | undefined = $state();
+	const SC = 16;
+	$effect(() => {
+		if (!cutc || !clip || !frame) return;
+		const cells = cellsBy[index];
+		const c = centreBy[index];
+		if (!cells) return;
+		const W = side * SC, H = layers * SC;
+		const ctx = prepare(cutc, W, H);
+		const r = clip.radius;
+		const names = clip.palette;
+		const [bx, by, bz] = pos;
+		let ux = 1, uz = 0;
+		if (nearest) {
+			const l = Math.hypot(nearest.x - bx, nearest.z - bz);
+			if (l > 0.5) {
+				ux = (nearest.x - bx) / l;
+				uz = (nearest.z - bz) / l;
+			}
+		}
+		ctx.fillStyle = '#0c0d10';
+		ctx.fillRect(0, 0, W, H);
+		const base = c[1] - clip.below;
+		for (let k = -r; k <= r; k++) {
+			const x = Math.floor(bx + ux * k), z = Math.floor(bz + uz * k);
+			for (let iy = 0; iy < layers; iy++) {
+				const i = cellAt(cells, c, x, base + iy, z);
+				if (i === 0) continue;
+				const px = (k + r) * SC, py = (layers - 1 - iy) * SC;
+				ctx.fillStyle = i === 1 ? '#000' : colorOf(names[i]);
+				ctx.globalAlpha = i === 1 ? 0.4 : isFluid(names[i]) ? 0.7 : 1;
+				ctx.fillRect(px, py, SC - 1, SC - 1);
+				ctx.globalAlpha = 1;
+			}
+		}
+		const sxp = (x: number, z: number) => ((x - bx) * ux + (z - bz) * uz + r + 0.5) * SC;
+		const syp = (y: number) => (layers - (y - base)) * SC;
+		for (const [, kind, ex, ey, ez] of entities) {
+			const sort = sortOf(kind);
+			// Only what stands near the slice: within a block and a half of its plane.
+			const off = Math.abs((ex - bx) * -uz + (ez - bz) * ux);
+			if (off > 1.5 || sort === 'thing') continue;
+			const px = sxp(ex, ez), py = syp(ey);
+			ctx.fillStyle = COLOR[sort];
+			ctx.strokeStyle = '#000';
+			if (sort === 'shot') ctx.fillRect(px - 2, py - 2, 5, 5);
+			else {
+				const h = (sort === 'hostile' ? 1.8 : 1) * SC;
+				ctx.fillRect(px - 4, py - h, 8, h);
+				ctx.strokeRect(px - 4, py - h, 8, h);
+			}
+		}
+		ctx.fillStyle = frame.fire ? '#ff8a3d' : '#2de0ff';
+		ctx.strokeStyle = '#000';
+		ctx.fillRect(sxp(bx, bz) - 4, syp(by) - 1.8 * SC, 8, 1.8 * SC);
+		ctx.strokeRect(sxp(bx, bz) - 4, syp(by) - 1.8 * SC, 8, 1.8 * SC);
 	});
 
 	// ---- The five minutes as one strip: health over time, each hit marked ---------------------
@@ -435,6 +502,10 @@
 				<div>
 					<div class="label">From above, at the bot's height (north is up)</div>
 					<canvas class="map" bind:this={map} style="width:{side * MC}px;height:{side * MC}px"></canvas>
+				</div>
+				<div>
+					<div class="label">Cut straight down through the bot{nearest ? `, toward the nearest ${nearest.kind.replaceAll('_', ' ')} (to the right)` : ' (west to east)'}</div>
+					<canvas class="map" bind:this={cutc} style="width:{side * SC}px;height:{layers * SC}px"></canvas>
 				</div>
 				<div class="wearing">
 					<div class="label">In its hands and on its body</div>

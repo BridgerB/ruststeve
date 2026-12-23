@@ -33,8 +33,9 @@ use world::{BlockPos, World};
 
 /// Server ticks between two rows of the whole run's track: a second.
 const TRACK_EVERY: u64 = 20;
-/// Layers under and over the feet cell in a frame's cube.
-const BELOW: i32 = 6;
+/// Layers under and over the feet cell in a frame's cube: ten under, since a skeleton shoots up
+/// from a cave floor nine below a ledge (race 51326929363 rs-l03-b10).
+const BELOW: i32 = 10;
 const ABOVE: i32 = 8;
 /// Entities further than this from the bot are left out of a frame: a skeleton shoots from 15,
 /// a blaze from 48; 24 shows who is shooting in all but the blaze's longest shots.
