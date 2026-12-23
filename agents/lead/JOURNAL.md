@@ -2216,3 +2216,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 8:36 PM: PR #553 opened (dry-wall switch deleted, issue-dry-wall-drop 521da1b6, CI 51236974925 green); READY.
 
 - 8:41 PM: sounding arm 51230949685 interim (about 55 minutes in; tool /workspace/tools/sounding-read.ts <lanes root> [rows]): 40 bots have cut, 899 cuts, 897 ended 'dug'; the task after a cut was the next tunnel 870 times, a cast at lava 2 times and a dig toward a cast's landing once; the rest table places and crafts. So about 3 finds in 899 cuts so far: thin. The verdict is the arm's end (tunnels a bot against the baseline's median 29, Nether against 39, kit to Nether against 33,600).
+
+- 8:57 PM: #553 merged. Probe #2432 requested: lavanear (48deba71) over all 28 recordings of the baseline's lanes 2 and 3, every 120 ticks, with the lava under the feet's column and the nearest lake beside the line, to size a deeper cut or a side probe before building either.
