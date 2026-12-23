@@ -249,3 +249,16 @@ Its own counts first, against the three arms counted before the fix (84 bots eac
 - "falling block over" refusals: 2,406 notes in 29 bots (the new path fires; it is noisy, about 83 a bot that has any)
 Nothing moved the wrong way that I can see: kit 62 (the seven arms before: 56 to 69), kit tick median 26,940 (before 26,880 to 30,380), Nether 47 of 84. Deaths in the arm: skeleton arrow 4, parched arrow 1, zombie 3, creeper 2, fall 1, drowning 1. The fire wall's arm 1, cut from main before the fix, had 3 in-wall deaths in the same hours.
 One arm a side on the fixed side; by the bar a second arm is owed before the rate is called, but 12 hits against 154 to 305 is not within noise. The 6 bots still hit are the other in-wall causes (level steps), unread.
+
+## Dec 23, 10:57 AM: the three that walled and died (director 11:00 AM): the first block is not late (one hit, 0 to 20 ticks); two were a group of five skeletons seen 60 to 140 ticks before the first arrow, one was a skeleton standing 2 blocks off for 500 ticks
+
+From the ledgers of race 51370327079 (a ledger tick is 20):
+- rs-l01-b00: skeletons seen facing from 30,980 (31 off), 31,080 (19), 31,100 (16, two of them). First arrow hit 31,120 (health 11 to 7; it was at 11 from a creeper retreat 700 ticks before). First block 31,140, one hit and 20 ticks after. Second hit 31,160 (to 3) with three blocks down; dead 31,200. Hit to death: 80 ticks, 3 arrows, 4 shooters with a line.
+- rs-l01-b08: the same five skeletons (17045, 17137, 17138, 17178, 17179), 14 blocks from b00, facing it from 31,000 at 17 to 20 off. First block 31,060, the tick of the first two hits (13 to 9 to 5 in one tick). Dead 31,140. Hit to death: 80 ticks.
+- rs-l00-b13: first hit 18,200 (16 to 12), first block 18,220, one hit and 20 ticks after. It then lived 500 ticks. Skeleton 8184 walked from 16 off to 2 to 5 off by 18,320 and stayed there to the end; seven defends each began "to cover" (health 12, then 9, under the 13 that closes in), 16 blocks, the line closed ten times and reopened; hits at 18,340, 18,620 and the last. It never swung at a skeleton 2 blocks away.
+The place: no ledger line names a spawner in any of the three (the ledger has no note for one seen, so I cannot say there was none). Five skeletons with consecutive-range ids at y 15 by day, on two bots at once, is a spawner's room or a dark cave junction; either way a place to leave.
+
+So the trigger is not late in hits. What these three ask for is different from "earlier wall":
+1. Several shooters with a line (two or more within 24) before any arrow: leave at once, away from them, not a wall and not waiting for the first hit. b00 had 140 ticks and b08 60 ticks of that warning. This is the "first skeleton with a line" trigger you name, but for the leave, and only for a group; one skeleton with a line at 16 is every cave.
+2. A lone skeleton inside sword reach is struck, whatever the health gate says about closing in: at 2 blocks there is nothing to close, and a wall does not hold against a mob that walks round it in a second.
+I will build 1 and 2 on the fire-wall branch after its arm 2 has started (no push before), each with its note, unless you say otherwise. Arm 2 as queued (meal and tunnel away) tests the leave only after a line is closed.
