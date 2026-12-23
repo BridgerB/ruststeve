@@ -288,3 +288,35 @@ Its notes: "sculk seen at" in 10 bots (16 places); "deep dark refused: stairs up
 - rs-l05-b08 and rs-l05-b06: shrieks far from the sight in time (41,000 ticks later; 1,700 ticks before); alive or dead of other causes.
 The other 5 saw sculk, left, and never heard a shriek. No kit cost seen: kit 68, kit tick median 27,240, Nether 43.
 So: seeing sculk and leaving by a fresh dig is no safer than what main does; the dig is the trigger. I leave the branch unmerged and ask no second arm of it as it is. The next build, on the same branch, unless you say otherwise: (a) a sensor click heard within 16 turns the leave's heading away from it and the bot goes level, not on toward it (in both deaths the clicks closed from 10 to 3 or 4 on a straight heading, 400 to 700 ticks of warning); (b) a shriek stops all digging for 200 ticks and the way on is back along the bot's own open tunnel. Both are pure choices over the sounds heard; notes "sensor heard at <d>: heading turned <dir>", "shriek: digging held".
+
+## Dec 23, 12:44 PM: does a raised shield block? (director 12:50 PM) Against a melee blow, sometimes; against an arrow, almost never: 2 blocks heard in 50 raises, 30 of the 50 hit through. The table, and the scene's commands.
+
+1. The table, from the ledgers ("shield raised against …" and what the same bot's ledger has in the next 40 ticks: "heard item.shield.block", or "hit arrow" / "hit mob_attack"). Arm 1 is final (race 51383234601); arm 2 is interim, about 95 minutes in (race 51403240398). Tool: /workspace/tools/raises.ts.
+
+| arm | raised against | raises | bots | block heard, no hit | hit, no block | both | neither | median ticks up |
+|---|---|---|---|---|---|---|---|---|
+| 1 | arrow in flight | 18 | 6 | 1 | 14 | 0 | 3 | 9 |
+| 2 | arrow in flight | 32 | 9 | 1 | 16 | 0 | 15 | 7 |
+| 2 | shooter closed in on (new) | 1 | 1 | 1 | 0 | 0 | 0 | 9 |
+| 1 | a melee blow | 21 | 4 | 6 | 3 | 1 | 11 | 7 |
+| 2 | a melee blow | 53 | 6 | 11 | 8 | 2 | 32 | 6 |
+
+"item.shield.block" was heard 8 times in arm 1 and 42 times in arm 2 so far, so the server does take the off-hand use as a raised shield: the use is held and it blocks. It blocks melee in 7 of 21 and 13 of 53 raises. It blocks an arrow in 2 of 50, and in 30 of the 50 the arrow hit with the shield going up.
+2. Why, as far as the ledgers say: every arrow raise was made with the arrow already 2.1 to 9.1 blocks away (the notes carry the distance), a flight of 1 to 5 ticks, and a shield blocks from 5 ticks after the use starts; the raises last 7 to 9 ticks and come down. That alone explains the table. Facing I cannot read from a ledger: probe #2518 (branch issue-gold-count bc086e5b, a new replay tool "guard") prints, tick by tick over rs-l03-b08's five raises (17,040 to 17,200) and rs-l01-b04's four (19,700 to 19,960, the one arrow block of arm 1), the yaw held, the acts sent, each skeleton's bearing off that yaw, the arrows near and the server's block, shot and hit. I will add its answer here.
+3. The fix I expect to make once the probe is read (not built): the shield goes up when a bow shooter has a line within 24, before any arrow, in any task whose hands are free, and stays up while the line stays; the bot turns to face the shooter while it is up; the retreat to cover is walked backwards with it up. Today's raise toward a shooter exists only while a fight closes in (arm 2: 1 raise, 1 block).
+4. The scene, for the start row you offered (names are mine, change as you like):
+
+[[start]]
+name = "dev-shield-skeleton"
+stage = "iron_kit"
+place = "spawn"
+kit = [["shield", 1], ["stone_sword", 1], ["stone_pickaxe", 1], ["cobblestone", 32], ["cooked_beef", 8]]
+spread = 128
+cap_ticks = 2000
+setup = [
+  "execute at {bot} run fill ~-3 ~-1 ~-3 ~15 ~-1 ~3 minecraft:stone",
+  "execute at {bot} run fill ~-3 ~ ~-3 ~15 ~4 ~3 minecraft:air",
+  "execute at {bot} run summon minecraft:skeleton ~12 ~ ~ {PersistenceRequired:1b,equipment:{mainhand:{id:\"minecraft:bow\",count:1},head:{id:\"minecraft:leather_helmet\",count:1}}}",
+]
+
+The helmet keeps it from burning by day; the floor and the cleared box give it a line at 12 blocks. 8 lone bots, 2,000 ticks. Counts from each ledger: arrows loosed ("heard entity.skeleton.shoot"), blocks ("heard item.shield.block"), hits ("hit arrow by skeleton"), and the bot alive at the cap. One thing to check in your tooling: whether the equipment tag is spelled this way on 26.1.2 (it is the component form; the older ArmorItems/HandItems will not parse). A plain "summon minecraft:skeleton ~12 ~ ~" at night ("time set midnight" first) avoids the question, since a skeleton spawns with its bow.
