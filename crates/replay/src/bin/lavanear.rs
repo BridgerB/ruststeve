@@ -6,7 +6,7 @@
 //! (`plan::cast::seen`), and how many lie within 8 blocks.
 //!
 //! ```text
-//! cargo run -p replay --bin lavanear -- <file.rsr>... [--every 400] [--below -50] [--top -40]
+//! cargo run -p replay --bin lavanear -- <file.rsr>... [--every 400] [--below -50] [--top -40] [--floor y]
 //!     [--chunks 3] [--force]
 //! ```
 
@@ -49,7 +49,7 @@ fn dist(a: [f64; 3], c: Cell) -> f64 {
 }
 
 /// Every lava cell at or under `top` in the loaded columns within `chunks` of the feet.
-fn lava(w: &World, feet: [f64; 3], chunks: i32, top: i32) -> Vec<Cell> {
+fn lava(w: &World, feet: [f64; 3], chunks: i32, (floor, top): (i32, i32)) -> Vec<Cell> {
     let is = |s: u32| data::block_of_state(s) == Some(BlockKind::Lava);
     let at = BlockPos::containing(feet[0], feet[1], feet[2]).chunk();
     let mut out = Vec::new();
@@ -60,7 +60,7 @@ fn lava(w: &World, feet: [f64; 3], chunks: i32, top: i32) -> Vec<Cell> {
     {
         for (i, s) in col.sections.iter().enumerate() {
             let base = col.min_y + 16 * i32::try_from(i).unwrap_or(0);
-            if base > top || !s.blocks.may_contain(is) {
+            if base > top || base + 15 < floor || !s.blocks.may_contain(is) {
                 continue;
             }
             for idx in 0..4096i32 {
@@ -69,7 +69,10 @@ fn lava(w: &World, feet: [f64; 3], chunks: i32, top: i32) -> Vec<Cell> {
                     base + (idx >> 8),
                     pos.z * 16 + ((idx >> 4) & 15),
                 );
-                if c.1 <= top && w.block_at(BlockPos::new(c.0, c.1, c.2)) == Some(BlockKind::Lava) {
+                if c.1 <= top
+                    && c.1 >= floor
+                    && w.block_at(BlockPos::new(c.0, c.1, c.2)) == Some(BlockKind::Lava)
+                {
                     out.push(c);
                 }
             }
@@ -82,7 +85,7 @@ fn one(
     file: &str,
     every: u64,
     below: f64,
-    top: i32,
+    (floor, top): (i32, i32),
     chunks: i32,
     force: bool,
 ) -> Result<(), String> {
@@ -114,7 +117,7 @@ fn one(
                     continue;
                 }
                 next = at + every;
-                let mut cells = lava(w, b.pos, chunks, top);
+                let mut cells = lava(w, b.pos, chunks, (floor, top));
                 cells.sort_by(|x, y| dist(b.pos, *x).total_cmp(&dist(b.pos, *y)));
                 let nearest = cells.first();
                 // The seen test walks to the eye: asked of the nearest 300 only.
@@ -185,7 +188,7 @@ fn one(
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let force = args.iter().any(|a| a == "--force");
-    let takes = ["--every", "--below", "--top", "--chunks"];
+    let takes = ["--every", "--below", "--top", "--floor", "--chunks"];
     let files: Vec<String> = args
         .iter()
         .enumerate()
@@ -198,7 +201,7 @@ fn run() -> Result<(), String> {
         .map(|(_, a)| a.clone())
         .collect();
     if files.is_empty() {
-        return Err("usage: lavanear <file.rsr>... [--every ticks] [--below y] [--top y] [--chunks n] [--force]".to_owned());
+        return Err("usage: lavanear <file.rsr>... [--every ticks] [--below y] [--top y] [--floor y] [--chunks n] [--force]".to_owned());
     }
     let every: u64 = value(&args, "--every")
         .map_or(Ok(400), str::parse)
@@ -209,11 +212,15 @@ fn run() -> Result<(), String> {
     let top: i32 = value(&args, "--top")
         .map_or(Ok(-40), str::parse)
         .map_err(|e| format!("--top: {e}"))?;
+    // Lava under `--floor` is left out (40: surface lava only, for the choice before a descent).
+    let floor: i32 = value(&args, "--floor")
+        .map_or(Ok(i32::MIN), str::parse)
+        .map_err(|e| format!("--floor: {e}"))?;
     let chunks: i32 = value(&args, "--chunks")
         .map_or(Ok(3), str::parse)
         .map_err(|e| format!("--chunks: {e}"))?;
     for f in &files {
-        one(f, every, below, top, chunks, force)?;
+        one(f, every, below, (floor, top), chunks, force)?;
     }
     Ok(())
 }
