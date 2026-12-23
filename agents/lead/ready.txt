@@ -35,3 +35,4 @@
 2026-12-22 issue-always-drop 753c05ba 51214316159 agents/lead/pr-issue-always-drop.md #552 (deletion: the always-a-task ladder, director Dec 22 5:35 PM; it was off in main; CI requested via the scheduler; Part of #535)
 2026-12-22 issue-dry-wall-drop 521da1b6 51236974925 agents/lead/pr-issue-dry-wall-drop.md #553 (deletion: the cast's dry-wall switch, director Dec 22 7:35 PM; it was off in main; CI requested via the scheduler, the first run 51234425116 lost one job to a runner fault; Part of #535)
 2026-12-23 issue-hunt-steer d3d021a4 51281686703 agents/lead/pr-issue-hunt-steer.md #559 (docs and tools, no behaviour change: lean-gate wall 9 as counted + replay bins mobs and lavanear; director Dec 23 2:05 AM; Part of #535)
+2026-12-23 issue-travel-dim-drop d3c5467d 51312239060 agents/lead/pr-issue-travel-dim-drop.md #560 (deletion: the travel_target_by_dimension switch, director Dec 23 2:05 AM; it was off in main; CI requested via the scheduler; Part of #535)

@@ -13,7 +13,7 @@ Raced from spawn to the fortress on six worlds, 84 bots an arm, it was worse: Ne
 ## Evidence
 
 - The two races above.
-- CI on the head: named in the ready line.
+- CI on the head d3c5467d: run 51312239060, green.
 
 ## Not verified
 
