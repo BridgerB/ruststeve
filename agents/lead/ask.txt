@@ -153,3 +153,6 @@ Head 988dded8 (the raced 32a71d53 plus the judged text in docs and the brain not
 
 ## Dec 22 7:02 PM: the mob steer is not supported; the ruling asked at 6:38 PM is withdrawn
 Probe 51221263705 on six baseline recordings: in the five bots whose tunnels found lava, no mob at y -40 or under ever stood within 16 blocks of that lava (nearest 16 to 71), and at the first tunnel the nearest deep mob was none (3 bots) or 68 to 77 blocks off. Next I count the lava that lay near the line unseen (recorded columns, for counting only) before choosing what to build.
+
+## Dec 22 7:26 PM: the second slice chosen: a sounding cut under the level tunnel
+Counted (JOURNAL 7:26 PM, probe 51224779317): the tunnels walk a one-to-three block crust over big lava bodies at y -56 to -58 and never see them (rs-l03-b00 stood two blocks over 175 lava cells 1,840 ticks into a 43,760-tick search; rs-l03-b02 over 113 cells 16,020 ticks before its find). (a) and (b) are empty (6:38 PM) and the mob steer is not supported (7:02 PM). I build: every few steps of a level tunnel the floor block behind the feet is dug two deep; lava under it is then seen and the cast takes it as any seen lava. Pure rule, config numbers (every N steps, depth), ledger note, unit test, probe, then its from-spawn arm against 51187710987.
