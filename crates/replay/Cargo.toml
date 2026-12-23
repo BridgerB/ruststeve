@@ -57,6 +57,11 @@ name = "memkinds"
 path = "src/bin/memkinds.rs"
 # <<< barter
 
+# The site's replay page, `?clip=`: the last minutes of a run for a person to scrub through.
+[[bin]]
+name = "clip"
+path = "src/bin/clip.rs"
+
 [dependencies]
 # `replay case` cuts a `bot::case` (repro-case): the case format and its runner live with the bot.
 bot = { path = "../bot" }
