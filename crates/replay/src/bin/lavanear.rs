@@ -1,0 +1,189 @@
+//! lavanear: the lava nearest the feet while the bot is deep, seen or not (the lava search's
+//! count, `docs/problems/lean-gate.md`; for counting only: the planner never reads an unseen
+//! block). Folds a recording and, every `--every` server ticks in the overworld with the feet at
+//! or under `--below`, looks through the loaded columns within `--chunks` of the feet for lava
+//! at or under `--top` and prints the nearest cell, the nearest one seen with an exposed face
+//! (`plan::cast::seen`), and how many lie within 8 blocks.
+//!
+//! ```text
+//! cargo run -p replay --bin lavanear -- <file.rsr>... [--every 400] [--below -50] [--top -40]
+//!     [--chunks 3] [--force]
+//! ```
+
+use std::path::Path;
+use std::process::ExitCode;
+
+use data::BlockKind;
+use record::{COMMIT, EventRecord, Folder, Record, Recording, check_commit};
+use world::{BlockPos, World};
+
+/// The overworld's dimension name.
+const OVERWORLD: &str = "minecraft:overworld";
+
+type Cell = (i32, i32, i32);
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("lavanear: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+}
+
+fn dist(a: [f64; 3], c: Cell) -> f64 {
+    let p = [
+        f64::from(c.0) + 0.5,
+        f64::from(c.1) + 0.5,
+        f64::from(c.2) + 0.5,
+    ];
+    (0..3).map(|i| (p[i] - a[i]).powi(2)).sum::<f64>().sqrt()
+}
+
+/// Every lava cell at or under `top` in the loaded columns within `chunks` of the feet.
+fn lava(w: &World, feet: [f64; 3], chunks: i32, top: i32) -> Vec<Cell> {
+    let is = |s: u32| data::block_of_state(s) == Some(BlockKind::Lava);
+    let at = BlockPos::containing(feet[0], feet[1], feet[2]).chunk();
+    let mut out = Vec::new();
+    for (pos, col) in w
+        .columns
+        .range(..)
+        .filter(|(p, _)| (p.x - at.x).abs() <= chunks && (p.z - at.z).abs() <= chunks)
+    {
+        for (i, s) in col.sections.iter().enumerate() {
+            let base = col.min_y + 16 * i32::try_from(i).unwrap_or(0);
+            if base > top || !s.blocks.may_contain(is) {
+                continue;
+            }
+            for idx in 0..4096i32 {
+                let c = (
+                    pos.x * 16 + (idx & 15),
+                    base + (idx >> 8),
+                    pos.z * 16 + ((idx >> 4) & 15),
+                );
+                if c.1 <= top && w.block_at(BlockPos::new(c.0, c.1, c.2)) == Some(BlockKind::Lava) {
+                    out.push(c);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn one(
+    file: &str,
+    every: u64,
+    below: f64,
+    top: i32,
+    chunks: i32,
+    force: bool,
+) -> Result<(), String> {
+    let mut r = Recording::open(Path::new(file))?;
+    let header = match r.next_record()? {
+        Some(Record::Header(h)) => h,
+        Some(_) | None => return Err("the recording has no header".to_owned()),
+    };
+    check_commit(&header, COMMIT, force)?;
+    println!(
+        "lavanear {} (recorded at {}, folded at {COMMIT}), every {every} ticks, feet at or under {below}, lava at or under {top}, {chunks} chunks",
+        header.bot_name, header.commit
+    );
+    let mut folder = Folder::new();
+    let mut next = 0u64;
+    while let Some(rec) = r.next_record()? {
+        match rec {
+            Record::Event(e) => {
+                let tick = matches!(e, EventRecord::Tick { .. });
+                folder.step(&e)?;
+                let w = &folder.world;
+                let at = w.session.server_ticks;
+                let over = w.dimension.as_ref().is_some_and(|d| d.name == OVERWORLD);
+                if !tick || at < next || !over {
+                    continue;
+                }
+                let Some(b) = w.body else { continue };
+                if b.pos[1] > below {
+                    continue;
+                }
+                next = at + every;
+                let mut cells = lava(w, b.pos, chunks, top);
+                cells.sort_by(|x, y| dist(b.pos, *x).total_cmp(&dist(b.pos, *y)));
+                let nearest = cells.first();
+                // The seen test walks to the eye: asked of the nearest 300 only.
+                let seen = cells
+                    .iter()
+                    .take(300)
+                    .find(|c| plan::cast::seen(w, **c).is_some());
+                let within = cells.iter().filter(|c| dist(b.pos, **c) <= 8.0).count();
+                let show = |c: Option<&Cell>| {
+                    c.map_or("none".to_owned(), |c| {
+                        format!("{},{},{} d {:.1}", c.0, c.1, c.2, dist(b.pos, *c))
+                    })
+                };
+                println!(
+                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {}",
+                    b.pos[0],
+                    b.pos[1],
+                    b.pos[2],
+                    show(nearest),
+                    show(seen),
+                    cells.len()
+                );
+            }
+            Record::Checkpoint {
+                event_index, world, ..
+            } => {
+                folder.take_start(event_index, &world);
+            }
+            Record::Header(_)
+            | Record::Effects(_)
+            | Record::Note(_)
+            | Record::PlanCheckpoint { .. } => {}
+        }
+    }
+    Ok(())
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let force = args.iter().any(|a| a == "--force");
+    let takes = ["--every", "--below", "--top", "--chunks"];
+    let files: Vec<String> = args
+        .iter()
+        .enumerate()
+        .filter(|(i, a)| {
+            !a.starts_with("--")
+                && args
+                    .get(i.wrapping_sub(1))
+                    .is_none_or(|p| !takes.contains(&p.as_str()))
+        })
+        .map(|(_, a)| a.clone())
+        .collect();
+    if files.is_empty() {
+        return Err("usage: lavanear <file.rsr>... [--every ticks] [--below y] [--top y] [--chunks n] [--force]".to_owned());
+    }
+    let every: u64 = value(&args, "--every")
+        .map_or(Ok(400), str::parse)
+        .map_err(|e| format!("--every: {e}"))?;
+    let below: f64 = value(&args, "--below")
+        .map_or(Ok(-50.0), str::parse)
+        .map_err(|e| format!("--below: {e}"))?;
+    let top: i32 = value(&args, "--top")
+        .map_or(Ok(-40), str::parse)
+        .map_err(|e| format!("--top: {e}"))?;
+    let chunks: i32 = value(&args, "--chunks")
+        .map_or(Ok(3), str::parse)
+        .map_err(|e| format!("--chunks: {e}"))?;
+    for f in &files {
+        one(f, every, below, top, chunks, force)?;
+    }
+    Ok(())
+}
