@@ -552,3 +552,16 @@ setup = [
   "item replace entity {bot} armor.legs with minecraft:iron_leggings",
   "item replace entity {bot} armor.feet with minecraft:golden_boots",
 ]
+
+# A DEVELOPMENT start (the manager, 2026-12-23; never an issue's evidence, never the frontier):
+# golden boots and nothing else on a real Nether arrival. From spawn, Dec 18 to 22 (2,922 bots),
+# piglins are 170 of the 417 deaths between entering the Nether and a fortress. The first gold
+# test (dev-fed-armour-gold) only asked it of a fed, armoured bot, where piglins did not matter;
+# this asks it of the bot as it really arrives.
+[[start]]
+name = "dev-gold-boots"
+stage = "spawner"
+place = "spawn"
+setup = [
+  "item replace entity {bot} armor.feet with minecraft:golden_boots",
+]
