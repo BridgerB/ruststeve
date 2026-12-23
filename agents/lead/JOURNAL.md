@@ -2374,3 +2374,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 11:46 AM Dec 23: first-shield arm 1 final read (51383234601): shield made in 63 of 84, kit 63, kit median 29,980, Nether 46; overworld arrow deaths 4 (skeleton 2, parched 1, pillager 1), 3 without a shield, 0 holding the kit; rs-l03-b08 died with a shield raised five times at arrows in flight, 0 blocks heard. Written to ask.txt: cannot tell from one arm. Probes 51410191473 (fire-wall) and 51409005966 (gold count) running.
 
 - 11:56 AM Dec 23: both probes still running (fire-wall 51410191473, gold count 51409005966). Wrote /workspace/tools/gold.ts <gold-seen.txt> <lanes root> [rows] to join the seen output with the stairs arm's ledgers (kit tick, iron pickaxe tick, Nether entry). Caveat to state with the count: seen prints a cell only the first time it is seen, so 'seen while holding an iron pickaxe' undercounts ore first seen earlier.
+
+- 12:00 PM Dec 23: probe #2514 (51410191473) green on issue-fire-wall c0981c79 (at hand + group of archers). Fire-wall arm 3 requested on it. No push to issue-fire-wall until that arm starts.
