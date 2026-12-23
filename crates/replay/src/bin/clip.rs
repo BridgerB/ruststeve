@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! cargo run -p replay --bin clip -- <file.rsr> --out clip.json [--last 6000] [--end <ticks>]
-//!     [--every 4] [--radius 12] [--force]
+//!     [--every 4] [--radius 16] [--force]
 //! ```
 //!
 //! The recording is folded twice: once to find where the run ended (or, for a bot that stood
@@ -21,6 +21,8 @@
 //!   `[id, kind, x, y, z, vx, vy, vz]`, and `inv` the inventory when it changed.
 //! - `events`: the window's planner notes and world facts (hits, sounds, items) as
 //!   `[ticks, "note" | "fact", text]`, from 1,200 ticks before the window.
+//!   An `"act"` event is something the bot did, read from the packets it sent: a swing at a
+//!   mob, a hand's item used (a shield raised, a meal begun) and let go, a block placed, a dig.
 //! - `stages`: `[ticks, stage]` each time a stage was first reached.
 
 use std::collections::BTreeMap;
@@ -28,7 +30,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-use record::{COMMIT, EventRecord, Folder, Record, Recording, check_commit};
+use protocol::{C2s, Reader};
+use record::{COMMIT, EffectRecord, EventRecord, Folder, Record, Recording, check_commit};
 use world::{BlockPos, World};
 
 /// Server ticks between two rows of the whole run's track: a second.
@@ -103,6 +106,104 @@ fn note_text(n: &str) -> &str {
         .map_or(n, |(_, text)| text)
 }
 
+/// The wire ids of the packets that are the bot's hands at work, from this build's encoder.
+struct ActIds {
+    attack: u32,
+    use_item: u32,
+    use_on: u32,
+    action: u32,
+}
+
+fn act_ids() -> Result<ActIds, String> {
+    let id = |p: C2s| p.encode().map(|(id, _)| id).map_err(|e| e.to_string());
+    Ok(ActIds {
+        attack: id(C2s::Attack { entity: 0 })?,
+        use_item: id(C2s::UseItem {
+            hand: 0,
+            sequence: 0,
+            yaw: 0.0,
+            pitch: 0.0,
+        })?,
+        use_on: id(C2s::UseItemOn {
+            hand: 0,
+            pos: (0, 0, 0),
+            face: 0,
+            cursor: [0.0; 3],
+            inside: false,
+            sequence: 0,
+        })?,
+        action: id(C2s::PlayerAction {
+            status: 0,
+            pos: (0, 0, 0),
+            face: 0,
+            sequence: 0,
+        })?,
+    })
+}
+
+/// The name of an item in a window-0 slot, lower case with spaces, or "nothing".
+fn held_name(w: &World, s: i16) -> String {
+    w.inventory
+        .slots
+        .get(&s)
+        .map_or_else(|| "nothing".to_owned(), |(item, _)| format!("{item:?}"))
+}
+
+/// What a sent packet was, in words, when it is one of the hands' acts.
+fn act(ids: &ActIds, w: &World, id: u32, body: &[u8]) -> Option<String> {
+    let mut r = Reader::new(body);
+    let main = 36 + i16::from(w.held);
+    if id == ids.attack {
+        let entity = r.varint().ok()?;
+        let feet = feet(w)?;
+        return Some(match w.entities.get(&entity) {
+            Some(e) => format!(
+                "swing {} at {}#{entity}, {:.1} away",
+                held_name(w, main),
+                e.kind.name().unwrap_or("unknown"),
+                ((e.pos[0] - feet[0]).powi(2)
+                    + (e.pos[1] - feet[1]).powi(2)
+                    + (e.pos[2] - feet[2]).powi(2))
+                .sqrt()
+            ),
+            None => format!(
+                "swing {} at #{entity}, which is not there",
+                held_name(w, main)
+            ),
+        });
+    }
+    if id == ids.use_item {
+        let hand = r.varint().ok()?;
+        return Some(if hand == 1 {
+            format!("use off hand {}", held_name(w, 45))
+        } else {
+            format!("use main hand {}", held_name(w, main))
+        });
+    }
+    if id == ids.use_on {
+        let hand = r.varint().ok()?;
+        let (x, y, z) = r.position().ok()?;
+        let slot = if hand == 1 { 45 } else { main };
+        return Some(format!("place {} against {x},{y},{z}", held_name(w, slot)));
+    }
+    if id == ids.action {
+        let status = r.varint().ok()?;
+        let (x, y, z) = r.position().ok()?;
+        let block = w
+            .block_at(BlockPos::new(x, y, z))
+            .and_then(|k| k.name())
+            .unwrap_or("unknown");
+        return match status {
+            0 => Some(format!("dig {block} at {x},{y},{z}")),
+            2 => Some(format!("dug {block} at {x},{y},{z}")),
+            // RELEASE_USE_ITEM: the shield lowered, the meal or the bow let go.
+            5 => Some("stop using".to_owned()),
+            _ => None,
+        };
+    }
+    None
+}
+
 /// Where the run ended, and where the clip should end: the run's last server tick, or, for a
 /// bot that stood within `STILL_RADIUS` of one place for its last `STILL_TICKS`, half a window
 /// after it last moved (the clip then shows how it came to stand there).
@@ -164,7 +265,7 @@ fn args() -> Result<Args, String> {
         last: 6000,
         end: None,
         every: 4,
-        radius: 12,
+        radius: 16,
         force: false,
     };
     let mut it = raw.iter();
@@ -189,7 +290,7 @@ fn args() -> Result<Args, String> {
     }
     if a.file.is_empty() || a.out.is_empty() {
         return Err(
-            "usage: clip <file.rsr> --out <clip.json> [--last 6000] [--end <ticks>] [--every 4] [--radius 12] [--force]"
+            "usage: clip <file.rsr> --out <clip.json> [--last 6000] [--end <ticks>] [--every 4] [--radius 16] [--force]"
                 .to_owned(),
         );
     }
@@ -334,10 +435,22 @@ fn run() -> Result<(), String> {
         let _ = write!(events, "[{at},{},{}]", quoted(kind), quoted(text));
     };
 
+    let ids = act_ids()?;
     let mut folder = Folder::new();
     let mut last = observe::snapshot(&folder.world);
     for rec in &records {
         let tick = match rec {
+            Record::Effects(sent) => {
+                let at = folder.world.session.server_ticks;
+                for e in sent {
+                    if let EffectRecord::Send { id, body } = e
+                        && let Some(text) = act(&ids, &folder.world, *id, body)
+                    {
+                        event(&mut events, at, "act", &text);
+                    }
+                }
+                continue;
+            }
             Record::Event(e) => {
                 folder.step(e)?;
                 matches!(e, EventRecord::Tick { .. })
@@ -360,7 +473,7 @@ fn run() -> Result<(), String> {
                 );
                 continue;
             }
-            Record::Header(_) | Record::Effects(_) | Record::PlanCheckpoint { .. } => continue,
+            Record::Header(_) | Record::PlanCheckpoint { .. } => continue,
         };
         if tick {
             let mut snap = observe::snapshot(&folder.world);
