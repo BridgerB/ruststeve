@@ -2186,3 +2186,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 5:28 PM: CI 51205311884 green on issue-log-reserve 32a71d53. Main arm 51187710987 read: 84 bots, kit 67, Nether 39, kit-to-Nether median 33,600 (Q1 22,280, Q3 42,720), logs-before-the-descent 63 of 67, log stairs 40 bots/303 starts, climb out for wood 7, by lane Nether 2,8,6,8,7,8. Branch arm 51204588125 running.
 
 - 5:40 PM: branch arm 51204588125 interim (tick about 24,000): 22 kit holders, logs-before-the-descent note in 3 (main arm's final: 63 of 67), no-second-stocking 19, reserve note in 7 bots (e.g. '4 logs held, the reserve 4: craft:spruce_planks not run for a spare, mine-iron instead'). Director 5:35 PM read: always-a-task ladder to be deleted in one PR after the reserve is settled.
+
+- 5:50 PM: always-a-task ladder deletion prepared on issue-always-drop 753c05ba (director 5:35 PM), probe #2410 requested; PR waits for the reserve's verdict.
