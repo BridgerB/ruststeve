@@ -126,6 +126,19 @@ fn one(
                     .take(300)
                     .find(|c| plan::cast::seen(w, **c).is_some());
                 let within = cells.iter().filter(|c| dist(b.pos, **c) <= 8.0).count();
+                // What the planner knows: the lava sources memory keeps (`plan::cast::lava_within`,
+                // the cast-site choice's own list) within the hunt's far radius, at or over the
+                // floor, and the nearest; and the nearest SOURCE seen now among the nearest 300.
+                let known: Vec<Cell> = plan::cast::lava_within(w, plan::cast::FAR_RADIUS)
+                    .into_iter()
+                    .filter(|c| c.1 >= floor && c.1 <= top)
+                    .collect();
+                let known_near = known.iter().map(|c| dist(b.pos, *c)).min_by(f64::total_cmp);
+                let seen_source = cells.iter().take(300).find(|c| {
+                    plan::cast::seen(w, **c).is_some()
+                        && w.state_at(BlockPos::new(c.0, c.1, c.2))
+                            .is_some_and(memory::fluid_source)
+                });
                 // What a probing cut would meet: the highest lava in the feet's own column, and
                 // the nearest lava on the plane at the floor's level or over it (an open lake
                 // beside the line).
@@ -159,7 +172,7 @@ fn one(
                     })
                 };
                 println!(
-                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {}",
+                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {} | known {} nearest {} | seensource {}",
                     b.pos[0],
                     b.pos[1],
                     b.pos[2],
@@ -168,7 +181,10 @@ fn one(
                     cells.len(),
                     under.map_or("none".to_owned(), |y| y.to_string()),
                     beside.map_or("none".to_owned(), |d| d.to_string()),
-                    lake.map_or("none".to_owned(), |d| d.to_string())
+                    lake.map_or("none".to_owned(), |d| d.to_string()),
+                    known.len(),
+                    known_near.map_or("none".to_owned(), |d| format!("{d:.0}")),
+                    show(seen_source)
                 );
             }
             Record::Checkpoint {
