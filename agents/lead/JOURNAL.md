@@ -2180,3 +2180,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 4:16 PM: probe 51193374904 green on issue-log-reserve 32a71d53. Branch arm #2404 and CI #2405 requested; main arm #2403 queued.
 
 - 4:36 PM: director 4:35 PM entry read: pair is main run 51187710987 against branch request #2406 (manager queued); my 2403/2404 cancelled; no push to issue-log-reserve until 2406 starts; CI 2405 queued.
+
+- 5:16 PM: branch arm running as 51204588125 (manager's #2406), CI as 51205311884; main arm 51187710987 on its last lane.
