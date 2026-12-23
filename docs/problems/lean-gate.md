@@ -219,3 +219,37 @@ Nether by world: main 2, 8, 6, 8, 7, 8; reserve 2, 7, 11, 11, 7, 10. The bar was
 Firings: "log reserve: logs kept from the spares" in 14 bots (the note is written only when the reserve changes the planner's choice on a 20th tick; a bot whose sticks were whole with four logs left writes none). The 12 bots that still noted "logs before the descent" spent the reserve on a need (a table or a pickaxe's handle with no stick held); 8 of them entered. One bot's lava hunt ran dry.
 
 Left for the next wall: the lava search's level tunnels at y -54, 58 bots and 2,729 tunnels in this arm (median 32 a bot), main's arm 51 bots and 2,222.
+
+## Wall 9 (not proven, not merged): the lava hunt's tunnel walks past lava it never sees
+
+Counted on race 51187710987 (main b2b0f1eb, from spawn, six worlds, 84 bots; the portal gate off, before the log reserve). 51 bots cut level tunnels at the lava sea's feet height, y -54 ("tunnel (no exposed None in sight, at its depth)"): 2,222 tunnels in all, six steps and about 340 ticks each, a median 29 a bot and at most 165 (rs-l03-b09, which never cast).
+
+Three fixes with no room, each counted before it was built:
+
+- The iron pickaxe for the tunnels: 0 of the 51 held one at the first tunnel. It is the pickaxe in hand from its craft and breaks in the iron mining (rs-l03-b09: crafted 17,220, broke 21,880, first tunnel 40,340).
+- Lava seen on the way down: 1 of the 51 had a "cast-site seen" note before its first tunnel; every "cast-site descend" note on the own stairs reads 0 lava sources seen. The stairs go down in rock.
+- A steer toward mobs (the one sign of open air through rock): in five recordings no mob at y -40 or under ever stood within 16 blocks of the lava the tunnels found (nearest 16 to 71), and at the first tunnel the nearest deep mob was none or 68 to 77 blocks off (probe 51221263705, `replay --bin mobs`).
+
+What the tunnels pass (probes 51224779317 and 51242549526, `replay --bin lavanear`: a look through the recorded columns, for counting only). The tunnel's cells are y -54 and -53 and its floor y -55. Over 18 searches (the 28 recordings of lanes 2 and 3, a look every 120 ticks; 319,800 ticks of search, 4 with no find), the first look at which a probing cut would have met lava, and the search ticks left after it:
+
+| probe | searches it met lava in | more than 2,000 ticks early | search ticks left after it |
+|---|---|---|---|
+| the floor cut 1 deep under the feet | 3 | 2 | 45,560 (14%) |
+| 2 deep | 4 | 3 | 61,560 (19%) |
+| 3 deep | 4 | 3 | 61,680 (19%) |
+| lava at the floor's level or over it within 3 on the plane | 8 | 4 | 50,560 (16%) |
+| within 5 | 13 | 7 | 116,340 (36%) |
+| within 7 | 16 | 9 | 164,360 (51%) |
+
+The longest finding search, rs-l03-b00, stood two blocks over 175 lava cells 1,840 ticks into its 43,760.
+
+Tried: a sounding cut (branch issue-hunt-steer, 4dc8d92c, reverted there): once a stand, before the next level tunnel, the floor block behind the feet dug one deep, no collect. From spawn on the same six worlds against the baseline:
+
+| arm | kit holders | Nether | kit to Nether, entrants: quartile, median, third quartile | tunnels (bots / tunnels / median a bot) | climb out for wood (bots) | nether kit given up | lit and not entered |
+|---|---|---|---|---|---|---|---|
+| baseline, race 51187710987 | 67 | 39 of 84 | 22,280; 33,600; 42,720 | 51 / 2,222 / 29 | 7 | 1 | 3 |
+| sounding, race 51230949685 | 64 | **27 of 84** | 20,020; 28,580; 37,260 | 57 / 3,070 / 43 | 12 | 5 | 7 |
+
+The cut fired 2,983 times in 56 bots and 2,981 ended "dug"; the task after it was the next tunnel 2,898 times and a dig toward a cast's landing twice. Each cut spends a pickaxe use and 40 ticks on a 340-tick tunnel, for at most the 14% the count above gives it. Worse, not merged.
+
+Left: lava beside the line at its own level is common (13 of 18 searches within 5 blocks); lava under the floor is not.
