@@ -263,3 +263,15 @@ The choice before the descent, counted (baseline 51187710987, lanes 2, 3 and 4, 
 Found on the way: the world's waiting list of sources (`sight_pending_sources`) held a median 43,981 cells, of which 23,861 were ones memory could keep once seen; the rest are the insides of rivers and lava lakes, which wait for ever. The fix (a source waits only when memory could keep it) is on `issue-source-wait`, judged by its own from-spawn arm.
 
 Left: surface lava is near more than half the kits and never looked at. Using it needs a look the bot does not take now (a walk to it is a search, not a choice), and what that costs against the stairs is not counted.
+
+## Wall 12: a cast back from a water trip reads its own lava as a breach
+
+The second row of the failed casts (wall 11's table: 252 casts of three from-spawn arms, 52 failed): "Exposed" at a water pour with 0 ops done, 11 casts in 10 bots. Each is a cast resumed after "cast out of water".
+
+One by its blocks (race 51204588125, rs-l03-b10; probe 51322510841, `why` at tick 43,280): the cast ran out of water 92 ops in at tick 42,960 and was resumed with a water bucket 340 ticks later. The frame stands at x 28; its cell (28, -52, 92) holds lava, the last pour, and lava lies in the room beside and under it: (27, -52, 92), (27, -53, 92), (27, -54, 92), (26..27, -54, 93), (26..27, -54, 94), (27, -54, 95). There is no other lava in the room, and the bot stands at its stand (25, -53, 92) with the water in hand. The resumed cast failed at once.
+
+`Cast::exposed` called any lava seen in the footprint outside the cast's own cells a breach. With water in hand the pour is quenched within ticks and lava never leaves its cell; away for water, the source spreads a block every 30 ticks.
+
+The fix (`cast::breach`, pure): lava outside the own cells is a breach unless it flows while an own cell holds a source; a source outside the own cells is a breach as before. Its ledger count: "own lava spreads N" in the cast's end notes.
+
+Not judged yet: its from-spawn arm, and whether the water pour that follows quenches the cell from the stand with lava on the room's floor.
