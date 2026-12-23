@@ -190,24 +190,3 @@ The same snapshot and inputs as wall 5 (lean `iron_kit` of race 48720736143 lane
 Firings: "cast first: no wood trip from below" in 6 of 7 cast-first bots (1 to 4 notes each, once a retry), "cast first: no climb out for wood" in 2 (l02, l04; 1 to 3 holds each). l03 died to a creeper at 18,580, before cast first. Of the 7 that lit, 2 did not enter: l04 lit at 48,160 and turned to the nether kit's wood 220 ticks later (the lit-portal case: the descent rule ends once a portal is lit; fx-gear's castwood item), l06 lit at 76,400 and was at the cap in its stash before the Nether. The median is later than the before's because three more bots enter, two of them late (l01 74,260 after a 28,000-tick log step, below).
 
 Left for the next wall: every "stairs up toward the log" before a lit portal in this arm (l01 26, l02 11, l04 20 starts) is cast first's own "logs before the descent": the kit was made whole under ground (y 0, 15, 14) with 0 logs, and the stock row climbed for its 4 (rs-l05-b10 of the sprint did the same). The run (race 49154108809) ended "cancelled" only by its insight job; every lane and the release published.
-
-## Wall 9: the lava hunt's tunnel walks a crust over lava it never sees
-
-Counted on race 51187710987 (main b2b0f1eb, from spawn, six worlds, 84 bots; the portal gate off). 51 bots cut level tunnels at the lava sea's feet height, y -54 ("tunnel (no exposed None in sight, at its depth)"): 2,222 tunnels in all, six steps and about 340 ticks each, a median 29 a bot and at most 165 (rs-l03-b09, which never cast). Two fixes named first have no room: 0 of the 51 held an iron pickaxe at the first tunnel (it is the pickaxe in hand from its craft and breaks in the iron mining), and 1 of the 51 had seen lava before tunnelling (every "cast-site descend" note on the own stairs reads 0 lava sources seen: the stairs go down in rock). A steer toward mobs is not supported either: in five recordings no mob at y -40 or under stood within 16 blocks of the lava the tunnels found (probe 51221263705, `replay --bin mobs`).
-
-What the tunnels pass (probe 51224779317, `replay --bin lavanear`, six recordings, a look every 400 ticks through the recorded columns, for counting only): the tunnel's cells are y -54 and -53 and its floor y -55, and lava bodies lie at y -56 to -58 under one to three blocks of rock.
-
-| bot | search | lava under the line, unseen |
-|---|---|---|
-| rs-l03-b00 | 41,120 to 84,880, 108 tunnels, the find 644 blocks off | at 42,960 lava at y -56 under the feet (175 cells within 8); at 80,560 at y -57 (185 cells) |
-| rs-l03-b02 | 45,980 to 76,060, 79 tunnels | at 60,040 lava at y -57 under the feet (113 cells) |
-| rs-l02-b13 | 44,860 to 65,680, 49 tunnels | at 62,900 to 64,100 lava at y -56 to -58 under the line (120 cells) |
-| rs-l02-b02 | 39,800 to 52,620, 33 tunnels | none before the find; at 55,480, on a later search, lava at y -56 under the feet (179 cells) |
-| rs-l02-b06 | 32,860 to 40,600, 21 tunnels | none |
-| rs-l03-b09 | 40,340 to the cap, 165 tunnels, no find | lava at y -55 and -56 three to five blocks beside the line in 25 looks |
-
-Done in world terms: a bot tunnelling for lava finds the lava under its own floor.
-
-Fix (crates/plan/src/sounding.rs, `[survival] hunt_sounding = true`, false is off): once a stand, before the next level tunnel of the lava hunt, the floor block behind the feet is dug (`sounding::cell`, `sounding::due`); lava under it then shows an exposed face and the cast's site choice takes it as any seen lava. One block deep: the feet stand a block over the cut and beside it, and lava at y -56 cannot rise to them; a second block down would need a stand in the cut. No collect (the drop lies under the touch box). Note: "lava hunt: sounding at (x, y, z)". Tests: `sounding::tests`.
-
-Not known before a race: whether the cast finds a site beside lava seen at the bottom of a one-block cut; count "lava hunt: sounding", the casts begun after one, and the tunnels a bot.

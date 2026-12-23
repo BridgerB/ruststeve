@@ -5,8 +5,8 @@ type: reference
 tags: [plan, route, gear, lean, switch, nether, iron]
 aliases: [route switch, lean route, ROUTE_LEAN, gear-lean, route.toml]
 status: verified
-lastUpdated: 2026-12-22
-verifiedAgainst: ruststeve@30fede3b
+lastUpdated: 2026-12-13
+verifiedAgainst: ruststeve@7b69a761
 sourceRefs:
   - "ruststeve:crates/world/src/stage.rs#pub const ROUTE_LEAN: bool"
   - "ruststeve:config/route.toml#[switch]"
@@ -40,8 +40,6 @@ The iron pickaxe is the digging tool (250 uses) and wears out long before the ca
 
 ## Cast first (cast_first = true, lean only)
 `[switch] cast_first` (`world::stage::ROUTE_CAST_FIRST`, the default of `Plan::cast_first`) drops the second stocking on the lean route: once the kit is whole, `clean_flow` stocks only the stock row's wood until `READY_LOGS` (4) logs are held (note "cast first: logs before the descent", once), then goes straight to the descent and the cast (note "cast first: no second stocking"): no meat hunt and no bow. With the logs short and dusk near, the wood gather shelters in a night hut until dawn first (7 of 8 bots of the judged after arm did). Judged on one pair from the lean `iron_kit` snapshot of race 48720736143 lane 0, 8x1, cap 72,000: Nether 1/8 (main 9d36cb05, race 49074648531) -> 5/8, median 40,880 (291b7108, race 49079393471); both notes 8/8. A first version that also skipped the logs went 0/8 against 5/8 and was dropped: the lean bot gets its logs at the second stocking, and without them it climbed out for wood mid-descent (docs/problems/lean-gate.md walls 2 and 3). Tests that read the second stocking set `cast_first = false`.
-
-The lava hunt's sounding cut (docs/problems/lean-gate.md wall 9; `crates/plan/src/sounding.rs`, `[survival] hunt_sounding` in config/goals.toml): the hunt's level tunnel at y -54 walks a floor over lava bodies at y -56 to -58 and never opens them (race 51187710987: 51 bots, 2,222 tunnels, a median 29 a bot), so once a stand, before the next tunnel, the floor block behind the feet is dug and lava under it shows a face. Note: "lava hunt: sounding at ...". Not yet judged on a from-spawn pair.
 
 On cast first's descent (the race aim, `readied`, the switch on, lean) nothing is remade from the carried wood (docs/problems/lean-gate.md wall 5; judged on one AFTER arm, race 49146005840: Nether 7 of 8, median 44,360, against 2 of 8, median 45,380, on race 49118135773): the needs planner's next step a new crafting table while one placed stands within `TABLE_AT_HAND` and none is held, that one is dug or walked back to (`Plan::table_remake_refused`, note "remake refused: crafting table, one at hand"); and the spare row keeps `DESCENT_SPARES` (1) stone pickaxe with spare uses, not `spare_pickaxes` (2) up to the nether kit's 4 (note "remake refused: stone pickaxe, one with spare uses held"). The nether-kit row makes its four and its table at the lit portal. Race 49118135773 (the BEFORE): 10 tables and 24 stone pickaxes crafted in 6 bots between "no second stocking" and a lit portal; the 3 that lit held 0 or 1 log there.
 

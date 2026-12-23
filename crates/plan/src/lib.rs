@@ -93,7 +93,6 @@ pub mod heal_pocket; // fx-late (#277): walled in to eat with the rods held, hur
 pub mod hold;
 pub mod hunt;
 pub mod hunt_wood; // fx-ready (#167): the lava hunt's wood reserve
-pub mod sounding; // lean-gate wall 9: the lava hunt's sounding cut
 // >>> lane seed (gen)
 pub mod lane_seed;
 // <<< lane seed
@@ -990,9 +989,6 @@ pub struct Plan {
     /// The "low on digs" note was made (once a run).
     #[serde(default)]
     pub low_digs_noted: bool,
-    /// The feet cell the lava hunt last sounded from (`sounding`, lean-gate wall 9).
-    #[serde(default)]
-    pub sounded: Option<Cell>,
     /// The goal table (issue 10), for a goal aim.
     #[serde(skip)]
     pub table: Option<Arc<make::Table>>,
@@ -1654,7 +1650,6 @@ impl Plan {
             records: Vec::new(),
             task_counts: TaskCounts::default(),
             low_digs_noted: false,
-            sounded: None,
             table: None,
             // >>> keep (issue 77)
             keep: keep::Loaded::compiled(),
@@ -8297,33 +8292,6 @@ impl Plan {
             return t;
         }
         // <<< iron search (gen)
-        // >>> sounding (lean-gate wall 9): the floor behind the feet dug once a stand, so lava
-        // under the tunnel's crust shows a face.
-        if deep && let Some(body) = w.body {
-            let feet = path::feet_cell(body.pos);
-            let c = sounding::cell(feet, dir);
-            let on = self
-                .table
-                .as_ref()
-                .is_some_and(|t| t.survival.hunt_sounding);
-            let lava_row = blocks.is_empty() && depth == Some(LAVA_DEPTH);
-            let there = w.block_at(world::BlockPos::new(c.0, c.1, c.2));
-            if sounding::due(on, lava_row, feet, self.sounded, there) {
-                self.sounded = Some(feet);
-                self.note(
-                    tick,
-                    format!("lava hunt: sounding at {c:?}"),
-                    format!("the floor behind the feet at {feet:?} dug before the next tunnel: lava under it shows a face"),
-                );
-                // No collect: the drop lies in the cut (or burns in the lava found), out of the
-                // touch box of feet a block over it, and a collect would stand its 300 ticks.
-                let mut dig = Dig::new(w, c, tick);
-                dig.drop = None;
-                dig.others.clear();
-                return Task::Dig(dig);
-            }
-        }
-        // <<< sounding
         if deep {
             // >>> fresh tunnel (G3): the other rows' tunnels go into fresh rock, not their own.
             let dir = if blocks.is_empty() || iron::is_iron_row(blocks) {

@@ -550,13 +550,6 @@ hunt_water_cuts = 3
 # stalled", to the no-progress stop at 38,980. The defend's close (#171), the place's (#195), the
 # stairs' (#342), the eat's and the craft's, for an escape. false: as before.
 escape_closes_window = true
-# The lava hunt's sounding cut (docs/problems/lean-gate.md wall 9; crates/plan/src/sounding.rs):
-# before each level tunnel at the lava sea's height the floor block behind the feet is dug, so
-# lava under the tunnel's floor shows a face. Race 51187710987 (from spawn, 84 bots): 51 bots cut
-# 2,222 level tunnels (median 29 a bot, about 340 ticks each); of six recordings read, four
-# walked a floor one to three blocks over a lava body long before their find (rs-l03-b00 at 1,840
-# ticks of a 43,760-tick search, 175 lava cells within 8 blocks). false turns it off.
-hunt_sounding = true
 # The water box. Dry level tunnels (6 level steps each, stairs::STAIR_DEPTH) cut after a boxed dig
 # down within WATER_CUT_NEAR of a water cut, before the stair toward the target is tried again;
 # with it the dig down also takes a floor of cobblestone or cobbled deepslate. Three-arm armour
