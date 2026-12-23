@@ -1044,6 +1044,11 @@ pub struct Plan {
     pub fire_hold: Option<(u64, u64)>,
     #[serde(default)]
     pub fire_holds: u64,
+    /// A defend that ended behind a wall it placed (under-fire wall 9): the shooter, its kind,
+    /// its cell, the tick, and whether the meal behind the wall was begun. The next choice eats,
+    /// then leaves by a level tunnel away from the shooter (`wall_leave`).
+    #[serde(default)]
+    pub wall_left: Option<(i32, data::EntityKind, Cell, u64, bool)>,
     #[serde(default)]
     pub fire_held_ticks: u64,
     /// The clean flow (issue 16, Bridger 2026-11-22): wood and food stocked on the surface before
@@ -1670,6 +1675,7 @@ impl Plan {
             close_in_refused: Vec::new(),
             fire_hold: None,
             fire_holds: 0,
+            wall_left: None,
             fire_held_ticks: 0,
             stocked: false,
             readied: false,
@@ -4601,6 +4607,12 @@ impl Plan {
                         // of reach waits (the hold is read where `ignored` is built).
                         // close in (#168): an archer a close-in found no way to is not closed
                         // in on again a while.
+                        // Under-fire wall 9: behind a wall it placed, the next choice eats and
+                        // leaves away from the shooter, not past it.
+                        if d.wall_blocks > 0 {
+                            self.wall_left =
+                                Some((d.foe, d.kind, path::feet_cell(d.last_seen), tick, false));
+                        }
                         if d.closing && d.given_up {
                             self.close_in_refused.retain(|(_, until)| tick < *until);
                             self.close_in_refused
@@ -7240,6 +7252,10 @@ impl Plan {
         }
         // <<< #168
         // <<< #201
+        // Under-fire wall 9: behind a wall placed against a shooter, eat, then leave away from it.
+        if let Some(t) = self.wall_leave(w, &table.survival, tick) {
+            return t;
+        }
         if let Some(t) = self.food_leg(w, &table.survival, origin, tick) {
             return t;
         }

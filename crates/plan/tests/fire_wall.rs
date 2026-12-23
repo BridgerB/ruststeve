@@ -124,3 +124,27 @@ fn the_rule_is_on_in_the_goals() {
     let goals: Goals = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     assert_eq!(Table::new(&goals).unwrap().survival.fire_wall_blocks, 6);
 }
+
+/// Behind the wall the bot eats once if it can, then tunnels level away from the shooter on the
+/// axis they are further apart on; under the open sky there is no tunnel.
+#[test]
+fn behind_the_wall_a_meal_then_a_tunnel_away_from_the_shooter() {
+    use plan::defend::{WallNext, away_heading, wall_next};
+    let feet = (8, 40, 8);
+    let north = (8, 40, 2);
+    assert_eq!(away_heading(feet, north), (0, 1));
+    assert_eq!(away_heading(feet, (20, 44, 6)), (-1, 0));
+    assert_eq!(away_heading(feet, (-3, 40, 12)), (1, 0));
+    assert_eq!(away_heading(feet, (8, 46, 8)), (1, 0));
+    assert_eq!(wall_next(feet, north, true, false, false), WallNext::Eat);
+    assert_eq!(wall_next(feet, north, true, false, true), WallNext::Eat);
+    assert_eq!(
+        wall_next(feet, north, true, true, false),
+        WallNext::Tunnel((0, 1))
+    );
+    assert_eq!(
+        wall_next(feet, north, false, false, false),
+        WallNext::Tunnel((0, 1))
+    );
+    assert_eq!(wall_next(feet, north, false, false, true), WallNext::Open);
+}

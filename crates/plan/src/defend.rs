@@ -3482,3 +3482,110 @@ impl Defend {
         }
     }
 }
+
+/// How long after a defend ended behind its wall the leave still holds: the 600 ticks the
+/// director's proof reads ("closed the line and lived 600 ticks"). Past it the shooter may be
+/// anywhere, and the row's own way decides.
+pub const WALL_LEAVE_TICKS: u64 = 600;
+
+/// The heading of a level tunnel from `feet` away from a shooter at `from`: along the axis the
+/// two are further apart on, so the wall placed stays between them; east when on one column.
+pub fn away_heading(feet: crate::path::Cell, from: crate::path::Cell) -> (i32, i32) {
+    let (dx, dz) = (feet.0 - from.0, feet.2 - from.2);
+    if dx.abs() >= dz.abs() {
+        (if dx < 0 { -1 } else { 1 }, 0)
+    } else {
+        (0, if dz < 0 { -1 } else { 1 })
+    }
+}
+
+/// What a bot behind its wall does next (under-fire wall 9): a meal first when food is held and
+/// it is hurt or not full, once; then the tunnel away under rock; under the open sky the row's
+/// own way, with the wall behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WallNext {
+    Eat,
+    Tunnel((i32, i32)),
+    Open,
+}
+
+/// The pure choice behind `Plan::wall_leave`.
+pub fn wall_next(
+    feet: crate::path::Cell,
+    from: crate::path::Cell,
+    can_eat: bool,
+    ate: bool,
+    open_sky: bool,
+) -> WallNext {
+    if can_eat && !ate {
+        WallNext::Eat
+    } else if open_sky {
+        WallNext::Open
+    } else {
+        WallNext::Tunnel(away_heading(feet, from))
+    }
+}
+
+impl crate::Plan {
+    /// At a choice after a defend that ended behind a wall it placed: eat if it can, then leave
+    /// by a level tunnel away from the shooter (noted "left by"). `None` with no such defend,
+    /// past `WALL_LEAVE_TICKS`, or under the open sky (noted).
+    pub(crate) fn wall_leave(
+        &mut self,
+        w: &World,
+        rules: &SurvivalRules,
+        tick: u64,
+    ) -> Option<crate::Task> {
+        let (foe, kind, from, at, ate) = self.wall_left?;
+        let body = w.body?;
+        if tick.saturating_sub(at) > WALL_LEAVE_TICKS {
+            self.wall_left = None;
+            return None;
+        }
+        let feet = crate::path::feet_cell(body.pos);
+        let food = crate::eat::best_food(w, rules);
+        let hurt = w.player.health.is_some_and(|h| h < 20.0);
+        let room = w.player.food.is_some_and(|f| f < 20);
+        let can_eat = food.is_some() && hurt && room;
+        match wall_next(feet, from, can_eat, ate, world::stage::open_sky(w)) {
+            WallNext::Eat => {
+                let item = food?;
+                self.wall_left = Some((foe, kind, from, at, true));
+                self.note(
+                    tick,
+                    format!("eat behind the wall against {kind:?} {foe}"),
+                    format!(
+                        "health {:?}, food {:?}; {} held; at {feet:?}",
+                        w.player.health,
+                        w.player.food,
+                        item.name().unwrap_or_default()
+                    ),
+                );
+                Some(crate::Task::Eat(crate::eat::Eat::new(w, item, tick)))
+            }
+            WallNext::Open => {
+                self.wall_left = None;
+                self.note(
+                    tick,
+                    format!("left by the row's own way from the wall against {kind:?} {foe}"),
+                    format!("under the open sky at {feet:?}: no tunnel; shooter last at {from:?}"),
+                );
+                None
+            }
+            WallNext::Tunnel(dir) => {
+                self.wall_left = None;
+                self.note(
+                    tick,
+                    format!("left by a level tunnel heading {dir:?} away from {kind:?} {foe}"),
+                    format!(
+                        "from {feet:?}, shooter last at {from:?}; health {:?}",
+                        w.player.health
+                    ),
+                );
+                Some(crate::Task::Stairs(Box::new(crate::stairs::Stairs::level(
+                    dir, tick,
+                ))))
+            }
+        }
+    }
+}
