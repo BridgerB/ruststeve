@@ -4347,7 +4347,14 @@ impl Plan {
                         defend::hostile(e.kind)
                     });
                     // <<< sight
-                    match defend::foe_except_held(w, rules, &ignored, never_kinds, &held) {
+                    // Under-fire wall 9: a group of archers with a line is left, not fought:
+                    // neither the melee nor the bow takes one of them up (at full health the
+                    // radius's own defend chose the nearest and fought it).
+                    let grouped =
+                        tick >= self.group_retry_at && close_in::group(w, rules).is_some();
+                    match defend::foe_except_held(w, rules, &ignored, never_kinds, &held)
+                        .filter(|(_, k)| !(grouped && defend::BOW_SHOOTERS.contains(k)))
+                    {
                         Some((foe, kind)) => {
                             let mut d = defend::Defend::new(w, foe, kind, rules, tick);
                             // Under-fire wall 9: one archer at hand under its retreat line
@@ -4376,7 +4383,9 @@ impl Plan {
                             Some(Task::Defend(Box::new(d)))
                         }
                         // >>> 76 (volley): a shooter the melee leaves, shot from here.
-                        None => shot(&self.volley).map(|(foe, kind)| {
+                        None => shot(&self.volley)
+                            .filter(|(_, k)| !(grouped && defend::BOW_SHOOTERS.contains(k)))
+                            .map(|(foe, kind)| {
                             let mut d = defend::Defend::new(w, foe, kind, rules, tick);
                             d.by_bow = true;
                             // >>> 76 (bow-mobs wall 21): a shooter the melee leaves for health.
