@@ -51,6 +51,11 @@ path = "src/bin/blows.rs"
 name = "cuts"
 path = "src/bin/cuts.rs"
 
+# What a raised shield faced, tick by tick (under-fire wall 10).
+[[bin]]
+name = "guard"
+path = "src/bin/guard.rs"
+
 # >>> barter (82): memory by kind under today's watched rule.
 [[bin]]
 name = "memkinds"
