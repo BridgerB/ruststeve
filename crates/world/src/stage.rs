@@ -30,13 +30,6 @@ pub const ROUTE_CAST_FIRST: bool = contains(ROUTE_TOML.as_bytes(), b"\ncast_firs
 pub const ROUTE_ARMOUR_AFTER_KIT: bool =
     contains(ROUTE_TOML.as_bytes(), b"\narmour_after_kit = true");
 
-/// The travel-target switch (config/route.toml [switch] `travel_target_by_dimension`): the
-/// tunnel's target is held only in the dimension it was set in (plan::tunnel::target_held).
-pub const ROUTE_TRAVEL_BY_DIMENSION: bool = contains(
-    ROUTE_TOML.as_bytes(),
-    b"\ntravel_target_by_dimension = true",
-);
-
 /// The portal-gate switch (config/route.toml [switch] `portal_gate`): the portal step holds the
 /// bot until the rows of config/portal_gate.toml are met or their clocks run out
 /// (plan::portal_gate).
