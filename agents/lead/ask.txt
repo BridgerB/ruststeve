@@ -239,3 +239,13 @@ Its own notes first. "wall placed against" in 5 of 84 bots (33 blocks), "line cl
 The fourth arrow death (rs-l05-b09) never placed a block: at health 15 (over the 13 that sends it to cover) it closed in on a lone archer 5.9 off and took four arrows in 300 ticks. No shield held in any of the four.
 
 What I read from it (mine, not measured): a block closes a line from a skeleton at range (b05 at 15 blocks, b07 at 5); it does not save a bot at health 7 to 9 with three or four skeletons within a few blocks, who walk round a one-block wall in a second. The wall starts late because above health 13 the bot closes in instead, and the close-in with no shield is where the fourth died. Arm 2 (#2508, f649c009) adds the meal and the tunnel away behind the wall; the shield raise toward a shooter closed in on is on issue-first-shield (05d554b2, probe running). By the bar this arm alone is "cannot tell" (4 against 4.25); it needs its second arm and the base pair before anything goes ON.
+
+## Dec 23, 10:47 AM: stairs arm (race 51376309856, the merged #562 fix, cce59d88): suffocation is gone from this arm: 0 in-wall deaths, 12 in-wall hits in 6 bots
+
+Its own counts first, against the three arms counted before the fix (84 bots each, same six worlds):
+- bots with "hit in_wall": 6 (before: 27, 19, 30)
+- in-wall hits: 12 (before: 305, 154, 291)
+- in-wall deaths: 0 (before: 6, 3, 4)
+- "falling block over" refusals: 2,406 notes in 29 bots (the new path fires; it is noisy, about 83 a bot that has any)
+Nothing moved the wrong way that I can see: kit 62 (the seven arms before: 56 to 69), kit tick median 26,940 (before 26,880 to 30,380), Nether 47 of 84. Deaths in the arm: skeleton arrow 4, parched arrow 1, zombie 3, creeper 2, fall 1, drowning 1. The fire wall's arm 1, cut from main before the fix, had 3 in-wall deaths in the same hours.
+One arm a side on the fixed side; by the bar a second arm is owed before the rate is called, but 12 hits against 154 to 305 is not within noise. The 6 bots still hit are the other in-wall causes (level steps), unread.
