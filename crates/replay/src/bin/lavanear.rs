@@ -137,13 +137,26 @@ fn one(
                     .filter(|c| c.1 >= fc.y - 1 && c.1 <= fc.y + 1)
                     .map(|c| (c.0 - fc.x).abs().max((c.2 - fc.z).abs()))
                     .min();
+                // The same with air over the lava: an open lake, which a bore at the feet's
+                // height would open into.
+                let lake = cells
+                    .iter()
+                    .filter(|c| c.1 >= fc.y - 1 && c.1 <= fc.y + 1)
+                    .filter(|c| {
+                        matches!(
+                            w.block_at(BlockPos::new(c.0, c.1 + 1, c.2)),
+                            Some(BlockKind::Air | BlockKind::CaveAir)
+                        )
+                    })
+                    .map(|c| (c.0 - fc.x).abs().max((c.2 - fc.z).abs()))
+                    .min();
                 let show = |c: Option<&Cell>| {
                     c.map_or("none".to_owned(), |c| {
                         format!("{},{},{} d {:.1}", c.0, c.1, c.2, dist(b.pos, *c))
                     })
                 };
                 println!(
-                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {}",
+                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {}",
                     b.pos[0],
                     b.pos[1],
                     b.pos[2],
@@ -151,7 +164,8 @@ fn one(
                     show(seen),
                     cells.len(),
                     under.map_or("none".to_owned(), |y| y.to_string()),
-                    beside.map_or("none".to_owned(), |d| d.to_string())
+                    beside.map_or("none".to_owned(), |d| d.to_string()),
+                    lake.map_or("none".to_owned(), |d| d.to_string())
                 );
             }
             Record::Checkpoint {
