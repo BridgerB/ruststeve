@@ -207,8 +207,7 @@ struct Drawn {
 }
 
 /// One frame of the window as JSON.
-fn frame(w: &World, [x, y, z]: [f64; 3], radius: i32, d: &mut Drawn) -> String {
-    let ticks = w.session.server_ticks;
+fn frame(w: &World, ticks: u64, [x, y, z]: [f64; 3], radius: i32, d: &mut Drawn) -> String {
     let (cx, cy, cz) = (x.floor() as i32, y.floor() as i32, z.floor() as i32);
     let mut rle = format!("{cx},{cy},{cz}:");
     let mut run: Option<(usize, u32)> = None;
@@ -319,8 +318,11 @@ fn run() -> Result<(), String> {
         (String::new(), String::new(), String::new(), String::new());
     let mut last_stage = None;
     let mut next_track = 0u64;
-    let mut next_frame = from;
     let mut frame_count = 0u64;
+    // The server says its time once a second; the bot ticks twenty times in it. A frame's time
+    // is the server's plus the bot's ticks since the server last spoke.
+    let mut heard = 0u64;
+    let mut since = 0u64;
     let event = |events: &mut String, at: u64, kind: &str, text: &str| {
         if at + EVENTS_BEFORE < from || at > to {
             return;
@@ -404,13 +406,19 @@ fn run() -> Result<(), String> {
                 w.player.food.unwrap_or(-1)
             );
         }
-        if tick && ticks >= next_frame && ticks <= to {
-            next_frame = ticks - ticks % a.every + a.every;
+        if ticks != heard {
+            heard = ticks;
+            since = 0;
+        } else if tick {
+            since += 1;
+        }
+        let fine = ticks + since.min(TRACK_EVERY - 1);
+        if tick && fine >= from && ticks <= to && since.is_multiple_of(a.every) {
             if frame_count > 0 {
                 frames.push(',');
             }
             frame_count += 1;
-            frames.push_str(&frame(w, p, a.radius, &mut d));
+            frames.push_str(&frame(w, fine, p, a.radius, &mut d));
         }
     }
 

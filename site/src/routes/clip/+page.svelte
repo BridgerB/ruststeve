@@ -68,7 +68,9 @@
 	const lastFrame = $derived(clip?.frames.at(-1) ?? null);
 	const ending = $derived.by(() => {
 		if (!clip || !lastFrame) return '';
-		if (lastFrame.h <= 0) {
+		// The last health the server sent is often the hit before the one that killed.
+		const lastHit = hits.at(-1)?.[0] ?? -1e9;
+		if (lastFrame.h <= 0 || (clip.still_from == null && lastFrame.h <= 6 && to - lastHit < 200)) {
 			const by = hits.at(-1)?.[2] ?? '';
 			return `It died${by ? `: ${by}` : ''}.`;
 		}

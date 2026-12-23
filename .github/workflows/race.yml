@@ -562,6 +562,43 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # One bot a lane is a run a person watches (Bridger, Dec 23): its last five minutes go to
+      # the clips branch, which the site's clip page reads (/clip?clip=<run>-<bot>). Never the
+      # lane's failure.
+      - name: A clip of each bot's last minutes
+        if: always() && inputs.bots == '1'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          set +e
+          mkdir -p clips-out
+          for f in $(find "lane-$LANE" -name '*.rsr' | sort); do
+            bot="$(basename "$f" .rsr)"
+            name="${{ github.run_id }}-$bot"
+            if timeout --kill-after=10 300 ./target/release/clip "$f" --out "clips-out/$name.json"; then
+              gzip -9 "clips-out/$name.json"
+              echo "clip: https://bridgerb.github.io/ruststeve/clip?clip=$name" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::lane $LANE: no clip of $bot"
+            fi
+          done
+          ls clips-out/*.json.gz >/dev/null 2>&1 || exit 0
+          # gh hands git the job's token.
+          gh auth setup-git
+          # Tried 4 times: two lanes may push at once.
+          for _ in 1 2 3 4; do
+            rm -rf clips-branch
+            git clone -q --depth 1 --branch clips "https://github.com/${{ github.repository }}" clips-branch || { sleep 10; continue; }
+            cp clips-out/*.json.gz clips-branch/
+            git -C clips-branch add -A
+            git -C clips-branch -c user.name="${{ github.actor }}" -c user.email="${{ github.actor }}@users.noreply.github.com" commit -q -m "clips of race ${{ github.run_id }} lane $LANE"
+            if git -C clips-branch push -q origin clips; then break; fi
+            sleep 10
+          done
+
       # After the upload, bounded, and never the lane's failure: its result goes to the job
       # summary, an annotation and verify-lane-N.txt on the release.
       - name: Replay one recording at this commit
