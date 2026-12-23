@@ -628,6 +628,13 @@ shooter_patience = 100
 # takes 4 to 5 more after the hit, so the danger line of 8 is met from 13 (a fight ended at 9.7 and
 # the fire took it to 7.0: blaze-fight wall 3).
 shooter_retreat_health = 13.0
+# The first ingot the race can spare makes a shield, from the pack at a table at hand, and it
+# sits in the off hand from then on (the shield step raises it at an arrow coming). Of 34
+# overworld arrow deaths in 672 from-spawn bots (eight arms, Dec 23 2026) none ever held a
+# shield, and 19 were at the iron kit or past it; the shield rows came only after the Nether
+# kit's tools. Spare: an ingot held with the iron pickaxe made, or a fourth ingot before it (the
+# pickaxe takes three).
+first_shield = true
 # The parts of a shooter's fight, each on: stepping off a shooter within 2.4 (a blaze's touch is
 # 3.6 in iron armour), stepping out of a fireball's line, and striking on the way down from a jump
 # (9 for 6). Switched here so the whole-stage model can judge each alone

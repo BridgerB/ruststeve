@@ -288,6 +288,28 @@ pub fn kit_row(counts: &crate::make::Counts) -> Option<&'static str> {
     }
 }
 
+/// Ingots an iron pickaxe takes: an ingot is spare for a shield only past these until the
+/// pickaxe is made (the recipe: three ingots and two sticks).
+pub const PICKAXE_INGOTS: i32 = 3;
+
+/// Whether the first shield can be made now from the pack (docs/problems/under-fire.md wall
+/// 10): none held, an ingot to spare (any ingot once the iron pickaxe is made, a fourth before
+/// it), six planks' worth of wood (a log is four), and a table at hand or held.
+pub fn first_makeable(counts: &crate::make::Counts, table_near: bool) -> bool {
+    let have = |key: &str| crate::make::Need::parse(key).map_or(0, |n| n.have(counts));
+    let ingots = have("item:iron_ingot");
+    let spare = if have("item:iron_pickaxe") > 0 {
+        ingots
+    } else {
+        ingots - PICKAXE_INGOTS
+    };
+    let planks = have("tag:planks") + 4 * have("tag:logs");
+    have("item:shield") == 0
+        && spare >= 1
+        && planks >= 6
+        && (table_near || have("item:crafting_table") > 0)
+}
+
 /// The row made in the Nether, from what is held: `kit_row`, but none once any shield is held.
 /// A bot that made its shields at the surface (the overworld flow's cook site) arrives with
 /// them and never stops for another; only a bot that came through with none makes one here.

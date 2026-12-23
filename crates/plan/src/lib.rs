@@ -1187,6 +1187,12 @@ pub struct Plan {
     pub swording: bool,
     #[serde(default)]
     pub sword_retry_at: u64,
+    /// The first shield is being made ahead (the `shield` row, `shield::first_makeable`), not
+    /// asked again before `first_shield_retry_at` once it could not be.
+    #[serde(default)]
+    pub first_shielding: bool,
+    #[serde(default)]
+    pub first_shield_retry_at: u64,
     /// Legs of the lava hunt's own stairs cut so far: the spiral's next heading (wall 1).
     #[serde(default)]
     pub descent_legs: u32,
@@ -1697,6 +1703,8 @@ impl Plan {
             laddering: false,
             swording: false,
             sword_retry_at: 0,
+            first_shielding: false,
+            first_shield_retry_at: 0,
             ladders_retry_at: 0,
             descent_legs: 0,
             portal_food_since: None,
@@ -7287,6 +7295,13 @@ impl Plan {
         // #171: a stone sword ahead of the iron leg, from the pack at a table at hand.
         let sword_row =
             !stock_row && !cook_row && !spare_row && !ladder_row && self.sword_wanted(w, tick);
+        // The first shield from the first spare ingot (under-fire wall 10).
+        let first_shield_row = !stock_row
+            && !cook_row
+            && !spare_row
+            && !ladder_row
+            && !sword_row
+            && self.first_shield_wanted(w, table.survival.first_shield, tick);
         // Armour after the kit (config/route.toml armour_after_kit, plan::armour).
         let armour_row = !stock_row && !cook_row && self.armour_wanted(w, tick);
         if w.lean_route() && self.aim == Aim::Race && !self.lean_noted && !geared(w) {
@@ -7323,6 +7338,7 @@ impl Plan {
             _ if self.kit_row => "nether-kit".to_owned(),
             _ if ladder_row => "ladders".to_owned(),
             _ if sword_row => "stone-sword".to_owned(),
+            _ if first_shield_row => "shield".to_owned(),
             Aim::Race | Aim::IronKit if stock_row => "stock".to_owned(),
             // The race gears up first (issue 16), then casts.
             Aim::Race if !geared(w) => if w.lean_route() { "gear-lean" } else { "gear" }.to_owned(),
@@ -7836,6 +7852,35 @@ impl Plan {
                         "{} sticks makeable from the pack, {} stone",
                         wood_sticks(w),
                         stone_held(w)
+                    ),
+                );
+                return self.carry_table(w, tick).unwrap_or(Task::Idle);
+            }
+        }
+        // The first shield ends as the sword does: held, or the next step no craft.
+        if first_shield_row {
+            let crafts = matches!(
+                &choice,
+                make::Choice::Act(r)
+                    if matches!(r.act, Some(make::Act::Craft(_) | make::Act::Place(_)))
+            );
+            if choice == make::Choice::Done || !crafts {
+                self.first_shielding = false;
+                let made = craft::count(w, data::ItemKind::Shield) > 0 || shield::held(w);
+                if !made {
+                    self.first_shield_retry_at = tick + ladders::RETRY_TICKS;
+                }
+                self.note(
+                    tick,
+                    if made {
+                        "first shield held".to_owned()
+                    } else {
+                        "first shield not makeable".to_owned()
+                    },
+                    format!(
+                        "{} ingots, {} planks' worth of wood",
+                        craft::count(w, data::ItemKind::IronIngot),
+                        wood_sticks(w) / 2
                     ),
                 );
                 return self.carry_table(w, tick).unwrap_or(Task::Idle);
@@ -8974,6 +9019,49 @@ impl Plan {
                 "no sword held; {} sticks makeable from the pack, {} stone, the table {}",
                 wood_sticks(w),
                 stone_held(w),
+                if table_near { "at hand" } else { "held" }
+            ),
+        );
+        true
+    }
+
+    /// Under-fire wall 10 (director, Dec 23 2026): the first ingot the race can spare makes a
+    /// shield, from the pack at a table at hand (`shield::first_makeable`), before the bucket and
+    /// the flint and steel; the shield step carries it to the off hand and raises it at an arrow
+    /// coming. None of 34 overworld arrow deaths in 672 from-spawn bots ever held one.
+    fn first_shield_wanted(&mut self, w: &World, on: bool, tick: u64) -> bool {
+        let overworld = w
+            .dimension
+            .as_ref()
+            .is_some_and(|d| d.name == "minecraft:overworld");
+        if !on
+            || self.aim != Aim::Race
+            || self.kit_row
+            || self.portal.is_some()
+            || !overworld
+            || tick < self.first_shield_retry_at
+        {
+            self.first_shielding = false;
+            return false;
+        }
+        if self.first_shielding {
+            return true;
+        }
+        let table_near = self
+            .at_hand(w, data::BlockKind::CraftingTable, tick)
+            .is_some();
+        let counts = held(w);
+        if !shield::first_makeable(&counts, table_near) {
+            return false;
+        }
+        self.first_shielding = true;
+        self.note(
+            tick,
+            "first shield: made ahead".to_owned(),
+            format!(
+                "no shield held; {} ingots, iron pickaxe {}, the table {}",
+                craft::count(w, data::ItemKind::IronIngot),
+                craft::count(w, data::ItemKind::IronPickaxe),
                 if table_near { "at hand" } else { "held" }
             ),
         );
