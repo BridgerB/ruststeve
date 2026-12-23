@@ -1,5 +1,3 @@
-2026-12-11 21:05 issue-case-horizon: head moved (72fe07d8 -> 42be19a3), waiting for a new READY line
-2026-12-11 21:05 issue-case-radius: behind main after update, checks: skipping 
 2026-12-11 21:05 issue-case-lastuse: behind main after update, checks: skipping 
 2026-12-11 21:25 issue-fx-gear-lean: head moved (d78ed7be622278aa841351707ecce46a507e6ceb -> 2d915ce0), waiting for a new READY line
 2026-12-11 21:25 issue-fx-late-197: head moved (83ad126d -> 0cbf67a3), waiting for a new READY line
@@ -398,3 +396,5 @@ hint: See the 'Note about fast-forwards' in 'git push --help' for details.
 2026-12-22 19:26 issue-log-reserve: MERGED PR #551 (green on 988dded8)
 2026-12-22 19:26 issue-always-drop: MERGED PR #552 (green on 753c05ba)
 {"id":2420,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 19:26 main: CI requested from the scheduler
+2026-12-22 20:45 issue-dry-wall-drop: MERGED PR #553 (green on 521da1b6)
+{"id":2431,"position":1,"jobs":8,"jobs_ahead":0,"note":"started within 2 minutes once it fits; you are messaged when the run finishes"}2026-12-22 20:46 main: CI requested from the scheduler
