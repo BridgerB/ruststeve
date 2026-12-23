@@ -144,13 +144,13 @@ fn low_health_two_archers_or_a_far_one_keep_the_cover() {
         (d.stance, d.closing, p.close_ins, p.under_fire),
         (Stance::Retreat, false, 0, 1)
     );
-    // Two archers in line.
+    // Two archers in line: never closed in on; left as a group (wall 9), not walled against.
     let mut w = tunnel(16.0);
     skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
     skeleton(&mut w, 41, [6.5, 20.0, 0.5]);
     arrow(&mut w, 990);
     let p = plan_on(&w);
-    assert_eq!((p.close_ins, p.under_fire), (0, 1));
+    assert_eq!((p.close_ins, p.under_fire, p.group_leaves), (0, 0, 1));
     // One past the range.
     let mut w = tunnel(16.0);
     skeleton(&mut w, 40, [12.5, 20.0, 0.5]);
@@ -193,6 +193,43 @@ fn a_lone_archer_at_hand_is_struck_under_the_retreat_line() {
     arrow(&mut w, 990);
     let p = plan_on(&w);
     assert_eq!((p.at_hands, p.under_fire), (0, 1));
+}
+
+/// Under-fire wall 9 (race 51370327079 rs-l01-b00, rs-l01-b08): two archers with a line and no
+/// arrow yet are left at once: a retreat with no wall, noted, their ground a danger; one
+/// archer with a line and no arrow is no group, and nothing is begun.
+#[test]
+fn a_group_of_archers_with_a_line_is_left_before_the_first_arrow() {
+    let table = goal_table();
+    let mut w = tunnel(20.0);
+    skeleton(&mut w, 40, [12.5, 20.0, 0.5]);
+    assert_eq!(close_in::group(&w, &table.survival), None, "one archer");
+    let p = plan_on(&w);
+    assert_eq!(p.group_leaves, 0);
+    skeleton(&mut w, 41, [10.5, 20.0, 0.5]);
+    let g = close_in::group(&w, &table.survival).unwrap();
+    assert_eq!((g.0, g.1, g.3), (41, EntityKind::Skeleton, 2));
+    let p = plan_on(&w);
+    let Task::Defend(d) = &p.task else {
+        panic!("no defend: {:?}", p.task.name());
+    };
+    assert_eq!(
+        (d.foe, d.stance, d.closing, d.fired_on),
+        (41, Stance::Retreat, false, false)
+    );
+    assert_eq!((p.group_leaves, p.under_fire, p.close_ins), (1, 0, 0));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "defend Skeleton 41 (a group of archers)")
+    );
+    assert!(
+        p.dangers
+            .iter()
+            .any(|(c, _, r)| *c == (10, 20, 0) && *r == close_in::GROUP_RANGE),
+        "the group's ground waits: {:?}",
+        p.dangers
+    );
 }
 
 /// rs-l04-b09: the fight gave its archer up after a second, "no way" to it 1.5 over the eye.

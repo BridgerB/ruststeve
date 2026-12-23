@@ -87,6 +87,50 @@ pub fn at_hand_of(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
         && seeing(w, rules) == 1
 }
 
+/// How far a group of archers is left from: an arrow's useful range, as `shield::ARROW_RANGE`.
+pub const GROUP_RANGE: f64 = 24.0;
+
+/// How many archers with a line make a group: two. Race 51370327079's rs-l01-b00 and
+/// rs-l01-b08 had four and five skeletons facing them 140 and 60 ticks before the first arrow
+/// and were dead 80 ticks after it, walls or no walls.
+pub const GROUP: usize = 2;
+
+/// Ticks before a group is answered again: the fire hold's clear time, so a leave that found
+/// no cover is not begun every tick.
+pub const GROUP_RETRY_TICKS: u64 = 200;
+
+/// In the overworld, `GROUP` or more bow shooters within `GROUP_RANGE` with a line to the
+/// body, arrows or none yet: the nearest, its kind and distance, and how many. A place to
+/// leave, not to wall or fight in (under-fire wall 9).
+pub fn group(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64, usize)> {
+    let body = w.body?;
+    if !w
+        .dimension
+        .as_ref()
+        .is_some_and(|d| d.name == "minecraft:overworld")
+    {
+        return None;
+    }
+    let seen: Vec<(f64, i32, EntityKind)> = w
+        .entities
+        .iter()
+        .filter(|(_, e)| {
+            !e.dead
+                && crate::defend::BOW_SHOOTERS.contains(&e.kind)
+                && rules.ranged.contains(&e.kind)
+        })
+        .map(|(id, e)| (crate::defend::distance(body.pos, e.pos), *id, e.kind, e.pos))
+        .filter(|(d, ..)| *d <= GROUP_RANGE.min(rules.ranged_radius))
+        .filter(|(.., p)| crate::cover::seen_body(w, &[crate::cover::shooter_eye(*p)], body.pos))
+        .map(|(d, id, k, _)| (d, id, k))
+        .collect();
+    let n = seen.len();
+    seen.into_iter()
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+        .filter(|_| n >= GROUP)
+        .map(|(d, id, k)| (id, k, d, n))
+}
+
 /// The health a closing fight on a bow shooter holds to: the danger line. Over it the fight
 /// goes on with the archer near (an arrow is 3 to 4 health; the retreat line at 13 turned
 /// every fight back after one).

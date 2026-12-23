@@ -1041,6 +1041,12 @@ pub struct Plan {
     /// Fights on a lone archer at hand under its retreat line (`close_in::at_hand`).
     #[serde(default)]
     pub at_hands: u64,
+    /// Leaves from a group of archers with a line (`close_in::group`), and the tick the next
+    /// may begin.
+    #[serde(default)]
+    pub group_leaves: u64,
+    #[serde(default)]
+    pub group_retry_at: u64,
     /// The hold after fire (`fire_hold`, #168): (begun, a bow shooter last near), the holds
     /// begun, and the ticks held with no task.
     #[serde(default)]
@@ -1676,6 +1682,8 @@ impl Plan {
             under_fire: 0, // #168
             close_ins: 0,
             at_hands: 0,
+            group_leaves: 0,
+            group_retry_at: 0,
             close_in_refused: Vec::new(),
             fire_hold: None,
             fire_holds: 0,
@@ -4051,6 +4059,8 @@ impl Plan {
                         || shot(&self.volley).is_some()
                         // <<< 76
                         || defend::under_fire(w, rules).is_some() // under fire (#168)
+                        // Under-fire wall 9: a group of archers with a line, before any arrow.
+                        || (tick >= self.group_retry_at && close_in::group(w, rules).is_some())
                 }
                 make::Always::Eat | make::Always::Hunt if running == Some(*row) => true,
                 // fx-late (#277): no meal while a heal pocket goes up (its swap through the
@@ -4456,6 +4466,41 @@ impl Plan {
                                 ),
                             );
                             Some(Task::Defend(Box::new(d)))
+                        })
+                        // Under-fire wall 9: two or more archers with a line: left at once,
+                        // arrows or none yet; their ground waits.
+                        .or_else(|| {
+                            if tick < self.group_retry_at {
+                                return None;
+                            }
+                            let g = close_in::group(w, rules)?;
+                            self.group_retry_at = tick + close_in::GROUP_RETRY_TICKS;
+                            self.group_leaves += 1;
+                            if let Some(e) = w.entities.get(&g.0) {
+                                self.dangers.retain(|(_, until, _)| tick < *until);
+                                self.dangers.push((
+                                    path::feet_cell(e.pos),
+                                    tick + FAILURE_MEMORY_TICKS,
+                                    close_in::GROUP_RANGE,
+                                ));
+                            }
+                            self.note(
+                                tick,
+                                format!("defend {:?} {} (a group of archers)", g.1, g.0),
+                                format!(
+                                    "{} bow shooters with a line within {}, the nearest {:.1} off; \
+                                     health {:?}: left before the next arrow, its ground waits \
+                                     {FAILURE_MEMORY_TICKS} ticks; {} in the run; cut {cut}",
+                                    g.3,
+                                    close_in::GROUP_RANGE,
+                                    g.2,
+                                    w.player.health,
+                                    self.group_leaves
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(defend::Defend::from_group(
+                                w, g, rules, tick,
+                            ))))
                         })
                         .or_else(|| {
                             let fire = defend::under_fire(w, rules)?;

@@ -1480,6 +1480,24 @@ impl Defend {
     }
     // <<< under fire
 
+    /// A defend on the nearest of a group of archers with a line (`close_in::group`): a retreat
+    /// out of their sight from the start, whatever the health, before any arrow; no wall.
+    pub fn from_group(
+        w: &World,
+        (foe, kind, d, n): (i32, EntityKind, f64, usize),
+        rules: &SurvivalRules,
+        tick: u64,
+    ) -> Self {
+        let mut f = Self::new(w, foe, kind, rules, tick);
+        f.stance = Stance::Retreat;
+        f.notes.push(format!(
+            "a group of archers: {n} with a line, the nearest {kind:?} {foe} at {d:.1}; health {:?}: \
+             out of their sight",
+            w.player.health
+        ));
+        f
+    }
+
     fn begun(w: &World, foe: i32, kind: EntityKind, rules: &SurvivalRules, tick: u64) -> Self {
         let stance = stance_for(w, kind, rules);
         Self {
