@@ -315,6 +315,9 @@ pub struct Survival {
     /// An escape closes a window the cut task left open, on a tick it sends nothing else.
     #[serde(default)]
     pub escape_closes_window: bool,
+    /// The lava hunt digs the floor behind the feet before each level tunnel (`sounding`).
+    #[serde(default)]
+    pub hunt_sounding: bool,
     /// Hunts of one animal the water escape may cut in a row before the animal is refused. 0:
     /// never refused for it.
     #[serde(default)]
@@ -609,6 +612,7 @@ impl Default for Survival {
             cast_dry_wall: false,
             stairs_feet_dig: false,
             escape_closes_window: false,
+            hunt_sounding: false,
             hunt_water_cuts: 0,
             boxed_tunnels: 0,
             craft_closes_window: false,
@@ -726,6 +730,8 @@ pub struct SurvivalRules {
     pub cast_dry_wall: bool,
     pub stairs_feet_dig: bool,
     pub escape_closes_window: bool,
+    /// The lava hunt's sounding cut (lean-gate wall 9).
+    pub hunt_sounding: bool,
     pub hunt_water_cuts: u32,
     pub boxed_tunnels: u32,
     pub craft_closes_window: bool,
@@ -1054,6 +1060,7 @@ impl Table {
                 cast_dry_wall: g.survival.cast_dry_wall,
                 stairs_feet_dig: g.survival.stairs_feet_dig,
                 escape_closes_window: g.survival.escape_closes_window,
+                hunt_sounding: g.survival.hunt_sounding,
                 hunt_water_cuts: g.survival.hunt_water_cuts,
                 boxed_tunnels: g.survival.boxed_tunnels,
                 craft_closes_window: g.survival.craft_closes_window,
