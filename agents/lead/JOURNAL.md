@@ -2226,3 +2226,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 9:32 PM: the sounding cut reverted on issue-hunt-steer (b042f41f); the branch now holds only the replay counting bins.
 
 - 9:37 PM: main merged into issue-hunt-steer; lean-gate.md wall 9 written there (cdbe13b3): the counts, the sounding arm, not proven. The PR waits for the lake count (probe #2436).
+
+- 9:56 PM: the cast sized on the reserve arm 51204588125 while the lake probe runs (tool /workspace/tools/cast-ends.ts <lanes root>): 57 bots cast, 88 casts, 234,720 ticks in all. 47 ended 'portal lit' (165,000 ticks, about 3,500 each); 'cast out of lava' 7 (19,820), 'cast out of water' 7 (15,780), 'cast failed' 13 in 9 bots (13,280), paused 3, stalled 2. The same arm's level tunnels: 2,729 at about 340 ticks, some 930,000 ticks: four times the casts. So the search stays the biggest slice after the reserve; the cast's failures are about 70,000 ticks in all.
