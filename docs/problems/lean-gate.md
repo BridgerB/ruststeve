@@ -252,4 +252,8 @@ Tried: a sounding cut (branch issue-hunt-steer, 4dc8d92c, reverted there): once 
 
 The cut fired 2,983 times in 56 bots and 2,981 ended "dug"; the task after it was the next tunnel 2,898 times and a dig toward a cast's landing twice. Each cut spends a pickaxe use and 40 ticks on a 340-tick tunnel, for at most the 14% the count above gives it. Worse, not merged.
 
-Left: lava beside the line at its own level is common (13 of 18 searches within 5 blocks); lava under the floor is not.
+Side bores, counted and not built (probe 51247849667, the same 18 searches): lava beside the line at its own level is common (within 5 blocks in 13 searches), but with air over it, where a bore at the feet's height would open it, the best case is 19,200 search ticks (6%) within 3 blocks, 79,800 (25%) within 5 and 94,780 (30%) within 7. Two bores of four blocks a stand are 8 digs on a tunnel's 12, about 200 ticks on its 340: more than they can win.
+
+A second iron pickaxe for the tunnels (15 ticks a deepslate block against a stone pickaxe's 23), counted and not built: 18 of the 51 tunnellers held three or more raw iron and ingots at the first tunnel (median 1); one pickaxe's 250 uses save about 2,000 ticks, on searches of a median 10,000.
+
+Left: nothing cheap in the search's geometry. A level tunnel finds lava only by cutting into it, a blind bore of any shape finds it at the same rate a block, and the hunt's cost is the distance to the nearest lava on its line. What is not counted yet is the choice before the descent: the 5 of 34 casts of sprint 50887023969 whose first site was at y 40 or over cast within 1,000 ticks of the kit, against a median 15,920 for those that went down.
