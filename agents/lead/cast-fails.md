@@ -32,7 +32,7 @@ So this is not a frame that could be refused before the cast starts: the stand w
 
 ## Row three: a room dig that reads a breach (6 casts), one read by its blocks
 
-Dec 23 5:32 AM. Reserve arm, rs-l05-b06, cast #423 at (149, -54, 145) facing south, failed "Exposed" at tick 38,620, 11 ops in, at the room dig (149, -54, 146). Probe 51330387268 (`why` at tick 38,600, blocks round the cell):
+Dec 23 about 5:28 AM. Reserve arm, rs-l05-b06, cast #423 at (149, -54, 145) facing south, failed "Exposed" at tick 38,620, 11 ops in, at the room dig (149, -54, 146). Probe 51330387268 (`why` at tick 38,600, blocks round the cell):
 
 - It is a fresh cast, not a resume, and it had poured nothing (lava bucket full, water bucket full): not the own-lava case of row two.
 - The room's first cells are cut: air at (150..152, -54, 146) and (149..152, -54, 147). East of them is an open cave at feet height, (153..155, -54, 146..152), over a lava sea at y -55 and -56 whose edge runs diagonally: (155, -55, 145), (154, -55, 146), (153, -55, 147), (153, -55, 148), (152, -55, 149) and on east and south.
