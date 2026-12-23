@@ -141,6 +141,58 @@ fn one(
                             BlockKind::Lava.info().map(|i| i.default_state) == Some(s)
                         })
                 });
+                // The world's own waiting list of sources (`sight_pending_sources`, judged again
+                // each look: the nearest 64 and a turning window of 64 more): how many wait, how
+                // many of them memory could keep once seen (lava with an air neighbour, water with
+                // air over it), and where the seen source stands in the list by taxicab from the
+                // eye's cell, with the source that admits it now.
+                let air = |c: Cell| {
+                    matches!(
+                        w.block_at(BlockPos::new(c.0, c.1, c.2)),
+                        Some(BlockKind::Air | BlockKind::CaveAir)
+                    )
+                };
+                let waiting: Vec<Cell> = w
+                    .sight_pending_sources
+                    .values()
+                    .flatten()
+                    .copied()
+                    .collect();
+                let keepable = waiting
+                    .iter()
+                    .filter(|c| match w.block_at(BlockPos::new(c.0, c.1, c.2)) {
+                        Some(BlockKind::Lava) => [
+                            (c.0, c.1 - 1, c.2),
+                            (c.0, c.1 + 1, c.2),
+                            (c.0, c.1, c.2 - 1),
+                            (c.0, c.1, c.2 + 1),
+                            (c.0 - 1, c.1, c.2),
+                            (c.0 + 1, c.1, c.2),
+                        ]
+                        .into_iter()
+                        .any(air),
+                        Some(_) => air((c.0, c.1 + 1, c.2)),
+                        None => false,
+                    })
+                    .count();
+                let taxi = |a: Cell, c: Cell| {
+                    (i64::from(a.0) - i64::from(c.0)).abs()
+                        + (i64::from(a.1) - i64::from(c.1)).abs()
+                        + (i64::from(a.2) - i64::from(c.2)).abs()
+                };
+                let rank = match (seen_source, plan::seen::eye(w)) {
+                    (Some(s), Some((_, goals))) => {
+                        let d = taxi(goals[1], *s);
+                        let nearer = waiting.iter().filter(|c| taxi(goals[1], **c) < d).count();
+                        let by = plan::seen::source(w, *s);
+                        if waiting.contains(s) {
+                            format!("{nearer} by {by:?}")
+                        } else {
+                            format!("absent ({nearer} nearer) by {by:?}")
+                        }
+                    }
+                    (Some(_), None) | (None, _) => "none".to_owned(),
+                };
                 // What a probing cut would meet: the highest lava in the feet's own column, and
                 // the nearest lava on the plane at the floor's level or over it (an open lake
                 // beside the line).
@@ -174,7 +226,7 @@ fn one(
                     })
                 };
                 println!(
-                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {} | known {} nearest {} | seensource {}",
+                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {} | known {} nearest {} | seensource {} | waiting {} keepable {keepable} | rank {rank}",
                     b.pos[0],
                     b.pos[1],
                     b.pos[2],
@@ -186,7 +238,8 @@ fn one(
                     lake.map_or("none".to_owned(), |d| d.to_string()),
                     known.len(),
                     known_near.map_or("none".to_owned(), |d| format!("{d:.0}")),
-                    show(seen_source)
+                    show(seen_source),
+                    waiting.len()
                 );
             }
             Record::Checkpoint {
