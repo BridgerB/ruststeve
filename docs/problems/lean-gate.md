@@ -205,4 +205,17 @@ Done in world terms: a bot whose kit is whole holds its four logs where it stand
 
 Fix (a kept reserve; `[survival] spare_log_reserve = 4`, 0 is off): until the race is readied no spare runs a craft from logs while the logs held are at or under the reserve (`make::spare_keeps_logs`, a pure rule in `Planner::keep`; a need, a pickaxe's handle with no stick held, still takes them), and the first stocking gathers the reserve on top of `stock_logs` (16 in all; the `stock` row's bound is 16), so the wood for sticks is what it was. Note, once a bot, the first time the reserve changes the planner's choice: "log reserve: logs kept from the spares". Test: crates/plan/tests/wear.rs `a_spare_does_not_craft_the_reserves_logs_away`.
 
-Judged: a from-spawn pair, six worlds, 84 bots an arm, against main with the gate off. Count the new note, "cast first: logs before the descent", the log stairs, Nether entries and the kit to Nether median.
+### Judged (one from-spawn pair): kept
+
+From spawn, six worlds (badlands, cold, jungle, fresh-773443030044130896, fresh-102617652405553598, fresh-901558442519010849), 14 bots a world, until the Nether, cap 100,000. Main b2b0f1eb (race 51187710987, the gate off) against this branch 32a71d53 (race 51204588125).
+
+| arm | kit holders | Nether | kit tick, median | kit to Nether: quartile, median, third quartile | "logs before the descent" (bots) | stairs up toward a log after the kit (bots / starts) | climb out for wood (bots) |
+|---|---|---|---|---|---|---|---|
+| main, race 51187710987 | 67 | 39 of 84 | 30,300 | 22,280; 33,600; 42,720 | 63 | 40 / 303 | 7 |
+| reserve, race 51204588125 | 65 | **48 of 84** | 26,900 | 16,840; 22,720; 34,880 | 12 | 10 / 67 | 2 |
+
+Nether by world: main 2, 8, 6, 8, 7, 8; reserve 2, 7, 11, 11, 7, 10. The bar was 6 more of 84 in the Nether and the kit to Nether median down: 9 more, and 10,880 ticks down.
+
+Firings: "log reserve: logs kept from the spares" in 14 bots (the note is written only when the reserve changes the planner's choice on a 20th tick; a bot whose sticks were whole with four logs left writes none). The 12 bots that still noted "logs before the descent" spent the reserve on a need (a table or a pickaxe's handle with no stick held); 8 of them entered. One bot's lava hunt ran dry.
+
+Left for the next wall: the lava search's level tunnels at y -54, 58 bots and 2,729 tunnels in this arm (median 32 a bot), main's arm 51 bots and 2,222.
