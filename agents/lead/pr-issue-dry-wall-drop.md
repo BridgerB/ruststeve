@@ -13,7 +13,7 @@ The director's entry of Dec 22 7:35 PM. From spawn on six worlds, 84 bots an arm
 ## Evidence
 
 - Probe 51230313507 on the head 521da1b6 (workspace clippy, the plan tests, brain-check): success.
-- Full CI on the same head: requested, the run is named in the ready line.
+- Full CI on the same head: run 51236974925, success. (Run 51234425116 before it failed in one job, cases (1), where the sccache action's install timed out before any build; nothing was changed between the two.)
 
 ## Not verified
 

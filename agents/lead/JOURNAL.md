@@ -2212,3 +2212,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 8:16 PM: sounding arm 51230949685 interim (tick about 25,000): the cut fires ('start #227 dig: lava hunt: sounding at (-112, -55, -199)', 'dug' after 40 ticks, then the next tunnel); 2 bots at the tunnels so far with 18 and 15 cuts, no lava found by one yet.
 
 - 8:21 PM: dry-wall CI 51234425116 red by a runner fault (cases (1): sccache action 'Connect Timeout Error' before any build; lint, plan tests, rest, worlds, walks, cases (0) green). CI requested again (#2427).
+
+- 8:36 PM: PR #553 opened (dry-wall switch deleted, issue-dry-wall-drop 521da1b6, CI 51236974925 green); READY.
