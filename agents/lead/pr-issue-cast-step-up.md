@@ -16,9 +16,9 @@ From spawn on six worlds, 84 bots, until the Nether, cap 100,000 (race 513191143
 
 - The path fired in 3 casts (step ups 3, 3, 1). Two lit their portal (rs-l01-b05, rs-l05-b10); the third (rs-l05-b09) went on 86 ops and ended "cast out of lava", with no lava found again before the cap.
 - A lava pour with a stand no walk reaches: 1 of 71 casts begun, against 20 of 252.
-- All failed casts: 6 of 71 (8%), against 96 of 535 (18%) over six arms of the same worlds without it (51187710987, 51314109941, 51204588125, 51278289723, 51269463081, 51293060261). Three of the 6 are a resumed cast reading its own lava (wall 12, fixed on its own branch).
+- All failed casts: 6 of 71 (8%), against 96 of 535 (18%) over six arms of the same worlds without it (51187710987, 51314109941, 51204588125, 51278289723, 51269463081, 51293060261). Three of the 6 are a resumed cast reading its own lava (not this change's; read on the branch issue-cast-own-lava, not merged).
 
-Probe 51314138616 green on e57ca70e (clippy, plan tests, brain-check). CI: RUN.
+Probe 51314138616 green on e57ca70e (clippy, plan tests, brain-check). CI 51354941847 green on 0958c674 (the branch with main e713ecda merged in).
 
 ## What is not shown
 
