@@ -219,3 +219,15 @@ Nether by world: main 2, 8, 6, 8, 7, 8; reserve 2, 7, 11, 11, 7, 10. The bar was
 Firings: "log reserve: logs kept from the spares" in 14 bots (the note is written only when the reserve changes the planner's choice on a 20th tick; a bot whose sticks were whole with four logs left writes none). The 12 bots that still noted "logs before the descent" spent the reserve on a need (a table or a pickaxe's handle with no stick held); 8 of them entered. One bot's lava hunt ran dry.
 
 Left for the next wall: the lava search's level tunnels at y -54, 58 bots and 2,729 tunnels in this arm (median 32 a bot), main's arm 51 bots and 2,222.
+
+## Wall 10: a failed cast sends the hunt away from the lava it found
+
+Counted on the from-spawn arm 51204588125 (main with the log reserve, six worlds, 65 kit holders, 48 in the Nether). The descent and lava search is 64% of the ticks between the kit and the Nether or the end (1,325,040 of 2,056,980), the level tunnels alone 865,740. Of those tunnel ticks 666,320 come before the bot's first cast and 199,420 after it, and 189,020 of the latter belong to four bots that never entered (rs-l01-b05 38,160, rs-l01-b07 57,040, rs-l03-b10 43,400, rs-l05-b06 43,400). Of the 17 kit holders who did not enter, 11 had begun a cast. Nine kit holders had a cast that failed; 2 of them entered, against 46 of the other 56.
+
+rs-l01-b07, line by line: lava seen at (88, -56, -34) and a cast begun 6,840 ticks after the kit; the lava bucket filled; the cast failed at the room's first dig ("walk to the stand failed NoProgress"); a second failed; then no cast-site note and no cast for 67,000 ticks, only level tunnels away from that lava, to the cap.
+
+The cause is a rule, not a search: a failed cast pushed its site's origin on `Plan.given_up_sites`, and `cast::site_choice_report` refuses every lava source within `GIVE_UP_RADIUS` (16) of a given-up origin for the rest of the run. A landing is 4 to 9 blocks from its lava, so one failure refuses the whole pool; with one pool in reach the choice is empty and the hunt tunnels on.
+
+The fix: the first `cast_retries` (2) failures beside a lava give up the frame's place, not the lava (`cast::keeps_lava`, `Plan.kept_sites`): only frames within `cast_retry_radius` (5) of a failed origin are refused, so the choice takes another landing by the same pool. The third failure gives the origin up as before, which bounds the walking back to one pool for a whole race (lava-portal wall 15). Its ledger line: the cast's failure note with "its lava kept (n of 2)".
+
+Not judged yet: its from-spawn arm against main on the same six worlds.
