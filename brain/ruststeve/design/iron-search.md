@@ -5,8 +5,8 @@ type: reference
 tags: [plan, mine, iron, strip, cave, progress-invariant, no-xray]
 aliases: [iron search, IronSearch, IronRules, strip, fresh rock, fresh_heading, cave_near, cave_cell, look round for iron, ore in sight, mode spent, rise to the band, strip turned, no fresh rock on any heading]
 status: verified
-lastUpdated: 2026-12-07
-verifiedAgainst: ruststeve@2c1fbb30
+lastUpdated: 2026-12-23
+verifiedAgainst: ruststeve@fd50078e
 sourceRefs:
   - "ruststeve:crates/plan/src/warden.rs#pub fn alarm(w: &World, body: [f64; 3], tick: u64) -> Option<Alarm> {"
   - "ruststeve:crates/plan/tests/warden_leave.rs#fn a_warden_heard_near_under_rock_sends_the_bot_up() {"
@@ -74,6 +74,7 @@ For a row whose blocks name iron ore, when no exposed iron in reach has a walk o
 - **Sculk seen** (`is_sculk`: sculk, both sensors, the shrieker, the catalyst, the vein): a look's ray that stops on one, or passes a vein (it has no shape), records it (`IronSearch::sculk`, two apart, 512 kept); a new deep dark is said once ("iron search: deep dark: sculk seen at …").
 - **The margin** (`dark_margin` 16: a sensor hears within 8, a calibrated one within 16, a shrieker answers a sensor within 8 of it): ore `exposed_near` admitted within it is refused for the mine's walks and digs (`Plan::iron_dark`, "iron search: deep dark: ore refused at …"); ore and caves a look saw within it are never targets ("… cave refused at …"); a strip heading whose next six cells come within it is skipped ("iron search: deep dark: heading … refused"); feet within it relocate ("iron search: deep dark: relocate from …").
 - **A warden called: leave** (#201, docs/problems/warden.md, `crates/plan/src/warden.rs`): the margin above is for sculk seen; a shrieker set off or a warden heard is the alarm itself. At any choice in the overworld under rock, a warden sound (`entity.warden.*`, `block.sculk_shrieker.*`; not a sculk sensor's click alone, which only wakes a shrieker) or a shriek level event within `ALARM_RANGE` (32) heard in the last `ALARM_TICKS` (1,200: a warden with nothing detected digs back down after 60 s) puts the bot on the stairs up toward the open sky (`Plan::warden_leave`, first in `decide`), noted "warden: leave the deep dark" once an alarm. Race 47778094173 rs-l06-b04 heard a shriek at 7 and the warden at 10 and dug ten more stairs tasks before a sonic boom.
+- **Sculk seen: leave the level** (docs/problems/warden.md wall 2): the six bots a warden killed in 672 had all left on the shriek and gone back down when the alarm ended. `warden::sculk_leave` is a pure choice over places kept for the run (`Plan::deep_dark`, exposed sculk looked for under y 0 every 100 ticks, one place a 48 square, 16 kept, noted "sculk seen at …: leaving the level"): feet within `SCULK_AWAY` (48) on the plane of the nearest place take the stairs up until `SCULK_RISE` (24) over it, then a level tunnel away while in the `SCULK_BAND` (12) over that ("deep dark refused: stairs up from …", "… a level tunnel away from …"). It runs from `Plan::warden_leave` when no alarm is heard. Tests `crates/plan/tests/sculk_leave.rs`.
 - Sculk no ray reached steers nothing (`sculk_never_seen_steers_nothing`). Never mining sensors or shriekers, and the warden as `never_fight`, are lead-70's, not here.
 
 ## No X-ray
