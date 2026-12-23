@@ -2574,6 +2574,11 @@ impl Plan {
                 }),
                 _ => None,
             },
+            // Under-fire wall 10: closing in on a bow shooter with a line.
+            shooter: match &self.task {
+                Task::Defend(d) => shield::shooter_threat(w, d.foe, d.closing),
+                _ => None,
+            },
         };
         let step = self.shield.step(w, tick, &duty);
         for what in step.notes {

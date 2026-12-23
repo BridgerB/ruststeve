@@ -82,6 +82,9 @@ pub struct Duty {
     /// mob's reach (`footwork::Move::Guard`): it goes before `striking`.
     pub guard: Option<Guard>,
     // <<< footwork (75)
+    /// A bow shooter with a line the fight closes in on (`shooter_threat`, under-fire wall 10):
+    /// the shield goes up toward it when nothing else is due and no block is being placed.
+    pub shooter: Option<Threat>,
 }
 
 // >>> footwork (75)
@@ -218,6 +221,8 @@ pub enum ThreatKind {
     /// An arrow in flight whose line passes the bot (`arrow_in`), in `ARROW_RANGE`.
     Arrow,
     // <<< footwork (75)
+    /// A bow shooter with a line to the bot that the fight closes in on (`shooter_threat`).
+    Shooter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -469,6 +474,28 @@ pub fn threats(w: &World) -> Vec<Threat> {
     out
 }
 
+/// The bow shooter a closing fight holds the shield toward (under-fire wall 10): `foe` when the
+/// fight closes in on it, it is a bow kind alive within `ARROW_RANGE`, and it has a line to the
+/// bot's eye or middle. An arrow in flight is too late a sign at close range: a raise takes
+/// `BLOCK_DELAY` ticks and an arrow from 10 blocks lands in 4.
+pub fn shooter_threat(w: &World, foe: i32, closing: bool) -> Option<Threat> {
+    let (body, mid) = (w.body?, middle(w)?);
+    let e = w.entities.get(&foe)?;
+    if !closing || e.dead || !crate::defend::BOW_SHOOTERS.contains(&e.kind) {
+        return None;
+    }
+    let at = [e.pos[0], e.pos[1] + physics::EYE_HEIGHT, e.pos[2]];
+    let eye = [body.pos[0], body.pos[1] + physics::EYE_HEIGHT, body.pos[2]];
+    let d = distance(at, mid);
+    (d <= ARROW_RANGE && (crate::defend::sight(w, at, eye) || crate::defend::sight(w, at, mid)))
+        .then_some(Threat {
+            id: foe,
+            kind: ThreatKind::Shooter,
+            pos: at,
+            distance: d,
+        })
+}
+
 /// Should a shield be up now: a charged blaze in range that sees the bot, or a fireball coming.
 pub fn should_raise(w: &World) -> bool {
     !threats(w).is_empty()
@@ -607,7 +634,7 @@ impl Shield {
         let mut due: Vec<Threat> = all
             .into_iter()
             .filter(|t| match t.kind {
-                ThreatKind::Fireball | ThreatKind::Arrow => true,
+                ThreatKind::Fireball | ThreatKind::Arrow | ThreatKind::Shooter => true,
                 ThreatKind::Blaze => self
                     .charged_since
                     .get(&t.id)
@@ -617,7 +644,7 @@ impl Shield {
         // Fireballs first, the nearest first (as `threats` has them); then the blaze charged
         // longest: its volley comes first.
         due.sort_by_key(|t| match t.kind {
-            ThreatKind::Fireball | ThreatKind::Arrow => 0,
+            ThreatKind::Fireball | ThreatKind::Arrow | ThreatKind::Shooter => 0,
             ThreatKind::Blaze => 1 + self.charged_since.get(&t.id).copied().unwrap_or(tick),
         });
         due
@@ -781,7 +808,15 @@ impl Shield {
         let mut step = Step::default();
         self.judge(w, tick, &mut step.notes);
         self.wear(w, &mut step.notes);
-        let due = self.due(w, tick);
+        let mut due = self.due(w, tick);
+        // Under-fire wall 10: closing in on a bow shooter with a line, the shield is up toward
+        // it between its arrows too; a block to place goes first (it closes the line).
+        if due.is_empty()
+            && !duty.placing
+            && let Some(s) = duty.shooter
+        {
+            due.push(s);
+        }
         let Some(body) = w.body else {
             return step;
         };
@@ -906,6 +941,7 @@ impl Shield {
                             ThreatKind::Blaze => "blaze",
                             ThreatKind::Fireball => "fireball",
                             ThreatKind::Arrow => "arrow",
+                            ThreatKind::Shooter => "shooter",
                         },
                         first.id,
                         first.distance,

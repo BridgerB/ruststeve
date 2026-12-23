@@ -20,12 +20,14 @@ const FREE: Duty = Duty {
     placing: false,
     striking: None,
     guard: None,
+    shooter: None,
 };
 const BUSY: Duty = Duty {
     free: false,
     placing: false,
     striking: None,
     guard: None,
+    shooter: None,
 };
 
 fn state(k: BlockKind) -> u32 {
@@ -494,4 +496,52 @@ fn a_dropped_strike_is_given_back() {
         shield::striking(&w, &d, &rules().ranged).as_deref(),
         Some("a blaze in touch")
     );
+}
+
+/// Under-fire wall 10: a fight closing in on a skeleton with a line holds the shield toward it
+/// between its arrows; not when the fight does not close in, not through a wall, not past
+/// `ARROW_RANGE`, and a block to place goes first.
+#[test]
+fn a_closing_fight_holds_the_shield_toward_a_bow_shooter_with_a_line() {
+    let mut w = with_shield(floor(false));
+    add(&mut w, 7, EntityKind::Skeleton, [8.5, 64.0, 0.5]);
+    assert_eq!(shield::shooter_threat(&w, 7, false), None, "not closing");
+    assert_eq!(shield::shooter_threat(&w, 8, true), None, "no such foe");
+    let t = shield::shooter_threat(&w, 7, true).unwrap();
+    assert_eq!((t.id, t.kind), (7, ThreatKind::Shooter));
+    assert!(
+        !shield::should_raise(&w),
+        "no threat of its own: only the fight asks"
+    );
+    let duty = Duty {
+        shooter: Some(t),
+        ..FREE
+    };
+    let mut s = Shield::default();
+    let step = s.step(&w, 10, &duty);
+    assert_eq!(step.act, Some(Act::UseOffHand));
+    assert!(yaw_near(step.yaw.unwrap(), 270.0));
+    assert!(
+        step.notes[0].starts_with("shield raised against shooter 7"),
+        "{:?}",
+        step.notes
+    );
+    // A block to place: the shield is not held up for the shooter.
+    let placing = Duty {
+        placing: true,
+        ..duty.clone()
+    };
+    let mut s = Shield::default();
+    let step = s.step(&w, 10, &placing);
+    assert_eq!(step.act, None);
+    assert!(!step.hold_place);
+    // A zombie is no bow shooter; a skeleton behind a wall has no line.
+    add(&mut w, 11, EntityKind::Zombie, [8.5, 64.0, 0.5]);
+    assert_eq!(shield::shooter_threat(&w, 11, true), None);
+    let mut shut = with_shield(floor(true));
+    add(&mut shut, 7, EntityKind::Skeleton, [8.5, 64.0, 0.5]);
+    assert_eq!(shield::shooter_threat(&shut, 7, true), None);
+    let mut far = with_shield(floor(false));
+    add(&mut far, 7, EntityKind::Skeleton, [30.5, 64.0, 0.5]);
+    assert_eq!(shield::shooter_threat(&far, 7, true), None);
 }

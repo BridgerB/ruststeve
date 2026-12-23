@@ -295,6 +295,7 @@ const FREE: Duty = Duty {
     placing: false,
     striking: None,
     guard: None,
+    shooter: None,
 };
 
 /// The shield goes up for a melee guard and comes down when the guard ends.
