@@ -6472,28 +6472,6 @@ impl Plan {
         // No walk: the travel tunnel to the brick held, else to the nearest: up out of the lava
         // sea's level, through rock, and down at the far end (docs/problems/nether-tunnel.md; the
         // stairs down this used to cut ended beside lava, blaze.md walls 22 and 23).
-        // A target set in another dimension is no brick here (config/route.toml
-        // travel_target_by_dimension): dropped, and the nearest brick seen is taken.
-        let now = w.dimension.as_ref().map(|d| d.name.as_str());
-        if let Some(c) = self.travel.target
-            && !tunnel::target_held(
-                self.travel.dimension.as_deref(),
-                now,
-                world::stage::ROUTE_TRAVEL_BY_DIMENSION,
-            )
-        {
-            self.note(
-                tick,
-                format!("travel target dropped: {c:?}"),
-                format!(
-                    "set in {:?}, the fortress is searched in {now:?}",
-                    self.travel.dimension
-                ),
-            );
-            self.travel.target = None;
-            self.travel.dimension = None;
-            self.travel.route.clear();
-        }
         let held = self
             .travel
             .target
