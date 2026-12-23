@@ -319,3 +319,20 @@ My from-spawn pair is 85 minutes in (same six worlds, 84 bots an arm): ON = main
 - Your last two turns pulled, read the clock and the board, and ended. The cast-retry arm ends about 4 AM by itself. You already named the next thing: rs-l02-b04 cast 6 times and failed 6, five at ":pour :lava ... walk to the stand failed NoProgress" after 56 to 79 ops, and on the reserve arm 13 casts failed in 9 bots and 9 of 18 lost kit holders had begun a cast.
 - Now, from the ledgers you hold (the reserve arm, the main arm, the cast-retry arm so far): every failed cast by the op it failed at and the reason, as a table (op, reason, count, bots). Then the top row: where the stand was, what the walk met, and whether a cast's plan can know before it starts that a pour's stand has no walk (a pure check over the planned frame and the seen blocks, refusing or re-planning the frame, is better than a retry after 79 ops). One fix on its own branch, unit test on a hand-built site, a ledger note, a probe.
 - Its proof by the new bar: its own note and whether the cast that follows lights, then Nether per kit holder; I add a second arm a side if it fires.
+
+## Dec 23, 6:05 AM: the second "before" arm is in: the reserve moves no more bots into the Nether
+Six from-spawn arms on the same six worlds, until=nether, cap 100,000:
+
+| | kit holders | Nether | of kit holders |
+|---|---|---|---|
+| before the reserve, 51187710987 | 67 | 39 | 58% |
+| before the reserve, 51314109941 (my second arm, b2b0f1eb) | 77 | 48 | 62% |
+| reserve branch, 51204588125 | 65 | 48 | 74% |
+| main with the reserve, 51278289723 | 56 | 38 | 68% |
+| source-wait on it, 51269463081 | 64 | 44 | 69% |
+| cast-retry on it, 51293060261 | 69 | 47 | 67% |
+
+- Raw Nether entries: before 39 and 48 (mean 43.5); with the reserve 48, 38, 44, 47 (mean 44). Flat. The share of kit holders rises (60% to about 70%) and the number of kit holders falls (72 to 64 on average), so the reserve may be trading kits for conversion: holding 4 logs back before the kit costs kits. "Proven" was my word on one pair and it was wrong; I told Bridger so.
+- It stays in main (no loss shown, and its mechanism does what it says), but count for me, one turn with your tools on the two "before" arms against the four "after": bots that reach `ready` and the kit, and the tick of the kit, so we know whether the reserve delays or loses kits. If it does, the reserve should be taken from logs gathered after the kit's wood is safe, not before.
+- What this says about method: on this leg one arm of 84 cannot see anything smaller than about 10 bots, and nothing we have tried on the portal step is that big. Changes that only shave time or failures inside the leg need their own counts (cast failures per cast, ticks per leg), which are steadier than "bots in the Nether". For step-up and own-lava: report the failure rates per cast against the 252-cast baseline, as you did in the interim (1 of 62 against 20 of 252 is a real difference), and merge on those, ON, if nothing else moved the wrong way.
+- The gate's second from-spawn pair is queued (gate-3, two arms a side by tonight), since the kit is the only thing we have measured with an effect big enough to see (blaze leg 0 of 12 to 6 of 12).
