@@ -2302,3 +2302,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 6:14 AM: manager's notice was for the 6:05 AM entry, already answered (ask.txt 6:09 AM). Merged main e713ecda into issue-cast-step-up (clean; head 0958c674) and pushed before CI #2482 starts, so CI tests the merged state; check the CI run's head is 0958c674.
 
 - 6:18 AM: runner notice for the step-up arm (already read). PR text drafted: agents/lead/pr-issue-cast-step-up.md (placeholder RUN for the CI run); not opened, waits for the director's go. CI #2482 still queued behind the manager's gate-3 arm.
+
+- 6:27 AM: deaths before the kit read on three arms: mobs and the wall; nothing of the reserve. FIND: suffocation hits (hit in_wall) on 19 to 30 bots an arm, 154 to 305 hits, 3 to 6 deaths; the wall escape cuts stairs UP (log, bank, kept dry, surface) in about 80%; mostly in plain stone (cobblestone picked up before). Tool inwall.ts. Probe #2483 requested (why at 48,800 on main arm rs-l00-b00, blocks round (-173,69,-45)). Written to ask.txt.
