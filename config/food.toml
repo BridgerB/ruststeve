@@ -90,8 +90,9 @@ mean_count = 1.0
 # (hardness 1.25, no drop by hand); 40 is two seconds.
 dig_max_ticks = 40
 # Item 2b (lead, Dec 18): the dig-in counts the held pickaxes and shovels, not the hand alone
-# (case 1053: an iron pickaxe held, "Granite ... does not dig by hand", idle all night). Off until
-# the always-a-task race proves it.
+# (case 1053: an iron pickaxe held, "Granite ... does not dig by hand", idle all night). Off: the
+# always-a-task ladder it was built with lost its from-spawn pair (28 of 84 in the Nether against
+# 39, races 51187324489 and 51187710987) and was deleted.
 dig_with_tools = false
 # The shaft's depth under the feet: three, so a pocket two high opens beside its foot with the
 # ground's own blocks over it (a zombie is two high and cannot follow into a one-wide sealed
