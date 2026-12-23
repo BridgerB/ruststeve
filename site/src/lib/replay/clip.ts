@@ -19,7 +19,7 @@ export type ClipFrame = {
 	rle?: number[];
 	inv?: Record<string, number>;
 };
-export type ClipEvent = [number, 'note' | 'fact', string];
+export type ClipEvent = [number, 'note' | 'fact' | 'act', string];
 export type Clip = {
 	clip: number;
 	bot: string;
@@ -77,3 +77,52 @@ export const sortOf = (kind: string): Sort => (HOSTILE.has(kind) ? 'hostile' : S
 
 // An event that is the bot being hurt.
 export const isHit = (e: ClipEvent) => e[1] === 'fact' && e[2].startsWith('hit ');
+
+// What the bot is trying to do, in a person's words, from its planner's note. A note reads
+// "what (why)"; the last bracket is often the task's name. The first rule that fits wins.
+const TASKS: Record<string, string> = {
+	defend: 'Defending itself', eat: 'Eating', stairs: 'Digging stairs', dig: 'Digging', 'walk-to-log': 'Going to a tree', explore: 'Looking around for something',
+	hunt: 'Hunting an animal for food', craft: 'Crafting', smelt: 'Smelting', escape: 'Getting itself out of trouble', cast: 'Building its portal', idle: 'Standing idle: nothing chosen',
+	place: 'Placing blocks', scoop: 'Filling a bucket', swim: 'Swimming', sleep: 'Sleeping', walk: 'Walking somewhere', tunnel: 'Tunnelling', bridge: 'Bridging', shelter: 'Sheltering for the night'
+};
+const RULES: [RegExp, string][] = [
+	[/wall placed|line closed|fire wall/, 'Putting a block between itself and the shooter'],
+	[/dig.?in|seal|pocket|shelter|hut/, 'Sealing itself in'],
+	[/shield/, 'Using its shield'],
+	[/retreat|back(ing)? off|flee|run(ning)? (away|from)|standoff/, 'Running away'],
+	[/in cover|to cover|cover at|fire hold/, 'Getting behind cover'],
+	[/close.?in|strike|blow|fight|attack|swing|crit/, 'Attacking'],
+	[/escape.?water|trapped in water|drown|air/, 'Trying not to drown'],
+	[/escape.?wall|trapped in wall|in_wall/, 'Digging itself out of a wall'],
+	[/lava/, 'Dealing with lava'],
+	[/eat|meal|hungry/, 'Eating'],
+	[/hunt|animal|meat/, 'Hunting an animal for food'],
+	[/stairs? (up|down)|staircase/, 'Digging stairs'],
+	[/smelt|furnace|cook/, 'Smelting'],
+	[/craft/, 'Crafting'],
+	[/log|tree|wood/, 'Getting wood'],
+	[/iron|ore|strip/, 'Looking for iron'],
+	[/portal|cast|obsidian/, 'Building its portal'],
+	[/explor|look(ing)? (for|around)|search/, 'Looking around for something'],
+	[/idle|wait|retry/, 'Waiting: nothing it can do was chosen']
+];
+export const intentOf = (note: string): { doing: string; whom: string } => {
+	const text = note.toLowerCase();
+	const task = /\(([a-z-]+)\)\s*$/.exec(text)?.[1] ?? '';
+	// "Skeleton 2537 at 12.0": the mob the note is about, and how far it is.
+	const mob = /([A-Z][A-Za-z]+) \d+ at ([\d.]+)/.exec(note);
+	const whom = mob ? `${mob[1].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}, ${mob[2]} blocks away` : '';
+	const rule = RULES.find(([re]) => re.test(text));
+	return { doing: rule?.[1] ?? TASKS[task] ?? (task ? `Task: ${task}` : 'Unclear from its notes'), whom };
+};
+// Whether the off hand's shield is up at a moment: raised by the last "use off hand Shield" and
+// not let go since.
+export const shieldUpAt = (acts: ClipEvent[], tick: number): boolean => {
+	let up = false;
+	for (const a of acts) {
+		if (a[0] > tick) break;
+		if (a[2].startsWith('use off hand Shield')) up = true;
+		else if (a[2] === 'stop using') up = false;
+	}
+	return up;
+};

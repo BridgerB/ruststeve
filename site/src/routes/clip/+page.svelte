@@ -2,7 +2,8 @@
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { colorOf, isFluid, isThin } from '$lib/replay/colors';
-	import { isHit, loadClip, sortOf, unpack, type Clip, type ClipEntity } from '$lib/replay/clip';
+	import { intentOf, isHit, loadClip, shieldUpAt, sortOf, unpack, type Clip, type ClipEntity } from '$lib/replay/clip';
+	import Eyes from '$lib/replay/Eyes.svelte';
 	import { lastAtOrBefore } from '$lib/replay/types';
 
 	// ---- The clip ------------------------------------------------------------------------
@@ -14,6 +15,7 @@
 	let speed = $state(1);
 	let roof = $state(false);
 	let copied = $state(false);
+	let behind = $state(false);
 
 	const from = $derived(clip?.frames[0]?.t ?? 0);
 	const to = $derived(clip?.frames.at(-1)?.t ?? 0);
@@ -60,6 +62,16 @@
 	const notes = $derived(clip ? clip.events.filter((e) => e[1] === 'note') : []);
 	const hits = $derived(clip ? clip.events.filter(isHit) : []);
 	const note = $derived(notes.length ? notes[lastAtOrBefore(notes, tick, (e) => e[0])] : null);
+	const intent = $derived(intentOf(note?.[2] ?? ''));
+	const acts = $derived(clip ? clip.events.filter((e) => e[1] === 'act') : []);
+	// What its hands did in the last two seconds, newest first, the same act said once.
+	const hands = $derived([...new Set(acts.filter((a) => a[0] <= tick && a[0] > tick - 40).map((a) => a[2]).reverse())].slice(0, 4));
+	const swings = $derived(acts.filter((a) => a[2].startsWith('swing ')));
+	const shieldUp = $derived(shieldUpAt(acts, tick));
+	// The look, turned the short way round between two frames.
+	const turn = (a: number, b: number) => a + ((((b - a) % 360) + 540) % 360 - 180) * part;
+	const yaw = $derived(frame && next ? turn(frame.yaw, next.yaw) : 0);
+	const pitch = $derived(frame && next ? lerp(frame.pitch, next.pitch) : 0);
 	const recent = $derived.by(() => {
 		if (!clip) return [];
 		const end = lastAtOrBefore(clip.events, tick, (e) => e[0]);
@@ -377,7 +389,7 @@
 		}
 		// The bot, and the way it looks: yaw 0 is south (+z), 90 west (−x).
 		const px = mx(bx), py = mz(bz);
-		const a = (lerp(frame.yaw, frame.yaw) * Math.PI) / 180;
+		const a = (yaw * Math.PI) / 180;
 		const dx = -Math.sin(a), dz = Math.cos(a);
 		ctx.fillStyle = 'rgba(45,224,255,0.28)';
 		ctx.beginPath();
@@ -488,6 +500,39 @@
 
 		<section class="stage">
 			<div class="screen">
+				{#if cellsBy[index]}
+					<Eyes {clip} cells={cellsBy[index]} centre={centreBy[index]} {pos} {yaw} {pitch} {entities} {dim} fire={frame.fire} {behind} />
+				{/if}
+				<div class="hud">
+					<b class="big">{before(tick)}</b> <span class="quiet2">before the end</span>
+					{#if shieldUp}<span class="badge">SHIELD UP</span>{/if}
+					{#if frame.fire}<span class="badge fire">ON FIRE</span>{/if}
+				</div>
+				<div class="caption">{behind ? 'From behind the bot' : 'Through the bot\'s eyes'}: drawn from what it knew, not the real game picture.</div>
+			</div>
+			<aside>
+				<div class="intent">
+					<div class="label">Trying to</div>
+					<div class="doing">{intent.doing}</div>
+					{#if intent.whom}<div class="whom">{intent.whom}</div>{/if}
+					<div class="label top">Its own note</div>
+					<div class="raw">{note?.[2] ?? '(none yet)'}</div>
+					<div class="label top">Its hands, last 2 seconds</div>
+					{#each hands as h}<div class="hand">{h}</div>{:else}<div class="hand quiet">nothing: no swing, no block, no item used</div>{/each}
+				</div>
+				<div class="wearing">
+					<div>♥ <b>{frame.h}</b> / 20 · food <b>{frame.f}</b></div>
+					<div>Main hand: <b>{pretty(frame.main)}</b></div>
+					<div>Off hand: <b>{pretty(frame.off)}</b>{shieldUp ? ' (raised)' : ''}</div>
+					<div>Armour: <b>{frame.arm.some((a) => a) ? frame.arm.filter((a) => a).map(pretty).join(', ') : 'none'}</b></div>
+					{#if nearest}<div>Nearest threat: <b>{nearest.kind.replaceAll('_', ' ')}</b>, {nearest.d.toFixed(1)} away</div>{/if}
+				</div>
+				<label><input type="checkbox" bind:checked={behind} /> view from behind the bot</label>
+			</aside>
+		</section>
+
+		<section class="stage">
+			<div class="screen">
 				<canvas bind:this={iso} style="width:{ISO_W}px;height:{ISO_H}px"></canvas>
 				<div class="hud">
 					<b class="big">{before(tick)}</b> <span class="quiet2">game time {clock(tick)} · {stage} · {dim}</span><br />
@@ -506,12 +551,6 @@
 				<div>
 					<div class="label">Cut straight down through the bot{nearest ? `, toward the nearest ${nearest.kind.replaceAll('_', ' ')} (to the right)` : ' (west to east)'}</div>
 					<canvas class="map" bind:this={cutc} style="width:{side * SC}px;height:{layers * SC}px"></canvas>
-				</div>
-				<div class="wearing">
-					<div class="label">In its hands and on its body</div>
-					<div>Main hand: <b>{pretty(frame.main)}</b></div>
-					<div>Off hand: <b>{pretty(frame.off)}</b></div>
-					<div>Armour: <b>{frame.arm.some((a) => a) ? frame.arm.filter((a) => a).map(pretty).join(', ') : 'none'}</b></div>
 				</div>
 			</aside>
 		</section>
@@ -535,13 +574,14 @@
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<svg viewBox="0 0 {TW} {TH}" preserveAspectRatio="none" onpointerdown={(e) => { (e.currentTarget as SVGElement).setPointerCapture(e.pointerId); seekFromPointer(e); }} onpointermove={(e) => e.buttons && seekFromPointer(e)}>
 				{#each hits as h}<line x1={tx(h[0])} x2={tx(h[0])} y1="0" y2={TH} class="hit" />{/each}
+				{#each swings as s}<line x1={tx(s[0])} x2={tx(s[0])} y1={TH - 14} y2={TH} class="swing" />{/each}
 				{#if clip.still_from != null && clip.still_from >= from}<line x1={tx(clip.still_from)} x2={tx(clip.still_from)} y1="0" y2={TH} class="still" />{/if}
 				<path d={healthPath} class="healthline" />
 				<line x1={tx(tick)} x2={tx(tick)} y1="0" y2={TH} class="cursor" />
 			</svg>
 			<div class="axis">
 				<span>{before(from)}</span>
-				<span>The line is its health; each red mark is a hit{clip.still_from != null ? '; the yellow mark is where it last moved' : ''}. Click or drag.</span>
+				<span>The line is its health; each red mark is a hit it took, each short white mark a swing of its own{clip.still_from != null ? '; the yellow mark is where it last moved' : ''}. Click or drag.</span>
 				<span>the end</span>
 			</div>
 		</section>
@@ -551,7 +591,7 @@
 				<div class="label">What happened, up to this moment (its own notes, and what the server told it)</div>
 				<ol class="log">
 					{#each recent as e}
-						<li class:hitline={isHit(e)} class:fact={e[1] === 'fact'}><button onclick={() => seek(e[0])}>{before(e[0])}</button> {e[2]}</li>
+						<li class:hitline={isHit(e)} class:fact={e[1] === 'fact'} class:act={e[1] === 'act'}><button onclick={() => seek(e[0])}>{before(e[0])}</button> {e[2]}</li>
 					{/each}
 				</ol>
 			</div>
@@ -759,6 +799,48 @@
 	}
 	.log li.fact {
 		color: var(--quiet);
+	}
+	.log li.act {
+		color: #2a9d8f;
+		font-weight: 600;
+	}
+	.swing {
+		stroke: #fff;
+		stroke-width: 2;
+	}
+	.intent .doing {
+		font-size: 24px;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+	.intent .whom {
+		font-size: 15px;
+	}
+	.intent .raw {
+		font-size: 13px;
+		font-family: ui-monospace, monospace;
+	}
+	.intent .hand {
+		font-size: 14px;
+		color: #2a9d8f;
+		font-weight: 600;
+	}
+	.intent .hand.quiet {
+		color: var(--quiet);
+		font-weight: 400;
+	}
+	.label.top {
+		margin-top: 10px;
+	}
+	.badge {
+		margin-left: 8px;
+		padding: 2px 8px;
+		border-radius: 4px;
+		background: #2a9d8f;
+		font-weight: 700;
+	}
+	.badge.fire {
+		background: #e5604f;
 	}
 	.log li.hitline {
 		color: #e5484d;
