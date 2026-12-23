@@ -1566,6 +1566,15 @@ pub struct Plan {
     // >>> #201: the last warden alarm noted (its tick), so each is noted once.
     #[serde(default)]
     pub warden_noted: u64,
+    /// Places sculk was seen (`warden::sculk_leave`, docs/problems/warden.md wall 2), kept for
+    /// the run; the tick sculk was last looked for; and the leave last noted (the place, and
+    /// whether it was the tunnel away).
+    #[serde(default)]
+    pub deep_dark: Vec<Cell>,
+    #[serde(default)]
+    pub sculk_looked_at: u64,
+    #[serde(default)]
+    pub sculk_noted: Option<(Cell, bool)>,
     /// #168: the last trial alarm noted (its tick), so each is noted once.
     #[serde(default)]
     pub trial_noted: u64,
@@ -1878,7 +1887,10 @@ impl Plan {
             retreat: retreat_loop::RetreatLoop::default(), // strafe (70)
             trial_noted: 0,                                // #168
             warden_noted: 0,                               // #201
-            facing: moves::RetreatFacing::default(),       // strafe (70)
+            deep_dark: Vec::new(),
+            sculk_looked_at: 0,
+            sculk_noted: None,
+            facing: moves::RetreatFacing::default(), // strafe (70)
             // >>> seeded (gen)
             seeded: seeded::SeededNotes::default(),
             // <<< seeded (gen)
