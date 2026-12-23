@@ -46,3 +46,18 @@ search_ticks = 20000
 # read short from beside it. 7 lets three seen sources cast a frame of ten (our estimate,
 # judged by the paired race; the report's "pool" column says what pools were seen).
 unseen_sources = 7
+
+# Failed casts beside one lava before it is given up whole (cast::keeps_lava; 0 is the old rule:
+# the first failure refuses every source within cast::GIVE_UP_RADIUS 16 of the site for the rest
+# of the run, and a landing is 4 to 9 from its lava, so the whole pool goes). From-spawn arm
+# 51204588125 (65 kit holders): 9 had a failed cast and 2 of them entered the Nether, against 46
+# of the other 56; 199,420 of 865,740 tunnel ticks came after a first cast, 189,020 of them in
+# four bots that left the lava they had found and never entered (rs-l01-b07 filled its bucket,
+# failed twice at the room's first dig, tunnelled 57,040 ticks away). 2 gives a pool three
+# frames (our estimate, judged by its from-spawn arm).
+cast_retries = 2
+
+# Blocks round a failed cast's origin no frame is chosen in while its lava is kept: past the
+# frame's own 4-wide footprint, short of the far side of a pool whose landings lie 4 to 9 from
+# the lava (cast::LANDING_NEAR, LANDING_FAR) (our estimate).
+cast_retry_radius = 5.0

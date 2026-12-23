@@ -943,6 +943,10 @@ pub struct Plan {
     /// Origins of sites given up: no new site within `cast::GIVE_UP_RADIUS`.
     #[serde(default)]
     pub given_up_sites: Vec<Cell>,
+    /// Origins of casts that failed and kept their lava (`cast::keeps_lava`): no frame within
+    /// `cast_retry_radius` of one, the lava beside it still a site's.
+    #[serde(default)]
+    pub kept_sites: Vec<Cell>,
     /// Explore targets reached, the newest `EXPLORED_KEPT`: a new explore never aims within
     /// `EXPLORED_NEAR` of one (clojurecraft's hunt never walks back over its ground; two bots
     /// cycled six targets a whole race looking for water: docs/problems/portal.md wall 3).
@@ -1635,6 +1639,7 @@ impl Plan {
             brew_rods_noted: 0,
             ender: endermen::EnderState::default(),
             given_up_sites: Vec::new(),
+            kept_sites: Vec::new(),
             explored: Vec::new(),
             explore_legs: 0,    // wood explore (G2)
             explore_reach: 0.0, // wood explore (G2)
@@ -9569,7 +9574,8 @@ impl Plan {
         let (choice, report) = if self.site.is_some() {
             (None, cast::SiteReport::default())
         } else {
-            cast::site_choice_report(w, &self.given_up_sites)
+            let radius = cast_site::CastSiteRules::compiled().map_or(0.0, |r| r.cast_retry_radius);
+            cast::site_choice_report_kept(w, &self.given_up_sites, &self.kept_sites, radius)
         };
         // Lava within `LAVA_RADIUS` and no site beside it: said whenever the report changes.
         // Unsaid, a bot tunnelled on past lava it had refused and walked back to it 3,000 ticks
@@ -10099,7 +10105,24 @@ impl Plan {
                 self.lava_trips = 0;
                 self.fetch_walks = 0;
                 self.fetch_lava = false;
-                self.given_up_sites.push(site.frame.origin);
+                // The first failures beside a lava give up the frame's place, not the lava: a
+                // bot that had filled its bucket there tunnelled away from it to the cap
+                // (docs/problems/lean-gate.md wall 10).
+                let retries = cast_site::CastSiteRules::compiled().map_or(0, |r| r.cast_retries);
+                let origin = site.frame.origin;
+                let kept = cast::keeps_lava(&self.kept_sites, origin, retries);
+                let why = if kept {
+                    self.kept_sites.push(origin);
+                    let n = self
+                        .kept_sites
+                        .iter()
+                        .filter(|k| !cast::keeps_lava(&[**k], origin, 1))
+                        .count();
+                    format!("the frame's place given up, its lava kept ({n} of {retries})")
+                } else {
+                    self.given_up_sites.push(origin);
+                    format!("site given up; none within {} of it", cast::GIVE_UP_RADIUS)
+                };
                 self.site = None;
                 self.retry_at = tick + RETRY_TICKS;
                 self.failed_in_row += 1;
@@ -10107,7 +10130,7 @@ impl Plan {
                 self.note(
                     tick,
                     format!("cast failed: {f:?} after {ops} ops, at {at}"),
-                    format!("site given up; none within {} of it", cast::GIVE_UP_RADIUS),
+                    why,
                 );
                 self.check_stuck(tick);
             }

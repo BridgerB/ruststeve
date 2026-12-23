@@ -32,6 +32,12 @@ pub struct CastSiteRules {
     pub search_ticks: u64,
     #[serde(default)]
     pub unseen_sources: usize,
+    /// Failed casts beside one lava before it is given up whole (0: the first gives it up).
+    #[serde(default)]
+    pub cast_retries: usize,
+    /// Blocks round a failed cast's origin no frame is chosen in while its lava is kept.
+    #[serde(default)]
+    pub cast_retry_radius: f64,
 }
 
 impl CastSiteRules {

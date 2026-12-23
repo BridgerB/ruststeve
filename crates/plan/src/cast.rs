@@ -2038,6 +2038,28 @@ pub fn site_choice(w: &World, given_up: &[Cell]) -> Option<SiteChoice> {
 }
 
 pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, SiteReport) {
+    site_choice_report_kept(w, given_up, &[], 0.0)
+}
+
+/// Whether a cast failed at `origin` keeps its lava (`config/cast_site.toml` `cast_retries`):
+/// fewer than `retries` casts have failed within `GIVE_UP_RADIUS` of it (`kept`, the origins of
+/// those). Kept, only the failed frame's place is refused (`site_choice_report_kept`); past
+/// `retries` the origin is given up whole, as every failure was before.
+pub fn keeps_lava(kept: &[Cell], origin: Cell, retries: usize) -> bool {
+    kept.iter()
+        .filter(|k| dist(centre(**k), centre(origin)) <= GIVE_UP_RADIUS)
+        .count()
+        < retries
+}
+
+/// `site_choice_report`, with the origins of failed casts whose lava is kept (`keeps_lava`): a
+/// frame within `kept_radius` of one is refused, the lava beside it is not.
+pub fn site_choice_report_kept(
+    w: &World,
+    given_up: &[Cell],
+    kept: &[Cell],
+    kept_radius: f64,
+) -> (Option<SiteChoice>, SiteReport) {
     let mut report = SiteReport::default();
     let Some(body) = w.body else {
         return (None, report);
@@ -2095,7 +2117,11 @@ pub fn site_choice_report(w: &World, given_up: &[Cell]) -> (Option<SiteChoice>, 
                 origin: (landing.0 - l0.0, landing.1 - l0.1, landing.2 - l0.2),
                 facing,
             };
-            if refused(frame.origin) {
+            if refused(frame.origin)
+                || kept
+                    .iter()
+                    .any(|k| dist(centre(*k), centre(frame.origin)) <= kept_radius)
+            {
                 report.refused_or_spent += 1;
                 report.refused += 1;
                 continue;
