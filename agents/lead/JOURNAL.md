@@ -2182,3 +2182,5 @@ I go on with 1 unless you say otherwise: it is the same slice, with the cause on
 - 4:36 PM: director 4:35 PM entry read: pair is main run 51187710987 against branch request #2406 (manager queued); my 2403/2404 cancelled; no push to issue-log-reserve until 2406 starts; CI 2405 queued.
 
 - 5:16 PM: branch arm running as 51204588125 (manager's #2406), CI as 51205311884; main arm 51187710987 on its last lane.
+
+- 5:28 PM: CI 51205311884 green on issue-log-reserve 32a71d53. Main arm 51187710987 read: 84 bots, kit 67, Nether 39, kit-to-Nether median 33,600 (Q1 22,280, Q3 42,720), logs-before-the-descent 63 of 67, log stairs 40 bots/303 starts, climb out for wood 7, by lane Nether 2,8,6,8,7,8. Branch arm 51204588125 running.
