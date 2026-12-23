@@ -18,7 +18,7 @@ The time budget put the descent and lava search at 40% of the kit-to-Nether tick
 
 - The sounding cut, from spawn on six worlds, 84 bots an arm: Nether 27 against the baseline's 39 (races 51230949685 and 51187710987); 2,983 cuts in 56 bots led to a cast's landing twice. Built on 4dc8d92c, reverted in b042f41f.
 - The counts: probes 51221263705 (mobs), 51224779317, 51242549526 and 51247849667 (lavanear, the search), 51253652781, 51261158499, 51266116524 and 51272827990 (lavanear, the choice before the descent) on the baseline's recordings.
-- CI on the head: named in the ready line.
+- CI on the head d3d021a4: run 51281686703, green.
 
 ## Not verified
 
