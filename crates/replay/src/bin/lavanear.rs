@@ -152,6 +152,24 @@ fn one(
                         Some(BlockKind::Air | BlockKind::CaveAir)
                     )
                 };
+                // The nearest lava source memory would keep (an air neighbour) that a RAY from
+                // the eye reaches now, among the nearest 300: sight in the narrow sense, without
+                // the flood's joining through open air.
+                let ray_source = cells.iter().take(300).find(|c| {
+                    w.state_at(BlockPos::new(c.0, c.1, c.2))
+                        .is_some_and(|s| BlockKind::Lava.info().map(|i| i.default_state) == Some(s))
+                        && [
+                            (c.0, c.1 - 1, c.2),
+                            (c.0, c.1 + 1, c.2),
+                            (c.0, c.1, c.2 - 1),
+                            (c.0, c.1, c.2 + 1),
+                            (c.0 - 1, c.1, c.2),
+                            (c.0 + 1, c.1, c.2),
+                        ]
+                        .into_iter()
+                        .any(air)
+                        && format!("{:?}", plan::seen::source(w, **c)) == "Some(Ray)"
+                });
                 let waiting: Vec<Cell> = w
                     .sight_pending_sources
                     .values()
@@ -226,7 +244,7 @@ fn one(
                     })
                 };
                 println!(
-                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {} | known {} nearest {} | seensource {} | waiting {} keepable {keepable} | rank {rank}",
+                    "{at:>8} feet {:.1},{:.1},{:.1} | nearest {} | seen {} | within8 {within} | cells {} | under {} | beside {} | lake {} | known {} nearest {} | seensource {} | waiting {} keepable {keepable} | rank {rank} | raysource {}",
                     b.pos[0],
                     b.pos[1],
                     b.pos[2],
@@ -239,7 +257,8 @@ fn one(
                     known.len(),
                     known_near.map_or("none".to_owned(), |d| format!("{d:.0}")),
                     show(seen_source),
-                    waiting.len()
+                    waiting.len(),
+                    show(ray_source)
                 );
             }
             Record::Checkpoint {
