@@ -160,6 +160,41 @@ fn low_health_two_archers_or_a_far_one_keep_the_cover() {
     assert_eq!((p.close_ins, p.under_fire), (0, 1));
 }
 
+/// Under-fire wall 9 (race 51370327079 rs-l00-b13): one archer within `AT_HAND` at 12 health,
+/// under the retreat line and over the danger line, is fought where it stands; at the danger
+/// line, or with the archer a few blocks further, the cover stays.
+#[test]
+fn a_lone_archer_at_hand_is_struck_under_the_retreat_line() {
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [3.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    assert!(close_in::at_hand(&w, &goal_table().survival).is_some());
+    let p = plan_on(&w);
+    let Task::Defend(d) = &p.task else {
+        panic!("no defend: {:?}", p.task.name());
+    };
+    assert_eq!((d.foe, d.stance, d.closing), (40, Stance::Fight, true));
+    assert_eq!((p.at_hands, p.close_ins, p.under_fire), (1, 0, 0));
+    assert!(
+        p.events
+            .iter()
+            .any(|e| e.what == "defend Skeleton 40 (at hand)")
+    );
+    // At the danger line: never a fight.
+    let table = goal_table();
+    let mut w = tunnel(table.survival.danger_health);
+    skeleton(&mut w, 40, [3.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    assert!(close_in::at_hand(&w, &table.survival).is_none());
+    assert_eq!(plan_on(&w).at_hands, 0);
+    // Past the hand's reach at 12: to cover, as before.
+    let mut w = tunnel(12.0);
+    skeleton(&mut w, 40, [8.5, 20.0, 0.5]);
+    arrow(&mut w, 990);
+    let p = plan_on(&w);
+    assert_eq!((p.at_hands, p.under_fire), (0, 1));
+}
+
 /// rs-l04-b09: the fight gave its archer up after a second, "no way" to it 1.5 over the eye.
 /// An archer on a ledge a step up the tunnel is reached by a route.
 #[test]

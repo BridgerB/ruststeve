@@ -1336,6 +1336,25 @@ fn in_trial(w: &World) -> Option<crate::trial::Alarm> {
 }
 // <<< #168
 
+/// The stance for a lone archer at hand (`close_in::at_hand`): `stance_for` without the
+/// shooter's own retreat line, which is what the rule sets aside; every other retreat stays.
+pub fn at_hand_stance(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
+    let swarmed = crate::footwork::FootRules::compiled()
+        .ok()
+        .and_then(|fr| crate::footwork::swarm(w, &fr))
+        .is_some();
+    if rules.never_fight.contains(&kind)
+        || in_danger(w, rules)
+        || swarmed
+        || burn_danger(w, rules, false)
+        || in_trial(w).is_some()
+    {
+        Stance::Retreat
+    } else {
+        Stance::Fight
+    }
+}
+
 fn stance_for(w: &World, kind: EntityKind, rules: &SurvivalRules) -> Stance {
     let hurt = rules.ranged.contains(&kind)
         && w.player.health.is_some_and(|h| h <= retreat_line(w, rules));

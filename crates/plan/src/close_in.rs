@@ -57,6 +57,36 @@ pub fn lone(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> 
     (healthy && fire.2 <= CLOSE_IN_RANGE && seeing(w, rules) == 1).then_some(fire)
 }
 
+/// How near a lone archer is "at hand": a sword's reach and a step and a half. Race 51370327079
+/// rs-l00-b13's skeleton stood 1.6 to 4.4 off for 500 ticks while the bot, at 12 then 9 health,
+/// retreated "to cover" seven times, placed 16 blocks and never swung (under-fire wall 9).
+pub const AT_HAND: f64 = crate::defend::STRIKE_REACH + 1.5;
+
+/// Under fire from one bow shooter alone within `AT_HAND`, at or under the shooter's retreat
+/// line but over the danger line: fought where it stands. There is nothing to close and no
+/// cover from a mob that walks round a block in a second; under the danger line the retreat
+/// stays (never a fight under danger health).
+pub fn at_hand(w: &World, rules: &SurvivalRules) -> Option<(i32, EntityKind, f64)> {
+    let fire = crate::defend::under_fire(w, rules)?;
+    let over = w.player.health.is_some_and(|h| h > rules.danger_health);
+    (over && fire.2 <= AT_HAND && seeing(w, rules) == 1).then_some(fire)
+}
+
+/// The same for a foe the defend chose within its radius, shot at yet or not: `foe` is a bow
+/// shooter within `AT_HAND`, the only one that sees the body, and health is over the danger
+/// line. A skeleton at 3 blocks with a line looses within a second.
+pub fn at_hand_of(w: &World, rules: &SurvivalRules, foe: i32) -> bool {
+    let (Some(body), Some(e)) = (w.body, w.entities.get(&foe)) else {
+        return false;
+    };
+    !e.dead
+        && crate::defend::BOW_SHOOTERS.contains(&e.kind)
+        && rules.ranged.contains(&e.kind)
+        && crate::defend::distance(body.pos, e.pos) <= AT_HAND
+        && w.player.health.is_some_and(|h| h > rules.danger_health)
+        && seeing(w, rules) == 1
+}
+
 /// The health a closing fight on a bow shooter holds to: the danger line. Over it the fight
 /// goes on with the archer near (an arrow is 3 to 4 health; the retreat line at 13 turned
 /// every fight back after one).

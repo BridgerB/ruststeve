@@ -1038,6 +1038,9 @@ pub struct Plan {
     pub close_ins: u64,
     #[serde(default)]
     pub close_in_refused: Vec<(i32, u64)>,
+    /// Fights on a lone archer at hand under its retreat line (`close_in::at_hand`).
+    #[serde(default)]
+    pub at_hands: u64,
     /// The hold after fire (`fire_hold`, #168): (begun, a bow shooter last near), the holds
     /// begun, and the ticks held with no task.
     #[serde(default)]
@@ -1672,6 +1675,7 @@ impl Plan {
             standoff_breaks: 0,
             under_fire: 0, // #168
             close_ins: 0,
+            at_hands: 0,
             close_in_refused: Vec::new(),
             fire_hold: None,
             fire_holds: 0,
@@ -4335,13 +4339,28 @@ impl Plan {
                     // <<< sight
                     match defend::foe_except_held(w, rules, &ignored, never_kinds, &held) {
                         Some((foe, kind)) => {
-                            let d = defend::Defend::new(w, foe, kind, rules, tick);
+                            let mut d = defend::Defend::new(w, foe, kind, rules, tick);
+                            // Under-fire wall 9: one archer at hand under its retreat line
+                            // and over the danger line is struck, not backed away from.
+                            let hand = d.stance == defend::Stance::Retreat
+                                && close_in::at_hand_of(w, rules, foe)
+                                && defend::at_hand_stance(w, kind, rules) == defend::Stance::Fight;
+                            if hand {
+                                d.stance = defend::Stance::Fight;
+                                d.closing = true;
+                                self.at_hands += 1;
+                            }
+                            let label = if hand {
+                                "at hand".to_owned()
+                            } else {
+                                format!("{:?}", d.stance)
+                            };
                             self.note(
                                 tick,
-                                format!("defend {kind:?} {foe} ({:?})", d.stance),
+                                format!("defend {kind:?} {foe} ({label})"),
                                 format!(
-                                    "a hostile within {}; health {:?}; cut {cut}",
-                                    rules.defend_radius, w.player.health
+                                    "a hostile within {}; health {:?}; {} at hand in the run; cut {cut}",
+                                    rules.defend_radius, w.player.health, self.at_hands
                                 ),
                             );
                             Some(Task::Defend(Box::new(d)))
@@ -4407,6 +4426,37 @@ impl Plan {
                             Some(Task::Defend(Box::new(d)))
                         })
                         // <<< close in
+                        // Under-fire wall 9: one archer at hand, health over the danger line:
+                        // struck where it stands, not walled against.
+                        .or_else(|| {
+                            let fire = close_in::at_hand(w, rules).filter(|(foe, ..)| {
+                                !self
+                                    .close_in_refused
+                                    .iter()
+                                    .any(|(f, until)| f == foe && tick < *until)
+                            })?;
+                            if defend::at_hand_stance(w, fire.1, rules) != defend::Stance::Fight {
+                                return None;
+                            }
+                            let mut d = defend::Defend::new(w, fire.0, fire.1, rules, tick);
+                            d.stance = defend::Stance::Fight;
+                            d.closing = true;
+                            self.at_hands += 1;
+                            self.note(
+                                tick,
+                                format!("defend {:?} {} (at hand)", fire.1, fire.0),
+                                format!(
+                                    "under fire from one archer {:.1} off, within {}; health {:?} \
+                                     over {}: struck where it stands; {} in the run; cut {cut}",
+                                    fire.2,
+                                    close_in::AT_HAND,
+                                    w.player.health,
+                                    close_in::closing_line(rules),
+                                    self.at_hands
+                                ),
+                            );
+                            Some(Task::Defend(Box::new(d)))
+                        })
                         .or_else(|| {
                             let fire = defend::under_fire(w, rules)?;
                             self.under_fire += 1;
