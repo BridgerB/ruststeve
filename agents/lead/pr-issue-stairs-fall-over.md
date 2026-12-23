@@ -17,7 +17,7 @@ Two read by their blocks:
 
 ## Evidence
 
-Probe 51358336532 green on cce59d88 (clippy, plan tests, brain-check). CI: RUN.
+Probe 51358336532 green on cce59d88 (clippy, plan tests, brain-check). CI 51367737955 green on de7eb518 (the code plus the two block reads in the problem file).
 
 ## What is not shown
 
