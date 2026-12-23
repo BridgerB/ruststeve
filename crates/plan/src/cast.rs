@@ -394,6 +394,9 @@ pub struct Cast {
     /// Way digs after a walk to an op failed (cast.md wall 6), for the notes.
     #[serde(default)]
     walk_digs: u32,
+    /// Way digs that cut a step up to a stand one over the feet (wall 11): the fix's firings.
+    #[serde(default)]
+    step_ups: u32,
     /// Why each try at the op in hand failed, for the failure note (overworld-leg wall 5: a cast
     /// ended "Op after 13 ops, at :dig :room" with nothing to say what the dig met).
     #[serde(default)]
@@ -565,6 +568,7 @@ impl Cast {
             furthest: None,
             churn: 0,
             walk_digs: 0,
+            step_ups: 0,
             lava_first: LavaFirst::Off,
             last_fill: None,
             answer_waits: 0,
@@ -776,6 +780,12 @@ impl Cast {
         )
     }
 
+    /// Way digs that cut a step up to a stand one over the feet, for the cast's end notes
+    /// (`station::step_up_block`).
+    pub fn step_ups(&self) -> u32 {
+        self.step_ups
+    }
+
     pub fn tries_text(&self) -> String {
         if self.op_trail.is_empty() {
             "no failed try".to_owned()
@@ -963,12 +973,23 @@ impl Cast {
                 .filter(|op| op.kind == OpKind::Place)
                 .filter_map(|op| op.pos),
         );
+        // A stand one over the feet: the way at its own height, a step up (wall 11). The level
+        // way there would end in the stand's own floor.
+        if to.1 - f.1 == crate::station::STEP_UP {
+            let block = crate::station::step_up_block(w, f, to, &kept)?;
+            return (dist(eye(body), centre(block)) <= REACH).then_some(block);
+        }
         let level = (to.0, f.1, to.2);
         let crate::station::Way::Dig(block) = crate::station::stance_block(w, f, level, &kept)
         else {
             return None;
         };
         (dist(eye(body), centre(block)) <= REACH).then_some(block)
+    }
+
+    /// Whether a way dig toward `to` from the feet is a step up (`station::step_up_block`).
+    fn steps_up(body: &physics::Body, to: Cell) -> bool {
+        to.1 - feet(body).1 == crate::station::STEP_UP
     }
 
     /// Walk to within reach of `target` (or onto `stand` when given), then `Ok`.
@@ -1031,6 +1052,9 @@ impl Cast {
                 // first block in reach, never the frame's rock or a cell the plan places (wall 22).
                 if let Some(block) = self.way_block(w, body, stand.unwrap_or(target)) {
                     self.way_digs += 1;
+                    if Self::steps_up(body, stand.unwrap_or(target)) {
+                        self.step_ups += 1;
+                    }
                     self.work = Work::WayDig(Box::new(Dig::new(w, block, tick)));
                     return Err((Controls::default(), None, CastStatus::Running));
                 }
@@ -1064,6 +1088,9 @@ impl Cast {
             {
                 self.way_digs += 1;
                 self.walk_digs += 1;
+                if Self::steps_up(body, stand.unwrap_or(target)) {
+                    self.step_ups += 1;
+                }
                 self.work = Work::WayDig(Box::new(Dig::new(w, block, tick)));
                 Err((c, None, CastStatus::Running))
             }

@@ -263,3 +263,28 @@ The choice before the descent, counted (baseline 51187710987, lanes 2, 3 and 4, 
 Found on the way: the world's waiting list of sources (`sight_pending_sources`) held a median 43,981 cells, of which 23,861 were ones memory could keep once seen; the rest are the insides of rivers and lava lakes, which wait for ever. The fix (a source waits only when memory could keep it) is on `issue-source-wait`, judged by its own from-spawn arm.
 
 Left: surface lava is near more than half the kits and never looked at. Using it needs a look the bot does not take now (a walk to it is a search, not a choice), and what that costs against the stairs is not counted.
+
+## Wall 11: back from a lava refill, the cast cannot step up to its pour's stand
+
+Every failed cast of three from-spawn arms on the same six worlds (51204588125, 51278289723, and 51293060261 as far as it had run; 252 ledgers, 252 casts begun in 155 bots, 102 lit, 52 failed in 30 bots), by the op it failed at and the first reason:
+
+| op | kind | reason | casts | bots | ops done (median) |
+|---|---|---|---|---|---|
+| pour lava | Op | walk to the stand failed NoProgress | 13 | 7 | 56 |
+| pour water | Exposed | no failed try | 11 | 10 | 0 |
+| dig room | Exposed | no failed try | 6 | 6 | 8 |
+| pour lava | Op | no walk to the stand and no block of a way to dig | 4 | 3 | 0 |
+| dig room | Op | walk to the stand failed NoProgress | 3 | 3 | 6 |
+| pour lava | Op | walk to the stand failed NoPath | 3 | 3 | 76 |
+| place floor | Churned | no failed try | 2 | 2 | 174 |
+| others (8 rows of 1) | | | 8 | | |
+
+A lava pour whose stand no walk reaches is 20 of the 52, in 11 bots. In 15 of the 20 the cast's refill trail ends with a lava refill just before (a scoop routed, a station missed, a tunnel down toward the lava); the other 5 are the same cast resumed and failing again at once.
+
+One by place (race 51293060261, rs-l02-b13, its senses rows): the pour's stand is (189, -53, -85); the scoop before it was at (188, -55, -89); from tick 44,960 to the failure at 45,580 the feet stay at (188, -54, -87) with a full lava bucket, one block under the stand and two off, in the cut the scoop made. Four walks to the stand end NoProgress.
+
+The frame is not at fault and no check before the cast could refuse it: the stand was walked to and poured from for the earlier cells. It is the way back. The cast's approach (`Cast::way_block`, lava-portal wall 22) dug the first block of the straight way at the FEET's height toward the stand's column; for a stand one higher that way ends in the stand's own floor, and the jump up needs the cell over the head open, which nothing cut.
+
+The fix: for a stand one over the feet the way is taken at the stand's height (`station::step_up_block`): the headroom over the feet first, then the body and head cells of each column to the stand, never the frame's rock or a cell the plan places, within the approach's own 12 digs an op. Its ledger count: "step ups N" beside the bucket uses in the cast's end notes, lit or failed.
+
+Not judged yet: its from-spawn arm.
