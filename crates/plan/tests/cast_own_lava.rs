@@ -41,3 +41,20 @@ fn lava_only_in_the_own_cells_or_none_is_no_breach() {
     assert!(!breach(&[((28, -52, 92), true)], &OWN));
     assert!(!breach(&[], &OWN));
 }
+
+#[test]
+fn what_flowed_from_the_own_pour_is_let_be_after_its_source_is_gone() {
+    use plan::cast::breach_at;
+    // The source quenched: the flows it left are in cells seen as its spread, and die away.
+    let spread = [(27, -52, 92), (27, -53, 92)];
+    let left = [((27, -52, 92), false), ((27, -53, 92), false)];
+    assert_eq!(breach_at(&left, &OWN, &spread), None);
+    // Lava in a cell never seen as the spread is a breach, and is named.
+    let more = [((27, -53, 92), false), ((26, -54, 95), false)];
+    assert_eq!(breach_at(&more, &OWN, &spread), Some((26, -54, 95)));
+    // A source in a spread cell is a breach: the own pour never leaves a source there.
+    assert_eq!(
+        breach_at(&[((27, -53, 92), true)], &OWN, &spread),
+        Some((27, -53, 92))
+    );
+}

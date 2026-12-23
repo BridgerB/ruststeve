@@ -413,6 +413,12 @@ pub struct Cast {
     own_spreads: u32,
     #[serde(default)]
     own_spread_now: bool,
+    /// The cells the own pour was seen flowing over while its source stood (`breach_at`), and
+    /// the cell of the breach that failed the cast, for its end note.
+    #[serde(default)]
+    spread: Vec<Cell>,
+    #[serde(default)]
+    breach_cell: Option<Cell>,
     #[serde(default)]
     awaited: Option<usize>,
     /// A note for the planner's ledger, taken once (`take_note`).
@@ -539,9 +545,19 @@ pub fn footprint(plan: &[Op]) -> Vec<Cell> {
 /// resumed read its own pour as a breach and failed at once (docs/problems/lean-gate.md wall
 /// 12: 11 of 52 failed casts). A source outside the own cells is a breach as before.
 pub fn breach(lava: &[(Cell, bool)], own: &[Cell]) -> bool {
+    breach_at(lava, own, &[]).is_some()
+}
+
+/// `breach`, naming the cell, and letting be flowing lava in `spread`: cells where the cast's
+/// own pour was seen flowing while its source stood. The source quenched (or scooped back), what
+/// flowed from it dies away over some hundreds of ticks and is no breach while it does (race
+/// 51333041317: two resumed casts got past the first look and failed "Exposed" a tick later,
+/// "own lava spreads 1"). Lava in a cell never seen as the own spread is a breach as before.
+pub fn breach_at(lava: &[(Cell, bool)], own: &[Cell], spread: &[Cell]) -> Option<Cell> {
     let pouring = lava.iter().any(|(c, source)| *source && own.contains(c));
     lava.iter()
-        .any(|(c, source)| !own.contains(c) && (*source || !pouring))
+        .find(|(c, source)| !own.contains(c) && (*source || !(pouring || spread.contains(c))))
+        .map(|(c, _)| *c)
 }
 
 /// The holes and the cells over them: fluid there is the cast's own.
@@ -589,6 +605,8 @@ impl Cast {
             answer_waits: 0,
             own_spreads: 0,
             own_spread_now: false,
+            spread: Vec::new(),
+            breach_cell: None,
             awaited: None,
             note: None,
             later_note: None,
@@ -808,8 +826,12 @@ impl Cast {
     pub fn uses_text(&self) -> String {
         let [fe, fb, ee, eb] = self.scoop_uses;
         // The lava-first state rides on every ending note (the lit one carries only the uses).
+        let breach = self
+            .breach_cell
+            .map(|c| format!("; breach at {c:?}"))
+            .unwrap_or_default();
         format!(
-            "uses filled {fe} exact-clear {fb} exact-blocked, empty {ee} exact-clear {eb} exact-blocked; {}; station sight digs {}; own lava spreads {}",
+            "uses filled {fe} exact-clear {fb} exact-blocked, empty {ee} exact-clear {eb} exact-blocked; {}; station sight digs {}; own lava spreads {}{breach}",
             self.lava_first.text(),
             self.level_digs,
             self.own_spreads
@@ -861,7 +883,18 @@ impl Cast {
             .filter(|c| seen(w, *c) == Some(BlockKind::Lava))
             .map(|c| (c, w.state_at(BlockPos::new(c.0, c.1, c.2)) == source))
             .collect();
-        let breached = breach(&lava, &own);
+        if lava.iter().any(|(c, source)| *source && own.contains(c)) {
+            for (c, source) in &lava {
+                if !*source && !own.contains(c) && !self.spread.contains(c) {
+                    self.spread.push(*c);
+                }
+            }
+        }
+        let at = breach_at(&lava, &own, &self.spread);
+        if at.is_some() {
+            self.breach_cell = at;
+        }
+        let breached = at.is_some();
         let spread = !breached && lava.iter().any(|(c, _)| !own.contains(c));
         if spread && !self.own_spread_now {
             self.own_spreads += 1;
