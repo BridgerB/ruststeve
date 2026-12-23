@@ -103,6 +103,14 @@ pub struct Defend {
     /// 48391575498 lane 1), backing off straight until a sprint ran it into lava.
     #[serde(default)]
     pub fired_on: bool,
+    /// Under fire, blocks this defend placed on a shooter's line where the bot stood
+    /// (`cover::wall_block`), the tick the next may go, and whether the closed line was noted.
+    #[serde(default)]
+    pub wall_blocks: u32,
+    #[serde(default)]
+    pub wall_at: u64,
+    #[serde(default)]
+    pub wall_closed: bool,
     #[serde(default)]
     pub close_walk: Option<crate::walk::Walk>,
     /// Routes in walked, and the tick the last was searched.
@@ -1482,6 +1490,9 @@ impl Defend {
             kept_off: 0,
             closing: false,
             fired_on: false,
+            wall_blocks: 0,
+            wall_at: 0,
+            wall_closed: false,
             close_walk: None,
             close_routes: 0,
             close_routed_at: None,
@@ -1563,6 +1574,7 @@ impl Defend {
         w: &World,
         body: &physics::Body,
         near: bool,
+        wall_max: u32,
         tick: u64,
     ) -> Option<(Controls, Option<Act>, DefendStatus)> {
         let still = Controls::default();
@@ -1576,6 +1588,13 @@ impl Defend {
         } else {
             crate::cover::seen_body(w, &eyes, body.pos)
         };
+        if !seen && self.wall_blocks > 0 && !self.wall_closed {
+            self.wall_closed = true;
+            self.notes.push(format!(
+                "line closed against {:?} {} after {} blocks at {feet:?}",
+                self.kind, self.foe, self.wall_blocks
+            ));
+        }
         if !seen {
             if near {
                 return None;
@@ -1585,6 +1604,51 @@ impl Defend {
                 eyes.len()
             ));
             return Some((still, None, DefendStatus::Done));
+        }
+        // Under fire, cover is made where the bot stands before any is walked to (wall 9): a held
+        // block into the cell the shooter's line comes in through, one a look, the next line's
+        // after it. With no block held, nothing to click or the count spent, the walk as before.
+        if self.fired_on && body.on_ground && self.wall_blocks < wall_max {
+            if tick < self.wall_at {
+                return Some((still, None, DefendStatus::Running));
+            }
+            let item = crate::SHELTER_BLOCKS
+                .iter()
+                .copied()
+                .find(|k| crate::craft::count(w, *k) > 0);
+            let block = crate::cover::wall_block(w, &eyes, body.pos, thin);
+            if let Some((item, (cell, click, face))) = item.zip(block)
+                && w.window.is_none()
+                && w.click.is_none()
+            {
+                match crate::hold::toward(w, item) {
+                    crate::hold::Hold::Held => {
+                        self.wall_at = tick + crate::SHELTER_EVERY_TICKS;
+                        self.wall_blocks += 1;
+                        self.wall_closed = false;
+                        self.cover = None;
+                        self.notes.push(format!(
+                            "wall placed against {:?} {}: block {} at {cell:?} on {click:?} face {face}, feet {feet:?}, {} shooters see the bot",
+                            self.kind,
+                            self.foe,
+                            self.wall_blocks,
+                            eyes.len()
+                        ));
+                        let act = Act::UseOn {
+                            pos: world::BlockPos::new(click.0, click.1, click.2),
+                            face,
+                        };
+                        return Some((still, Some(act), DefendStatus::Running));
+                    }
+                    crate::hold::Hold::Act(a) => {
+                        return Some((still, Some(a), DefendStatus::Running));
+                    }
+                    crate::hold::Hold::Wait => {
+                        return Some((still, None, DefendStatus::Running));
+                    }
+                    crate::hold::Hold::Missing => {}
+                }
+            }
         }
         if self.cover.is_none()
             && self
@@ -2693,7 +2757,13 @@ impl Defend {
                 if shooter
                     && self.trial_from.is_none() // #168: out of the chamber, not into its cover
                     && let Some((c, act, status)) =
-                        self.cover_step(w, &body, d <= rules.defend_radius, tick)
+                        self.cover_step(
+                            w,
+                            &body,
+                            d <= rules.defend_radius,
+                            rules.fire_wall_blocks,
+                            tick,
+                        )
                 {
                     // fx-late (blaze defend): a strike at a blaze in touch goes with the walk to
                     // cover when the cover has no act of its own (it was dropped: 0 swings).

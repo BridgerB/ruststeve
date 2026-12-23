@@ -463,6 +463,23 @@ pub fn fill_block(
 /// Steps down a support chain: a roof needs a wall cell three high beside the head.
 pub const SUPPORT_DEPTH: u32 = 3;
 
+/// The block that closes a shooter's line on a body standing at `pos` (docs/problems/under-fire.md
+/// wall 9): `shelter_block` for the lines an arrow takes. With `thin` a line counts as open past
+/// a partial block (`entry_by`), as the check that found the bot under fire read it. Each call
+/// gives the first line still open, so a second block follows the first while any line is.
+pub fn wall_block(
+    w: &World,
+    eyes: &[[f64; 3]],
+    pos: [f64; 3],
+    thin: bool,
+) -> Option<(Cell, Cell, i8)> {
+    let body = occupied(pos);
+    eyes.iter()
+        .flat_map(|eye| aims(pos).into_iter().map(move |aim| (*eye, aim)))
+        .filter_map(|(eye, aim)| entry_by(w, eye, aim, &body, thin))
+        .find_map(|c| support(w, c, &body, SUPPORT_DEPTH))
+}
+
 /// The next block of a shelter round a body standing at `pos`: the cell to fill, the full block
 /// to click and its face. The cell is where the first line of sight from `eyes` comes in (or what
 /// that cell needs under it first); `None` when no eye sees the body, or nothing can be clicked.

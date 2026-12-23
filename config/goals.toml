@@ -628,6 +628,13 @@ shooter_patience = 100
 # takes 4 to 5 more after the hit, so the danger line of 8 is met from 13 (a fight ended at 9.7 and
 # the fire took it to 7.0: blaze-fight wall 3).
 shooter_retreat_health = 13.0
+# Under fire with a shooter's line on the body, cover is made where the bot stands: a held block
+# into the cell the line comes in through, then the next line's, at most this many in one defend.
+# Two close one shooter's two lines (to the eye and to the middle); six is three shooters. Of 34
+# overworld arrow deaths in 672 from-spawn bots (eight arms, Dec 23 2026), 21 wrote "in cover" in
+# their last 600 ticks and died anyway, and 24 were over 12 health 600 ticks before: a walk to
+# cover is three to six arrows long. 0: the walk to cover as before.
+fire_wall_blocks = 6
 # The parts of a shooter's fight, each on: stepping off a shooter within 2.4 (a blaze's touch is
 # 3.6 in iron armour), stepping out of a fireball's line, and striking on the way down from a jump
 # (9 for 6). Switched here so the whole-stage model can judge each alone

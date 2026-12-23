@@ -376,6 +376,10 @@ pub struct Survival {
     /// A fight with a shooter backs off to cover at or under this health (0: the danger line).
     #[serde(default)]
     pub shooter_retreat_health: f32,
+    /// Blocks one defend under fire may place on a shooter's line where the bot stands
+    /// (`cover::wall_block`, docs/problems/under-fire.md wall 9). 0: none, the walk to cover.
+    #[serde(default)]
+    pub fire_wall_blocks: u32,
     /// The parts of a shooter's fight, each switched here so a model run can judge it alone:
     /// stepping off a shooter in touch, stepping out of a fireball's line, striking on the way
     /// down from a jump.
@@ -626,6 +630,7 @@ impl Default for Survival {
             ranged_radius: ranged_radius(),
             shooter_patience: shooter_patience(),
             shooter_retreat_health: 0.0,
+            fire_wall_blocks: 0,
             shooter_keep_off: true,
             shooter_dodge: true,
             shooter_crit: true,
@@ -696,6 +701,7 @@ pub struct SurvivalRules {
     pub ranged_radius: f64,
     pub shooter_patience: u64,
     pub shooter_retreat_health: f32,
+    pub fire_wall_blocks: u32,
     pub shooter_keep_off: bool,
     pub shooter_dodge: bool,
     pub shooter_crit: bool,
@@ -1071,6 +1077,7 @@ impl Table {
                 ranged_radius: g.survival.ranged_radius,
                 shooter_patience: g.survival.shooter_patience,
                 shooter_retreat_health: g.survival.shooter_retreat_health,
+                fire_wall_blocks: g.survival.fire_wall_blocks,
                 shooter_keep_off: g.survival.shooter_keep_off,
                 shooter_dodge: g.survival.shooter_dodge,
                 shooter_crit: g.survival.shooter_crit,
