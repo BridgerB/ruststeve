@@ -249,7 +249,9 @@ id = "stock"
 priority = 5
 until = "stock"
 doc = "logs held before going underground: sticks, tables and pickaxes for the whole trip"
-provides = [["tag:logs", 12]]
+# 16: the most a first stocking asks for, [survival] stock_logs and spare_log_reserve; the flow
+# ends the stocking at its own count.
+provides = [["tag:logs", 16]]
 
 # 72b (docs/problems/climb.md): ladders made ahead of need at a table at hand, from the pack, never
 # a trip for wood (plan::ladders, plan::Plan::ladders_wanted). Six are two crafts of the ladder
@@ -493,6 +495,12 @@ travel_reserve_digs = 131
 # then animals for up to three times it in all (6,000 ticks is five game minutes; a treeless or
 # empty place costs minutes, never the run).
 stock_logs = 12
+# The kept log reserve (docs/problems/lean-gate.md wall 8). Logs no spare crafts away until the race
+# is readied, gathered on top of stock_logs at the first stocking; 0 turns it off. 4 is
+# world::stage::READY_LOGS, what the cast's log check asks for: in race 51138046838 (from spawn,
+# 84 bots) the 64 kit holders held a median 0 logs and 21 sticks at the kit, having spent a median
+# 12 logs after the stocking, and 60 of them noted "cast first: logs before the descent".
+spare_log_reserve = 4
 provision_ticks = 6000
 # Pieces of meat held before the race goes down from the surface, the bot resumed from a ready
 # snapshot too (docs/problems/overworld-leg.md wall 4): hunted for one provision_ticks, then every
@@ -523,13 +531,6 @@ kit_iron_pickaxe = 1
 # the bots of race 45204423376 stood at their portals with 21 to 30, two of them hunting at y -53
 # for 24,000 ticks at 24 and 21. 36 since the reserve is 48: the trip down eats two to four pieces.
 portal_food = 36
-# A water bucket used on a block that can hold water (leaves, a slab) puts the water into that
-# block. On: a cast digs such a block behind the cell over a hole before the hole's lava goes in,
-# and its wall op places a block there. Race 50715672268 lane 2 cast at a spruce forest's edge: at
-# tick 20,700 both buckets were empty, the wall at (7, 65, 5) was spruce leaves, no water stood in
-# view (probe 50727398448) and the lava ran to the door, "Exposed" 20 ticks on. 6 of the 7 casts at
-# that spawn ended "Exposed" at their first water pour; only this one's wall has been read.
-cast_dry_wall = false
 # Stairs dig a falling block (gravel, sand) out of the cell the feet are in before they cut a
 # stair. Case 173-surface-explore with the portal gate on (probe run 51023954834): stairs up cut
 # under gravel at (135, 38..39, 312); the escape dug the eyes' cell and left the feet's, and 25

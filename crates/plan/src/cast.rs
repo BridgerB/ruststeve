@@ -369,12 +369,6 @@ pub struct Cast {
     /// The ranges a feet-level station sight dig is held within (`SightHold`); none, no hold.
     #[serde(default)]
     pub sight_hold: Option<SightHold>,
-    /// dry-wall: a water pour's wall that takes water is dug before the cell's lava goes in.
-    #[serde(default)]
-    pub dry_wall: bool,
-    /// The walls dug for it, each noted once.
-    #[serde(default)]
-    pub dried: Vec<Cell>,
     #[serde(default)]
     pub last_regression: Option<(usize, usize)>,
     /// Tunnels cut toward the pool for the refill in hand.
@@ -572,8 +566,6 @@ impl Cast {
             churn: 0,
             walk_digs: 0,
             lava_first: LavaFirst::Off,
-            dry_wall: false,
-            dried: Vec::new(),
             last_fill: None,
             answer_waits: 0,
             awaited: None,
@@ -600,27 +592,6 @@ impl Cast {
             sight_hold: Some(hold),
             ..self
         }
-    }
-
-    /// The cast with the dry-wall switch as the file has it.
-    pub fn with_dry_wall(self, on: bool) -> Self {
-        Self {
-            dry_wall: on,
-            ..self
-        }
-    }
-
-    /// The wall the cell's water pour is used on, when the switch is on, the op in hand is the
-    /// cell's lava pour, and the wall seen would take the water into itself.
-    pub fn wet_wall(&self, w: &World, op: &Op) -> Option<Cell> {
-        if !self.dry_wall || op.kind != OpKind::Pour || op.item != Some(ItemKind::LavaBucket) {
-            return None;
-        }
-        let wall = crate::build::water_wall(&self.plan, op.cell?)?;
-        seen(w, wall)?;
-        w.state_at(BlockPos::new(wall.0, wall.1, wall.2))
-            .is_some_and(crate::build::takes_water)
-            .then_some(wall)
     }
 
     /// The note the cast left for the ledger since the last call, if any.
@@ -930,35 +901,6 @@ impl Cast {
         }
         if let Some(r) = self.lava_first_step(w, tick) {
             return r;
-        }
-        // dry-wall: the water of a bucket used on leaves goes into the leaves, the cell over the
-        // lava stays dry and the lava runs out of the mould (race 50715672268 lane 2 at 20,700:
-        // both buckets empty, no water in view, the cast "Exposed" 20 ticks on). The wall is dug
-        // while the lava is still in its bucket; the wall's own place op then puts a block there.
-        if let Some(wall) = self.wet_wall(w, &op) {
-            if !self.dried.contains(&wall) {
-                self.dried.push(wall);
-                let n = (
-                    format!("cast: a wall that takes water at {wall:?} dug before the lava"),
-                    "a water bucket used on it puts the water in it, not in the cell over the lava"
-                        .to_owned(),
-                );
-                if self.note.is_none() {
-                    self.note = Some(n);
-                } else {
-                    self.later_note = Some(n);
-                }
-            }
-            let dig = Op {
-                kind: OpKind::Dig,
-                pos: Some(wall),
-                item: None,
-                aim: None,
-                into: None,
-                done: Done::NotSolid(wall),
-                ..op.clone()
-            };
-            return self.dig(w, &body, &dig, tick);
         }
         match op.kind {
             OpKind::Dig => self.dig(w, &body, &op, tick),

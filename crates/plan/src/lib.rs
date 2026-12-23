@@ -38,7 +38,6 @@ pub mod build;
 // >>> pearls (P3, issue 18e/f)
 pub mod burrow;
 // <<< pearls
-pub mod always;
 pub mod cast;
 pub mod cast_site;
 pub mod cover;
@@ -989,6 +988,9 @@ pub struct Plan {
     /// The "low on digs" note was made (once a run).
     #[serde(default)]
     pub low_digs_noted: bool,
+    /// The kept log reserve changed a choice and was noted (lean-gate wall 8).
+    #[serde(default)]
+    pub log_reserve_noted: bool,
     /// The goal table (issue 10), for a goal aim.
     #[serde(skip)]
     pub table: Option<Arc<make::Table>>,
@@ -1363,9 +1365,6 @@ pub struct Plan {
     /// #187: choices that came to nothing and waited `RETRY_TICKS` before the next (`step_inner`).
     #[serde(default)]
     pub idle_waits: u64,
-    /// Item 2b: the always-a-task ladder's rungs fired and resting (`always::always_gate`).
-    #[serde(default)]
-    pub always_rungs: Vec<always::RungCount>,
     /// #187: idle choices in a row (reset by any other choice).
     #[serde(default)]
     pub idle_run: u64,
@@ -1650,6 +1649,7 @@ impl Plan {
             records: Vec::new(),
             task_counts: TaskCounts::default(),
             low_digs_noted: false,
+            log_reserve_noted: false,
             table: None,
             // >>> keep (issue 77)
             keep: keep::Loaded::compiled(),
@@ -1777,7 +1777,6 @@ impl Plan {
             reserve: reserve::ReserveState::default(),
             idle_noted: 0,
             idle_waits: 0,
-            always_rungs: Vec::new(),
             idle_run: 0,
             boats: boat_leg::BoatState::default(), // boats (73c)
             // <<< G4
@@ -2725,6 +2724,7 @@ impl Plan {
         make::Wear {
             worn,
             low_on_digs: dig_budget(w, table_near) < rules.travel_reserve_digs,
+            log_reserve: 0,
         }
     }
 
@@ -3028,9 +3028,6 @@ impl Plan {
                 // >>> boats (73c): a route that swims far goes by boat.
                 let chosen = self.boat_gate(w, chosen, tick);
                 // <<< boats (73c)
-                // >>> always (item 2b): a task is always chosen (config/always.toml).
-                let chosen = self.always_gate(w, chosen, tick);
-                // <<< always
                 // <<< structures (84)
                 if matches!(chosen, Task::Idle) && tick >= self.idle_noted + IDLE_NOTE_TICKS {
                     self.idle_noted = tick;
@@ -6927,7 +6924,8 @@ impl Plan {
         let since = *self.provision_since.get_or_insert(tick);
         let spent = tick.saturating_sub(since);
         let want = if first {
-            rules.stock_logs
+            // The kept log reserve is gathered on top (lean-gate wall 8): 0 with it off.
+            rules.stock_logs + rules.spare_log_reserve
         } else {
             world::stage::READY_LOGS as i32
         }
@@ -7523,7 +7521,13 @@ impl Plan {
         {
             *counts.entry(data::ItemKind::Bucket).or_default() += n;
         }
-        let wear = self.wear(w, &table.survival, table_near);
+        let mut wear = self.wear(w, &table.survival, table_near);
+        // >>> log reserve (docs/problems/lean-gate.md wall 8): until the race is readied no
+        // spare crafts the last logs away, so the cast's log check is met where the bot stands.
+        if matches!(self.aim, Aim::Race) && !self.readied {
+            wear.log_reserve = table.survival.spare_log_reserve;
+        }
+        // <<< log reserve
         if wear.low_on_digs && !self.low_digs_noted {
             self.low_digs_noted = true;
             self.note(
@@ -7537,6 +7541,39 @@ impl Plan {
             );
         }
         let (choice, short) = make::make_traced(&table, &counts, &near, gather_now, &wear, goal);
+        // >>> log reserve: noted once, the first time it changes the choice (asked every 20th
+        // tick with the reserve's logs held, so the second plan costs little).
+        if wear.log_reserve > 0
+            && !self.log_reserve_noted
+            && tick.is_multiple_of(20)
+            && (1..=wear.log_reserve).contains(&logs_held(w))
+        {
+            let free = make::Wear {
+                log_reserve: 0,
+                ..wear.clone()
+            };
+            let id = |c: &make::Choice<'_>| match c {
+                make::Choice::Act(r) => r.id.clone(),
+                make::Choice::Stuck => "stuck".to_owned(),
+                make::Choice::Done => "done".to_owned(),
+            };
+            let other = make::make_traced(&table, &counts, &near, gather_now, &free, goal).0;
+            if id(&other) != id(&choice) {
+                self.log_reserve_noted = true;
+                self.note(
+                    tick,
+                    "log reserve: logs kept from the spares".to_owned(),
+                    format!(
+                        "{} logs held, the reserve {}: {} not run for a spare, {} instead",
+                        logs_held(w),
+                        wear.log_reserve,
+                        id(&other),
+                        id(&choice)
+                    ),
+                );
+            }
+        }
+        // <<< log reserve
         self.goal_wants(&goal.id, &short, tick); // keep (issue 77): the want lines
         // fx-ready (#167, docs/problems/lean-gate.md wall 5): on the descent no new table is
         // made while one placed stands at hand: it is taken up (or walked to and taken up).
@@ -9620,9 +9657,7 @@ impl Plan {
             };
             // Defend's own ranges, for the hold on a feet-level station sight dig (wall 4).
             let cast = match self.table.as_ref() {
-                Some(t) => cast
-                    .with_sight_hold(cast::SightHold::of(&t.survival))
-                    .with_dry_wall(t.survival.cast_dry_wall),
+                Some(t) => cast.with_sight_hold(cast::SightHold::of(&t.survival)),
                 None => cast,
             };
             return Task::Cast(Box::new(cast));
